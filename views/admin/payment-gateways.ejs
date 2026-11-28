@@ -52,6 +52,17 @@
               </div>
 
               <div class="card-body">
+                <% if (gateway.checkout && gateway.checkout.eligible) { %>
+                  <div class="alert alert-success py-2 small mb-3">✅ <%= L('Customers can see this at checkout.', 'ক্রেতারা checkout-এ এটা দেখতে পাচ্ছেন।') %></div>
+                <% } else if (gateway.checkout) { %>
+                  <div class="alert alert-<%= isAuto ? 'secondary' : 'danger' %> py-2 small mb-3">
+                    ⛔ <%= L('Not shown at checkout: ', 'Checkout-এ দেখাচ্ছে না: ') %><%=
+                      gateway.checkout.reason === 'missing_wallet' ? L('enter your real wallet number (the sample 01711-000000 does not count), then save.', 'আপনার আসল ওয়ালেট নম্বর লিখে Save করুন (নমুনা 01711-000000 চলবে না)।')
+                      : gateway.checkout.reason === 'missing_instructions' ? L('write the customer instructions, then save.', 'ক্রেতার জন্য নির্দেশনা লিখে Save করুন।')
+                      : gateway.checkout.reason === 'disabled' ? L('this channel is turned off.', 'এই চ্যানেল বন্ধ আছে।')
+                      : L('automatic online payment is not connected to checkout.', 'অনলাইন স্বয়ংক্রিয় পেমেন্ট checkout-এ যুক্ত নেই।') %>
+                  </div>
+                <% } %>
                 <form method="POST" action="/admin/payment-gateways/<%= gateway.id %>/update" class="gateway-update-form">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 

@@ -132,6 +132,10 @@ async function quoteQuickOrder({productId,qty,size,color,deliveryLocationId,loca
   if(!Number.isSafeInteger(totalPaisa))throw new ValidationError('Order total exceeds the supported calculation range.');
   return{variantId,subtotalPaisa:cartQuote.subtotalPaisa,shippingPaisa,totalPaisa,unitPricePaisa:cartQuote.items[0].price_paisa};
 }
+function normalizeSenderNumber(raw,brand){
+  if(brand==='rocket'){const rocket=paymentMethodEligibility.normalizeWalletNumber(raw,'rocket');if(rocket)return rocket;}
+  return normalizeBdPhone(raw,'sender mobile number');
+}
 async function createOrder(input,options={}){
   const {locale='bn',sessionCustomer=null,ip='',requestKey,cart,incompleteOrderId=null,sessionSid='',analyticsConsent=false,attribution=null,clearSavedCart=true,deadlockRetry=0,campaignSlug='',verifiedAccountId=null}=options;
   const attributionAllowed=env.analyticsAttributionEnabled&&analyticsConsent===true;
@@ -142,7 +146,7 @@ async function createOrder(input,options={}){
   const isManualPayment=paymentMethod!=='cod';
   if(isManualPayment&&!['bkash','nagad','rocket'].includes(manualBrand))throw new ValidationError('Choose Cash on Delivery, bKash, Nagad, or Rocket.');
   const trxId=isManualPayment?requireString(input.trx_id,'Transaction ID',{min:4,max:128}).trim():'';
-  const senderNumber=isManualPayment?normalizeBdPhone(input.sender_number,'sender mobile number'):'';
+  const senderNumber=isManualPayment?normalizeSenderNumber(input.sender_number,manualBrand):'';
   const recoveryId=incompleteOrderId?requirePositiveInt(incompleteOrderId,'incomplete order ID'):null;
   const campaignKey=campaignSlug?requireString(campaignSlug,'campaign slug',{min:1,max:191}):'';const key=requireString(recoveryId?`incomplete:${recoveryId}`:requestKey,'checkout request key',{min:8,max:100});const lines=normalizeLines(cart);if(campaignKey&&lines.length!==1)throw new ValidationError('Campaign checkout accepts exactly one campaign product.');
   const payload={name,phone,address,zoneId,note,paymentMethod,lines:lines.map(lineCanonical),coupon:String(input.coupon_code||'').trim().toUpperCase(),recoveryId,campaignSlug:campaignKey};

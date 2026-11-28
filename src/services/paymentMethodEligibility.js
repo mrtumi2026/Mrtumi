@@ -42,18 +42,21 @@ const BRAND_ORDER = Object.freeze(['bkash', 'nagad', 'rocket']);
 const SEEDED_PLACEHOLDER_WALLET = '01711000000';
 
 const BD_MOBILE_REGEX = /^01[3-9]\d{8}$/;
+const ROCKET_ACCOUNT_REGEX = /^01[3-9]\d{8,9}$/;
 
 /**
  * Returns a normalized BD mobile wallet number, or '' when the stored value is
  * empty, malformed, or only the seeded placeholder.
  */
-function normalizeWalletNumber(raw) {
+function normalizeWalletNumber(raw, brand = '') {
   const cleaned = String(raw == null ? '' : raw)
     .trim()
     .replace(/[\s\-()]/g, '')
     .replace(/^\+?88/, '');
-  if (!BD_MOBILE_REGEX.test(cleaned)) return '';
-  if (cleaned === SEEDED_PLACEHOLDER_WALLET) return '';
+  // A Rocket account number is usually the mobile number plus one check digit (12 digits).
+  const pattern = brand === 'rocket' ? ROCKET_ACCOUNT_REGEX : BD_MOBILE_REGEX;
+  if (!pattern.test(cleaned)) return '';
+  if (cleaned.startsWith(SEEDED_PLACEHOLDER_WALLET)) return '';
   return cleaned;
 }
 
@@ -102,7 +105,7 @@ function evaluateCheckoutMethod(row) {
   const brand = manualBrandFor(row);
   if (!brand) return { eligible: false, reason: 'unsupported' };
 
-  const wallet = normalizeWalletNumber(row.account_number);
+  const wallet = normalizeWalletNumber(row.account_number, brand);
   if (!wallet) return { eligible: false, reason: 'missing_wallet' };
   if (!hasConfiguredInstructions(row)) return { eligible: false, reason: 'missing_instructions' };
 

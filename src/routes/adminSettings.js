@@ -523,41 +523,50 @@ router.post('/admin/banner/delete/:id', asyncHandler(async (req,res)=>{
 // Canonical payment gateway management for Bangladesh MFS (Auto & Manual) and COD
 router.get('/admin/payment-gateways', asyncHandler(async (_req, res) => {
   const rows = await adminPaymentGatewayRepository.listPaymentGateways();
-  return res.render('admin/payment-gateways', { rows });
+  const { evaluateCheckoutMethod } = require('../services/paymentMethodEligibility');
+  return res.render('admin/payment-gateways', {
+    rows: rows.map((row) => ({ ...row, checkout: evaluateCheckoutMethod(row) })),
+  });
 }));
+
+// Show a rejected gateway change on the same page instead of a dead-end error screen.
+async function saveGatewayChange(req, res, change, successMessage) {
+  try {
+    await change({ id: req.adminUser?.id || null, ip: req.ip || '', userAgent: req.get('user-agent') || '' });
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error;
+    req.flash('error', error.message);
+    return res.redirect('/admin/payment-gateways');
+  }
+  req.adminDomainAudit = true;
+  req.flash('success', successMessage);
+  return res.redirect('/admin/payment-gateways');
+}
 router.get('/admin/settings/payments', (req, res) => res.redirect('/admin/payment-gateways'));
 
-router.post('/admin/payment-gateways/:id/toggle', requireCsrf, asyncHandler(async (req, res) => {
-  await adminPaymentGatewayRepository.togglePaymentGateway(req.params.id, {
-    id: req.adminUser?.id || null,
-    ip: req.ip || '',
-    userAgent: req.get('user-agent') || '',
-  });
-  req.adminDomainAudit = true;
-  req.flash('success', 'পেমেন্ট চ্যানেল স্ট্যাটাস আপডেট হয়েছে।');
-  return res.redirect(req.get('Referrer') || '/admin/payment-gateways');
-}));
+router.post('/admin/payment-gateways/:id/toggle', requireCsrf, asyncHandler((req, res) => saveGatewayChange(req, res,
+  (actor) => adminPaymentGatewayRepository.togglePaymentGateway(req.params.id, actor),
+  'পেমেন্ট চ্যানেল স্ট্যাটাস আপডেট হয়েছে।')));
 router.post('/admin/settings/payments/:id/toggle', requireCsrf, (req, res, next) => {
   req.url = `/admin/payment-gateways/${req.params.id}/toggle`;
   router.handle(req, res, next);
 });
 
-router.post('/admin/payment-gateways/:id/update',requireCsrf, asyncHandler(async (req, res) => {
-  await adminPaymentGatewayRepository.updatePaymentGateway(req.params.id, req.body, {
-    id: req.adminUser?.id || null,
-    ip: req.ip || '',
-    userAgent: req.get('user-agent') || '',
-  });
-  req.adminDomainAudit = true;
-  req.flash('success', 'Payment gateway settings saved.');
-  return res.redirect('/admin/payment-gateways');
-}));
+router.post('/admin/payment-gateways/:id/update',requireCsrf, asyncHandler((req, res) => saveGatewayChange(req, res,
+  (actor) => adminPaymentGatewayRepository.updatePaymentGateway(req.params.id, req.body, actor),
+  'পেমেন্ট সেটিংস সেভ হয়েছে।')));
 router.post('/admin/settings/payments/:id/update', requireCsrf, (req, res, next) => {
   req.url = `/admin/payment-gateways/${req.params.id}/update`;
   router.handle(req, res, next);
 });
 
 // Payment Gateways (Auto & Manual)
+const CHECKOUT_GATEWAY_CODES = new Set(['cod','bkash','bkash_manual','bkash_api','nagad','nagad_manual','nagad_api','rocket','rocket_manual','rocket_api']);
+async function findGateway(id) {
+  return integrationsMysql()
+    ? integrationsClient().queryOne('SELECT id,code FROM payment_gateways WHERE id=?',[id])
+    : db.get('SELECT id,code FROM payment_gateways WHERE id=?',id);
+}
 router.get('/admin/paymentgeteway/manage', asyncHandler(async (_req,res)=>renderGateways(res,'auto')));
 router.get('/admin/paymentgeteway/manual-manage', asyncHandler(async (_req,res)=>renderGateways(res,'manual')));
 async function renderGateways(res,type) {
@@ -577,17 +586,31 @@ router.post('/admin/paymentgeteway/:type/create',asyncHandler(async(req,res)=>{
 router.post('/admin/paymentgeteway/update/:id',asyncHandler(async(req,res)=>{
  const b=req.body,name=cleanBannerText(b.name,100),code=cleanBannerText(b.code,48),account=cleanBannerText(b.account_number,100),instructions=String(b.instructions||'').trim().slice(0,4000),sandbox=b.sandbox==='0'?0:1;
  if(!name||!/^[a-zA-Z0-9_-]{1,48}$/.test(code)) throw new ValidationError('Gateway name and a valid unique code are required.');
+ const current=await findGateway(req.params.id);
+ if(current&&CHECKOUT_GATEWAY_CODES.has(String(current.code).toLowerCase())&&code!==String(current.code)) {
+  req.flash('error','COD, bKash, Nagad ও Rocket-এর Unique Code বদলানো যায় না।');
+  return res.redirect(req.get('Referrer')||'/admin/paymentgeteway/manage');
+ }
  if(integrationsMysql()) await integrationsClient().execute("UPDATE payment_gateways SET name=?,code=?,account_number=?,api_key=COALESCE(NULLIF(?,''),api_key),secret_key=COALESCE(NULLIF(?,''),secret_key),instructions=?,sandbox=? WHERE id=?",[name,code,account,String(b.api_key||''),String(b.secret_key||''),instructions,sandbox,req.params.id]);
  else db.run("UPDATE payment_gateways SET name=?,code=?,account_number=?,app_key=CASE WHEN ?<>'' THEN ? ELSE app_key END,app_secret=CASE WHEN ?<>'' THEN ? ELSE app_secret END,instructions=?,sandbox=? WHERE id=?",name,code,account,String(b.api_key||''),String(b.api_key||''),String(b.secret_key||''),String(b.secret_key||''),instructions,sandbox,req.params.id);
  req.flash('success','পেমেন্ট গেটওয়ে সফলভাবে আপডেট হয়েছে।');
  res.redirect('/admin/paymentgeteway/manage');
 }));
 router.post('/admin/paymentgeteway/toggle/:id',asyncHandler(async(req,res)=>{
- if(integrationsMysql()) await integrationsClient().execute('UPDATE payment_gateways SET status=1-status WHERE id=?',[req.params.id]);
+ if(integrationsMysql()) {
+  try { await adminPaymentGatewayRepository.togglePaymentGateway(req.params.id,{id:req.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||''}); }
+  catch(error) { if(!(error instanceof ValidationError)) throw error; req.flash('error',error.message); return res.redirect(req.get('Referrer')||'/admin/paymentgeteway/manage'); }
+ }
  else {const gw=db.get('SELECT id,status FROM payment_gateways WHERE id=?',req.params.id);if(gw)db.run('UPDATE payment_gateways SET status=? WHERE id=?',gw.status?0:1,gw.id);}
  req.flash('success','পেমেন্ট গেটওয়ে স্ট্যাটাস আপডেট হয়েছে।');res.redirect(req.get('Referrer')||'/admin/paymentgeteway/manage');
 }));
-router.post('/admin/paymentgeteway/delete/:id',asyncHandler(async(req,res)=>{if(integrationsMysql())await integrationsClient().execute('DELETE FROM payment_gateways WHERE id=?',[req.params.id]);else db.run('DELETE FROM payment_gateways WHERE id=?',req.params.id);res.redirect(req.get('Referrer')||'/admin/paymentgeteway/manage');}));
+router.post('/admin/paymentgeteway/delete/:id',asyncHandler(async(req,res)=>{
+ const gw=await findGateway(req.params.id);
+ if(gw&&CHECKOUT_GATEWAY_CODES.has(String(gw.code).toLowerCase())) req.flash('error','COD, bKash, Nagad ও Rocket মুছে ফেলা যায় না। দরকার না হলে বন্ধ (Turn Off) করে রাখুন।');
+ else if(integrationsMysql()) await integrationsClient().execute('DELETE FROM payment_gateways WHERE id=?',[req.params.id]);
+ else db.run('DELETE FROM payment_gateways WHERE id=?',req.params.id);
+ res.redirect(req.get('Referrer')||'/admin/paymentgeteway/manage');
+}));
 
 // Courier API Manage
 router.get('/admin/courierapi/manage', requirePermission('settings.manage'), asyncHandler(async(req,res)=>{

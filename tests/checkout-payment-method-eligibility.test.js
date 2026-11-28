@@ -230,7 +230,8 @@ test('display and order creation share the eligibility rule and keep existing Tr
   // Existing manual-payment contract: sender + TrxID required, pending verification,
   // COD due only for COD, and the DB-level duplicate TrxID guard remains in place.
   assert.match(repository, /requireString\(input\.trx_id,'Transaction ID'/);
-  assert.match(repository, /normalizeBdPhone\(input\.sender_number,'sender mobile number'\)/);
+  assert.match(repository, /normalizeSenderNumber\(input\.sender_number,manualBrand\)/);
+  assert.match(repository, /return normalizeBdPhone\(raw,'sender mobile number'\)/);
   assert.match(repository, /paymentStatus=isManualPayment\?'pending_verification':'unpaid'/);
   assert.match(repository, /const codDue=isManualPayment\?0:total/);
   assert.match(repository, /INSERT INTO order_payments[\s\S]*'pending_verification'/);

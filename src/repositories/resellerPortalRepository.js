@@ -1,5 +1,6 @@
 'use strict';
 
+const { normalizeWalletNumber } = require('../services/paymentMethodEligibility');
 const bcrypt = require('bcryptjs');
 const { env } = require('../config/env');
 const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool');
@@ -247,7 +248,10 @@ async function createDepositRequest(resellerId, input = {}, { pool, methods } = 
   const trxId = String(input.trx_id || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{6,40}$/.test(trxId)) throw new ValidationError('সঠিক Transaction ID লিখুন (৬-৪০টি ইংরেজি অক্ষর ও সংখ্যা)।');
   let sender;
-  try { sender = normalizeBdPhone(input.sender_number); } catch (_error) { throw new ValidationError('যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি সঠিকভাবে লিখুন।'); }
+  try {
+    sender = (String(chosen.code).startsWith('rocket') && normalizeWalletNumber(input.sender_number, 'rocket'))
+      || normalizeBdPhone(input.sender_number);
+  } catch (_error) { throw new ValidationError('যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি সঠিকভাবে লিখুন।'); }
   assertMysql();
   const work = async (tx) => {
     const reseller = await tx.queryOne('SELECT id,status FROM resellers WHERE id=? FOR UPDATE', [ownerId]);

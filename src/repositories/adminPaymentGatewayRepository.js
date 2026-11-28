@@ -13,6 +13,17 @@ const sqliteDb = require('../db/database');
 const { recordAuditLog } = require('./auditLogRepository');
 const { requirePositiveInt } = require('../utils/validator');
 const { ValidationError, NotFoundError } = require('../utils/errors');
+const { manualBrandFor, normalizeWalletNumber } = require('../services/paymentMethodEligibility');
+
+/** A manual wallet channel may only be switched on when customers would actually see it at checkout. */
+function assertCanActivate(row, accountNumber) {
+  const brand = manualBrandFor(row);
+  if (brand && !normalizeWalletNumber(accountNumber, brand)) {
+    throw new ValidationError(brand === 'rocket'
+      ? 'আপনার আসল Rocket নম্বর (১১ বা ১২ সংখ্যা) লিখে Save করুন। নমুনা নম্বর 01711-000000 দিয়ে চালু করা যাবে না।'
+      : 'আপনার আসল ১১ সংখ্যার ওয়ালেট নম্বর লিখে Save করুন। নমুনা নম্বর 01711-000000 দিয়ে চালু করা যাবে না।');
+  }
+}
 
 function normalizeUpdate(input = {}) {
   const accountNumber = String(input.account_number ?? '').trim();
@@ -68,12 +79,13 @@ async function togglePaymentGateway(idInput, actor = {}, { pool = null } = {}) {
     const activePool = pool || mysql.getPool();
     return mysql.withTransaction(async (tx) => {
       const before = await tx.queryOne(
-        'SELECT id, name, code, status, is_active FROM payment_gateways WHERE id=? FOR UPDATE',
+        'SELECT id, name, code, mode, gateway_type, account_number, status, is_active FROM payment_gateways WHERE id=? FOR UPDATE',
         [id]
       );
       if (!before) throw new NotFoundError('Payment gateway not found.');
 
       const newStatus = Number(before.status || before.is_active || 0) === 1 ? 0 : 1;
+      if (newStatus === 1) assertCanActivate(before, before.account_number);
       await tx.execute(
         'UPDATE payment_gateways SET status=?, is_active=? WHERE id=?',
         [newStatus, newStatus, id]
@@ -122,13 +134,14 @@ async function updatePaymentGateway(idInput, input = {}, actor = {}, { pool = nu
     const activePool = pool || mysql.getPool();
     return mysql.withTransaction(async (tx) => {
       const before = await tx.queryOne(
-        `SELECT id, name, code, gateway_type, account_number, instructions, status FROM payment_gateways WHERE id=? FOR UPDATE`,
+        `SELECT id, name, code, mode, gateway_type, account_number, instructions, status FROM payment_gateways WHERE id=? FOR UPDATE`,
         [id]
       );
       if (!before) throw new NotFoundError('Payment gateway not found.');
       if (before.gateway_type === 'manual' && update.status === 1 && (!update.accountNumber || !update.instructions)) {
         throw new ValidationError('Configure both the receiving account number and customer instructions before activating a manual MFS gateway.');
       }
+      if (update.status === 1) assertCanActivate(before, update.accountNumber);
 
       await tx.execute(
         `UPDATE payment_gateways
