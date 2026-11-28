@@ -318,8 +318,14 @@ async function transitionOrderTx(tx, orderIdInput, toStatus, note, actor = {}, r
       await insertAudit(tx, actor, 'reseller.order.earning.held', 'order', id, null, { resellerId:Number(reseller.id), amountPaisa:margin, reason:'Awaiting payment/COD reconciliation and return-window eligibility.' });
     }
   }
-  if (['cancelled', 'failed', 'returned'].includes(target)) {
+  if (['cancelled', 'failed'].includes(target)) {
     await tx.execute("UPDATE reseller_financial_ledger SET status='cancelled' WHERE order_id=? AND entry_type='earning' AND status='pending'", [id]);
+  }
+  if (target === 'returned') {
+    // What is left after the return reversals stays pending (the administrator waived it).
+    await tx.execute(`UPDATE reseller_financial_ledger l SET l.status='cancelled' WHERE l.order_id=? AND l.entry_type='earning' AND l.status='pending' AND (
+      NOT EXISTS (SELECT 1 FROM financial_reversals fr JOIN order_items oi ON oi.id=fr.order_item_id WHERE oi.order_id=l.order_id)
+      OR l.amount_paisa<=(SELECT COALESCE(SUM(fr.reseller_amount_paisa),0) FROM financial_reversals fr JOIN order_items oi ON oi.id=fr.order_item_id WHERE oi.order_id=l.order_id))`, [id]);
   }
   await require('../services/orderRewardService').applyOrderOutcomeTx(tx, id, target);
   try {
@@ -333,6 +339,20 @@ async function transitionOrderTx(tx, orderIdInput, toStatus, note, actor = {}, r
   await tx.execute('INSERT INTO order_status_history (order_id,from_status,to_status,note,request_key,changed_by_user_id) VALUES (?,?,?,?,?,?)', [id,from,target,reason,key,actor.id||null]);
   await insertAudit(tx, actor, `order.status.${target}`, 'order', id, { status:from }, { status:target, reason, requestKey:key });
   return { id, from, to:target, replayed:false };
+}
+// When no return is open any more and the order was not returned in full (the request was
+// rejected, or only some units came back), the order goes back to where it was.
+async function restoreAfterReturnTx(tx, orderId, actor = {}, note = 'Return request closed') {
+  const order = await tx.queryOne('SELECT order_status FROM orders WHERE id=? FOR UPDATE', [orderId]);
+  if (order?.order_status !== 'return_requested') return null;
+  if (await tx.queryOne("SELECT id FROM customer_return_requests WHERE order_id=? AND status IN ('requested','approved','escalated') LIMIT 1", [orderId])) return null;
+  const entry = await tx.queryOne("SELECT from_status FROM order_status_history WHERE order_id=? AND to_status='return_requested' AND vendor_sub_order_id IS NULL ORDER BY id DESC LIMIT 1", [orderId]);
+  const previous = String(entry?.from_status || '');
+  if (!['shipped', 'delivered'].includes(previous)) return null;
+  await tx.execute('UPDATE orders SET order_status=? WHERE id=?', [previous, orderId]);
+  await tx.execute('INSERT INTO order_status_history (order_id,from_status,to_status,note,request_key,changed_by_user_id) VALUES (?,?,?,?,?,?)', [orderId, 'return_requested', previous, note, `return-closed:${crypto.randomUUID()}`, actor.id || null]);
+  await insertAudit(tx, actor, `order.status.${previous}`, 'order', orderId, { status: 'return_requested' }, { status: previous, reason: note });
+  return previous;
 }
 async function transitionOrder(orderId, toStatus, note, actor = {}, requestKey) {
   assertMysql();
@@ -706,4 +726,4 @@ async function getOrderOtpStatus(orderId){
 }
 async function listOrderHistory(orderId){assertMysql();return client().queryAll('SELECT h.*,u.name AS actor_name FROM order_status_history h LEFT JOIN users u ON u.id=h.changed_by_user_id WHERE h.order_id=? ORDER BY h.id',[requirePositiveInt(orderId,'order ID')]);}
 
-module.exports={ORDER_RESERVATION_DAYS,consumeOrderInventoryTx,TRANSITIONS,REFUND_STATES,INCOMPLETE_STATES,validateOtpPolicy,validateAdvancePolicy,calculateAdvance,computeOrderPayment,otpDigest,makeOtp,normalizeCaptureCart,normalizeOrderLines,orderReservationKey,transitionOrder,transitionOrderTx,requestRefund,transitionRefund,refundCancelledOrderToWalletTx,listWalletRefundDue,REFUNDABLE_ORDER_STATES,recordIncompleteCheckout,resolveRecoveryLink,getRecoveryCaptureMode,saveRecoveryCaptureMode,RECOVERY_CAPTURE_MODES,withdrawIncompleteCheckout,listIncompleteCheckouts,transitionIncompleteCheckout,createOrderOtp,verifyOrderOtp,getPhase08Settings,savePhase08Settings,listOrders,listRefunds,listRefundHistory,listOrderHistory,getOrderOtpStatus,reserveOrderInventory:async(orderId,actor={})=>mysql.withTransaction(tx=>reserveOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor)),reserveOrderInventoryTx,releaseOrderInventory:async(orderId,actor={},reason='Order cancelled')=>mysql.withTransaction(tx=>releaseOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor,reason)),listExpiredOrderReservationCandidates,expireExpiredOrderReservations};
+module.exports={restoreAfterReturnTx,ORDER_RESERVATION_DAYS,consumeOrderInventoryTx,TRANSITIONS,REFUND_STATES,INCOMPLETE_STATES,validateOtpPolicy,validateAdvancePolicy,calculateAdvance,computeOrderPayment,otpDigest,makeOtp,normalizeCaptureCart,normalizeOrderLines,orderReservationKey,transitionOrder,transitionOrderTx,requestRefund,transitionRefund,refundCancelledOrderToWalletTx,listWalletRefundDue,REFUNDABLE_ORDER_STATES,recordIncompleteCheckout,resolveRecoveryLink,getRecoveryCaptureMode,saveRecoveryCaptureMode,RECOVERY_CAPTURE_MODES,withdrawIncompleteCheckout,listIncompleteCheckouts,transitionIncompleteCheckout,createOrderOtp,verifyOrderOtp,getPhase08Settings,savePhase08Settings,listOrders,listRefunds,listRefundHistory,listOrderHistory,getOrderOtpStatus,reserveOrderInventory:async(orderId,actor={})=>mysql.withTransaction(tx=>reserveOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor)),reserveOrderInventoryTx,releaseOrderInventory:async(orderId,actor={},reason='Order cancelled')=>mysql.withTransaction(tx=>releaseOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor,reason)),listExpiredOrderReservationCandidates,expireExpiredOrderReservations};

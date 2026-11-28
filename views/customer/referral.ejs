@@ -189,6 +189,8 @@
                       <td>
                         <% if (r.status === 'credited') { %>
                           <span class="badge bg-success-subtle text-success">✓ <%= isEn ? 'Credited' : 'জমা হয়েছে' %></span>
+                        <% } else if (r.status === 'reversed') { %>
+                          <span class="badge bg-danger-subtle text-danger"><%= isEn ? 'Taken back (return)' : 'রিটার্নে ফেরত' %></span>
                         <% } else if (r.status === 'cancelled') { %>
                           <span class="badge bg-danger-subtle text-danger"><%= isEn ? 'Cancelled' : 'বাতিল' %></span>
                         <% } else { %>

@@ -39,11 +39,22 @@ async function settlementAmounts(tx, subOrderId) {
   return { row, vendorAmount, resellerAmount, marketplaceAmount };
 }
 
+const LEDGERS = Object.freeze({ vendor: 'vendor_transactions', reseller: 'partner_transactions' });
+// What returns took back from one parcel before (`unearned`) or after (`pending`) it was recorded.
+async function reversedFromSubOrder(tx, partner, subOrderId, bucket) {
+  const row = await tx.queryOne(`SELECT COALESCE(SUM(amount_paisa),0) AS total FROM ${LEDGERS[partner]}
+    WHERE sub_order_id=? AND transaction_type='reversal' AND balance_bucket=?`, [subOrderId, bucket]);
+  return Math.max(0, -Number(row?.total || 0));
+}
+const OPEN_RETURN_STATES_SQL = "('requested','approved','escalated')";
+
 async function recordPendingSettlementTx(tx, subOrderId, actor = {}) {
   const id = requirePositiveInt(subOrderId, 'sub-order ID');
   const amounts = await settlementAmounts(tx, id);
   if (amounts.row.status !== 'delivered') throw new ConflictError('Pending settlement can only be recorded for a delivered sub-order.');
-  const { row, vendorAmount, resellerAmount } = amounts;
+  const { row } = amounts;
+  const resellerAmount = Math.max(0, amounts.resellerAmount - await reversedFromSubOrder(tx, 'reseller', id, 'unearned'));
+  const vendorAmount = Math.max(0, amounts.vendorAmount - await reversedFromSubOrder(tx, 'vendor', id, 'unearned'));
   const actorId = actor?.userId || actor?.id || null;
   if (row.reseller_id && resellerAmount > 0) {
     const key = `pending:reseller:${id}`;
@@ -84,8 +95,13 @@ async function settleOneTx(tx, subOrderId, actor = {}) {
   const id = requirePositiveInt(subOrderId, 'sub-order ID');
   const amounts = await settlementAmounts(tx, id);
   if (amounts.row.status !== 'delivered') return { released: false, reason: 'not_delivered' };
-  await recordPendingSettlementTx(tx, id, actor);
-  const { row, vendorAmount, resellerAmount, marketplaceAmount } = amounts;
+  const recorded = await recordPendingSettlementTx(tx, id, actor);
+  // Money stays on hold while any return on the order is still open.
+  const openReturn = await tx.queryOne(`SELECT id FROM customer_return_requests WHERE order_id=? AND status IN ${OPEN_RETURN_STATES_SQL} LIMIT 1`, [amounts.row.order_id]);
+  if (openReturn) return { released: false, reason: 'open_return', subOrderId: id };
+  const { row, marketplaceAmount } = amounts;
+  const resellerAmount = Math.max(0, recorded.resellerAmountPaisa - await reversedFromSubOrder(tx, 'reseller', id, 'pending'));
+  const vendorAmount = Math.max(0, recorded.vendorAmountPaisa - await reversedFromSubOrder(tx, 'vendor', id, 'pending'));
   let resellerReleased = false;
   let vendorReleased = false;
 
@@ -147,19 +163,25 @@ const OWN_PRODUCT_EARNING_SQL = `FROM reseller_financial_ledger l
     AND NOT EXISTS (SELECT 1 FROM vendor_sub_orders so WHERE so.order_id=o.id)`;
 const DELIVERED_AT_SQL = `(SELECT MIN(h.created_at) FROM order_status_history h
   WHERE h.order_id=o.id AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL)`;
-const HAS_OPEN_CLAIM_SQL = `(EXISTS (SELECT 1 FROM customer_return_requests rr WHERE rr.order_id=o.id AND rr.status<>'rejected')
-  OR EXISTS (SELECT 1 FROM refunds rf WHERE rf.order_id=o.id AND rf.status NOT IN ('rejected','failed')))`;
+// A finished (inspected) return no longer blocks the rest of the order: its units were already
+// taken out of the earning. A refund without such a return still blocks it.
+const HAS_OPEN_CLAIM_SQL = `(EXISTS (SELECT 1 FROM customer_return_requests rr WHERE rr.order_id=o.id AND rr.status IN ${OPEN_RETURN_STATES_SQL})
+  OR EXISTS (SELECT 1 FROM refunds rf WHERE rf.order_id=o.id AND (rf.status IN ('requested','pending','processing')
+    OR (rf.status IN ('approved','succeeded','completed') AND NOT EXISTS
+      (SELECT 1 FROM customer_return_requests done WHERE done.order_id=o.id AND done.status IN ('inspected','completed'))))))`;
+const RETURNED_MARGIN_SQL = `(SELECT COALESCE(SUM(fr.reseller_amount_paisa),0) FROM financial_reversals fr
+  JOIN order_items ri ON ri.id=fr.order_item_id WHERE ri.order_id=o.id)`;
 
 async function listOwnProductResellerEarnings({ returnWindowDays = 7, pool = null } = {}) {
   assertMysql();
   const db = mysql.createQueryClient(pool || mysql.getPool());
   return db.queryAll(
-    `SELECT o.id AS order_id,o.invoice_no,o.order_status,o.payment_status,o.total_paisa,l.amount_paisa,r.shop_name,
+    `SELECT o.id AS order_id,o.invoice_no,o.order_status,o.payment_status,o.total_paisa,l.amount_paisa-${RETURNED_MARGIN_SQL} AS amount_paisa,r.shop_name,
        ${DELIVERED_AT_SQL} AS delivered_at,
        DATE_ADD(${DELIVERED_AT_SQL},INTERVAL ? DAY) AS releasable_at,
        COALESCE(DATE_ADD(${DELIVERED_AT_SQL},INTERVAL ? DAY)<=UTC_TIMESTAMP(),0) AS window_passed,
        ${HAS_OPEN_CLAIM_SQL} AS has_open_claim
-     ${OWN_PRODUCT_EARNING_SQL} AND o.order_status IN ('delivered','return_requested')
+     ${OWN_PRODUCT_EARNING_SQL} AND o.order_status IN ('delivered','return_requested','returned')
      ORDER BY o.id DESC LIMIT 300`, [Number(returnWindowDays), Number(returnWindowDays)]
   );
 }
@@ -206,13 +228,21 @@ async function confirmResellerOrderPayment(input = {}) { return confirmDelivered
 
 async function releaseOwnProductEarningsTx(tx, days, actor = {}) {
   const rows = await tx.queryAll(
-    `SELECT l.id,l.reseller_id,l.order_id,l.amount_paisa ${OWN_PRODUCT_EARNING_SQL}
-       AND o.order_status='delivered' AND o.payment_status='paid'
+    // A fully returned order keeps a pending earning only when the administrator chose not to
+    // take it back, so it is released without waiting for a payment from the buyer.
+    `SELECT l.id,l.reseller_id,l.order_id,l.amount_paisa-${RETURNED_MARGIN_SQL} AS amount_paisa ${OWN_PRODUCT_EARNING_SQL}
+       AND ((o.order_status='delivered' AND o.payment_status='paid') OR o.order_status='returned')
        AND ${DELIVERED_AT_SQL}<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
        AND NOT ${HAS_OPEN_CLAIM_SQL}
      ORDER BY l.id LIMIT 500 FOR UPDATE`, [days]
   );
+  let released = 0;
   for (const row of rows) {
+    if (Number(row.amount_paisa) <= 0) {
+      await tx.execute("UPDATE reseller_financial_ledger SET status='cancelled' WHERE id=? AND status='pending'", [row.id]);
+      continue;
+    }
+    released += 1;
     const amount = positivePaisa(row.amount_paisa, 'Reseller earning', false);
     await tx.execute('INSERT IGNORE INTO partner_wallets(reseller_id) VALUES(?)', [row.reseller_id]);
     await tx.queryOne('SELECT reseller_id FROM partner_wallets WHERE reseller_id=? FOR UPDATE', [row.reseller_id]);
@@ -226,7 +256,7 @@ async function releaseOwnProductEarningsTx(tx, days, actor = {}) {
     await tx.execute('UPDATE resellers SET balance_paisa=balance_paisa+? WHERE id=?', [amount, row.reseller_id]);
     await tx.execute("UPDATE reseller_financial_ledger SET status='released' WHERE id=? AND status='pending'", [row.id]);
   }
-  return rows.length;
+  return released;
 }
 
 async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = {}) {

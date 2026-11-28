@@ -8,7 +8,7 @@
       <div class="account-phone"><%= profile.phone %></div>
     </div>
     <a class="account-wallet" href="/customer/account/referrals">
-      <span id="walletBalance"><%= isEn ? 'Wallet balance' : 'ওয়ালেট ব্যালেন্স' %>: ৳<%= (walletBalancePaisa / 100).toFixed(2) %></span>
+      <span id="walletBalance"><%= isEn ? 'Wallet balance' : 'ওয়ালেট ব্যালেন্স' %>: ৳<%= (walletBalancePaisa / 100).toFixed(2) %></span><% if (typeof walletDuePaisa !== 'undefined' && walletDuePaisa > 0) { %> <span class="badge bg-danger" id="walletDue"><%= isEn ? 'Due' : 'বকেয়া' %>: ৳<%= (walletDuePaisa / 100).toFixed(2) %></span><% } %>
       <small><%= isEn ? 'Refer friends and earn' : 'বন্ধুকে রেফার করে আয় করুন' %> →</small>
     </a>
   </section>

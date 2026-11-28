@@ -18,6 +18,7 @@ const mysqlPool = require('../db/mysqlPool');
 const smsService = require('../services/smsService');
 const customerWalletService = require('../services/customerWalletService');
 const adminAffiliateRepository = require('../repositories/adminAffiliateRepository');
+const partnerDuesRepository = require('../repositories/partnerDuesRepository');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { requireAdmin } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
@@ -1375,6 +1376,30 @@ router.post('/admin/permissions/delete/:id', (req, res) => {
   db.run('DELETE FROM permissions WHERE id = ?', req.params.id);
   res.redirect('/admin/permissions/manage');
 });
+
+// ─── Money owed back after returns ───
+router.get('/admin/partner-dues', asyncHandler(async (req, res) => {
+  if (env.db.client !== 'mysql') return res.redirect('/admin/dashboard');
+  const [dues, recoveries] = await Promise.all([partnerDuesRepository.listDues(), partnerDuesRepository.listRecoveries()]);
+  res.set('Cache-Control', 'no-store');
+  return res.render('admin/partner-dues', { isEn: req.locale === 'en', dues, recoveries, requestKey: crypto.randomBytes(18).toString('hex') });
+}));
+
+router.post('/admin/partner-dues', requireCsrf, asyncHandler(async (req, res) => {
+  let result;
+  try {
+    result = await partnerDuesRepository.recordRecovery({ type: req.body.type, id: req.body.account_id, amountTaka: req.body.amount_taka, reference: req.body.reference, requestKey: req.body.request_key }, actor(req));
+  } catch (error) {
+    if (!error.isOperational || error.statusCode >= 500) throw error;
+    req.flash('error', error.message);
+    return res.redirect('/admin/partner-dues');
+  }
+  req.adminDomainAudit = true;
+  req.flash('success', result.replayed
+    ? recoveryText(req, 'This was already recorded. Nothing was counted twice.', 'এটি আগেই রেকর্ড হয়েছে। দুইবার ধরা হয়নি।')
+    : recoveryText(req, `৳${(result.amountPaisa / 100).toFixed(2)} recorded as received.`, `৳${(result.amountPaisa / 100).toFixed(2)} আদায় রেকর্ড হয়েছে।`));
+  return res.redirect('/admin/partner-dues');
+}));
 
 // ─── Offer / bonus / compensation money into a customer wallet ───
 router.get('/admin/wallet-credit', asyncHandler(async (req, res) => {

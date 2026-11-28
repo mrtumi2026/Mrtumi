@@ -132,7 +132,8 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
     delete req.session.welcomeInvoice;
   }
   const walletBalancePaisa = mysqlMode ? await require('../services/customerWalletService').getBalancePaisa(id) : 0;
-  return res.render('customer/account', { walletBalancePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
+  const walletDuePaisa = mysqlMode ? await require('../repositories/partnerDuesRepository').getDuePaisa('customer', id) : 0;
+  return res.render('customer/account', { walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
 }));
 
 router.post('/customer/account/set-password', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

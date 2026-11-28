@@ -100,6 +100,8 @@
                 <td>
                   <% if (r.status === 'credited') { %>
                     <span class="badge bg-success-subtle text-success"><%= L('✓ Added to account', '✓ অ্যাকাউন্টে জমা') %></span>
+                  <% } else if (r.status === 'reversed') { %>
+                    <span class="badge bg-danger-subtle text-danger"><%= L('Taken back (return)', 'রিটার্নে ফেরত') %></span>
                   <% } else if (r.status === 'cancelled') { %>
                     <span class="badge bg-danger-subtle text-danger"><%= L('Cancelled', 'বাতিল') %></span>
                   <% } else { %>

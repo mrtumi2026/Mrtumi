@@ -388,7 +388,7 @@ async function getOrderSelfServiceDetails(customerId, orderId) {
     db.queryAll('SELECT r.id,r.amount_paisa,r.reason,r.status,r.method,r.created_at FROM refunds r JOIN orders o ON o.id=r.order_id WHERE r.order_id=? AND o.customer_id=? ORDER BY r.id DESC LIMIT 20', [id, owner]),
   ]);
   const [returnEvents, refundEvents] = await Promise.all([
-    db.queryAll('SELECT e.return_request_id,e.from_status,e.to_status,e.created_at FROM customer_return_events e JOIN customer_return_requests r ON r.id=e.return_request_id WHERE r.order_id=? AND r.customer_id=? ORDER BY e.id ASC LIMIT 100', [id, owner]),
+    db.queryAll('SELECT e.return_request_id,e.from_status,e.to_status,e.created_at FROM customer_return_events e JOIN customer_return_requests r ON r.id=e.return_request_id WHERE r.order_id=? AND r.customer_id=? AND e.to_status<>? ORDER BY e.id ASC LIMIT 100', [id, owner, 'partner_waived']),
     db.queryAll('SELECT h.refund_id,h.from_status,h.to_status,h.created_at FROM refund_status_history h JOIN refunds r ON r.id=h.refund_id JOIN orders o ON o.id=r.order_id WHERE o.id=? AND o.customer_id=? ORDER BY h.id ASC LIMIT 100', [id, owner]),
   ]);
   return { ...details, statusHistory, tracking, cancellations, returns, returnEvents, refunds: refundRows, refundEvents };

@@ -102,6 +102,10 @@ async function decideWithdrawal(withdrawalId, decision, note, actor = {}) {
     if (!row) throw new NotFoundError('Withdrawal request not found.');
     if (row.status !== 'pending') throw new ConflictError('This withdrawal request has already been processed.');
     const status = decision === 'approve' ? 'paid' : 'rejected';
+    if (status === 'paid') {
+      const account = await tx.queryOne('SELECT balance_paisa FROM affiliates WHERE id=? FOR UPDATE', [row.affiliate_id]);
+      if (Number(account?.balance_paisa || 0) < 0) throw new ConflictError(`এই অ্যাফিলিয়েটের বকেয়া ৳${(-Number(account.balance_paisa) / 100).toFixed(2)} আছে। আগে বকেয়া মিটাতে হবে, অথবা অনুরোধটি বাতিল করুন (বাতিল করলে টাকা বকেয়া থেকে সমন্বয় হবে)।`);
+    }
     if (status === 'rejected') await tx.execute('UPDATE affiliates SET balance_paisa=balance_paisa+? WHERE id=?', [row.amount_paisa, row.affiliate_id]);
     await tx.execute('UPDATE affiliate_withdrawals SET status=?,admin_note=?,processed_at=UTC_TIMESTAMP() WHERE id=?', [status, text, id]);
     await audit(tx, actor, `affiliate.withdrawal.${decision}`, 'affiliate_withdrawal', id, { status: 'pending', amountPaisa: Number(row.amount_paisa) }, { status, note: text });

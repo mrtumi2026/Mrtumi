@@ -245,7 +245,9 @@ async function previewMaturedSettlements(returnWindowDays = 7, { pool = null } =
   const db = mysql.createQueryClient(pool || mysql.getPool());
   return db.queryAll(
     `WITH matured AS (
-       SELECT so.id,so.vendor_id,o.reseller_id,so.vendor_entitlement_paisa,
+       SELECT so.id,so.vendor_id,o.reseller_id,
+              GREATEST(0,so.vendor_entitlement_paisa-COALESCE((SELECT SUM(fr.vendor_amount_paisa) FROM financial_reversals fr
+                JOIN vendor_sub_order_items fi ON fi.order_item_id=fr.order_item_id WHERE fi.vendor_sub_order_id=so.id),0)) AS vendor_entitlement_paisa,
               NOT EXISTS (SELECT 1 FROM vendor_transactions vt WHERE vt.idempotency_key=CONCAT('settle:vendor:',so.id)) AS vendor_unreleased,
               (o.reseller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM partner_transactions pt WHERE pt.idempotency_key=CONCAT('settle:reseller:',so.id))) AS reseller_unreleased
        FROM vendor_sub_orders so JOIN orders o ON o.id=so.order_id
@@ -256,13 +258,14 @@ async function previewMaturedSettlements(returnWindowDays = 7, { pool = null } =
            AND NOT EXISTS (SELECT 1 FROM fulfillment_shipments fs LEFT JOIN courier_cod_collections c
              ON c.id=(SELECT MAX(c2.id) FROM courier_cod_collections c2 WHERE c2.shipment_id=fs.id)
              WHERE fs.vendor_sub_order_id=so.id AND COALESCE(c.reconciliation_status,'pending')<>'reconciled')))
+         AND NOT EXISTS (SELECT 1 FROM customer_return_requests rr WHERE rr.order_id=o.id AND rr.status IN ('requested','approved','escalated'))
      )
      SELECT 'vendor' AS partner_type,m.vendor_id AS partner_id,COUNT(*) AS record_count,
             SUM(m.vendor_entitlement_paisa) AS amount_paisa,? AS return_window_days
      FROM matured m WHERE m.vendor_unreleased=1 GROUP BY m.vendor_id
      UNION ALL
      SELECT 'reseller' AS partner_type,m.reseller_id AS partner_id,COUNT(DISTINCT m.id) AS record_count,
-            SUM(ps.reseller_margin_unit_paisa*si.quantity) AS amount_paisa,? AS return_window_days
+            SUM(ps.reseller_margin_unit_paisa*si.quantity-COALESCE((SELECT SUM(fr.reseller_amount_paisa) FROM financial_reversals fr WHERE fr.order_item_id=si.order_item_id),0)) AS amount_paisa,? AS return_window_days
      FROM matured m JOIN vendor_sub_order_items si ON si.vendor_sub_order_id=m.id
      JOIN order_price_snapshots ps ON ps.order_item_id=si.order_item_id
      WHERE m.reseller_unreleased=1 GROUP BY m.reseller_id`, [days, days, days]

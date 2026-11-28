@@ -437,8 +437,8 @@ async function creditReferralRewardForOrder(orderId, tx = null) {
             referrerId,
             rewardPaisa,
             rewardPoints,
-            Number(currentWallet?.balance_paisa || rewardPaisa),
-            Number(currentWallet?.points_balance || rewardPoints),
+            Number(currentWallet?.balance_paisa ?? rewardPaisa),
+            Number(currentWallet?.points_balance ?? rewardPoints),
             `order:${idNum}`,
             `রেফারেল বোনাস (অর্ডার #${idNum})`,
           ]

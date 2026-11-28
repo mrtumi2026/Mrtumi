@@ -544,7 +544,7 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
   }
 
   const totalClicks = links.reduce((s, l) => s + Number(l.clicks_count || 0), 0);
-  const totalConversions = commissions.length;
+  const totalConversions = commissions.filter((c) => c.status !== 'reversed').length;
   const balanceBdt = Math.round(Number(aff.balance_paisa || 0) / 100);
   const pendingBdt = Math.round(Number(aff.pending_balance_paisa || 0) / 100);
   const lifetimeBdt = Math.round(Number(aff.lifetime_earnings_paisa || 0) / 100);

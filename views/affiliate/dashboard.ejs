@@ -188,10 +188,12 @@
                         <span class="badge bg-primary-subtle text-primary"><%= L('Tier-1 (Direct)', 'টায়ার-১ (সরাসরি)') %></span>
                       <% } %>
                     </td>
-                    <td><strong class="text-success">+৳<%= Math.round(Number(c.commission_paisa || 0) / 100) %></strong></td>
+                    <td><strong class="<%= Number(c.commission_paisa) < 0 ? 'text-danger' : 'text-success' %>"><%= Number(c.commission_paisa) < 0 ? '−' : '+' %>৳<%= Math.round(Math.abs(Number(c.commission_paisa || 0)) / 100) %></strong></td>
                     <td>
                       <% if (c.status === 'approved') { %>
                         <span class="badge bg-success-subtle text-success"><%= L('✓ Added to account', '✓ অ্যাকাউন্টে জমা') %></span>
+                      <% } else if (c.status === 'reversed') { %>
+                        <span class="badge bg-danger-subtle text-danger"><%= L('Taken back (return)', 'রিটার্নে ফেরত') %></span>
                       <% } else if (c.status === 'rejected') { %>
                         <span class="badge bg-danger-subtle text-danger"><%= L('Cancelled', 'বাতিল') %></span>
                       <% } else { %>

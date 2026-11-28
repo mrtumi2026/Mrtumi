@@ -1,0 +1,20 @@
+<%- include('partials/head', { title: isEn ? 'Amounts due' : 'বকেয়ার তালিকা' }) %><%- include('partials/topbar') %><%- include('partials/sidebar') %>
+<% const typeText = { vendor: isEn ? 'Vendor' : 'ভেন্ডর', reseller: isEn ? 'Reseller' : 'রিসেলার', affiliate: isEn ? 'Affiliate' : 'অ্যাফিলিয়েট', customer: isEn ? 'Customer' : 'ক্রেতা' }; const taka = (p) => '৳' + (Number(p) / 100).toFixed(2); %>
+<div class="content-page"><div class="content container-fluid py-3">
+  <h1 class="h3"><%= isEn ? 'Amounts due' : 'বকেয়ার তালিকা' %></h1>
+  <p class="text-muted"><%= isEn ? 'When a return takes back money that was already paid out, the balance goes below zero. Later earnings cover it automatically. If you receive the money by hand, record it here.' : 'আগে দেওয়া হয়ে গেছে এমন টাকা রিটার্নের কারণে কাটলে ব্যালেন্স শূন্যের নিচে যায়। পরের আয় থেকে তা নিজে থেকে শোধ হয়। হাতে টাকা পেলে এখানে লিখে রাখুন।' %></p>
+  <section class="card mb-3"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th><%= isEn ? 'Who' : 'কার কাছে' %></th><th><%= isEn ? 'Due' : 'বকেয়া' %></th><th><%= isEn ? 'Money received' : 'টাকা পেলে লিখুন' %></th></tr></thead><tbody>
+    <% dues.forEach((d, index) => { %><tr data-due="<%= d.type %>-<%= d.id %>"><td><span class="badge bg-secondary"><%= typeText[d.type] %></span> <%= d.name %><br><small><%= d.phone %></small></td><td class="fw-bold text-danger"><%= taka(d.due_paisa) %></td><td>
+      <form method="post" action="/admin/partner-dues" class="row g-2" onsubmit="return confirm(<%= JSON.stringify(isEn ? 'Record this money as received?' : 'এই টাকা আদায় হয়েছে বলে রেকর্ড করবেন?') %>)">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_key" value="<%= requestKey %>-<%= index %>"><input type="hidden" name="type" value="<%= d.type %>"><input type="hidden" name="account_id" value="<%= d.id %>">
+        <div class="col-sm-3"><input class="form-control form-control-sm" name="amount_taka" type="number" min="0.01" step="0.01" max="<%= (Number(d.due_paisa) / 100).toFixed(2) %>" value="<%= (Number(d.due_paisa) / 100).toFixed(2) %>" required aria-label="<%= isEn ? 'Amount' : 'পরিমাণ' %>"></div>
+        <div class="col-sm-6"><input class="form-control form-control-sm" name="reference" minlength="3" maxlength="200" required placeholder="<%= isEn ? 'TrxID or how you got it' : 'TrxID বা কীভাবে পেলেন' %>"></div>
+        <div class="col-sm-3"><button class="btn btn-sm btn-success"><%= isEn ? 'Received' : 'আদায় হয়েছে' %></button></div>
+      </form></td></tr><% }) %>
+    <% if (!dues.length) { %><tr><td colspan="3" class="text-center text-muted"><%= isEn ? 'Nothing is due.' : 'কারো কাছে বকেয়া নেই।' %></td></tr><% } %>
+  </tbody></table></div></section>
+  <section class="card"><div class="card-header"><%= isEn ? 'Recently received' : 'সাম্প্রতিক আদায়' %></div><div class="table-responsive"><table class="table mb-0"><thead><tr><th><%= isEn ? 'Date' : 'তারিখ' %></th><th><%= isEn ? 'Who' : 'কার থেকে' %></th><th><%= isEn ? 'Amount' : 'পরিমাণ' %></th><th><%= isEn ? 'Reference' : 'রেফারেন্স' %></th></tr></thead><tbody>
+    <% recoveries.forEach((r) => { let info = r.after_json; if (typeof info === 'string') { try { info = JSON.parse(info); } catch (_e) { info = {}; } } %><tr><td><%= new Date(r.created_at).toLocaleDateString(isEn ? 'en-GB' : 'bn-BD') %></td><td><%= typeText[info.type] || info.type %> #<%= info.accountId %></td><td><%= taka(info.amountPaisa || 0) %></td><td><%= info.reference %></td></tr><% }) %>
+    <% if (!recoveries.length) { %><tr><td colspan="4" class="text-center text-muted"><%= isEn ? 'Nothing recorded yet.' : 'এখনও কিছু নেই।' %></td></tr><% } %>
+  </tbody></table></div></section>
+</div></div><%- include('partials/footer') %>

@@ -5,6 +5,7 @@ const { env } = require('../config/env');
 const { requirePositiveInt, requireString, requirePaisaInt } = require('../utils/validator');
 const { ValidationError, ConflictError, NotFoundError } = require('../utils/errors');
 const orders = require('./phase08Repository');
+const returnReversal = require('../services/returnReversalService');
 function assertMysql(){if(env.db.client!=='mysql')throw new Error('D7 order and return workflows require MySQL/InnoDB.');}
 function client(){assertMysql();return mysql.createQueryClient(mysql.getPool());}
 async function setting(key, fallback){const row=await client().queryOne('SELECT setting_value FROM settings WHERE setting_key=?',[key]);return row?.setting_value??fallback;}
@@ -41,7 +42,7 @@ async function requestReturn(customerId, orderId, input={}){
     if(lines.length!==normalized.length)throw new NotFoundError('One or more selected items do not belong to this order.');
     const claimException=['wrong','damaged','expired','missing','refusal'].includes(claim);
     if(!claimException){
-      const delivered=await tx.queryOne("SELECT created_at FROM order_status_history WHERE order_id=? AND to_status='delivered' ORDER BY id DESC LIMIT 1",[orderIdNum]);
+      const delivered=await tx.queryOne("SELECT created_at FROM order_status_history WHERE order_id=? AND to_status='delivered' ORDER BY id ASC LIMIT 1",[orderIdNum]);
       const days=Number(await setting('d7_default_return_days','7'));
       const elapsed=(Date.now()-new Date(delivered?.created_at||order.created_at).getTime())/86400000;
       if(elapsed<0||elapsed>days)throw new ConflictError(`Standard returns are limited to ${days} days after delivery.`);
@@ -62,7 +63,7 @@ async function requestReturn(customerId, orderId, input={}){
 async function listCustomerReturns(customerId){assertMysql();return client().queryAll('SELECT r.*,o.invoice_no FROM customer_return_requests r JOIN orders o ON o.id=r.order_id WHERE r.customer_id=? ORDER BY r.id DESC',[requirePositiveInt(customerId,'customer ID')]);}
 async function listReturns(status=''){
   assertMysql();const valid=['requested','approved','rejected','escalated','inspected','completed'];if(status&&!valid.includes(status))throw new ValidationError('Invalid return status filter.');
-  return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
+  return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone,o.reseller_id FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
 }
 async function listReturnItems(returnId){return client().queryAll('SELECT ri.*,oi.product_name,oi.vendor_id,oi.product_id FROM customer_return_items ri JOIN order_items oi ON oi.id=ri.order_item_id WHERE ri.return_request_id=? ORDER BY ri.id',[requirePositiveInt(returnId,'return ID')]);}
 async function decideReturn(id,status,note,actor={}){
@@ -70,19 +71,23 @@ async function decideReturn(id,status,note,actor={}){
   if(!['approved','rejected','escalated'].includes(target))throw new ValidationError('Invalid return decision.');
   const reason=requireString(note,'decision note',{min:3,max:500});
   return mysql.withTransaction(async tx=>{
-    const row=await tx.queryOne('SELECT id,status FROM customer_return_requests WHERE id=? FOR UPDATE',[returnId]);if(!row)throw new NotFoundError('Return request not found.');
+    const row=await tx.queryOne('SELECT id,order_id,status FROM customer_return_requests WHERE id=? FOR UPDATE',[returnId]);if(!row)throw new NotFoundError('Return request not found.');
     if(row.status!=='requested'&&!(row.status==='escalated'&&target!=='escalated'))throw new ConflictError('Return request is already decided.');
     await tx.execute('UPDATE customer_return_requests SET status=?,decision_note=?,reviewed_by_user_id=? WHERE id=?',[target,reason,actor.id||null,returnId]);
     await tx.execute('INSERT INTO customer_return_events(return_request_id,from_status,to_status,note,actor_user_id) VALUES(?,?,?,?,?)',[returnId,row.status,target,reason,actor.id||null]);
     await tx.execute('INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,after_json,ip_address,user_agent) VALUES(?,?,?,?,?,?,?,?)',[ 'admin',actor.id||null,`return.${target}`,'customer_return',String(returnId),JSON.stringify({status:target,note:reason}),String(actor.ip||'').slice(0,64),String(actor.userAgent||'').slice(0,255)]);
+    if(target==='rejected')await orders.restoreAfterReturnTx(tx,Number(row.order_id),{id:actor.id||null,ip:actor.ip,userAgent:actor.userAgent,type:'admin'},'Return request rejected');
     return {id:returnId,status:target};
   });
 }
-async function inspectReturnItem(returnId,itemId,disposition,actor={}){
+async function inspectReturnItem(returnId,itemId,disposition,actor={},options={}){
   assertMysql();const id=requirePositiveInt(returnId,'return ID'),lineId=requirePositiveInt(itemId,'return item ID');
   if(!['restock','damaged','expired','disposal'].includes(disposition))throw new ValidationError('Invalid inventory disposition.');
+  const waive=options.keepPartnerMoney===true;
+  const waiveReason=waive?String(options.keepReason||'').trim():'';
+  if(waive&&(waiveReason.length<3||waiveReason.length>300))throw new ValidationError('ভেন্ডর/রিসেলারের টাকা না কাটার কারণ লিখুন (৩–৩০০ অক্ষর)।');
   return mysql.withTransaction(async tx=>{
-    const request=await tx.queryOne('SELECT id,order_id,status FROM customer_return_requests WHERE id=? FOR UPDATE',[id]);if(!request)throw new NotFoundError('Return request not found.');
+    const request=await tx.queryOne('SELECT id,order_id,claim_type,status FROM customer_return_requests WHERE id=? FOR UPDATE',[id]);if(!request)throw new NotFoundError('Return request not found.');
     if(!['approved','inspected'].includes(request.status))throw new ConflictError('Only approved returns may be inspected.');
     const line=await tx.queryOne('SELECT ri.id,ri.qty,ri.disposition,oi.product_id,oi.variant_id,oi.vendor_id FROM customer_return_items ri JOIN order_items oi ON oi.id=ri.order_item_id WHERE ri.id=? AND ri.return_request_id=? FOR UPDATE',[lineId,id]);
     if(!line)throw new NotFoundError('Return item not found.');if(line.disposition!=='pending_inspection')throw new ConflictError('This item has already been inspected.');
@@ -97,11 +102,15 @@ async function inspectReturnItem(returnId,itemId,disposition,actor={}){
     }
     await tx.execute('UPDATE customer_return_items SET disposition=?,inspected_by_user_id=?,inspected_at=UTC_TIMESTAMP() WHERE id=?',[disposition,actor.id||null,lineId]);
     await tx.execute('INSERT INTO customer_return_events(return_request_id,from_status,to_status,note,actor_user_id) VALUES(?,?,?,?,?)',[id,'item_pending_inspection',`item_${disposition}`,`Item ${lineId} disposition recorded`,actor.id||null]);
+    if(waive)await tx.execute('INSERT INTO customer_return_events(return_request_id,from_status,to_status,note,actor_user_id) VALUES(?,?,?,?,?)',[id,'item_pending_inspection',returnReversal.WAIVED_EVENT,returnReversal.waiverNote(lineId,waiveReason),actor.id||null]);
     const pending=await tx.queryOne("SELECT COUNT(*) AS n FROM customer_return_items WHERE return_request_id=? AND disposition='pending_inspection'",[id]);
     if(Number(pending.n)===0){await tx.execute("UPDATE customer_return_requests SET status='inspected' WHERE id=?",[id]);await tx.execute('INSERT INTO customer_return_events(return_request_id,from_status,to_status,note,actor_user_id) VALUES(?,?,?,?,?)',[id,'approved','inspected','All items inspected',actor.id||null]);
+      // Money first: the order status below decides what is left for the reseller.
+      await returnReversal.applyReturnReversalTx(tx,{requestId:id,orderId:Number(request.order_id),claimType:request.claim_type,actor});
       const incomplete=await tx.queryOne(`SELECT COUNT(*) AS n FROM order_items oi LEFT JOIN (SELECT ri.order_item_id,SUM(ri.qty) AS inspected_qty FROM customer_return_items ri JOIN customer_return_requests rr ON rr.id=ri.return_request_id WHERE rr.order_id=? AND rr.status='inspected' AND ri.disposition<>'pending_inspection' GROUP BY ri.order_item_id) returned ON returned.order_item_id=oi.id WHERE oi.order_id=? AND COALESCE(returned.inspected_qty,0)<oi.qty`,[request.order_id,request.order_id]);
       const order=await tx.queryOne('SELECT order_status FROM orders WHERE id=? FOR UPDATE',[request.order_id]);
       if(Number(incomplete.n)===0&&order?.order_status==='return_requested')await orders.transitionOrderTx(tx,request.order_id,'returned','All ordered units approved and inspected with disposition',{id:actor.id||null,type:'admin'},`return-complete:${crypto.randomUUID()}`);
+      else await orders.restoreAfterReturnTx(tx,Number(request.order_id),{id:actor.id||null,ip:actor.ip,userAgent:actor.userAgent,type:'admin'},'Return finished for some items');
     }
     return {returnId:id,itemId:lineId,disposition};
   });

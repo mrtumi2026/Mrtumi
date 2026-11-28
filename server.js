@@ -42,6 +42,7 @@ const phase06Routes = require('./src/routes/phase06');
 const vendorPanelRoutes = require('./src/routes/vendorPanel');
 const vendorOnboardingRoutes = require('./src/routes/vendorOnboarding');
 const resellerPanelRoutes = require('./src/routes/resellerPanel');
+const { partnerDueNotice } = require('./src/middleware/partnerDueNotice');
 const affiliatePanelRoutes = require('./src/routes/affiliatePanel');
 const adminResellerCommerceRoutes = require('./src/routes/adminResellerCommerce');
 const adminAffiliateRoutes = require('./src/routes/adminAffiliates');
@@ -134,6 +135,7 @@ app.use(apiFoundationRoutes);
 
 // Portal template globals (settings, categories, actors, RBAC helpers)
 app.use(attachGlobals);
+app.use(partnerDueNotice);
 // Fail closed on every authenticated legacy admin route, and require CSRF on all admin writes.
 // Route modules retain their local auth/permission checks and response behavior.
 app.use(legacyAdminRbac);
