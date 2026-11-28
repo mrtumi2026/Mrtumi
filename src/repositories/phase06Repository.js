@@ -1,5 +1,6 @@
 'use strict';
 
+const { dhakaToday } = require('../utils/formatters');
 const fs = require('fs');
 const path = require('path');
 const { env } = require('../config/env');
@@ -1012,7 +1013,7 @@ async function createPurchase(input, actor = {}) {
       const supplier = await tx.queryOne('SELECT id FROM suppliers WHERE id=? AND status=1 FOR UPDATE', [supplierId]);
       if (!supplier) throw new NotFoundError('Active supplier not found.');
       const po = await tx.execute(`INSERT INTO purchases (reference_no,supplier_id,subtotal_paisa,discount_paisa,shipping_charge_paisa,total_cost_paisa,paid_amount_paisa,receive_status,purchase_date,note,created_by_user_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`, [ref,supplierId,subtotal,discount,charge,total,paidPaisa, input.purchase_date || new Date().toISOString().slice(0,10), cleanText(input.note,255,'Note'),actor.id || null]);
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`, [ref,supplierId,subtotal,discount,charge,total,paidPaisa, input.purchase_date || dhakaToday(), cleanText(input.note,255,'Note'),actor.id || null]);
       for (const line of cooked) {
         const product = await tx.queryOne('SELECT id FROM products WHERE id=? AND is_archived=0 FOR UPDATE', [line.productId]);
         if (!product) throw new NotFoundError(`Product #${line.productId} not found or archived.`);
@@ -1028,7 +1029,7 @@ async function createPurchase(input, actor = {}) {
   if (!supplier) throw new NotFoundError('Active supplier not found.');
   sqlite.rawDb.exec('BEGIN IMMEDIATE');
   try {
-    const [paid, date, note] = [paidPaisa/100,input.purchase_date || new Date().toISOString().slice(0,10),cleanText(input.note,255,'Note')];
+    const [paid, date, note] = [paidPaisa/100,input.purchase_date || dhakaToday(),cleanText(input.note,255,'Note')];
     const firstLine = cooked[0];
     const po = sqlite.run(`INSERT INTO purchases (reference_no,supplier_id,product_id,qty,unit_cost,total_cost,subtotal,discount,shipping_charge,paid_amount,status,purchase_date,note)
       VALUES (?,?,?,?,?,?,?,?,?,?, 'draft',?,?)`,ref,supplierId,firstLine.productId,firstLine.qty,firstLine.unitCost/100,total/100,subtotal/100,discount/100,charge/100,paid,date,note);

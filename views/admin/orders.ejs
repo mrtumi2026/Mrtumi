@@ -140,7 +140,7 @@
                     <% if (!allowedTargets.length) { %><span class="visually-hidden"><%= t('adminOrders.noAllowedTransition') %></span><% } %>
                   </form>
                 </td>
-                <td class="text-muted small" style="white-space:nowrap;"><%= String(o.created_at).slice(0, 10) %></td>
+                <td class="text-muted small" style="white-space:nowrap;"><%= fmt.date(o.created_at) %></td>
                 <td class="text-end" style="white-space:nowrap;">
                   <a href="/admin/order/view/<%= o.id %>" class="btn btn-sm btn-outline-primary py-1 px-2" aria-label="<%= t('common.view') %> #<%= o.invoice_id %>" title="<%= t('common.view') %>">
                     <i class="fas fa-eye"></i>

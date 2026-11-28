@@ -301,6 +301,10 @@
         if (input.type === 'file') input.value = '';
         else if (input.type === 'password') input.value = '';
         else if (input.type === 'checkbox') input.checked = Boolean(Number(value));
+        else if (input.type === 'date' && /^\d{4}-\d{2}-\d{2}T/.test(String(value))) {
+          // Database dates arrive as ISO timestamps; a date input needs the Dhaka YYYY-MM-DD.
+          input.value = new Date(new Date(value).getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        }
         else input.value = value === undefined || value === null ? '' : String(value);
       });
       var preview = document.getElementById('crudEditImagePreview');

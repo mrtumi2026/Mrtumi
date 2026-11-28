@@ -86,6 +86,21 @@ describe('Admin accounting — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: 
     assert.deepEqual(rows.map((row) => (row.unit_cost_paisa === null ? null : Number(row.unit_cost_paisa))), [30000, null]);
   });
 
+  test('a counter sale cannot be discounted below zero', async () => {
+    const { createPosOrder } = require('../src/repositories/adminPosRepository');
+    const sale = (discount) => createPosOrder({ customer_name: 'Counter Buyer', phone: '01712345699', payment_method: 'Cash', shipping_charge: '60', discount, items_json: JSON.stringify([{ id: Number(ids.ownProduct), qty: 1 }]) }, {});
+    await assert.rejects(sale('560.01'), { code: 'VALIDATION_ERROR' });
+    const stock = await db.queryOne('SELECT stock_on_hand FROM products WHERE id=?', [ids.ownProduct]);
+    assert.equal(Number(stock.stock_on_hand), 10, 'a refused sale leaves stock alone');
+    const exact = await sale('560');
+    assert.equal(exact.totalPaisa, 0);
+    // Remove the probe so the hand-computed totals below stay as they are.
+    for (const table of ['stock_ledger', 'order_status_history']) await db.execute(`DELETE FROM ${table} WHERE ${table === 'stock_ledger' ? "reference_type='order' AND reference_id" : 'order_id'}=?`, [exact.id]);
+    await db.execute('DELETE FROM order_items WHERE order_id=?', [exact.id]);
+    await db.execute('DELETE FROM orders WHERE id=?', [exact.id]);
+    await db.execute('UPDATE products SET stock_on_hand=10,sold_count=0 WHERE id=?', [ids.ownProduct]);
+  });
+
   test('profit counts delivered sales only and uses the cost at the time of sale', async () => {
     const report = await accounting.getProfitAndLoss();
     assert.equal(report.orderCount, 2);

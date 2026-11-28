@@ -127,6 +127,11 @@ const PATTERNS = [
   [/^Product \d+ has no valid sale price\.$/, 'কার্টের একটি পণ্যের দাম ঠিক করা নেই।'],
   [/^Order cannot move from ([a-z_]+) to ([a-z_]+)\.$/, (m) => `অর্ডার "${m[1]}" থেকে সরাসরি "${m[2]}" করা যায় না। ধাপে ধাপে পরিবর্তন করুন।`],
   [/^Cancellation is not available for an order in [a-z_]+ state\.$/, 'এই অবস্থার অর্ডার বাতিল করা যায় না।'],
+  [/^Cannot delete (category|subcategory|child category|brand|color|size) "(.*)": .* linked to it\. .*$/s,
+    (m) => `"${m[2]}" মোছা যাবে না, কারণ এর সাথে পণ্য বা অন্য তথ্য যুক্ত আছে। দোকান থেকে সরাতে চাইলে মোছার বদলে Deactivate (বন্ধ) করুন।`],
+  [/^Cannot delete (?:category|subcategory|child category|brand): .* depends? on it\. Deactivate it instead\.$/,
+    'এটি মোছা যাবে না, কারণ এর সাথে পণ্য বা অন্য তথ্য যুক্ত আছে। মোছার বদলে Deactivate (বন্ধ) করুন।'],
+  [/^Operation violates a relational foreign-key constraint\.$/, 'এই রেকর্ডের সাথে অন্য তথ্য যুক্ত আছে, তাই মোছা বা বদলানো যায়নি।'],
   [/^Standard returns are limited to (\d+) days after delivery\.$/, (m) => `ডেলিভারির ${m[1]} দিনের মধ্যে রিটার্ন চাইতে হবে।`],
 ];
 

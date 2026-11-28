@@ -179,7 +179,8 @@
     var grand = Math.max(0, sub + ship - disc);
 
     document.getElementById('posSubtotalTxt').textContent = '৳' + sub.toLocaleString('en-IN');
-    document.getElementById('posGrandTxt').textContent = '৳' + grand.toLocaleString('en-IN');
+    document.getElementById('posGrandTxt').textContent = disc > sub + ship && posCart.length ? 'ডিসকাউন্ট বিলের চেয়ে বেশি' : '৳' + grand.toLocaleString('en-IN');
+    document.getElementById('posGrandTxt').classList.toggle('text-danger', disc > sub + ship && posCart.length > 0);
   }
 
   document.querySelectorAll('.pos-prod-card [data-product]').forEach(function(el) {

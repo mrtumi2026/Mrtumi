@@ -70,10 +70,13 @@ if (!env.isProduction && env.db.client === 'sqlite') {
   db.initializeDatabase();
 }
 
+const { renderView } = require('./src/utils/viewEngine');
+
 const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', env.trustProxy);
+app.engine('ejs', renderView);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.locals.mysqlCheckoutEnabled = env.db.client === 'mysql';

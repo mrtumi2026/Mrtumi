@@ -227,6 +227,16 @@ function formatDhakaDateTime(input, locale = 'bn') {
 }
 
 /**
+ * Today's calendar date in `Asia/Dhaka` as `YYYY-MM-DD` (for DATE columns and date inputs).
+ * `toISOString()` alone gives yesterday between 00:00 and 06:00 Dhaka time.
+ * @param {Date} [now]
+ * @returns {string}
+ */
+function dhakaToday(now = new Date()) {
+  return new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
  * Build bound formatter helpers for templates (`res.locals.fmt`).
  * @param {'bn'|'en'} locale
  */
@@ -251,4 +261,5 @@ module.exports = {
   formatDhakaDate,
   formatDhakaDateTime,
   createBoundFormatters,
+  dhakaToday,
 };

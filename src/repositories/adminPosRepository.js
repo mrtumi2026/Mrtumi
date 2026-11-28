@@ -119,7 +119,8 @@ async function createPosOrder(input = {}, actor = {}) {
       });
       const subtotalPaisa=canonicalLines.reduce((sum,line)=>sum+line.lineTotalPaisa,0);
       if (!Number.isSafeInteger(subtotalPaisa)) throw new ValidationError('POS subtotal exceeds the supported amount.');
-      const totalPaisa=Math.max(0,subtotalPaisa+shippingPaisa-discountPaisa);
+      if (discountPaisa>subtotalPaisa+shippingPaisa) throw new ValidationError('ডিসকাউন্ট বিলের মোট টাকার চেয়ে বেশি হতে পারে না। (Discount cannot exceed the bill total.)');
+      const totalPaisa=subtotalPaisa+shippingPaisa-discountPaisa;
       if (!Number.isSafeInteger(totalPaisa)) throw new ValidationError('POS total exceeds the supported amount.');
       const paymentStatus=paymentMethod==='Cash'?'paid':'unpaid';
       const paidPaisa=paymentStatus==='paid'?totalPaisa:0;

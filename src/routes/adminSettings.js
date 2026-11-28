@@ -129,7 +129,7 @@ router.get('/admin/sms/custom-send', asyncHandler(async (_req, res) => {
       recipient: l.recipient_masked || l.recipient,
       message: l.message_preview || l.message,
       status: l.delivery_status || l.status,
-      created_at: l.created_at ? new Date(l.created_at).toISOString().split('T')[0] : '—'
+      created_at: l.created_at || '—'
     }));
     const custRows = await client.queryAll('SELECT name, phone FROM customers ORDER BY id DESC LIMIT 100');
     customers = custRows;

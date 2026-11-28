@@ -1,3 +1,4 @@
+const { dhakaToday } = require('../utils/formatters');
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -216,7 +217,7 @@ router.get('/admin/purchases/manage', (_req, res) => {
       { name: 'qty', label: 'Quantity', type: 'number', value: '50', required: true },
       { name: 'unit_cost', label: 'Unit Cost (৳)', type: 'number', value: '850', required: true },
       { name: 'paid_amount', label: 'Paid Amount (৳)', type: 'number', value: '42500' },
-      { name: 'purchase_date', label: 'Purchase Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+      { name: 'purchase_date', label: 'Purchase Date', type: 'date', value: dhakaToday() },
     ],
     rows,
   });
@@ -241,7 +242,7 @@ router.post('/admin/purchases/create', (req, res, next) => {
     uc,
     total,
     paid,
-    purchase_date || new Date().toISOString().slice(0, 10)
+    purchase_date || dhakaToday()
   );
   db.run('UPDATE products SET stock = stock + ? WHERE id = ?', q, Number(product_id || 1));
   if (total > paid) {
@@ -284,7 +285,7 @@ router.get('/admin/employees', asyncHandler(async (req, res) => {
       { name: 'phone', label: 'Phone', type: 'text', required: true },
       { name: 'email', label: 'Email', type: 'email' },
       { name: 'base_salary', label: 'Monthly Base Salary (৳)', type: 'number', value: '15000', required: true },
-      { name: 'join_date', label: 'Join Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+      { name: 'join_date', label: 'Join Date', type: 'date', value: dhakaToday() },
     ],
     rows,
   });
@@ -345,7 +346,7 @@ router.get('/admin/attendances', (_req, res) => {
     ],
     fields: [
       { name: 'employee_id', label: 'Employee', type: 'select', options: emps.map((e) => ({ value: e.id, label: e.name })) },
-      { name: 'att_date', label: 'Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+      { name: 'att_date', label: 'Date', type: 'date', value: dhakaToday() },
       { name: 'check_in', label: 'Check In', type: 'text', value: '09:00 AM' },
       { name: 'check_out', label: 'Check Out', type: 'text', value: '06:00 PM' },
       {
@@ -368,7 +369,7 @@ router.post('/admin/attendances/create', (req, res) => {
   db.run(
     'INSERT INTO attendances (employee_id, att_date, check_in, check_out, status) VALUES (?, ?, ?, ?, ?)',
     Number(employee_id || 1),
-    att_date || new Date().toISOString().slice(0, 10),
+    att_date || dhakaToday(),
     check_in || '09:00 AM',
     check_out || '06:00 PM',
     status || 'Present'
@@ -407,8 +408,8 @@ router.get('/admin/leaves', (_req, res) => {
     fields: [
       { name: 'employee_id', label: 'Employee', type: 'select', options: emps.map((e) => ({ value: e.id, label: e.name })) },
       { name: 'leave_type', label: 'Leave Type', type: 'text', value: 'Casual Leave' },
-      { name: 'from_date', label: 'From Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
-      { name: 'to_date', label: 'To Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+      { name: 'from_date', label: 'From Date', type: 'date', value: dhakaToday() },
+      { name: 'to_date', label: 'To Date', type: 'date', value: dhakaToday() },
       { name: 'reason', label: 'Reason', type: 'text' },
     ],
     rows,
@@ -746,7 +747,7 @@ router.get('/admin/fund', asyncHandler(async (req, res) => {
       },
       { name: 'amount', label: 'Amount (৳)', type: 'number', required: true },
       { name: 'note', label: 'Note', type: 'text', required: true },
-      { name: 'tx_date', label: 'Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+      { name: 'tx_date', label: 'Date', type: 'date', value: dhakaToday() },
     ],
     rows,
   });
@@ -760,7 +761,7 @@ router.post('/admin/fund/create', (req, res) => {
     type || 'credit',
     Number(amount || 0),
     note || '',
-    tx_date || new Date().toISOString().slice(0, 10)
+    tx_date || dhakaToday()
   );
   req.flash('success', 'ফান্ড ট্রানজেকশন সংরক্ষিত হয়েছে!');
   res.redirect('/admin/fund');
@@ -799,7 +800,7 @@ router.get('/admin/expenses', asyncHandler(async (_req, res) => {
       { name: 'category', label: 'Category (প্যাকেজিং / অফিস / বিজ্ঞাপন)', type: 'text', value: 'প্যাকেজিং' },
       { name: 'amount', label: 'Amount (৳)', type: 'number', required: true },
       { name: 'note', label: 'Note', type: 'text' },
-      { name: 'expense_date', label: 'Date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+      { name: 'expense_date', label: 'Date', type: 'date', value: dhakaToday() },
     ],
     rows,
   });
@@ -808,7 +809,7 @@ router.get('/admin/expenses', asyncHandler(async (_req, res) => {
 router.post('/admin/expenses/create', (req, res) => {
   const { title, category, amount, note, expense_date } = req.body;
   const amt = Number(amount || 0);
-  const dt = expense_date || new Date().toISOString().slice(0, 10);
+  const dt = expense_date || dhakaToday();
   db.run(
     'INSERT INTO expenses (title, category, amount, note, expense_date) VALUES (?, ?, ?, ?, ?)',
     title,

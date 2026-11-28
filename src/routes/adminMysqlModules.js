@@ -174,7 +174,12 @@ action('/admin/delivery-boys/create', '/admin/delivery-boys', 'ডেলিভ�
   await tx.execute('INSERT INTO delivery_boys(name,phone,area,vehicle_type,commission_per_order_paisa) VALUES(?,?,?,?,?)',
     [input.required(b.name, 191, 'Name'), input.required(b.phone, 32, 'Phone'), input.optional(b.area, 120), input.optional(b.vehicle_type, 64), input.taka(b.commission_per_order || 0, 'Commission')]);
 });
-action('/admin/delivery-boys/delete/:id', '/admin/delivery-boys', 'মুছে ফেলা হয়েছে।', removeById('delivery_boys'));
+action('/admin/delivery-boys/delete/:id', '/admin/delivery-boys', 'মুছে ফেলা হয়েছে।', async (tx, req) => {
+  const id = input.id(req.params.id);
+  const used = await tx.queryOne('SELECT (SELECT COUNT(*) FROM delivery_withdrawals WHERE delivery_boy_id=?)+(SELECT COUNT(*) FROM orders WHERE delivery_boy_id=?) AS n', [id, id]);
+  if (Number(used?.n || 0) > 0) throw new ConflictError('এই রাইডারের সাথে অর্ডার বা টাকার রেকর্ড আছে, তাই মোছা যাবে না।');
+  await removeById('delivery_boys')(tx, req);
+});
 
 page('/admin/delivery-withdrawals', async () => ({
   pageTitle: 'Rider Withdrawals', subtitle: 'ডেলিভারি রাইডারদের কমিশন উত্তোলন',
