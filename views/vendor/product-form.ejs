@@ -16,6 +16,11 @@
       <label class="form-label fw-semibold small"><%= L('Product name *', 'পণ্যের নাম *') %></label>
       <input type="text" name="name" value="<%= product ? product.name : '' %>" class="form-control" required />
     </div>
+    <div class="col-md-6">
+      <label class="form-label fw-semibold small" for="vp-name-en"><%= product ? L('English product name', 'পণ্যের ইংরেজি নাম') : L('English product name *', 'পণ্যের ইংরেজি নাম *') %></label>
+      <input type="text" id="vp-name-en" name="name_en" value="<%= product ? (product.name_en || '') : '' %>" class="form-control" maxlength="255" pattern="[^\u0980-\u09FF]*[A-Za-z][^\u0980-\u09FF]*" placeholder="Rajshahi Himsagar Mango 5 kg" aria-describedby="vp-name-en-help" <%= product ? '' : 'required' %> />
+      <div class="form-text" id="vp-name-en-help"><%= L('Write brand or area + product + type/size, e.g. Rajshahi Himsagar Mango 5 kg. The product link is created from this name and helps search engines.', 'ব্র্যান্ড বা এলাকা + পণ্য + ধরন/সাইজ লিখুন, যেমন: Rajshahi Himsagar Mango 5 kg। এই নাম থেকে পণ্যের লিংক নিজে তৈরি হয় এবং Google-এ খুঁজে পেতে সাহায্য করে।') %></div>
+    </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Category *', 'ক্যাটাগরি *') %></label>
       <select name="category_id" class="form-select">
@@ -35,19 +40,19 @@
 
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Previous price / MRP (৳)', 'পূর্বের মূল্য / MRP (৳)') %></label>
-      <input type="number" name="old_price" value="<%= product ? product.old_price : 1500 %>" class="form-control" />
+      <input type="number" name="old_price" value="<%= product ? product.old_price : '' %>" class="form-control" />
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Sale price (৳) *', 'বিক্রয় মূল্য (৳) *') %></label>
-      <input type="number" name="new_price" value="<%= product ? product.new_price : 1250 %>" class="form-control" required />
+      <input type="number" name="new_price" value="<%= product ? product.new_price : '' %>" class="form-control" required />
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Wholesale price (৳)', 'পাইকারি মূল্য (৳)') %></label>
-      <input type="number" name="wholesale_price" value="<%= product ? product.wholesale_price : 1100 %>" class="form-control" />
+      <input type="number" name="wholesale_price" value="<%= product ? product.wholesale_price : '' %>" class="form-control" />
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Stock quantity *', 'স্টক সংখ্যা *') %></label>
-      <input type="number" name="stock" value="<%= product ? product.stock : 100 %>" class="form-control" required />
+      <input type="number" name="stock" value="<%= product ? product.stock : '' %>" class="form-control" required />
     </div>
 
     <div class="col-md-3">

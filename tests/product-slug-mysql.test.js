@@ -35,6 +35,15 @@ describe('Product link names — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally
     assert.equal((await create('A5', 'শার্ট XL', { name_en: 'Shirt XL' })).product.slug, 'shirt-xl-a5');
   });
 
+  test('a new product link comes from the English name, which is required', async () => {
+    const { seoSlugFromEnglishName } = require('../src/utils/slug');
+    assert.equal(seoSlugFromEnglishName(' Rajshahi Himsagar Mango 5 kg '), 'rajshahi-himsagar-mango-5-kg');
+    assert.equal(seoSlugFromEnglishName('Men’s Café Shirt'), 'men-s-cafe-shirt');
+    for (const bad of ['', '   ', 'আম', 'শার্ট XL', '500']) assert.throws(() => seoSlugFromEnglishName(bad), { code: 'VALIDATION_ERROR' }, bad);
+    const made = await create('A6', 'হিমসাগর আম', { name_en: 'Himsagar Mango', slug: seoSlugFromEnglishName('Himsagar Mango') });
+    assert.equal(made.product.slug, 'himsagar-mango');
+  });
+
   test('a repeated SKU is explained in Bangla', async () => {
     await assert.rejects(create('A1', 'Another'), (error) => error.code === 'DUPLICATE_SKU' && /SKU/.test(error.message));
   });

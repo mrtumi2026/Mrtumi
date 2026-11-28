@@ -186,7 +186,7 @@ router.post('/admin/phase06/products/:id/variants/:variantId', requireCsrf, asyn
 router.post('/admin/phase06/products', parsePhase06ProductMultipart, asyncRoute(async (req,res) => {
   let created;
   try {
-    const input={...req.body,image_url:resolvePhase06ProductImage(req,true)};
+    const input={...req.body,slug:require('../utils/slug').seoSlugFromEnglishName(req.body.name_en),image_url:resolvePhase06ProductImage(req,true)};
     created=await repo.createProduct(input,actor(req));
   } catch(err) {
     if(req.file)upload.safeUnlink(req.file.path);

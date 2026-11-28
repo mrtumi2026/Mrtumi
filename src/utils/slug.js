@@ -38,6 +38,17 @@ function generateSafeProductSlug(nameBn, nameEn, sku, id) {
   return `product-${Date.now()}`;
 }
 
+/** New products need an English name; it becomes the search-friendly product link. */
+function seoSlugFromEnglishName(nameEn) {
+  const name = String(nameEn ?? '').trim();
+  const slug = /(?![\u0000-\u024f])\p{L}/u.test(name) || !/[a-z]/i.test(name) ? '' : slugify(name);
+  if (!slug) {
+    const { ValidationError } = require('./errors');
+    throw new ValidationError('পণ্যের ইংরেজি নাম দিন (শুধু ইংরেজি অক্ষরে)। যেমন: Rajshahi Himsagar Mango 5 kg। এই নাম থেকেই পণ্যের লিংক তৈরি হয়।');
+  }
+  return slug;
+}
+
 /** First free product link: the name itself, then name-2, name-3 … so equal product names can both be saved. */
 async function uniqueProductSlug(tx, base) {
   const stem = String(base).slice(0, 180).replace(/-+$/g, '');
@@ -48,4 +59,4 @@ async function uniqueProductSlug(tx, base) {
   return `${stem}-${Date.now()}`;
 }
 
-module.exports = { uniqueProductSlug, generateSafeProductSlug, SAFE_SLUG, slugify };
+module.exports = { seoSlugFromEnglishName, uniqueProductSlug, generateSafeProductSlug, SAFE_SLUG, slugify };
