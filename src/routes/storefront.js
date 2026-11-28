@@ -8,6 +8,7 @@ const checkoutRepo = require('../repositories/checkoutRepository');
 const phase08Repo = require('../repositories/phase08Repository');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { createRateLimiter } = require('../middleware/rateLimit');
+const { messageIpCeiling, sameOriginOnly } = require('../middleware/publicSubmitGuard');
 const storefrontRepo = require('../repositories/storefrontRepository');
 const customerRepo = require('../repositories/customerRepository');
 const customerPrivacyRepo = require('../repositories/privacyRepository');
@@ -1970,6 +1971,8 @@ router.post(
 router.post(
   '/api/complaint',
   publicFormLimiter,
+  messageIpCeiling,
+  sameOriginOnly,
   asyncHandler(async (req, res) => {
     const t = res.locals.t;
     const result = await storefrontRepo.submitComplaint({
@@ -1988,6 +1991,8 @@ router.post(
 router.post(
   '/api/contact',
   publicFormLimiter,
+  messageIpCeiling,
+  sameOriginOnly,
   asyncHandler(async (req, res) => {
     const t = res.locals.t;
     const result = await storefrontRepo.submitContactMessage({
@@ -2015,6 +2020,8 @@ router.post(
 router.post(
   '/api/newsletter',
   publicFormLimiter,
+  messageIpCeiling,
+  sameOriginOnly,
   asyncHandler(async (req, res) => {
     const t = res.locals.t;
     await storefrontRepo.subscribeNewsletter(req.body.email_or_phone);
@@ -2029,6 +2036,8 @@ router.post(
 router.post(
   '/api/review',
   publicFormLimiter,
+  messageIpCeiling,
+  sameOriginOnly,
   requireCsrfForAuthenticatedCustomer,
   asyncHandler(async (req, res) => {
     const t = res.locals.t;

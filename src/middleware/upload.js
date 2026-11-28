@@ -156,6 +156,17 @@ const phase06ProductImageUpload = multer({
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 });
 
+// For routes that use req.file directly: reject a file whose bytes are not an image.
+function requireRealImage(req, _res, next) {
+  try {
+    validateUploadedImageFile(req.file);
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+upload.requireRealImage = requireRealImage;
 upload.singlePhase06ProductImage = () => phase06ProductImageUpload.single('image_file');
 upload.validateUploadedImageFile = validateUploadedImageFile;
 upload.resolveUploadBase = resolveUploadBase;

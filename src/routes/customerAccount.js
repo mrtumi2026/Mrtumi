@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { safeReferrer } = require('../utils/urlSecurity');
 const { createRateLimiter, createLoginRateLimiters } = require('../middleware/rateLimit');
+const { registerIpCeiling } = require('../middleware/publicSubmitGuard');
 const { requireCustomer } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
 const customers = require('../repositories/customerRepository');
@@ -44,7 +45,7 @@ router.get('/customer/register', asyncHandler(async (req, res) => {
   const policy = env.db.client === 'mysql' ? await privacy.getCurrentPolicy(req.locale) : { version: 'legacy' };
   return formPage(req, res, isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন', '', { policyVersion: policy.version });
 }));
-router.post('/customer/register', registerLimiter, requireCsrf, asyncHandler(async (req, res) => {
+router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsrf, asyncHandler(async (req, res) => {
   if (req.body.privacy_notice_acknowledged !== 'yes' || !req.body.privacy_policy_version) {
     const policy = await privacy.getCurrentPolicy(req.locale);
     return formPage(req, res, isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন', isEn(req) ? 'Review and acknowledge the privacy notice to continue.' : 'চালিয়ে যেতে গোপনীয়তা নীতিটি পড়ে সম্মতি নিশ্চিত করুন।', { policyVersion: policy.version });

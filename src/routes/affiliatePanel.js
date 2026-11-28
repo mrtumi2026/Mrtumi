@@ -3,6 +3,7 @@
 const express = require('express');
 const { requireCsrf } = require('../middleware/csrf');
 const { createRateLimiter, createLoginRateLimiters } = require('../middleware/rateLimit');
+const { registerIpCeiling } = require('../middleware/publicSubmitGuard');
 const { ValidationError, ConflictError } = require('../utils/errors');
 const affiliateService = require('../services/affiliateService');
 const { asyncHandler } = require('../utils/asyncHandler');
@@ -78,7 +79,7 @@ router.get('/affiliate/register', (req, res) => {
   res.render('affiliate/auth', { mode: 'register', error: null, parentCode });
 });
 
-router.post('/affiliate/register', requireCsrf, asyncHandler(async (req, res) => {
+router.post('/affiliate/register', registerIpCeiling, requireCsrf, asyncHandler(async (req, res) => {
   try {
     const newAff = await affiliateService.registerAffiliate(req.body);
     const authAff = await affiliateService.getAffiliateById(newAff.id);

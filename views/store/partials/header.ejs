@@ -12,7 +12,7 @@
       const fullTitle = resolvedTitle
         ? (resolvedTitle + ' | ' + siteSettings.site_name)
         : (siteSettings.seo_meta_title || siteSettings.site_name);
-      const resolvedDesc = metaObj.description || siteSettings.seo_meta_description || '';
+      const resolvedDesc = metaObj.description || siteSettings.seo_meta_description || (siteSettings.site_name + ' — ' + t('store.heroSubtitle'));
     %>
     <title><%= fullTitle %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

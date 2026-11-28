@@ -9,6 +9,7 @@ const db = require('../db/database');
 const { requireReseller } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
 const { createRateLimiter, createLoginRateLimiters } = require('../middleware/rateLimit');
+const { registerIpCeiling } = require('../middleware/publicSubmitGuard');
 const { revokeActorSessions } = require('../repositories/sessionRepository');
 const { env } = require('../config/env');
 const resellerPortal = require('../repositories/resellerPortalRepository');
@@ -98,7 +99,7 @@ router.get('/reseller/register', (req, res) => {
   res.render('reseller/auth', { mode: 'register', error: null });
 });
 
-router.post('/reseller/register', requireCsrf, async (req, res, next) => {
+router.post('/reseller/register', registerIpCeiling, requireCsrf, async (req, res, next) => {
   const { name, shop_name, phone, email, password } = req.body;
   if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password }); return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।'); return res.redirect('/reseller/dashboard'); }); } catch (error) { return next(error); } }
   if (!name || !phone || !password) {

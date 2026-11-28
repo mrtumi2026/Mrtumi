@@ -272,7 +272,7 @@ router.get('/vendor/products/create', async (_req, res, next) => {
   res.render('vendor/product-form', { product: null, categories, brands });
 });
 
-router.post('/vendor/products/create', upload.single('image'), requireCsrfAndCleanupUploadedFile, async (req, res, next) => {
+router.post('/vendor/products/create', upload.single('image'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
   if (mysqlActive()) { try { await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, slug: require('../utils/slug').seoSlugFromEnglishName(req.body.name_en), image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }); req.flash('success', 'Product submitted for review.'); return res.redirect('/vendor/products'); } catch (error) { return next(error); } }
   const vendor = db.get('SELECT * FROM vendors WHERE id = ?', req.session.vendorUser.id);
   const b = req.body;
@@ -327,7 +327,7 @@ router.get('/vendor/products/edit/:id', async (req, res, next) => {
   res.render('vendor/product-form', { product, categories, brands });
 });
 
-router.post('/vendor/products/edit/:id', upload.single('image'), requireCsrfAndCleanupUploadedFile, async (req, res, next) => {
+router.post('/vendor/products/edit/:id', upload.single('image'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
   if (mysqlActive()) { try { await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }, { id: req.params.id }); req.flash('success', 'Product updated.'); return res.redirect('/vendor/products'); } catch (error) { return next(error); } }
   const existing = db.get(
     'SELECT * FROM products WHERE id = ? AND vendor_id = ?',
@@ -695,7 +695,7 @@ router.get('/vendor/profile', async (req, res, next) => {
   res.render('vendor/profile', { vendor, mysqlMode: false, csrfToken: req.csrfToken ? req.csrfToken() : '' });
 });
 
-router.post('/vendor/profile', upload.single('logo'), requireCsrfAndCleanupUploadedFile, async (req, res, next) => {
+router.post('/vendor/profile', upload.single('logo'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
   const vendorId = req.session.vendorUser.id;
   const logoUrl = req.file ? `/uploads/custom/${path.basename(req.file.path)}` : undefined;
 

@@ -25,6 +25,9 @@
       </div>
       <div class="col-lg-9 store-hero-content">
         <div class="store-hero-main">
+  <% /* Picture-only banners carry no heading text; keep one page heading for search engines and screen readers. */
+     const hasTextSlide = (heroBanners || []).some(function(b) { const title = String(b.title || '').trim(); return title && String(b.subtitle || '').trim() && title.toLowerCase() !== String(siteSettings.site_name || '').trim().toLowerCase(); }); %>
+  <% if (heroBanners && heroBanners.length && !hasTextSlide) { %><h1 class="visually-hidden"><%= siteSettings.site_name %></h1><% } %>
   <!-- Dynamic Hero Banner Slider -->
   <% if (heroBanners && heroBanners.length) { %>
     <div id="heroCarousel" class="carousel slide mb-5" data-bs-ride="carousel" data-bs-interval="4500" data-bs-pause="hover" data-bs-touch="true" data-bs-keyboard="true">
