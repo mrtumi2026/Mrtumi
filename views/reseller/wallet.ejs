@@ -14,6 +14,7 @@
           <% } %>
         </div>
         <h6 class="fw-bold mb-3"><%= L('💸 Request a commission withdrawal', '💸 কমিশন লাভ উত্তোলন রিকোয়েস্ট') %></h6>
+        <% if (Number(reseller.balance || reseller.available_balance || 0) < 100) { %><div class="alert alert-info small py-2" role="status"><%= L('You can request a withdrawal once your available balance reaches ৳100.', 'আপনার ব্যালেন্স কমপক্ষে ৳১০০ হলে উত্তোলনের রিকোয়েস্ট পাঠাতে পারবেন।') %></div><% } %>
         <form action="/reseller/withdrawals/create" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
           <div class="mb-2">
@@ -30,7 +31,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (৳) *', 'উত্তোলন পরিমাণ (৳) *') %></label>
-            <input type="number" name="amount" min="100" max="<%= reseller.balance || reseller.available_balance || 0 %>" placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
+            <input type="number" name="amount" min="100" <% if (Number(reseller.balance || reseller.available_balance || 0) >= 100) { %>max="<%= reseller.balance || reseller.available_balance %>"<% } %> placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
           </div>
           <button type="submit" class="btn btn-success w-100 py-2 fw-bold" <%= Number(reseller.balance || reseller.available_balance || 0) < 100 ? 'disabled' : '' %>><%= L('Send withdrawal request →', 'উইথড্র রিকোয়েস্ট পাঠান →') %></button>
         </form>
@@ -114,6 +115,7 @@
           <div class="display-6 fw-bold text-success">৳<%= Number(reseller.balance || 0).toLocaleString('en-IN') %></div>
         </div>
         <h6 class="fw-bold mb-3"><%= L('💸 Request a commission withdrawal', '💸 কমিশন লাভ উত্তোলন রিকোয়েস্ট') %></h6>
+        <% if (Number(reseller.balance || reseller.available_balance || 0) < 100) { %><div class="alert alert-info small py-2" role="status"><%= L('You can request a withdrawal once your available balance reaches ৳100.', 'আপনার ব্যালেন্স কমপক্ষে ৳১০০ হলে উত্তোলনের রিকোয়েস্ট পাঠাতে পারবেন।') %></div><% } %>
         <form action="/reseller/withdrawals/create" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
           <div class="mb-2">

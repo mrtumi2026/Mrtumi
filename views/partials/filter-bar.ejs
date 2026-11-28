@@ -13,7 +13,7 @@
 %>
 <div class="mt-filter-bar mb-4">
   <div>
-    <% if (barTitle) { %><h2 class="fw-bold mb-1 fs-4 text-dark"><%= barTitle %></h2><% } %>
+    <% if (barTitle) { const barTag = typeof headingLevel !== 'undefined' && headingLevel === 1 ? 'h1' : 'h2'; %><<%= barTag %> class="fw-bold mb-1 fs-4 text-dark"><%= barTitle %></<%= barTag %>><% } %>
     <% if (barSubtitle) { %><p class="text-muted small mb-0"><%= barSubtitle %></p><% } %>
   </div>
 

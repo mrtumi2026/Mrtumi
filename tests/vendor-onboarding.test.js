@@ -78,7 +78,7 @@ test('vendor logo is optional, upload form is multipart, and document errors are
   assert.match(repository,/documents\.shop_logo\|\|''/);
   const form=fs.readFileSync(path.join(root,'views/vendor/onboarding-register.ejs'),'utf8');
   assert.match(form,/method="POST" enctype="multipart\/form-data"/);
-  assert.match(form,/shop_logo\" name="shop_logo" type="file"[^>]*><div class="form-text">Optional/);
+  assert.match(form,/shop_logo\" name="shop_logo" type="file"[^>]*><div class="form-text"><%= L\('Optional/);
   const routes=fs.readFileSync(path.join(root,'src/routes/vendorOnboarding.js'),'utf8');
   assert.match(routes,/vendorDocumentUpload\.createApplicationUpload\(\)/);
   assert.match(routes,/OVERSIZE_DOCUMENT_MESSAGE/);

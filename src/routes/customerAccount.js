@@ -204,7 +204,7 @@ router.post('/customer/account/privacy-requests/:id/cancel', requireCustomer, re
 }));
 
 router.post('/customer/account/privacy/accept-policy', requireCustomer, requireCsrf, asyncHandler(async (req,res)=>{
-  if(req.body.acknowledged!=='yes') throw Object.assign(new Error('Policy acknowledgement is required'),{status:400});
+  if(req.body.acknowledged!=='yes') throw new ValidationError('Policy acknowledgement is required.');
   await privacy.recordPolicyAcceptance(req.session.customerUser.id,String(req.body.policy_version||''),{ip:req.ip||'',userAgent:req.get('user-agent')||''},null,'policy_update');
   return res.redirect('/customer/account/privacy-requests');
 }));

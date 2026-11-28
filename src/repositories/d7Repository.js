@@ -117,7 +117,7 @@ async function inspectReturnItem(returnId,itemId,disposition,actor={},options={}
 }
 function validateCommissionBps(value){const n=Number(value);if(!Number.isInteger(n)||n<0||n>10000)throw new ValidationError('Commission must be integer basis points from 0 to 10000.');return n;}
 async function saveSettings(input,actor={}){
-  assertMysql();const cancel=JSON.parse(String(input.cancel_states||''));if(!Array.isArray(cancel)||!cancel.length||cancel.some(x=>!['pending','confirmed','processing'].includes(x)))throw new ValidationError('Cancellation states must be selected from pending, confirmed and processing.');
+  assertMysql();let cancel;try{cancel=JSON.parse(String(input.cancel_states||''));}catch(_error){throw new ValidationError('Cancellation states must be selected from pending, confirmed and processing.');}if(!Array.isArray(cancel)||!cancel.length||cancel.some(x=>!['pending','confirmed','processing'].includes(x)))throw new ValidationError('Cancellation states must be selected from pending, confirmed and processing.');
   const days=Number(input.default_return_days),hold=Number(input.settlement_hold_days),limit=requirePaisaInt(input.refund_approval_limit_paisa||0,'refund approval limit');
   if(!Number.isInteger(days)||days<1||days>60||!Number.isInteger(hold)||hold<0||hold>180)throw new ValidationError('Return window must be 1–60 days and settlement hold 0–180 days.');
   return mysql.withTransaction(async tx=>{
