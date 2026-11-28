@@ -26,7 +26,8 @@ function safeIdentifier(value) {
 
 /** Always returns an ASCII-only, URL-segment-safe product slug. */
 function generateSafeProductSlug(nameBn, nameEn, sku, id) {
-  const generated = slugify(nameBn);
+  // A name with Bangla (or other non-Latin) letters would keep only its stray English bits ("শার্ট XL" → "xl").
+  const generated = /(?![\u0000-\u024f])\p{L}/u.test(String(nameBn ?? '')) ? '' : slugify(nameBn);
   if (generated && SAFE_SLUG.test(generated)) return generated;
 
   const fallbackName = slugify(nameEn || 'product') || 'product';
@@ -37,4 +38,14 @@ function generateSafeProductSlug(nameBn, nameEn, sku, id) {
   return `product-${Date.now()}`;
 }
 
-module.exports = { generateSafeProductSlug, SAFE_SLUG, slugify };
+/** First free product link: the name itself, then name-2, name-3 … so equal product names can both be saved. */
+async function uniqueProductSlug(tx, base) {
+  const stem = String(base).slice(0, 180).replace(/-+$/g, '');
+  for (let n = 1; n <= 50; n += 1) {
+    const candidate = n === 1 ? base : `${stem}-${n}`;
+    if (!await tx.queryOne('SELECT id FROM products WHERE slug=? LIMIT 1', [candidate])) return candidate;
+  }
+  return `${stem}-${Date.now()}`;
+}
+
+module.exports = { uniqueProductSlug, generateSafeProductSlug, SAFE_SLUG, slugify };

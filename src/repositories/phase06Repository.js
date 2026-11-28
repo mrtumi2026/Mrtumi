@@ -8,7 +8,7 @@ const { withTransaction } = require('../db/mysqlPool');
 const { recordAuditLog } = require('./auditLogRepository');
 const { ValidationError, NotFoundError, AppError, ConflictError } = require('../utils/errors');
 const { bdtToPaisa } = require('../utils/money');
-const { generateSafeProductSlug } = require('../utils/slug');
+const { generateSafeProductSlug, uniqueProductSlug } = require('../utils/slug');
 
 function isMysql() {
   return env.db.client === 'mysql';
@@ -778,6 +778,8 @@ async function createProduct(input, actor = {}) {
         const brand = await tx.queryOne('SELECT id FROM brands WHERE id=? AND status=1 FOR UPDATE', [product.brandId]);
         if (!brand) throw new ValidationError('Selected brand does not exist or is inactive.');
       }
+      if (await tx.queryOne('SELECT id FROM products WHERE sku=? LIMIT 1', [product.sku])) throw new AppError('DUPLICATE_SKU', 'এই SKU/কোড আগে থেকেই আরেকটি পণ্যে আছে। আলাদা SKU দিন।', 409);
+      product.slug = await uniqueProductSlug(tx, product.slug);
       const result = await tx.execute(`INSERT INTO products (sku, barcode, slug, product_type, name_bn, name_en, category_id, subcategory_id, childcategory_id, brand_id,
         regular_price_paisa, sale_price_paisa, cost_price_paisa, wholesale_price_paisa, wholesale_min_qty, low_stock_threshold,
         unit_label, image_url, short_desc_bn, short_desc_en, description_bn, description_en, approval_status, status)

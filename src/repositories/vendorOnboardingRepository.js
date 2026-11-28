@@ -40,12 +40,21 @@ async function initialStoreSlug(tx,shopName,vendorId){
   const taken=await tx.queryOne('SELECT id FROM vendors WHERE slug=? AND id<>? LIMIT 1',[candidate,vendorId]);
   return taken?`${candidate.slice(0,88)}-${vendorId}`:candidate;
 }
+// The link name a new vendor asked for (mrtumi.com/<name>). Empty means: build it from the shop name.
+function requestedStoreSlug(value){
+  const typed=String(value||'').trim().toLowerCase().replace(/\s+/g,'-');
+  if(!typed)return '';
+  const {validateVendorSlug}=require('../utils/vendorSlug');
+  if(!validateVendorSlug(typed).valid||/^store-\d+$/.test(typed))throw new ValidationError('দোকানের লিংকের নাম ৩–১০০ অক্ষরের হতে হবে: শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও হাইফেন (-)। কিছু নাম সাইটের জন্য সংরক্ষিত।');
+  return typed;
+}
 async function register(input,documents,{pool}={}){
   assertMysql();
   const shop=text(input.shop_name,'Shop name',191),owner=text(input.owner_name,'Owner name',191),phone=normalizeBdPhone(input.phone),mail=email(input.email),address=text(input.address,'Shop address',1000),location=geo.normalizeLocation(input.district,input.upazila),district=location.district,upazila=location.upazila,category=text(input.business_category,'Business category',100),nid=normalizeNid(input.nid_number),kind=business({business_type:input.business_type,trade_license_document:documents.trade_license||''});
   if(!input.terms_accepted)throw new ValidationError('Accept the vendor onboarding terms to continue.');
   if(!documents.nid_front||!documents.nid_back)throw new ValidationError('জাতীয় পরিচয়পত্রের সামনে ও পেছনের কপি আপলোড করুন।');
   const password=String(input.password||'');if(password.length<10||Buffer.byteLength(password,'utf8')>72)throw new ValidationError('Password must contain at least 10 characters and no more than 72 UTF-8 bytes.');
+  const wantedSlug=requestedStoreSlug(input.store_slug);
   const passwordHash=await bcrypt.hash(password,12),nidCipher=pii.encryptVendorPii(nid),nidHash=pii.hashVendorPii(nid);
   try{return await mysql.withTransaction(async tx=>{
     const duplicate=await tx.queryOne('SELECT id FROM vendors WHERE phone=? OR email=? LIMIT 1 FOR UPDATE',[phone,mail]);
@@ -54,7 +63,8 @@ async function register(input,documents,{pool}={}){
     if(duplicateNid)throw new ConflictError('This NID is already associated with a vendor application.');
     const result=await tx.execute("INSERT INTO vendors(shop_name,owner_name,phone,email,address,district,upazila,password_hash,commission_rate_bps,balance_paisa,verified,status,lifecycle_status,trust_level) VALUES(?,?,?,?,?,?,?,?,0,0,0,1,'pending','new')",[shop,owner,phone,mail,address,district,upazila,passwordHash]);
     const id=Number(result.insertId);
-    await tx.execute('UPDATE vendors SET slug=? WHERE id=? AND slug IS NULL',[await initialStoreSlug(tx,shop,id),id]);
+    if(wantedSlug&&await tx.queryOne('SELECT id FROM vendors WHERE slug=? AND id<>? LIMIT 1',[wantedSlug,id]))throw new ConflictError('এই লিংক নামটি অন্য দোকান নিয়েছে। আরেকটি নাম দিন।');
+    await tx.execute('UPDATE vendors SET slug=? WHERE id=? AND slug IS NULL',[wantedSlug||await initialStoreSlug(tx,shop,id),id]);
     await tx.execute('INSERT INTO vendor_applications(vendor_id,business_type,business_category,district,upazila,nid_ciphertext,nid_hash,nid_front_document,nid_back_document,trade_license_document,shop_logo_document) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[id,kind.type,category,district,upazila,nidCipher,nidHash,documents.nid_front,documents.nid_back,kind.trade,documents.shop_logo||'']);
     await history(tx,id,'','pending','Vendor application submitted',{type:'vendor',id});
     await audit(tx,{type:'vendor',id},'vendor.application.submitted',id,null,{lifecycle_status:'pending',business_type:kind.type,district,upazila,nid_last4:nid.slice(-4)});
@@ -314,4 +324,4 @@ async function updateVendorProfile(vendorId, input, actor = { type: 'vendor' }, 
 async function getPortalDashboard(vendorId,{pool}={}){
  assertMysql();const id=requirePositiveInt(vendorId,'Vendor ID'),db=mysql.createQueryClient(pool||mysql.getPool());const vendor=await db.queryOne('SELECT id,shop_name,owner_name,phone,email,address,balance_paisa/100 AS balance,commission_rate_bps/100 AS commission_rate,lifecycle_status,trust_level,district,upazila,verified,phone_verified_at,identity_verified_at,onboarding_completed_at,commission_configured_at,payout_verified_at,trusted_auto_publish,slug FROM vendors WHERE id=?',[id]);if(!vendor)throw new NotFoundError('Vendor account not found.');const [app,counts,orders,payouts,sales,wallet]=await Promise.all([db.queryOne('SELECT business_type,business_category,district,upazila,resubmission_count FROM vendor_applications WHERE vendor_id=?',[id]),db.queryOne("SELECT COUNT(*) AS total_products,SUM(approval_status='approved') AS approved_products,SUM(approval_status='pending') AS pending_products FROM products WHERE vendor_id=?",[id]),db.queryOne('SELECT COUNT(DISTINCT o.id) AS total_orders,COALESCE(SUM(oi.line_total_paisa),0)/100 AS gross_sales FROM order_items oi JOIN products p ON p.id=oi.product_id AND p.vendor_id=oi.vendor_id JOIN orders o ON o.id=oi.order_id WHERE oi.vendor_id=? AND o.order_status NOT IN (\'cancelled\',\'failed\')',[id]),db.queryAll('SELECT id,method,masked_account,verification_status FROM vendor_payout_accounts WHERE vendor_id=? ORDER BY id DESC',[id]),db.queryOne("SELECT SUM(status IN ('order_placed','vendor_accepted','processing','packed','ready_for_pickup','in_transit','failed_delivery')) AS open_orders,SUM(status='delivered') AS delivered_orders,COALESCE(SUM(CASE WHEN status='delivered' THEN net_payable_paisa ELSE 0 END),0)/100 AS delivered_earnings,COALESCE(SUM(CASE WHEN status='delivered' AND delivered_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) THEN net_payable_paisa ELSE 0 END),0)/100 AS recent_earnings FROM vendor_sub_orders WHERE vendor_id=?",[id]),db.queryOne('SELECT pending_settlement/100 AS pending,available_balance/100 AS available FROM vendor_wallets WHERE vendor_id=?',[id])]);return{sales:{openOrders:Number(sales?.open_orders||0),deliveredOrders:Number(sales?.delivered_orders||0),deliveredEarnings:Number(sales?.delivered_earnings||0),recentEarnings:Number(sales?.recent_earnings||0),pendingBalance:Number(wallet?.pending||0),availableBalance:Number(wallet?.available||0)},vendor,application:app||null,counts:{totalProducts:Number(counts?.total_products||0),approvedProducts:Number(counts?.approved_products||0),pendingProducts:Number(counts?.pending_products||0)},orders:{totalOrders:Number(orders?.total_orders||0),grossSales:Number(orders?.gross_sales||0)},payouts};
 }
-module.exports={register,resubmitApplication,issuePhoneOtp,verifyPhoneOtp,adminVerifyPhone,auditSensitiveAccess,getVendorApplication,listApplications,getStatusHistory,transition,assignCommission,setTrustLevel,savePayoutAccount,listPayoutAccounts,verifyPayoutAccount,getPayoutDetailsForAdmin,listPayoutDetailsForAdmin,completeOnboarding,getVendorProfile,updateVendorProfile,getPortalDashboard};
+module.exports={initialStoreSlug,register,resubmitApplication,issuePhoneOtp,verifyPhoneOtp,adminVerifyPhone,auditSensitiveAccess,getVendorApplication,listApplications,getStatusHistory,transition,assignCommission,setTrustLevel,savePayoutAccount,listPayoutAccounts,verifyPayoutAccount,getPayoutDetailsForAdmin,listPayoutDetailsForAdmin,completeOnboarding,getVendorProfile,updateVendorProfile,getPortalDashboard};

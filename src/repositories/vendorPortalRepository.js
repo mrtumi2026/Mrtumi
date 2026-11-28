@@ -5,7 +5,7 @@ const { normalizeBdPhone } = require('../utils/validator');
 const { env } = require('../config/env');
 const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool');
 const { requirePositiveInt } = require('../utils/validator');
-const { generateSafeProductSlug } = require('../utils/slug');
+const { generateSafeProductSlug, uniqueProductSlug } = require('../utils/slug');
 const { ConflictError, NotFoundError, ValidationError } = require('../utils/errors');
 const NEXT = Object.freeze({ pending: 'processing', processing: 'ready', ready: 'dispatched' });
 function client(pool) { return createQueryClient(pool || getPool()); }
@@ -38,7 +38,7 @@ async function saveProduct(vendorId,input,{id,pool}={}) {
       if(result.affectedRows!==1)throw new NotFoundError('Product not found.');
       await tx.execute('INSERT INTO vendor_product_history(product_id,vendor_id,action,before_json,after_json) VALUES(?,?,?,?,?)',[id,owner,'updated',JSON.stringify(existing),JSON.stringify({name_bn:name,name_en:fields[1],status:reviewRequired?0:requestedStatus,approval_status:reviewRequired?'pending':existing.approval_status,review_required:reviewRequired})]);return Number(id);
     }
-    const slug=generateSafeProductSlug(input.slug || name,nameEn,sku);
+    const slug=await uniqueProductSlug(tx,generateSafeProductSlug(input.slug || name,nameEn,sku));
     const result=await tx.execute(`INSERT INTO products(sku,slug,name_bn,name_en,category_id,brand_id,vendor_id,regular_price_paisa,sale_price_paisa,wholesale_price_paisa,vendor_stock_on_hand,image_url,short_desc_bn,description_bn,unit_label,approval_status,status) VALUES(?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,1)`,[sku,slug,name,nameEn,category,brand,owner,...fields.slice(4,7),fields[11],fields[7],fields[8],fields[9],fields[10],approval.trust_level==='trusted'?'approved':'pending']); await tx.execute('INSERT INTO vendor_product_history(product_id,vendor_id,action,after_json) VALUES(?,?,?,?)',[result.insertId,owner,'created',JSON.stringify({name_bn:name,name_en:nameEn,approval_status:approval.trust_level==='trusted'?'approved':'pending',vendor_stock_on_hand:fields[11]})]); return result.insertId;
   },{pool});
 }

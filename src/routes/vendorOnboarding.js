@@ -56,7 +56,7 @@ router.post('/vendor/register',vendorRegistrationLimiter,parseApplicationUpload,
     saved=await persistDocumentSet(staged);
     const vendor=await onboarding.register(req.body,saved.result);
     return vendorSession(req,vendor,error=>{if(error)return next(error);req.flash('success','আবেদন জমা হয়েছে। OTP যাচাই সম্পন্ন না হওয়া পর্যন্ত অ্যাকাউন্ট সীমিত থাকবে।');return res.redirect('/vendor/verify-phone');});
-  }catch(error){documents.removeStaged(req.files);await documents.removePrivateDocuments(saved.created);if(error instanceof ConflictError||error instanceof ValidationError)return res.status(400).render('vendor/onboarding-register',{application:null,error:localizeError(error.message,req.locale),geoData:geo.getGeoData()});return next(error);}
+  }catch(error){documents.removeStaged(req.files);await documents.removePrivateDocuments(saved.created);if(error instanceof ConflictError||error instanceof ValidationError)return res.status(400).render('vendor/onboarding-register',{storeSlug:String(req.body?.store_slug||'').slice(0,100),application:null,error:localizeError(error.message,req.locale),geoData:geo.getGeoData()});return next(error);}
 }));
 
 router.get('/vendor/onboarding/resubmit',requireVendor,asyncHandler(async(req,res,next)=>{

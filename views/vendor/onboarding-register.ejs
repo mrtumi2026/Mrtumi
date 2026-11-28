@@ -10,6 +10,7 @@
     <h2 class="h5">Shop and owner</h2>
     <div class="row g-3">
       <div class="col-md-6"><label class="form-label" for="shop_name">Shop name *</label><input class="form-control" id="shop_name" name="shop_name" value="<%= application?.shop_name || '' %>" required maxlength="191" autocomplete="organization"></div>
+      <% if (!isResubmission) { %><div class="col-12"><label class="form-label" for="store_slug"><%= L('Your shop link name (English) *', 'আপনার দোকানের লিংকের নাম (ইংরেজিতে) *') %></label><div class="input-group"><span class="input-group-text">mrtumi.com/</span><input class="form-control" id="store_slug" name="store_slug" value="<%= typeof storeSlug !== 'undefined' ? storeSlug : '' %>" required minlength="3" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-shop" autocapitalize="none" autocomplete="off" aria-describedby="slug-help"></div><div class="form-text" id="slug-help"><%= L('Customers open your shop with this link. Small English letters, numbers and hyphens only.', 'এই লিংকে ক্রেতারা আপনার দোকান দেখবেন। শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও হাইফেন (-)।') %></div></div><% } %>
       <div class="col-md-6"><label class="form-label" for="owner_name">Owner's full name *</label><input class="form-control" id="owner_name" name="owner_name" value="<%= application?.owner_name || '' %>" required maxlength="191" autocomplete="name"></div>
       <div class="col-md-6"><label class="form-label" for="phone">Bangladesh mobile number *</label><input class="form-control" id="phone" name="phone" value="<%= application?.phone || '' %>" required autocomplete="tel" inputmode="tel" placeholder="01XXXXXXXXX" <%= isResubmission ? 'readonly' : '' %>></div>
       <div class="col-md-6"><label class="form-label" for="email">Email *</label><input class="form-control" id="email" name="email" type="email" value="<%= application?.email || '' %>" required maxlength="191" autocomplete="email"></div>
@@ -44,6 +45,9 @@
   district.value=district.dataset.current||'';district.addEventListener('change',()=>renderUpazilas());renderUpazilas(upazila.dataset.current||'');
   function updateTradeLicense(){const required=type.value!==''&&type.value!=='individual'&&<%= isResubmission ? 'false' : 'true' %>;license.required=required;license.setAttribute('aria-required',String(required));}
   type.addEventListener('change',updateTradeLicense);updateTradeLicense();
+  // Suggest a link name from an English shop name until the vendor types their own.
+  const shopName=document.getElementById('shop_name'),link=document.getElementById('store_slug');
+  if(link){let own=link.value!=='';link.addEventListener('input',()=>{own=link.value!=='';link.value=link.value.toLowerCase().replace(/[^a-z0-9-]+/g,'-');});link.addEventListener('blur',()=>{link.value=link.value.replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');});shopName.addEventListener('input',()=>{if(!own&&/^[\x20-\x7e]*$/.test(shopName.value))link.value=shopName.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,90);});}
 })();
 </script>
 <%- include('partials/layout-bottom') %>

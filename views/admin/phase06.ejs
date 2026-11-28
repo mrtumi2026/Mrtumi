@@ -26,7 +26,7 @@
       <div class="col-md-3"><label class="form-label" for="p-barcode"><%= t('catalogAdmin.barcodeLabel') %></label><input class="form-control" id="p-barcode" name="barcode" maxlength="64"></div>
       <div class="col-md-3"><label class="form-label" for="p-bn"><%= locale === 'en' ? 'Name (Bangla)' : 'পণ্যের নাম (বাংলা)' %> *</label><input class="form-control" id="p-bn" name="name_bn" maxlength="255" required></div>
       <div class="col-md-3"><label class="form-label" for="p-en"><%= locale === 'en' ? 'Name (English)' : 'পণ্যের নাম (ইংরেজি)' %></label><input class="form-control" id="p-en" name="name_en" maxlength="255"></div>
-      <div class="col-md-3"><label class="form-label" for="p-slug">Slug *</label><input class="form-control" id="p-slug" name="slug" maxlength="191" required></div>
+      <div class="col-md-3"><label class="form-label" for="p-slug"><%= locale === 'en' ? 'Product link name (slug, optional)' : 'পণ্যের লিংকের নাম (slug, ঐচ্ছিক)' %></label><input class="form-control" id="p-slug" name="slug" maxlength="191" autocapitalize="none" autocomplete="off" aria-describedby="p-slug-help"><div class="form-text" id="p-slug-help"><%= locale === 'en' ? 'mrtumi.com/product/<name>. Leave empty to create it automatically.' : 'mrtumi.com/product/নাম। খালি রাখলে নিজে তৈরি হবে।' %></div></div>
       <div class="col-md-3"><label class="form-label" for="p-type"><%= t('catalogAdmin.productTypeLabel') %></label><select class="form-select" id="p-type" name="product_type"><option value="grocery">Grocery</option><option value="gift">Gift</option><option value="perishable">Perishable</option><option value="service">Service</option></select></div>
       <div class="col-md-3"><label class="form-label" for="p-category"><%= locale === 'en' ? 'Category (optional)' : 'ক্যাটাগরি (ঐচ্ছিক)' %></label><select class="form-select" id="p-category" name="category_id"><option value=""><%= locale === 'en' ? 'No category' : 'ক্যাটাগরি নেই' %></option><% categories.forEach(function(c) { %><option value="<%= c.id %>"><%= c.name_bn %><%= c.name_en ? ` / ${c.name_en}` : '' %></option><% }) %></select></div>
       <div class="col-md-3"><label class="form-label" for="p-subcategory"><%= locale === 'en' ? 'Subcategory (optional)' : 'সাব-ক্যাটাগরি (ঐচ্ছিক)' %></label><select class="form-select" id="p-subcategory" name="subcategory_id" aria-describedby="p-taxonomy-help"><option value=""><%= locale === 'en' ? 'No subcategory' : 'সাব-ক্যাটাগরি নেই' %></option><% subcategories.forEach(function(c) { %><option value="<%= c.id %>" data-category-id="<%= c.category_id %>"><%= c.name_bn %><%= c.name_en ? ` / ${c.name_en}` : '' %></option><% }) %></select></div>
@@ -140,6 +140,10 @@
     </div>
   </section>
 </div></div>
+<script>
+// Fill the link name from the English product name until the admin types their own.
+(function(){var en=document.getElementById('p-en'),link=document.getElementById('p-slug');if(!en||!link)return;var own=false;link.addEventListener('input',function(){own=link.value!=='';});en.addEventListener('input',function(){if(!own)link.value=en.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,170);});}());
+</script>
 <script>
 function previewPhase06Image(input){var preview=document.getElementById('phase06ImagePreview');if(!preview)return;var image=preview.querySelector('img');if(image.dataset.objectUrl){URL.revokeObjectURL(image.dataset.objectUrl);delete image.dataset.objectUrl;}if(!input.files||!input.files[0]){preview.hidden=true;image.removeAttribute('src');return;}var objectUrl=URL.createObjectURL(input.files[0]);image.src=objectUrl;image.dataset.objectUrl=objectUrl;preview.hidden=false;}
 </script>

@@ -9,7 +9,7 @@ const RESERVED_SLUGS = Object.freeze(new Set([
   'static', 'default', 'public', 'home', 'order', 'orders', 'track-order',
   'order-success', 'campaign', 'flash-sales', 'hot-deals', 'faq', 'about', 'contact', 'affiliate',
   'blogs', 'blog', 'page', 'pages', 'wishlist', 'robots.txt', 'sitemap.xml', 'favicon.ico',
-  'health', 'status', 'webhook', 'webhooks', 'ping', 'sw.js', 'manifest.json', 'service-worker.js',
+  'analytics', 'shared', 'backend', 'frontend', 'health', 'status', 'webhook', 'webhooks', 'ping', 'sw.js', 'manifest.json', 'service-worker.js',
   'deal', 'deals', 'sale', 'sales', 'support', 'help', 'help-center',
   'account', 'profile', 'my-account', 'dashboard', 'courier', 'delivery',
   'feed', 'rss', 'atom', 'fulfillment', 'payment', 'payments', 'settings', 'notifications'
