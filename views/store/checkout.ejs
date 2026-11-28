@@ -320,23 +320,25 @@
 
     var listEl = document.getElementById('checkoutCartItemsList');
     if (listEl) {
+      // Product names and sizes are typed by sellers, so they are escaped before display.
+      var esc = function(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); };
       listEl.innerHTML = state.cart.map(function(it) {
         return '<div class="d-flex align-items-center justify-content-between border-bottom py-2 gap-2">' +
           '<div class="d-flex align-items-center gap-2">' +
-            '<img src="' + it.image + '" style="width:48px;height:48px;border-radius:8px;object-fit:cover;" alt="" />' +
+            '<img src="' + esc(it.image) + '" style="width:48px;height:48px;border-radius:8px;object-fit:cover;" alt="" />' +
             '<div>' +
-              '<div class="fw-semibold small">' + it.name + '</div>' +
-              '<div class="text-muted" style="font-size:11.5px;">' + it.size + ' • ৳' + it.price + '</div>' +
+              '<div class="fw-semibold small">' + esc(it.name) + '</div>' +
+              '<div class="text-muted" style="font-size:11.5px;">' + esc(it.size) + ' • ৳' + Number(it.price) + '</div>' +
               '<div class="input-group input-group-sm mt-1" style="width:92px;">' +
-                '<button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="window.updateCartItemQty(\'' + it.key + '\',' + (Number(it.qty) - 1) + ')">−</button>' +
-                '<span class="form-control text-center py-0 px-1 fw-bold" style="font-size:12px;">' + it.qty + '</span>' +
-                '<button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="window.updateCartItemQty(\'' + it.key + '\',' + (Number(it.qty) + 1) + ')">+</button>' +
+                '<button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="window.updateCartItemQty(\'' + esc(it.key) + '\',' + (Number(it.qty) - 1) + ')">−</button>' +
+                '<span class="form-control text-center py-0 px-1 fw-bold" style="font-size:12px;">' + Number(it.qty) + '</span>' +
+                '<button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="window.updateCartItemQty(\'' + esc(it.key) + '\',' + (Number(it.qty) + 1) + ')">+</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
           '<div class="text-end">' +
             '<div class="fw-bold small text-success">৳' + Number(it.price * it.qty).toLocaleString('en-IN') + '</div>' +
-            '<button type="button" class="btn btn-link text-danger p-0 small text-decoration-none" style="font-size:11.5px;" onclick="window.removeCartItem(\'' + it.key + '\')"><%= L('Remove', 'মুছুন') %></button>' +
+            '<button type="button" class="btn btn-link text-danger p-0 small text-decoration-none" style="font-size:11.5px;" onclick="window.removeCartItem(\'' + esc(it.key) + '\')"><%= L('Remove', 'মুছুন') %></button>' +
           '</div>' +
         '</div>';
       }).join('');

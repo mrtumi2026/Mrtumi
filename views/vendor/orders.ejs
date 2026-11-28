@@ -161,7 +161,11 @@ function openCourierCompareModal(subOrderId) {
         return;
       }
 
-      const d = res.data;
+      // Courier quotes and notes contain typed text, so every string is escaped before it becomes HTML.
+      const safe = (v) => typeof v === 'string' ? v.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+        : Array.isArray(v) ? v.map(safe)
+        : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, safe(x)])) : v;
+      const d = safe(res.data);
       const csrfToken = '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>';
       const idempotencyKey = 'book-' + d.subOrderId + '-' + Date.now();
 

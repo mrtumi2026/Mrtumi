@@ -36,7 +36,8 @@
 
   function notify(type, msg) {
     if (window.toastr) {
-      window.toastr.options = { positionClass: 'toast-top-right', timeOut: 3200 };
+      // Messages can contain product names typed by sellers, so they are shown as plain text.
+      window.toastr.options = { positionClass: 'toast-top-right', timeOut: 3200, escapeHtml: true };
       window.toastr[type === 'error' ? 'error' : 'success'](msg);
     }
   }

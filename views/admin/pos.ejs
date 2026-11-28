@@ -158,11 +158,13 @@
     if (!posCart.length) {
       container.innerHTML = <%- JSON.stringify(L('<div class="text-center text-muted py-4 small">Click a product on the left to add it to the cart</div>', '<div class="text-center text-muted py-4 small">বাম পাশ থেকে প্রোডাক্টে ক্লিক করে কার্টে যোগ করুন</div>')).replace(/</g, '\\u003c') %>;
     } else {
+      // Product names are typed by sellers, so they are escaped before display.
+      var esc = function(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); };
       container.innerHTML = posCart.map(function(it, idx) {
         return '<div class="d-flex align-items-center justify-content-between border-bottom py-2 gap-2">' +
           '<div class="d-flex align-items-center gap-2 text-truncate">' +
-          '<img src="' + it.image + '" style="width:34px;height:34px;border-radius:6px;object-fit:cover;" />' +
-          '<div class="text-truncate"><div class="fw-semibold small text-truncate">' + it.name + '</div><small class="text-muted">৳' + it.price + '</small></div></div>' +
+          '<img src="' + esc(it.image) + '" style="width:34px;height:34px;border-radius:6px;object-fit:cover;" />' +
+          '<div class="text-truncate"><div class="fw-semibold small text-truncate">' + esc(it.name) + '</div><small class="text-muted">৳' + Number(it.price) + '</small></div></div>' +
           '<div class="d-flex align-items-center gap-1">' +
           '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="updatePosQty(' + idx + ',-1)">-</button>' +
           '<span class="px-1 fw-bold">' + it.qty + '</span>' +

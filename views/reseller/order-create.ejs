@@ -132,7 +132,8 @@
     var sizes = (opt.getAttribute('data-sizes') || '১ কেজি').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
     document.getElementById('rsSellPrice').value = retail;
     var szSel = document.getElementById('rsSizeSelect');
-    szSel.innerHTML = sizes.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    // The unit text is typed by sellers, so it is added as plain text and never parsed as HTML.
+    szSel.replaceChildren.apply(szSel, sizes.map(function(s) { return new Option(s, s); }));
     recalcResellerProfit();
   }
 
