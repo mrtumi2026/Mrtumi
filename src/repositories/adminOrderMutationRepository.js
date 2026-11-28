@@ -173,6 +173,7 @@ async function addOrderItem(orderIdInput, input = {}, actor = {}) {
     if(existing)await tx.execute('UPDATE order_items SET qty=?,line_total_paisa=? WHERE id=? AND order_id=?',[updatedQty,unitPrice*updatedQty,existing.id,orderId]);
     else await tx.execute(`INSERT INTO order_items(order_id,product_id,product_name,product_image,unit_price_paisa,qty,line_total_paisa,size_label)
       VALUES(?,?,?,?,?,?,?,?)`,[orderId,productId,product.name,String(product.image_url||''),price,qty,price*qty,String(product.unit_label||'')]);
+    await require('./orderCostSnapshot').recordOrderCostsTx(tx,orderId);
     const next=await getOrderLines(tx,orderId);
     await adjustReservations(tx,orderId,order,current,next,actorData,'Admin order item added');
     const totals=await recalculateOrder(tx,order,orderId,current,actorData,'order.item.added',{productId,quantityAdded:qty});

@@ -34,7 +34,7 @@ async function getDashboardData({ pool = null, now = new Date() } = {}) {
   const { start: trendStart } = dhakaDayUtcBounds(trendDate);
   const monthStart = `${today.slice(0, 7)}-01`;
 
-  const [orderTotals, todayTotals, trendRows, trafficRows, statusRows, productTotals, lowStockTotals, products, categories, recentOrders, finance, expenses, pendingManualPayments, pendingManualPaymentCount, pendingVendorApplications, pendingProducts] = await Promise.all([
+  const [orderTotals, todayTotals, trendRows, trafficRows, statusRows, productTotals, lowStockTotals, products, categories, recentOrders, cashBook, expenses, pendingManualPayments, pendingManualPaymentCount, pendingVendorApplications, pendingProducts] = await Promise.all([
     client.queryOne(`SELECT COUNT(*) AS total_orders,
       SUM(order_status='pending') AS pending_orders,
       SUM(order_status IN ('delivered','completed')) AS delivered_count,
@@ -63,8 +63,8 @@ async function getDashboardData({ pool = null, now = new Date() } = {}) {
       o.total_paisa/100 AS amount,o.order_status,COALESCE(s.name,o.order_status) AS status_label,
       COALESCE(s.badge_class,'sb-1') AS badge_class,o.created_at
       FROM orders o LEFT JOIN order_statuses s ON s.slug=o.order_status ORDER BY o.id DESC LIMIT 8`),
-    client.queryOne(`SELECT COALESCE(SUM(CASE WHEN tx_type='credit' THEN amount_paisa ELSE 0 END),0) AS credits,
-      COALESCE(SUM(CASE WHEN tx_type='debit' THEN amount_paisa ELSE 0 END),0) AS debits FROM fund_transactions`),
+    // The same cash book as the Fund page, so the two can never disagree.
+    require('./adminAccountingRepository').getCashBook({}, { pool }),
     client.queryOne(`SELECT COALESCE(SUM(amount_paisa),0) AS total,
       COALESCE(SUM(CASE WHEN expense_date=? THEN amount_paisa ELSE 0 END),0) AS today,
       COALESCE(SUM(CASE WHEN expense_date>=? AND expense_date<? THEN amount_paisa ELSE 0 END),0) AS monthly
@@ -108,7 +108,7 @@ async function getDashboardData({ pool = null, now = new Date() } = {}) {
     statusBreakdown: statusRows.map((s) => ({ name: s.name, color: s.color, cnt: asNum(s.count) })),
     totalProducts: asNum(productTotals.count), dashboardProducts: productsMapped,
     dashboardCategories: categories.map((c) => ({ id: Number(c.id), name: c.name, product_count: asNum(c.product_count) })),
-    recentOrders, fundBalance: paisaToBdt(asNum(finance.credits) - asNum(finance.debits) + asNum(orderTotals.delivered_paisa)),
+    recentOrders, fundBalance: paisaToBdt(cashBook.balancePaisa),
     totalExpenses: paisaToBdt(expenses.total), todayExpenses: paisaToBdt(expenses.today), monthlyExpenses: paisaToBdt(expenses.monthly),
     pendingManualPayments: pendingManualPayments.map((payment)=>({...payment,id:Number(payment.id),order_id:Number(payment.order_id),amount:paisaToBdt(payment.amount_paisa)})),
     pendingManualPaymentCount: asNum(pendingManualPaymentCount?.count),

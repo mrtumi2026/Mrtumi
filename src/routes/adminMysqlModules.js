@@ -126,7 +126,11 @@ action('/admin/salaries/create', '/admin/salaries', 'বেতন রেকর�
   await tx.execute("INSERT INTO salaries(employee_id,salary_month,basic_paisa,bonus_paisa,deduction_paisa,net_salary_paisa,status,approved_by_user_id,paid_date) VALUES(?,?,?,?,?,?,'paid',?,?)",
     [await employeeId(tx, b.employee_id), input.required(b.month, 16, 'Month'), basic, bonus, deduction, net, actor(req).id, input.today()]);
 });
-action('/admin/salaries/delete/:id', '/admin/salaries', 'মুছে ফেলা হয়েছে।', removeById('salaries'));
+// A paid salary stays on record; cancelling takes it out of the cash book and the profit report.
+action('/admin/salaries/delete/:id', '/admin/salaries', 'বেতন রেকর্ডটি বাতিল করা হয়েছে।', async (tx, req) => {
+  const done = await tx.execute("UPDATE salaries SET status='cancelled' WHERE id=? AND status<>'cancelled'", [input.id(req.params.id)]);
+  if (done.affectedRows !== 1) throw new ConflictError('রেকর্ডটি পাওয়া যায়নি বা আগেই বাতিল হয়েছে।');
+});
 
 page('/admin/bonuses', async () => ({
   pageTitle: 'Festival & Performance Bonuses', subtitle: 'কর্মচারীদের উৎসব ও পারফরম্যান্স বোনাস তালিকা',
@@ -337,25 +341,47 @@ action('/admin/clear-cache', (req) => req.get('Referrer') || '/admin/dashboard',
 });
 
 // ─── Fund ledger & expenses ───
-page('/admin/fund', async () => {
-  const finance = require('../repositories/adminFinanceReadRepository');
-  const [rows, summary] = await Promise.all([finance.listFundTransactions(), finance.getFundSummary()]);
-  return {
-    pageTitle: `Fund / Account Ledger (Balance: ৳${summary.balance})`, subtitle: `Credits ৳${summary.credits} · Debits ৳${summary.debits}`,
-    createAction: '/admin/fund/create', deletePrefix: '/admin/fund/delete',
-    columns: [col('id', '#'), col('account_name', 'Account'), col('type', 'Type', 'badge'), col('amount', 'Amount (৳)', 'currency'), col('note', 'Note / Particulars'), col('tx_date', 'Date')],
-    rows: rows.map((r) => ({ ...r, tx_date: input.dateText(r.tx_date) })),
-    fields: [field('account_name', 'Account', 'text', { value: 'Main Business Fund', required: true }),
-      select('type', 'Type', [{ value: 'credit', label: 'Credit (জমা)' }, { value: 'debit', label: 'Debit (খরচ)' }]),
-      field('amount', 'Amount (৳)', 'number', { required: true }), field('note', 'Note'), field('tx_date', 'Date', 'date', { value: input.today() })],
-  };
-});
+const accounting = () => require('../repositories/adminAccountingRepository');
+
+router.get('/admin/fund', mysqlOnly, requireAdmin, asyncHandler(async (req, res) => {
+  let filter = { from: String(req.query.from || ''), to: String(req.query.to || '') };
+  let filterError = '';
+  try { accounting().parseRange(filter); } catch (error) { filterError = error.message; filter = {}; }
+  const book = await accounting().getCashBook(filter);
+  if (req.query.export === 'csv') {
+    // Quote every cell and neutralise spreadsheet formulas in typed text.
+    const cell = (value) => { const text = String(value ?? ''); return `"${(/^[\t\r\n ]*[=+@-]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`; };
+    const lines = [['date', 'type', 'details', 'money_in', 'money_out'].join(',')];
+    for (const row of book.entries) {
+      lines.push([row.day, accounting().CASH_TYPES[row.type][1], row.ref, (row.in_paisa / 100).toFixed(2), (row.out_paisa / 100).toFixed(2)].map(cell).join(','));
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="cash-book.csv"');
+    return res.send('\uFEFF' + lines.join('\n'));
+  }
+  return res.render('admin/fund', { book, cashTypes: accounting().CASH_TYPES, filterError, today: input.today() });
+}));
 action('/admin/fund/create', '/admin/fund', 'ফান্ড ট্রানজেকশন সংরক্ষিত হয়েছে!', async (tx, req) => {
   const b = req.body;
+  const note = input.optional(b.note, 255);
+  // These prefixes mark entries written by the system itself.
+  if (/^(Expense: |Reversal of )/i.test(note)) throw new ValidationError('নোটটি "Expense:" বা "Reversal of" দিয়ে শুরু করা যাবে না।');
   await tx.execute('INSERT INTO fund_transactions(account_name,tx_type,amount_paisa,note,tx_date,created_by_user_id) VALUES(?,?,?,?,?,?)',
-    [input.required(b.account_name, 100, 'Account'), input.choice(b.type, ['credit', 'debit'], 'Type'), input.positiveTaka(b.amount), input.optional(b.note, 255), input.date(b.tx_date || input.today()), actor(req).id]);
+    [input.required(b.account_name, 100, 'Account'), input.choice(b.type, ['credit', 'debit'], 'Type'), input.positiveTaka(b.amount), note, input.date(b.tx_date || input.today()), actor(req).id]);
 });
-action('/admin/fund/delete/:id', '/admin/fund', 'মুছে ফেলা হয়েছে।', removeById('fund_transactions'));
+// A fund entry is never erased: a wrong one is cancelled by an equal opposite entry.
+action('/admin/fund/reverse/:id', '/admin/fund', 'উল্টো এন্ট্রি দিয়ে বাতিল করা হয়েছে।', async (tx, req) => {
+  const id = input.id(req.params.id);
+  const row = await tx.queryOne('SELECT account_name,tx_type,amount_paisa,note FROM fund_transactions WHERE id=? FOR UPDATE', [id]);
+  if (!row) throw new NotFoundError('রেকর্ডটি পাওয়া যায়নি।');
+  if (/^(Expense: |Reversal of )/.test(String(row.note || ''))) {
+    throw new ConflictError('এটি সিস্টেমের নিজের এন্ট্রি। খরচের ভুল হলে Expenses পেজ থেকে খরচটি বাতিল করুন।');
+  }
+  const done = await tx.queryOne('SELECT id FROM fund_transactions WHERE note=? LIMIT 1', [`Reversal of fund entry #${id}`]);
+  if (done) throw new ConflictError('এই এন্ট্রি আগেই বাতিল করা হয়েছে।');
+  await tx.execute('INSERT INTO fund_transactions(account_name,tx_type,amount_paisa,note,tx_date,created_by_user_id) VALUES(?,?,?,?,?,?)',
+    [row.account_name, row.tx_type === 'credit' ? 'debit' : 'credit', row.amount_paisa, `Reversal of fund entry #${id}`, input.today(), actor(req).id]);
+});
 
 page('/admin/expenses', async () => ({
   pageTitle: 'Daily & Monthly Expenses', subtitle: 'প্যাকেজিং, মার্কেটিং, পরিবহন ও অফিস খরচের হিসাব',

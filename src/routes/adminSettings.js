@@ -691,6 +691,20 @@ function renderAds(res, channel) {
 router.get('/admin/reports/:type', asyncHandler(async (req, res) => {
   const type = req.params.type;
   const format = req.query.export;
+  if(env.db.client==='mysql' && ['profit-loss','profitloss'].includes(type)){
+    const accounting=require('../repositories/adminAccountingRepository');
+    let filter={from:String(req.query.from||''),to:String(req.query.to||'')},filterError='';
+    try{accounting.parseRange(filter);}catch(error){filterError=error.message;filter={};}
+    const report=await accounting.getProfitAndLoss(filter);
+    if(format==='csv'){
+      const lines=['metric,amount',...report.lines.map((row)=>`"${(req.locale==='bn'?row.bn:row.en).replace(/"/g,'""')}",${(row.paisa/100).toFixed(2)}`)];
+      res.setHeader('Content-Type','text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition','attachment; filename="profit-loss-report.csv"');
+      return res.send('\uFEFF'+lines.join('\n'));
+    }
+    const today=require('../utils/adminInput').today();
+    return res.render('admin/profit-loss',{report,filterError,today,monthStart:`${today.slice(0,7)}-01`});
+  }
   if(env.db.client==='mysql'){
     const report=await adminFinanceReadRepository.getReport(type);
     if(format==='csv'){

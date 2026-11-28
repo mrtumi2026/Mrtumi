@@ -297,6 +297,8 @@ describe('Phase 09 dashboard repository contract', () => {
       if (sql.includes('FROM order_payments op')) return [[]];
       if (sql.includes('FROM order_payments WHERE')) return [[{ count: 0 }]];
       if (sql.includes('FROM vendors v JOIN vendor_applications')) return [[{ count: 0 }]];
+      // The fund balance comes from the shared cash book, whose queries all select a business day.
+      if (sql.includes('AS day')) return [[]];
       throw new Error(`Unexpected SQL in test: ${sql}`);
     } };
     const data = await repo.getDashboardData({ pool, now: new Date('2026-10-26T06:00:00Z') });

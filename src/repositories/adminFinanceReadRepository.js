@@ -62,7 +62,7 @@ async function getReport(typeInput,{pool=null}={}) {
   if(!['orders','purchases','expenses','stock','profitloss','profit-loss'].includes(type))throw new ValidationError('Unsupported finance report type.');
   const [sales,purchases,expenses,stockValue]=await Promise.all([
     client.queryOne(`SELECT COALESCE(SUM(CASE WHEN order_status<>'cancelled' THEN total_paisa ELSE 0 END),0) AS total_sales_paisa,
-      COALESCE(SUM(CASE WHEN order_status='completed' THEN total_paisa ELSE 0 END),0) AS completed_sales_paisa FROM orders`),
+      COALESCE(SUM(CASE WHEN order_status IN ('delivered','completed') THEN total_paisa ELSE 0 END),0) AS completed_sales_paisa FROM orders`),
     client.queryOne('SELECT COALESCE(SUM(total_cost_paisa),0) AS total_purchases_paisa FROM purchases'),
     client.queryOne('SELECT COALESCE(SUM(amount_paisa),0) AS total_expenses_paisa FROM expenses'),
     client.queryOne(`SELECT COALESCE(SUM((CASE WHEN vendor_id IS NULL THEN stock_on_hand ELSE vendor_stock_on_hand END)*cost_price_paisa),0) AS stock_cost_paisa,
@@ -99,14 +99,12 @@ async function getReport(typeInput,{pool=null}={}) {
       FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.is_archived=0 ORDER BY stock ASC,p.id ASC`);
     rows=data.map((row)=>({...row,purchase_price:amount(row.cost_price_paisa),new_price:amount(row.sale_price_paisa)}));
   } else {
-    const totalSales=Number(summary.totalSales),totalExpenses=Number(summary.totalExpenses);
     rows=[
       {metric:'Total Gross Order Value (Active Orders)',amount:summary.totalSales},
       {metric:'Completed / Delivered Order Revenue',amount:summary.completedSales},
       {metric:'Total Stock Purchases Cost',amount:summary.totalPurchases},
       {metric:'Total Operational Expenses',amount:summary.totalExpenses},
       {metric:'Current Inventory Valuation (Retail)',amount:summary.stockRetailVal},
-      {metric:'Net Estimated Operating Profit (Gross Orders - Expenses)',amount:(totalSales-totalExpenses).toFixed(2)},
     ];columns=['metric','amount'];
   }
   return {type,reportTitle,rows,columns,summary};

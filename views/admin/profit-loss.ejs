@@ -1,0 +1,73 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<% const money = (paisa) => (paisa < 0 ? '−' : '') + '৳' + (Math.abs(Number(paisa)) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); %>
+<% const query = new URLSearchParams({ from: report.from || '', to: report.to || '' }).toString(); %>
+<% const sections = { income: L('Income', 'আয়'), goods: L('Cost of goods sold', 'বিক্রি হওয়া পণ্যের খরচ'), other: L('Other costs', 'অন্যান্য খরচ'), result: L('Result', 'ফলাফল') }; %>
+<%- include('partials/head', { title: 'Profit & Loss' }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+
+<div class="content-page">
+  <div class="content">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h1 class="h4 fw-bold mb-0">📈 Profit &amp; Loss Statement — <%= L('profit and loss', 'লাভ-ক্ষতির হিসাব') %></h1>
+        <p class="text-muted small mb-0"><%= L('A sale is counted only after delivery, or when handed over at the counter for cash.', 'পণ্য ডেলিভারি হলে, অথবা দোকানে নগদে বুঝিয়ে দিলে, তবেই বিক্রি ধরা হয়।') %></p>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-forest btn-sm" href="/admin/reports/profit-loss?<%= query %>&export=csv">⬇ Export CSV</a>
+        <button type="button" onclick="window.print()" class="btn btn-outline-dark btn-sm">🖨️ Print</button>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a href="/admin/reports/orders" class="btn btn-sm btn-outline-secondary bg-white">Order Report</a>
+      <a href="/admin/reports/purchases" class="btn btn-sm btn-outline-secondary bg-white">Purchase Report</a>
+      <a href="/admin/reports/expenses" class="btn btn-sm btn-outline-secondary bg-white">Expense Report</a>
+      <a href="/admin/reports/stock" class="btn btn-sm btn-outline-secondary bg-white">Stock Report</a>
+      <a href="/admin/reports/profit-loss" class="btn btn-sm btn-dark">Profit &amp; Loss</a>
+    </div>
+
+    <% if (filterError) { %><div class="alert alert-danger"><%= filterError %></div><% } %>
+    <form method="GET" action="/admin/reports/profit-loss" class="row g-2 align-items-end mb-3">
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="plFrom"><%= L('From', 'শুরুর তারিখ') %></label><input id="plFrom" type="date" name="from" class="form-control form-control-sm" value="<%= report.from %>"></div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="plTo"><%= L('To', 'শেষের তারিখ') %></label><input id="plTo" type="date" name="to" class="form-control form-control-sm" value="<%= report.to %>"></div>
+      <div class="col-12 col-md-auto"><button class="btn btn-dark btn-sm"><%= L('Show', 'দেখুন') %></button>
+        <a class="btn btn-outline-secondary btn-sm" href="/admin/reports/profit-loss?from=<%= monthStart %>&amp;to=<%= today %>"><%= L('This month', 'এই মাস') %></a>
+        <a class="btn btn-outline-secondary btn-sm" href="/admin/reports/profit-loss"><%= L('All time', 'সব সময়') %></a></div>
+    </form>
+
+    <% if (report.warnings.missingCostLines) { %>
+      <div class="alert alert-danger small"><%= L(report.warnings.missingCostLines + ' sold line(s) have no cost price, so the profit shown is higher than the real one. Add the cost price on those products.', report.warnings.missingCostLines + 'টি বিক্রির লাইনে পণ্যের কেনা দাম নেই, তাই লাভ আসলের চেয়ে বেশি দেখাচ্ছে। ওই পণ্যগুলোতে কেনা দাম বসান।') %></div>
+    <% } %>
+    <% if (report.warnings.estimatedCostLines) { %>
+      <div class="alert alert-warning small"><%= L(report.warnings.estimatedCostLines + ' older line(s) use today’s cost price, so their cost is an estimate.', report.warnings.estimatedCostLines + 'টি পুরোনো লাইনে এখনকার কেনা দাম ধরা হয়েছে, তাই ওগুলোর খরচ আনুমানিক।') %></div>
+    <% } %>
+    <% if (report.warnings.missingVendorShareLines) { %>
+      <div class="alert alert-warning small"><%= L(report.warnings.missingVendorShareLines + ' vendor line(s) have no recorded share; the full price is counted as the vendor’s.', report.warnings.missingVendorShareLines + 'টি ভেন্ডর পণ্যের লাইনে ভাগের হিসাব নেই; পুরো দাম ভেন্ডরের ধরা হয়েছে।') %></div>
+    <% } %>
+
+    <div class="tbl-card mb-3"><div class="tbl-card-head"><h4><%= L('Delivered orders', 'ডেলিভারি হওয়া অর্ডার') %>: <%= report.orderCount %></h4></div><div class="tbl-card-body table-responsive">
+      <table class="table clean mb-0"><tbody>
+        <% let section = ''; report.lines.forEach(function(row) { %>
+          <% if (row.section !== section && row.section !== 'result') { %><tr class="table-light"><th colspan="2"><%= sections[row.section] %></th></tr><% } section = row.section; %>
+          <tr class="<%= row.kind === 'total' ? (row.paisa < 0 ? 'table-danger' : 'table-success') : '' %>">
+            <td class="<%= row.kind === 'amount' ? 'ps-4' : 'fw-bold' %>"><%= L(row.en, row.bn) %></td>
+            <td class="text-end <%= row.kind === 'amount' ? '' : 'fw-bold' %>"><%= money(row.paisa) %></td>
+          </tr>
+        <% }) %>
+      </tbody></table>
+    </div></div>
+
+    <div class="tbl-card"><div class="tbl-card-head"><h4><%= L('For information (not added to the result above)', 'তথ্যের জন্য (ওপরের লাভে যোগ-বিয়োগ হয় না)') %></h4></div><div class="tbl-card-body table-responsive">
+      <table class="table clean mb-0"><tbody>
+        <tr><td><%= L('Marketplace commission inside the sales above', 'ওপরের বিক্রির ভেতরে থাকা মার্কেটপ্লেস কমিশন') %></td><td class="text-end"><%= money(report.info.marketplaceCommissionPaisa) %></td></tr>
+        <tr><td><%= L('Goods bought in this period', 'এই সময়ে কেনা মাল') %></td><td class="text-end"><%= money(report.info.purchasesPaisa) %></td></tr>
+        <tr><td><%= L('Own stock in hand now, at cost', 'এখন হাতে থাকা নিজের মাল (কেনা দামে)') %></td><td class="text-end"><%= money(report.info.stockCostPaisa) %></td></tr>
+        <tr><td><%= L('Own stock in hand now, at selling price', 'এখন হাতে থাকা নিজের মাল (বিক্রয় দামে)') %></td><td class="text-end"><%= money(report.info.stockRetailPaisa) %></td></tr>
+      </tbody></table>
+    </div></div>
+    <p class="text-muted small mt-2"><%= L('Do not also enter salaries, bonuses or goods purchases on the Expenses page, and do not record one bonus on both the salary sheet and the bonus page: it would be counted twice.', 'বেতন, বোনাস বা মাল কেনার টাকা Expenses পেজে আবার লিখবেন না, আর একই বোনাস বেতন শিট ও বোনাস পেজ দুই জায়গায় লিখবেন না। লিখলে দুইবার ধরা হবে।') %></p>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

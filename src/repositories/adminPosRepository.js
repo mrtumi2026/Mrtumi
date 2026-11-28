@@ -158,6 +158,7 @@ async function createPosOrder(input = {}, actor = {}) {
         await tx.execute(`INSERT INTO stock_ledger(product_id,stock_pool,movement_type,qty_delta,balance_after,reference_type,reference_id,reason,actor_user_id)
           VALUES(?,'warehouse','pos_sale',?,?,'order',?,?,?)`,[line.productId,-line.qty,balanceAfter,orderId,`POS invoice ${invoiceNo}`,actor.id||null]);
       }
+      await require('./orderCostSnapshot').recordOrderCostsTx(tx,orderId);
       await insertAudit(tx,actor,orderId,invoiceNo,totalPaisa,paymentStatus,canonicalLines.length);
       return { id:orderId, invoiceNo, totalPaisa, paymentStatus };
     });

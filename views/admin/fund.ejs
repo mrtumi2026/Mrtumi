@@ -1,0 +1,78 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<% const money = (paisa) => (paisa < 0 ? '−' : '') + '৳' + (Math.abs(Number(paisa)) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); %>
+<% const typeName = (type) => L(cashTypes[type][1], cashTypes[type][0]); %>
+<% const query = new URLSearchParams({ from: book.from || '', to: book.to || '' }).toString(); %>
+<%- include('partials/head', { title: L('Cash book', 'ফান্ড খাতা') }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+
+<div class="content-page">
+  <div class="content">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h1 class="h4 fw-bold mb-0"><%= L('Cash book', 'ফান্ড খাতা') %> — <%= L('balance', 'বর্তমান ব্যালেন্স') %>: <span id="fundBalance"><%= money(book.balancePaisa) %></span></h1>
+        <p class="text-muted small mb-0"><%= L('Entries appear only when money actually comes in or goes out. Wallet credit moved inside the site is not cash.', 'টাকা আসলে আসা বা যাওয়ার পরই এখানে নিজে থেকে লাইন ওঠে। সাইটের ভেতরে ওয়ালেটের টাকা নড়াচড়া নগদ টাকা নয়।') %></p>
+      </div>
+      <a class="btn btn-forest btn-sm" href="/admin/fund?<%= query %>&export=csv">⬇ Export CSV</a>
+    </div>
+
+    <% if (filterError) { %><div class="alert alert-danger"><%= filterError %></div><% } %>
+
+    <div class="alert alert-warning small">
+      <%= L('Do not type by hand what the site already records: order payments, courier money, partner payouts, purchases, salaries, bonuses and expenses. Typing them again counts the same money twice. Use a hand entry only for other money, such as your own investment, a loan, or money you take out. If you typed any of these here earlier, cancel that entry.', 'যে টাকা সাইট নিজেই লেখে সেটা আবার হাতে লিখবেন না: অর্ডারের পেমেন্ট, কুরিয়ারের টাকা, পার্টনারকে পরিশোধ, মাল কেনা, বেতন, বোনাস ও খরচ। হাতে আবার লিখলে একই টাকা দুইবার ধরা হবে। হাতে লিখবেন শুধু অন্য টাকা, যেমন নিজের পুঁজি, ধার, বা নিজে তুলে নেওয়া টাকা। আগে এমন কিছু হাতে লিখে থাকলে সেই এন্ট্রি বাতিল করুন।') %>
+    </div>
+
+    <form method="GET" action="/admin/fund" class="row g-2 align-items-end mb-3">
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="fundFrom"><%= L('From', 'শুরুর তারিখ') %></label><input id="fundFrom" type="date" name="from" class="form-control form-control-sm" value="<%= book.from %>"></div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="fundTo"><%= L('To', 'শেষের তারিখ') %></label><input id="fundTo" type="date" name="to" class="form-control form-control-sm" value="<%= book.to %>"></div>
+      <div class="col-12 col-md-auto"><button class="btn btn-dark btn-sm"><%= L('Show', 'দেখুন') %></button> <a class="btn btn-outline-secondary btn-sm" href="/admin/fund"><%= L('All time', 'সব সময়') %></a></div>
+    </form>
+
+    <div class="fin-strip mb-3">
+      <div class="fin-item"><div class="fin-item-label"><%= L('Opening balance', 'শুরুর ব্যালেন্স') %></div><div class="fin-item-val"><%= money(book.openingPaisa) %></div></div>
+      <div class="fin-item"><div class="fin-item-label"><%= L('Money in', 'টাকা এসেছে') %></div><div class="fin-item-val text-success"><%= money(book.inPaisa) %></div></div>
+      <div class="fin-item"><div class="fin-item-label"><%= L('Money out', 'টাকা গেছে') %></div><div class="fin-item-val text-danger"><%= money(book.outPaisa) %></div></div>
+      <div class="fin-item"><div class="fin-item-label"><%= L('Closing balance', 'শেষের ব্যালেন্স') %></div><div class="fin-item-val"><%= money(book.closingPaisa) %></div></div>
+    </div>
+
+    <% if (book.byType.length) { %>
+    <div class="tbl-card mb-3"><div class="tbl-card-head"><h4><%= L('By source', 'খাত অনুযায়ী') %></h4></div><div class="tbl-card-body table-responsive">
+      <table class="table clean mb-0"><thead><tr><th><%= L('Source', 'খাত') %></th><th class="text-end"><%= L('Count', 'সংখ্যা') %></th><th class="text-end"><%= L('In', 'এসেছে') %></th><th class="text-end"><%= L('Out', 'গেছে') %></th></tr></thead><tbody>
+        <% book.byType.forEach(function(row) { %><tr><td><%= typeName(row.type) %></td><td class="text-end"><%= row.count %></td><td class="text-end"><%= row.in_paisa ? money(row.in_paisa) : '—' %></td><td class="text-end"><%= row.out_paisa ? money(row.out_paisa) : '—' %></td></tr><% }) %>
+      </tbody></table>
+    </div></div>
+    <% } %>
+
+    <div class="tbl-card mb-3"><div class="tbl-card-head"><h4><%= L('Add a hand entry', 'হাতে নতুন এন্ট্রি') %></h4></div><div class="tbl-card-body p-3">
+      <form method="POST" action="/admin/fund/create" class="row g-2 align-items-end">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="col-md-2"><label class="form-label small mb-1" for="fundAccount"><%= L('Account', 'অ্যাকাউন্ট') %></label><input id="fundAccount" name="account_name" class="form-control form-control-sm" value="Main Business Fund" maxlength="100" required></div>
+        <div class="col-md-2"><label class="form-label small mb-1" for="fundType"><%= L('Type', 'ধরন') %></label><select id="fundType" name="type" class="form-select form-select-sm"><option value="credit"><%= L('Money in', 'টাকা জমা') %></option><option value="debit"><%= L('Money out', 'টাকা বের') %></option></select></div>
+        <div class="col-md-2"><label class="form-label small mb-1" for="fundAmount"><%= L('Amount (৳)', 'টাকা (৳)') %></label><input id="fundAmount" name="amount" type="number" min="0.01" step="0.01" class="form-control form-control-sm" required></div>
+        <div class="col-md-3"><label class="form-label small mb-1" for="fundNote"><%= L('What is it for?', 'কীসের টাকা?') %></label><input id="fundNote" name="note" class="form-control form-control-sm" maxlength="255"></div>
+        <div class="col-md-2"><label class="form-label small mb-1" for="fundDate"><%= L('Date', 'তারিখ') %></label><input id="fundDate" name="tx_date" type="date" class="form-control form-control-sm" value="<%= today %>" required></div>
+        <div class="col-md-1"><button class="btn btn-success btn-sm w-100"><%= L('Save', 'সেভ') %></button></div>
+      </form>
+    </div></div>
+
+    <div class="tbl-card"><div class="tbl-card-head"><h4><%= L('Transactions', 'লেনদেন') %> (<%= book.entries.length %>)</h4></div><div class="tbl-card-body table-responsive">
+      <table class="table clean mb-0"><thead><tr><th><%= L('Date', 'তারিখ') %></th><th><%= L('Source', 'খাত') %></th><th><%= L('Details', 'বিবরণ') %></th><th class="text-end"><%= L('In', 'এসেছে') %></th><th class="text-end"><%= L('Out', 'গেছে') %></th><th></th></tr></thead><tbody>
+        <% if (!book.entries.length) { %><tr><td colspan="6" class="text-center text-muted py-4"><%= L('No money has moved in this period.', 'এই সময়ে কোনো টাকা আসা-যাওয়া নেই।') %></td></tr><% } %>
+        <% book.entries.slice(0, 500).forEach(function(row) { %>
+          <tr>
+            <td class="text-nowrap"><%= row.day %></td><td><%= typeName(row.type) %></td><td><%= row.ref %></td>
+            <td class="text-end text-success"><%= row.in_paisa ? money(row.in_paisa) : '' %></td><td class="text-end text-danger"><%= row.out_paisa ? money(row.out_paisa) : '' %></td>
+            <td class="text-end"><% if (row.reversible) { %>
+              <form method="POST" action="/admin/fund/reverse/<%= row.manualId %>" class="d-inline" onsubmit="return confirm(<%= JSON.stringify(L('Cancel this entry with an opposite entry?', 'উল্টো এন্ট্রি দিয়ে এই এন্ট্রি বাতিল করবেন?')) %>)">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-danger btn-sm"><%= L('Cancel', 'বাতিল') %></button>
+              </form>
+            <% } %></td>
+          </tr>
+        <% }) %>
+      </tbody></table>
+      <% if (book.entries.length > 500) { %><p class="text-muted small p-2 mb-0"><%= L('Showing the newest 500 lines. Export CSV or choose dates to see the rest.', 'নতুন ৫০০টি লাইন দেখানো হচ্ছে। বাকিগুলোর জন্য তারিখ বাছুন বা CSV নামান।') %></p><% } %>
+    </div></div>
+  </div>
+</div>
+
+<%- include('partials/footer') %>
