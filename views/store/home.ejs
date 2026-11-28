@@ -97,10 +97,20 @@
   </section>
 
   <section class="store-trust-row" aria-label="<%= locale === 'en' ? 'Shopping benefits' : 'কেন আমাদের থেকে কিনবেন' %>">
+    <% if (typeof storeFeatures !== 'undefined' && storeFeatures && storeFeatures.length) { %>
+      <%# Items from Admin → Feature Bar replace the built-in ones. %>
+      <% storeFeatures.slice(0, 8).forEach(function(ft) {
+           const iconText = String(ft.icon || '').trim();
+           const iconName = iconText.replace(/^(fas |fa )?fa-/, '');
+           const isFontIcon = /^[a-z0-9-]{2,40}$/.test(iconName); %>
+        <article><span aria-hidden="true"><% if (isFontIcon) { %><i class="fas fa-<%= iconName %>"></i><% } else { %><%= iconText || '✔' %><% } %></span><div><strong><%= ft.title %></strong><small><%= ft.subtitle %></small></div></article>
+      <% }) %>
+    <% } else { %>
     <article><span aria-hidden="true">🚚</span><div><strong><%= locale === 'en' ? 'Cash on delivery' : 'ক্যাশ অন ডেলিভারি' %></strong><small><%= locale === 'en' ? 'Across Bangladesh' : 'সারা দেশে' %></small></div></article>
     <article><span aria-hidden="true">🌿</span><div><strong><%= locale === 'en' ? 'Fresh & authentic' : 'খাঁটি ও তাজা পণ্য' %></strong><small><%= locale === 'en' ? 'Carefully selected' : 'যত্নে বাছাই করা' %></small></div></article>
     <article><span aria-hidden="true">↩</span><div><strong><%= locale === 'en' ? 'Easy returns' : 'সহজ রিটার্ন' %></strong><small><%= locale === 'en' ? 'Simple support' : 'সহজ সহায়তা' %></small></div></article>
     <article><span aria-hidden="true">🎧</span><div><strong><%= locale === 'en' ? 'Customer support' : 'কাস্টমার সাপোর্ট' %></strong><small><%= locale === 'en' ? 'Here when you need us' : 'আমরা আছি পাশে' %></small></div></article>
+    <% } %>
   </section>
 
   <!-- Flash Sale Section (Shown ONLY when active approved Flash Sale products exist) -->

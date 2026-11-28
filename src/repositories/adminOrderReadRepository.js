@@ -154,6 +154,9 @@ async function listAdminOrders({ statusParam = 'all', searchQuery = '', page = 1
               COALESCE(os.badge_class,'sb-1') AS badge_class,
               COALESCE(NULLIF(ca.name,''),o.courier_code,'') AS courier_name,
               o.courier_tracking_id,o.traffic_source,o.created_at,
+              o.payment_status,
+              (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id=o.id AND oi.vendor_id IS NULL) AS own_items,
+              EXISTS(SELECT 1 FROM vendor_sub_orders vs WHERE vs.order_id=o.id AND vs.tracking_code=o.courier_tracking_id) AS tracking_is_vendor,
               (SELECT op.provider_trx_id FROM order_payments op WHERE op.order_id=o.id ORDER BY op.id DESC LIMIT 1) AS trx_id
          FROM orders o
          LEFT JOIN order_statuses os ON os.slug=o.order_status
@@ -190,7 +193,10 @@ async function listAdminResellerOrders(poolOverride = null) {
     client.queryAll(`SELECT o.id,o.invoice_no AS invoice_id,o.customer_name,o.customer_phone AS phone,
       o.shipping_address AS address,o.total_paisa,o.payment_method,o.order_status AS status,
       COALESCE(os.name,o.order_status) AS status_label,COALESCE(os.badge_class,'sb-1') AS badge_class,
-      COALESCE(NULLIF(ca.name,''),o.courier_code,'') AS courier_name,o.courier_tracking_id,o.created_at
+      COALESCE(NULLIF(ca.name,''),o.courier_code,'') AS courier_name,o.courier_tracking_id,o.created_at,
+      o.payment_status,
+              (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id=o.id AND oi.vendor_id IS NULL) AS own_items,
+              EXISTS(SELECT 1 FROM vendor_sub_orders vs WHERE vs.order_id=o.id AND vs.tracking_code=o.courier_tracking_id) AS tracking_is_vendor
       FROM orders o LEFT JOIN order_statuses os ON os.slug=o.order_status
       LEFT JOIN courier_apis ca ON ca.code=o.courier_code
       WHERE o.reseller_id IS NOT NULL OR o.order_channel='reseller' ORDER BY o.id DESC`),

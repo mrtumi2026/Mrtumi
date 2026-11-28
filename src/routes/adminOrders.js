@@ -323,6 +323,11 @@ function handleOrderMutationError(err, req, res, redirectTo) {
 }
 function orderActor(req) { return { id:req.adminUser?.id ?? null,ip:req.ip,userAgent:req.get('user-agent')||'' }; }
 
+async function quickCourierLocals(req) {
+  const canBook = Boolean(req.res?.locals?.hasPermission?.('orders.manage'));
+  return { canBookCourier: canBook, quickCouriers: canBook ? await ownOrderCourier.listQuickCouriers() : [] };
+}
+
 // ─── POS System (/admin/order/create) ───
 router.get('/admin/order/create', asyncHandler(async (req, res) => {
   if (env.db.client === 'mysql') {
@@ -592,17 +597,22 @@ router.post('/admin/order/:id/item-update/:itemId', asyncHandler(async (req, res
 // ─── Courier booking for the shop's own parcel ───
 router.post('/admin/order/:id/book-courier', requirePermission('orders.manage'), requireCsrf, asyncHandler(async (req, res) => {
   const back = `/admin/order/view/${Number(req.params.id) || 0}`;
+  // The order list books with a background request and shows the answer in the row.
+  const inline = String(req.get('accept') || '').startsWith('application/json');
   try {
     const result = await ownOrderCourier.bookOwnOrder({
       orderId: req.params.id, courierId: req.body.courier_id, areaId: req.body.area_id, areaName: req.body.area_name,
       note: req.body.note, confirmedNoParcel: req.body.confirm_no_parcel === '1', actor: orderActor(req), locale: req.locale
     });
     req.adminDomainAudit = true;
-    req.flash('success', req.locale === 'bn'
+    const message = req.locale === 'bn'
       ? `${result.courierName}-এ বুকিং হয়েছে। ট্র্যাকিং আইডি: ${result.trackingId} (COD ৳${result.codTaka})`
-      : `Booked with ${result.courierName}. Tracking ID: ${result.trackingId} (COD ৳${result.codTaka})`);
+      : `Booked with ${result.courierName}. Tracking ID: ${result.trackingId} (COD ৳${result.codTaka})`;
+    if (inline) return res.json({ success: true, message, ...result });
+    req.flash('success', message);
   } catch (err) {
     if (!(err instanceof AppError) || err.statusCode >= 500) throw err;
+    if (inline) return res.status(err.statusCode || 400).json({ success: false, message: err.message });
     req.flash('error', err.message);
   }
   return res.redirect(back);
@@ -881,7 +891,8 @@ router.post('/admin/order/delete/:id', requirePermission('orders.manage'), requi
 router.get('/admin/reseller-orders', asyncHandler(async (req, res) => {
   if (env.db.client === 'mysql') {
     const data = await adminOrderReadRepository.listAdminResellerOrders();
-    return res.render('admin/orders', { allowOrderDelete:true, pageTitle:'Reseller Orders', statusFilter:'reseller', searchQuery:'', bulkRequestKey:crypto.randomUUID(), ...data });
+    data.orders = data.orders.map((order) => ({ ...order, courier_bookable: ownOrderCourier.isListBookable(order) }));
+    return res.render('admin/orders', { ...(await quickCourierLocals(req)), allowOrderDelete:true, pageTitle:'Reseller Orders', statusFilter:'reseller', searchQuery:'', bulkRequestKey:crypto.randomUUID(), ...data });
   }
   const orders = db.all(
     `SELECT o.*, COALESCE(os.name, o.status) AS status_label, COALESCE(os.badge_class, 'sb-1') AS badge_class
@@ -1184,8 +1195,8 @@ async function renderAdminOrderList(req,res,statusParam){
   const titleMap={all:'All Orders',pending:'Pending Orders',processing:'Processing Orders','on-the-way':'On The Way Orders','in-courier':'In Courier Orders',completed:'Completed Orders',unpaid:'Unpaid Orders',cancelled:'Cancelled Orders'};
   if(env.db.client==='mysql'){
     const data=await adminOrderReadRepository.listAdminOrders({statusParam,searchQuery:q,page:req.query.page||1,perPage:25});
-    data.orders=data.orders.map(order=>({...order,status_request_key:crypto.randomUUID()}));
-    return res.render('admin/orders',{allowOrderDelete:true,pageTitle:titleMap[statusParam]||`Orders (${statusParam})`,statusFilter:statusParam,searchQuery:q,bulkRequestKey:crypto.randomUUID(),paginationPath:req.path==='/admin/orders'?'/admin/orders':`/admin/order/${encodeURIComponent(statusParam)}`,...data});
+    data.orders=data.orders.map(order=>({...order,status_request_key:crypto.randomUUID(),courier_bookable:ownOrderCourier.isListBookable(order)}));
+    return res.render('admin/orders',{...(await quickCourierLocals(req)),allowOrderDelete:true,pageTitle:titleMap[statusParam]||`Orders (${statusParam})`,statusFilter:statusParam,searchQuery:q,bulkRequestKey:crypto.randomUUID(),paginationPath:req.path==='/admin/orders'?'/admin/orders':`/admin/order/${encodeURIComponent(statusParam)}`,...data});
   }
   let where='WHERE 1=1';const params=[];
   if(statusParam&&statusParam!=='all'){

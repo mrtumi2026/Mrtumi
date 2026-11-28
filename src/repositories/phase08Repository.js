@@ -485,12 +485,37 @@ function normalizeCaptureCart(input) {
   if (!Array.isArray(input) || input.length > 100) throw new ValidationError('Cart contains too many items.');
   return input.map((row) => ({ product_id:requirePositiveInt(row.product_id ?? row.id,'product ID'), variant_id:row.variant_id ? requirePositiveInt(row.variant_id,'variant ID') : null, qty:requirePositiveInt(row.qty ?? row.quantity,'quantity',{max:99}) })).sort((a,b)=>a.product_id-b.product_id || (a.variant_id||0)-(b.variant_id||0));
 }
+// How an unfinished checkout may be saved: 'notice' (the default: saved once a mobile number is
+// typed, no tick needed, with a visible notice and an opt-out), 'consent' (only after the shopper
+// ticks a box) or 'off'.
+const RECOVERY_CAPTURE_MODES = Object.freeze(['notice', 'consent', 'off']);
+const OPEN_RECOVERY_STATES = Object.freeze(['abandoned', 'contacted', 'recovery_started']);
+async function getRecoveryCaptureMode() {
+  assertMysql();
+  const row = await client().queryOne("SELECT setting_value FROM settings WHERE setting_key='recovery_capture_mode'");
+  return RECOVERY_CAPTURE_MODES.includes(row?.setting_value) ? row.setting_value : 'notice';
+}
+async function saveRecoveryCaptureMode(modeInput, actor = {}) {
+  assertMysql();
+  const mode = String(modeInput || '');
+  if (!RECOVERY_CAPTURE_MODES.includes(mode)) throw new ValidationError('Choose a valid incomplete-order saving rule.');
+  await mysql.withTransaction(async (tx) => {
+    await tx.execute("INSERT INTO settings(setting_key,setting_value) VALUES('recovery_capture_mode',?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)", [mode]);
+    await insertAudit(tx, actor, 'checkout.recovery.mode_updated', 'settings', 'recovery_capture_mode', null, { mode });
+  });
+  return mode;
+}
+// basis 'consent' means the shopper ticked the box; 'notice' means the on-page notice was shown.
+// consent_given is only ever set for a ticked box.
 async function recordIncompleteCheckout(input = {}) {
-  if (input.consent !== true) return { recorded:false, reason:'consent_required' };
+  const consented = input.consent === true;
+  if (!consented && input.basis !== 'notice') return { recorded:false, reason:'consent_required' };
   assertMysql();
   const phone = normalizeBdPhone(input.phone);
   const sessionSid = requireString(input.sessionSid,'session',{min:24,max:128});
   const name = String(input.name || '').trim().slice(0,191);
+  const address = String(input.address || '').trim().slice(0,2000);
+  const amount = Number.isSafeInteger(input.estimatedPaisa) && input.estimatedPaisa > 0 ? input.estimatedPaisa : 0;
   const cart = normalizeCaptureCart(input.cart || []);
   if (!cart.length) throw new ValidationError('A non-empty cart is required for recovery capture.');
   const payload = JSON.stringify(cart);
@@ -498,25 +523,46 @@ async function recordIncompleteCheckout(input = {}) {
   const dedupeKey = safeHash(`${sessionHash}|${phone}|${payload}`);
   try {
     return await mysql.withTransaction(async (tx) => {
-    const existing = await tx.queryOne('SELECT id,status,consent_withdrawn_at FROM incomplete_orders WHERE dedupe_key=?', [dedupeKey]);
-    if (existing) {
-      if (existing.consent_withdrawn_at || existing.status === 'withdrawn') return { recorded:false, reason:'consent_withdrawn' };
-      await tx.execute('UPDATE incomplete_orders SET updated_at=UTC_TIMESTAMP() WHERE id=?', [existing.id]);
-      return { recorded:true, id:Number(existing.id), duplicate:true };
+    const existing = await tx.queryOne('SELECT id,status,consent_withdrawn_at FROM incomplete_orders WHERE dedupe_key=? FOR UPDATE', [dedupeKey]);
+    if (existing && (existing.consent_withdrawn_at || existing.status === 'withdrawn')) return { recorded:false, reason:'consent_withdrawn' };
+    // One open record per shopper session and number: later edits update it.
+    const open = await tx.queryOne(`SELECT id FROM incomplete_orders WHERE phone=? AND session_sid=? AND status IN ('${OPEN_RECOVERY_STATES.join("','")}') ORDER BY id DESC LIMIT 1 FOR UPDATE`, [phone, sessionHash]);
+    if (open) {
+      const keepKey = existing && Number(existing.id) !== Number(open.id);
+      await tx.execute(
+        `UPDATE incomplete_orders SET customer_name=IF(?='',customer_name,?),address=IF(?='',address,?),cart_json=?,estimated_amount_paisa=?,consent_given=GREATEST(consent_given,?),${keepKey ? '' : 'dedupe_key=?,'}updated_at=UTC_TIMESTAMP() WHERE id=?`,
+        [name, name, address, address, payload, amount, consented ? 1 : 0, ...(keepKey ? [] : [dedupeKey]), open.id],
+      );
+      return { recorded:true, id:Number(open.id), duplicate:true };
     }
-    const result = await tx.execute('INSERT INTO incomplete_orders (session_sid,dedupe_key,customer_name,phone,cart_json,consent_given,notification_allowed,status) VALUES (?,?,?,?,?,1,?,?)', [sessionHash,dedupeKey,name,phone,payload,input.notificationConsent === true ? 1 : 0,'abandoned']);
-    await tx.execute('INSERT INTO incomplete_order_history (incomplete_order_id,from_status,to_status,reason) VALUES (?,\'\',\'abandoned\',\'Consent-recorded checkout abandonment\')', [result.insertId]);
-    await insertAudit(tx,{type:'system'},'checkout.recovery.consent_captured','incomplete_order',result.insertId,null,{notificationAllowed:input.notificationConsent===true});
+    const recent = await tx.queryOne('SELECT COUNT(*) AS n FROM incomplete_orders WHERE session_sid=? AND created_at>DATE_SUB(CURRENT_TIMESTAMP(),INTERVAL 1 HOUR)', [sessionHash]);
+    if (Number(recent?.n || 0) >= 5) return { recorded:false, reason:'session_limit' };
+    // The same cart ordered before in this session starts a new record instead of reopening it.
+    const insertKey = existing ? safeHash(`${dedupeKey}|${crypto.randomUUID()}`) : dedupeKey;
+    const result = await tx.execute('INSERT INTO incomplete_orders (session_sid,dedupe_key,customer_name,phone,address,cart_json,estimated_amount_paisa,consent_given,notification_allowed,status) VALUES (?,?,?,?,?,?,?,?,?,?)', [sessionHash,insertKey,name,phone,address,payload,amount,consented ? 1 : 0,input.notificationConsent === true ? 1 : 0,'abandoned']);
+    await tx.execute('INSERT INTO incomplete_order_history (incomplete_order_id,from_status,to_status,reason) VALUES (?,\'\',\'abandoned\',?)', [result.insertId, consented ? 'Consent-recorded checkout abandonment' : 'Unfinished checkout saved after the on-page notice']);
+    await insertAudit(tx,{type:'system'},consented ? 'checkout.recovery.consent_captured' : 'checkout.recovery.notice_captured','incomplete_order',result.insertId,null,{notificationAllowed:input.notificationConsent===true});
     return { recorded:true, id:result.insertId, duplicate:false };
     });
   } catch (err) {
     if(err.code==='DB_DUPLICATE_ENTRY'){
       const existing=await client().queryOne('SELECT id,status,consent_withdrawn_at FROM incomplete_orders WHERE dedupe_key=?',[dedupeKey]);
       if(existing?.consent_withdrawn_at||existing?.status==='withdrawn')return {recorded:false,reason:'consent_withdrawn'};
-      if(existing)return {recorded:true,id:Number(existing.id),duplicate:true};
+      if(existing&&OPEN_RECOVERY_STATES.includes(existing.status))return {recorded:true,id:Number(existing.id),duplicate:true};
     }
     throw err;
   }
+}
+// Returns the record id only when it can still be linked to an order from this session and number.
+// A stale id (number changed, record deleted or closed) must never block checkout.
+async function resolveRecoveryLink(recordId, sessionSid, phoneInput) {
+  assertMysql();
+  const id = Number(recordId);
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const row = await client().queryOne('SELECT status,phone,session_sid,consent_withdrawn_at FROM incomplete_orders WHERE id=?', [id]);
+  if (!row || row.consent_withdrawn_at || !OPEN_RECOVERY_STATES.includes(row.status)) return null;
+  if (row.session_sid !== safeHash(String(sessionSid || '')) || row.phone !== normalizeBdPhone(phoneInput)) return null;
+  return id;
 }
 async function withdrawIncompleteCheckout(recordId, sessionSid) {
   assertMysql();
@@ -527,7 +573,7 @@ async function withdrawIncompleteCheckout(recordId, sessionSid) {
     if(!row || row.session_sid!==sessionHash) throw new NotFoundError('Recovery consent record not found for this session.');
     if(row.status==='withdrawn') return {id,status:'withdrawn',replayed:true};
     if(!INCOMPLETE_STATES[row.status]?.includes('withdrawn')) throw new ConflictError(`Recovery consent cannot be withdrawn from ${row.status}.`);
-    await tx.execute("UPDATE incomplete_orders SET status='withdrawn',consent_withdrawn_at=UTC_TIMESTAMP(),notification_allowed=0,phone='',customer_name='',session_sid='',cart_json=NULL WHERE id=?",[id]);
+    await tx.execute("UPDATE incomplete_orders SET status='withdrawn',consent_withdrawn_at=UTC_TIMESTAMP(),notification_allowed=0,phone='',customer_name='',session_sid='',address=NULL,estimated_amount_paisa=0,cart_json=NULL WHERE id=?",[id]);
     await tx.execute("INSERT INTO incomplete_order_history (incomplete_order_id,from_status,to_status,reason) VALUES (?,?,'withdrawn','Customer withdrew recovery consent')",[id,row.status]);
     await insertAudit(tx,{type:'customer'},'checkout.recovery.consent_withdrawn','incomplete_order',id,{status:row.status},{status:'withdrawn'});
     return {id,status:'withdrawn',replayed:false};
@@ -540,13 +586,27 @@ async function listIncompleteCheckouts({ search='',status='',page=1,limit=25 } =
   const filterStatus = allowed.includes(status) ? status : '';
   const pg = Math.max(1,Math.min(10000,Number(page)||1));
   const take = Math.max(1,Math.min(100,Number(limit)||25));
-  const where = ['consent_given=1']; const params=[];
-  if (q) { where.push('(phone LIKE ? OR customer_name LIKE ?)'); params.push(`%${q}%`,`%${q}%`); }
-  if (filterStatus) { where.push('status=?'); params.push(filterStatus); }
+  const where = ['1=1']; const params=[];
+  if (q) { where.push('(i.phone LIKE ? OR i.customer_name LIKE ?)'); params.push(`%${q}%`,`%${q}%`); }
+  if (filterStatus) { where.push('i.status=?'); params.push(filterStatus); }
   const db=client();
-  const rows=await db.queryAll(`SELECT id,customer_name,phone,cart_json,status,notification_allowed,consent_withdrawn_at,recovered_order_id,created_at,updated_at FROM incomplete_orders WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT ? OFFSET ?`,[...params,take,(pg-1)*take]);
-  const total=await db.queryOne(`SELECT COUNT(*) AS total FROM incomplete_orders WHERE ${where.join(' AND ')}`,params);
-  return { rows,total:Number(total?.total||0),page:pg,limit:take,totalPages:Math.ceil(Number(total?.total||0)/take) };
+  // A later order from the same number (any route) is shown as a hint; the status is not changed.
+  const laterOrder = "(SELECT MAX(o.id) FROM orders o WHERE i.phone<>'' AND o.customer_phone=i.phone AND o.created_at>=i.created_at)";
+  const found=await db.queryAll(`SELECT i.id,i.customer_name,i.phone,i.address,i.cart_json,i.estimated_amount_paisa,i.consent_given,i.status,i.notification_allowed,i.consent_withdrawn_at,i.recovered_order_id,i.created_at,i.updated_at,${laterOrder} AS later_order_id FROM incomplete_orders i WHERE ${where.join(' AND ')} ORDER BY i.updated_at DESC,i.id DESC LIMIT ? OFFSET ?`,[...params,take,(pg-1)*take]);
+  const total=await db.queryOne(`SELECT COUNT(*) AS total FROM incomplete_orders i WHERE ${where.join(' AND ')}`,params);
+  const open = `i.status IN ('${OPEN_RECOVERY_STATES.join("','")}') AND ${laterOrder} IS NULL`;
+  const summary=await db.queryOne(`SELECT COALESCE(SUM(${open}),0) AS open_count,COALESCE(SUM(IF(${open},i.estimated_amount_paisa,0)),0) AS open_paisa,COALESCE(SUM(i.status='recovered' OR ${laterOrder} IS NOT NULL),0) AS ordered_count FROM incomplete_orders i`);
+  const parsed=found.map((row)=>{ let cart=[]; try { const value=JSON.parse(row.cart_json||'[]'); if(Array.isArray(value)) cart=value; } catch (_) { cart=[]; } return { row, cart }; });
+  const productIds=[...new Set(parsed.flatMap((p)=>p.cart.map((c)=>Number(c.product_id))).filter((n)=>Number.isSafeInteger(n)&&n>0))];
+  const variantIds=[...new Set(parsed.flatMap((p)=>p.cart.map((c)=>Number(c.variant_id))).filter((n)=>Number.isSafeInteger(n)&&n>0))];
+  const marks=(list)=>list.map(()=>'?').join(',');
+  const products=productIds.length?await db.queryAll(`SELECT id,name_bn,name_en FROM products WHERE id IN (${marks(productIds)})`,productIds):[];
+  const variants=variantIds.length?await db.queryAll(`SELECT id,size_label,color_label FROM product_variants WHERE id IN (${marks(variantIds)})`,variantIds):[];
+  const productNames=new Map(products.map((p)=>[Number(p.id),p.name_bn||p.name_en]));
+  const variantNames=new Map(variants.map((v)=>[Number(v.id),[v.size_label,v.color_label].filter(Boolean).join(' / ')]));
+  const rows=parsed.map(({row,cart})=>({ ...row, cartCount:cart.length, items:cart.map((c)=>({ name:productNames.get(Number(c.product_id))||`#${Number(c.product_id)}`, variant:c.variant_id?(variantNames.get(Number(c.variant_id))||''):'', qty:Number(c.qty)||1 })) }));
+  return { rows,total:Number(total?.total||0),page:pg,limit:take,totalPages:Math.ceil(Number(total?.total||0)/take),
+    summary:{ openCount:Number(summary?.open_count||0), openPaisa:Number(summary?.open_paisa||0), orderedCount:Number(summary?.ordered_count||0) } };
 }
 async function transitionIncompleteCheckout(recordId, targetStatus, reason, actor = {}, orderId = null) {
   assertMysql();
@@ -563,7 +623,7 @@ async function transitionIncompleteCheckout(recordId, targetStatus, reason, acto
       linkedOrder=await tx.queryOne('SELECT id,customer_phone,idempotency_key FROM orders WHERE id=? FOR UPDATE',[oid]);
       if(!linkedOrder || linkedOrder.idempotency_key!==`incomplete:${id}` || normalizeBdPhone(linkedOrder.customer_phone)!==row.phone) throw new ConflictError('Recovered order must use this record’s idempotency key and verified phone.');
     }
-    if(target==='withdrawn') await tx.execute('UPDATE incomplete_orders SET status=?,consent_withdrawn_at=UTC_TIMESTAMP(),notification_allowed=0,phone=\'\',customer_name=\'\',session_sid=\'\',cart_json=NULL WHERE id=?',[target,id]);
+    if(target==='withdrawn') await tx.execute('UPDATE incomplete_orders SET status=?,consent_withdrawn_at=UTC_TIMESTAMP(),notification_allowed=0,phone=\'\',customer_name=\'\',session_sid=\'\',address=NULL,estimated_amount_paisa=0,cart_json=NULL WHERE id=?',[target,id]);
     else await tx.execute('UPDATE incomplete_orders SET status=?,recovered_order_id=? WHERE id=?',[target,linkedOrder?.id||null,id]);
     await tx.execute('INSERT INTO incomplete_order_history (incomplete_order_id,from_status,to_status,reason,actor_user_id) VALUES (?,?,?,?,?)',[id,row.status,target,note,actor.id||null]);
     await insertAudit(tx,actor,`checkout.recovery.${target}`,'incomplete_order',id,{status:row.status},{status:target,orderId:linkedOrder?.id||null});
@@ -646,4 +706,4 @@ async function getOrderOtpStatus(orderId){
 }
 async function listOrderHistory(orderId){assertMysql();return client().queryAll('SELECT h.*,u.name AS actor_name FROM order_status_history h LEFT JOIN users u ON u.id=h.changed_by_user_id WHERE h.order_id=? ORDER BY h.id',[requirePositiveInt(orderId,'order ID')]);}
 
-module.exports={ORDER_RESERVATION_DAYS,consumeOrderInventoryTx,TRANSITIONS,REFUND_STATES,INCOMPLETE_STATES,validateOtpPolicy,validateAdvancePolicy,calculateAdvance,computeOrderPayment,otpDigest,makeOtp,normalizeCaptureCart,normalizeOrderLines,orderReservationKey,transitionOrder,transitionOrderTx,requestRefund,transitionRefund,refundCancelledOrderToWalletTx,listWalletRefundDue,REFUNDABLE_ORDER_STATES,recordIncompleteCheckout,withdrawIncompleteCheckout,listIncompleteCheckouts,transitionIncompleteCheckout,createOrderOtp,verifyOrderOtp,getPhase08Settings,savePhase08Settings,listOrders,listRefunds,listRefundHistory,listOrderHistory,getOrderOtpStatus,reserveOrderInventory:async(orderId,actor={})=>mysql.withTransaction(tx=>reserveOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor)),reserveOrderInventoryTx,releaseOrderInventory:async(orderId,actor={},reason='Order cancelled')=>mysql.withTransaction(tx=>releaseOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor,reason)),listExpiredOrderReservationCandidates,expireExpiredOrderReservations};
+module.exports={ORDER_RESERVATION_DAYS,consumeOrderInventoryTx,TRANSITIONS,REFUND_STATES,INCOMPLETE_STATES,validateOtpPolicy,validateAdvancePolicy,calculateAdvance,computeOrderPayment,otpDigest,makeOtp,normalizeCaptureCart,normalizeOrderLines,orderReservationKey,transitionOrder,transitionOrderTx,requestRefund,transitionRefund,refundCancelledOrderToWalletTx,listWalletRefundDue,REFUNDABLE_ORDER_STATES,recordIncompleteCheckout,resolveRecoveryLink,getRecoveryCaptureMode,saveRecoveryCaptureMode,RECOVERY_CAPTURE_MODES,withdrawIncompleteCheckout,listIncompleteCheckouts,transitionIncompleteCheckout,createOrderOtp,verifyOrderOtp,getPhase08Settings,savePhase08Settings,listOrders,listRefunds,listRefundHistory,listOrderHistory,getOrderOtpStatus,reserveOrderInventory:async(orderId,actor={})=>mysql.withTransaction(tx=>reserveOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor)),reserveOrderInventoryTx,releaseOrderInventory:async(orderId,actor={},reason='Order cancelled')=>mysql.withTransaction(tx=>releaseOrderInventoryTx(tx,requirePositiveInt(orderId,'order ID'),actor,reason)),listExpiredOrderReservationCandidates,expireExpiredOrderReservations};

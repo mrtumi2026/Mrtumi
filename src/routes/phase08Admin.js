@@ -63,13 +63,19 @@ router.post('/admin/phase08/refunds/:id/delete',requirePermission('refunds.revie
 router.post('/admin/phase08/incomplete/:id/delete',requirePermission('checkout.recovery.manage'),requireCsrf,deleteRoute(adminDelete.deleteIncompleteCheckout,'/admin/phase08/incomplete','অসম্পূর্ণ চেকআউট রেকর্ডটি মুছে ফেলা হয়েছে।','The incomplete checkout record was deleted.'));
 
 router.get('/admin/phase08/incomplete',requirePermission('checkout.recovery.view'),asyncHandler(async(req,res)=>{
-  const data=await repo.listIncompleteCheckouts({search:req.query.q,status:req.query.status,page:req.query.page,limit:25});
-  res.render('admin/phase08-incomplete',{...data,transitions:repo.INCOMPLETE_STATES,isEn:isEn(req),query:String(req.query.q||''),status:String(req.query.status||''),csrfToken:req.csrfToken(),rows:data.rows.map(row=>({...row,cartCount:(()=>{try{return JSON.parse(row.cart_json||'[]').length;}catch{return 0;}})()}))});
+  const [data,captureMode]=await Promise.all([repo.listIncompleteCheckouts({search:req.query.q,status:req.query.status,page:req.query.page,limit:25}),repo.getRecoveryCaptureMode()]);
+  res.render('admin/phase08-incomplete',{...data,captureMode,transitions:repo.INCOMPLETE_STATES,isEn:isEn(req),query:String(req.query.q||''),status:String(req.query.status||''),csrfToken:req.csrfToken()});
+}));
+router.post('/admin/phase08/incomplete/mode',requirePermission('settings.manage'),requireCsrf,asyncHandler(async(req,res)=>{
+  await repo.saveRecoveryCaptureMode(req.body.recovery_capture_mode,actor(req));
+  req.adminDomainAudit=true;
+  req.flash('success',isEn(req)?'The saving rule for unfinished orders was updated.':'অসম্পূর্ণ অর্ডার সেভ করার নিয়ম পরিবর্তন হয়েছে।');
+  return res.redirect('/admin/phase08/incomplete');
 }));
 router.post('/admin/phase08/incomplete/:id/status',requirePermission('checkout.recovery.manage'),requireCsrf,asyncHandler(async(req,res)=>{
   const result=await repo.transitionIncompleteCheckout(req.params.id,req.body.status,req.body.reason,actor(req),req.body.recovered_order_id||null);
   if(wantsJson(req))return res.json({success:true,...result});
-  req.flash('success',isEn(req)?`Recovery record marked ${result.status}.`:`রিকভারি রেকর্ড ${result.status} হয়েছে।`);
+  req.flash('success',isEn(req)?'The record status was updated.':'রেকর্ডের স্ট্যাটাস পরিবর্তন হয়েছে।');
   return res.redirect('/admin/phase08/incomplete');
 }));
 router.get('/admin/phase08/settings',requirePermission('settings.manage'),asyncHandler(async(req,res)=>res.render('admin/phase08-settings',{settings:await repo.getPhase08Settings(),isEn:isEn(req),csrfToken:req.csrfToken()})));

@@ -271,6 +271,7 @@
                       <option value="<%= mysqlCheckoutEnabled ? '2' : 'ঢাকার বাইরে' %>" data-ship="<%= siteSettings.outside_dhaka_charge || 120 %>" data-charge="<%= siteSettings.outside_dhaka_charge || 120 %>" data-charge-paisa="<%= (siteSettings.outside_dhaka_charge || 120) * 100 %>"><%= t('common.outsideDhaka') %> (৳<%= siteSettings.outside_dhaka_charge || 120 %>)</option>
                     </select>
                   </div>
+                  <% if (mysqlCheckoutEnabled) { %><%- include('recovery-capture', { captureSource: 'quick', columnClass: 'col-12' }) %><% } %>
                   <div class="col-12 mt-2">
                     <label for="qoPaymentMethod" class="visually-hidden"><%= locale === 'en' ? 'Payment method' : 'পেমেন্ট মাধ্যম' %></label>
                     <select name="payment_method" id="qoPaymentMethod" class="form-select form-select-sm" onchange="updateQuickOrderPaymentFields()" required>
@@ -325,8 +326,9 @@
     </script>
 
     <!-- Verified Order Social Proof Popup -->
+    <% if (typeof siteSettings !== 'undefined' && siteSettings && (!mysqlCheckoutEnabled || siteSettings.sale_notification_enabled === '1')) { %>
     <div id="verifiedOrderToast" class="vo-toast" role="status" aria-live="polite">
-      <img id="voImg" src="/uploads/product/lychee-fresh.jpg" style="width:52px;height:52px;border-radius:10px;object-fit:cover;" alt="" />
+      <img id="voImg" style="width:52px;height:52px;border-radius:10px;object-fit:cover;" alt="" />
       <div class="small">
         <div class="text-muted" style="font-size:11px;"><span id="voCust" class="fw-bold text-dark"></span></div>
         <a id="voLink" href="/all-products" class="fw-bold text-success text-decoration-none d-block text-truncate" style="max-width:195px;">
@@ -336,6 +338,21 @@
       </div>
       <button type="button" class="btn-close ms-auto" style="font-size:10px;" aria-label="<%= t('a11y.closeModal') %>" onclick="document.getElementById('verifiedOrderToast').classList.remove('show')"></button>
     </div>
+    <% } %>
+
+    <% if (typeof siteSettings !== 'undefined' && siteSettings && siteSettings.popup_offer_enabled === '1' && String(siteSettings.popup_offer_title || '').trim()) {
+         const offerTitle = String(siteSettings.popup_offer_title).trim();
+         const offerLinkRaw = String(siteSettings.popup_offer_link || '').trim();
+         const offerLink = /^\/(?!\/)/.test(offerLinkRaw) || /^https:\/\//i.test(offerLinkRaw) ? offerLinkRaw : '/all-products'; %>
+      <div id="promoPopup" class="promo-popup" data-offer="<%= offerTitle %>" role="dialog" aria-modal="false" aria-label="<%= locale === 'en' ? 'Offer' : 'অফার' %>" hidden>
+        <div class="promo-popup-card">
+          <button type="button" class="btn-close promo-popup-close" aria-label="<%= t('a11y.closeModal') %>"></button>
+          <div class="promo-popup-icon" aria-hidden="true">🎁</div>
+          <p class="promo-popup-title"><%= offerTitle %></p>
+          <a class="btn btn-success w-100 fw-bold" href="<%= offerLink %>"><%= locale === 'en' ? 'Shop now' : 'এখনই কিনুন' %></a>
+        </div>
+      </div>
+    <% } %>
 
     <% if (typeof brand !== 'undefined' && brand && brand.whatsappUrl) { %>
       <a href="<%= brand.whatsappUrl %>" class="mt-wa-fab" target="_blank" rel="noopener noreferrer"
@@ -419,6 +436,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <script src="/frontEnd/js/storefront.js?v=<%= locals.assetV || '' %>"></script>
+    <script src="/frontEnd/js/recovery-capture.js?v=<%= locals.assetV || '' %>" defer></script>
     <script src="/frontEnd/js/checkout-account.js?v=<%= locals.assetV || '' %>"></script>
     <script src="/shared/js/mrtumi-ui.js?v=<%= locals.assetV || '' %>"></script>
     <% if (flash && flash.message) { %>

@@ -94,10 +94,7 @@
                 <input type="text" id="ckNote" name="note" class="form-control" placeholder="<%= t('store.orderNotePlaceholder') %>" />
               </div>
               <% if (canonicalMysqlCheckout) { %>
-                <div class="col-12 form-check ms-2 mt-3">
-                  <input class="form-check-input" type="checkbox" id="recoveryConsent" />
-                  <label class="form-check-label small" for="recoveryConsent"><%= checkoutEnglish ? 'Optional: I consent to saving my phone number and cart so I can resume this checkout. I do not consent to messages.' : 'ঐচ্ছিক: পরে এই চেকআউট চালিয়ে যেতে আমার ফোন নম্বর ও কার্ট সংরক্ষণে সম্মতি দিচ্ছি। কোনো বার্তা পাঠানোর সম্মতি দিচ্ছি না।' %></label>
-                </div>
+                <%- include('partials/recovery-capture', { captureSource: 'cart', columnClass: 'col-12 mt-3' }) %>
               <% } %>
             </div>
           </div>
@@ -393,34 +390,6 @@
         var couponCode = document.getElementById('checkoutCouponCode');
         if (couponCode) couponCode.value = d.code || code;
         recalcCheckout();
-      }
-    });
-  }
-
-  // Recovery capture is opt-in only. No capture or notification occurs on the default path.
-  var recoveryRecordId = null;
-  var recoveryConsentEl = document.getElementById('recoveryConsent');
-  if (recoveryConsentEl) recoveryConsentEl.addEventListener('change', function() {
-    if (!this.checked && recoveryRecordId) {
-      fetch('/checkout/withdraw-recovery-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': '<%= csrfToken || "" %>' }, body: JSON.stringify({ record_id: recoveryRecordId }) })
-        .then(function(r) { if (r.ok) recoveryRecordId = null; }).catch(function() {});
-    }
-  });
-  var ckPhoneEl = document.getElementById('ckPhone');
-  if (ckPhoneEl) {
-    ckPhoneEl.addEventListener('blur', function() {
-      var recoveryConsent = document.getElementById('recoveryConsent');
-      if (this.value.trim().length >= 10 && (!canonicalMysqlCheckout || (recoveryConsent && recoveryConsent.checked))) {
-        fetch('/checkout/save-incomplete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-csrf-token': '<%= csrfToken || "" %>' },
-          body: JSON.stringify({
-            name: document.getElementById('ckName').value,
-            phone: this.value,
-            address: document.getElementById('ckAddress').value,
-            consent: 'true', notification_consent: 'false'
-          })
-        }).then(function(r) { return r.json(); }).then(function(d) { if (d.ok && d.id) recoveryRecordId = d.id; }).catch(function() {});
       }
     });
   }

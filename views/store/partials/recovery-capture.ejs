@@ -1,0 +1,21 @@
+<%
+  // Saving unfinished orders. The rule is chosen in Admin → Incomplete Orders; 'notice' is the default.
+  const captureSetting = (typeof siteSettings !== 'undefined' && siteSettings && siteSettings.recovery_capture_mode) || 'notice';
+  const captureMode = ['notice', 'consent', 'off'].includes(captureSetting) ? captureSetting : 'notice';
+  const captureEn = typeof locale !== 'undefined' && locale === 'en';
+%>
+<% if (captureMode !== 'off') { %>
+  <div class="<%= typeof columnClass !== 'undefined' ? columnClass : 'col-12' %> small text-muted" data-recovery-capture data-mode="<%= captureMode %>" data-source="<%= captureSource %>" data-product-id="<%= typeof captureProductId !== 'undefined' ? captureProductId : '' %>" data-csrf="<%= typeof csrfToken !== 'undefined' && csrfToken ? csrfToken : '' %>">
+    <% if (captureMode === 'notice') { %>
+      <div><%= captureEn ? 'If the order is left unfinished, your name, mobile number, address and chosen products are saved so we can call you to help complete it.' : 'অর্ডার শেষ না হলে সাহায্যের জন্য ফোন করতে আপনার নাম, মোবাইল নম্বর, ঠিকানা ও বাছাই করা পণ্য সেভ রাখা হয়।' %></div>
+      <label class="d-inline-flex align-items-center gap-1 mt-1">
+        <input class="form-check-input m-0" type="checkbox" data-recovery-optout /> <span><%= captureEn ? 'Do not save' : 'সেভ করবেন না' %></span>
+      </label>
+    <% } else { %>
+      <label class="d-flex align-items-start gap-2">
+        <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" data-recovery-consent />
+        <span><%= captureEn ? 'Optional: if the order is left unfinished, save my name, mobile number, address and products so you can call me to help. This is not permission for promotional SMS or email.' : 'ঐচ্ছিক: অর্ডার শেষ না হলে সাহায্যের জন্য ফোন করতে আমার নাম, নম্বর, ঠিকানা ও পণ্য সেভ রাখতে সম্মতি দিচ্ছি। এটি প্রচারমূলক SMS/ইমেইলের অনুমতি নয়।' %></span>
+      </label>
+    <% } %>
+  </div>
+<% } %>

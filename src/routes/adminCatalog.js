@@ -814,7 +814,14 @@ router.get('/admin/coupon/create', asyncHandler(async (_req, res) => renderCoupo
 
 router.post('/admin/coupon/create', asyncHandler(async (req, res) => {
   if (mysqlMode()) {
-    await couponRepo.createCoupon(req.body, actor(req));
+    try {
+      await couponRepo.createCoupon(req.body, actor(req));
+    } catch (error) {
+      // A browser form gets the reason on the coupon page; other clients keep the error status.
+      if (!error.statusCode || error.statusCode >= 500 || !String(req.get('accept') || '').includes('text/html')) throw error;
+      req.flash('error', error.message);
+      return res.redirect('/admin/coupon/manage');
+    }
     req.adminDomainAudit = true;
   } else {
     const { code, type, value, min_purchase, expiry_date } = req.body;
@@ -828,7 +835,7 @@ router.post('/admin/coupon/create', asyncHandler(async (req, res) => {
     );
   }
   req.flash('success', 'কুপন কোড সফলভাবে তৈরি হয়েছে!');
-  res.redirect('/admin/coupon/manage');
+  return res.redirect('/admin/coupon/manage');
 }));
 
 async function couponChange(req, res, success, work) {

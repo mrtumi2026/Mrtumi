@@ -93,6 +93,30 @@ async function getBookingPanel(orderId) {
   };
 }
 
+/**
+ * Couriers that can be booked from the order list with one click. RedX is left out because it
+ * needs a delivery area, which is chosen on the order page.
+ */
+async function listQuickCouriers() {
+  const db = mysql.createQueryClient(mysql.getPool());
+  const rows = await db.queryAll('SELECT * FROM courier_apis WHERE status=1 ORDER BY id ASC');
+  return rows.map((row) => ({ row, adapter: CourierProviderFactory.createAdapter(row) }))
+    .filter(({ adapter }) => {
+      const kind = adapter.constructor.name;
+      if (!SUPPORTED_ADAPTERS.includes(kind) || kind === 'RedxAdapter') return false;
+      return !(env.isProduction && adapter.isSandbox);
+    })
+    .map(({ row, adapter }) => ({ id: Number(row.id), name: String(row.name), testMode: Boolean(adapter.isSandbox) }));
+}
+
+/** Whether an order-list row can offer one-click booking; bookOwnOrder checks everything again. */
+function isListBookable(row) {
+  return Number(row.own_items || 0) > 0
+    && !CLOSED_STATUSES.includes(String(row.status))
+    && String(row.payment_status || '') !== 'pending_verification'
+    && (!String(row.courier_tracking_id || '') || Number(row.tracking_is_vendor || 0) === 1);
+}
+
 async function bookOwnOrder({ orderId: orderIdInput, courierId, areaId, areaName, note, confirmedNoParcel, actor = {}, locale = 'en' }) {
   const orderId = Number(orderIdInput);
   if (!Number.isSafeInteger(orderId) || orderId < 1) throw new ValidationError('Invalid order.');
@@ -196,4 +220,4 @@ async function checkOwnOrderStatus(orderIdInput, locale = 'en') {
   return { courierName: String(row.name), trackingId: String(order.courier_tracking_id), rawStatus: String(data.rawStatus) };
 }
 
-module.exports = { getBookingPanel, bookOwnOrder, checkOwnOrderStatus };
+module.exports = { getBookingPanel, listQuickCouriers, isListBookable, bookOwnOrder, checkOwnOrderStatus };

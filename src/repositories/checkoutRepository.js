@@ -1,5 +1,6 @@
 'use strict';
 
+const orderRestriction = require('../services/orderRestrictionService');
 const crypto=require('crypto');
 const mysql=require('../db/mysqlPool');
 const {env}=require('../config/env');
@@ -165,8 +166,8 @@ async function createOrder(input,options={}){
     let recovery=null;
     if(recoveryId){
       const sessionHash=crypto.createHmac('sha256',env.sessionSecret).update(String(sessionSid||'')).digest('hex');
-      recovery=await tx.queryOne('SELECT id,status,phone,session_sid,consent_given,consent_withdrawn_at FROM incomplete_orders WHERE id=? FOR UPDATE',[recoveryId]);
-      if(!recovery||recovery.session_sid!==sessionHash||Number(recovery.consent_given)!==1||recovery.consent_withdrawn_at||!['abandoned','contacted','recovery_started'].includes(recovery.status)||recovery.phone!==phone)throw new ConflictError('This consented recovery record is not available for this session and phone.');
+      recovery=await tx.queryOne('SELECT id,status,phone,session_sid,consent_withdrawn_at FROM incomplete_orders WHERE id=? FOR UPDATE',[recoveryId]);
+      if(!recovery||recovery.session_sid!==sessionHash||recovery.consent_withdrawn_at||!['abandoned','contacted','recovery_started'].includes(recovery.status)||recovery.phone!==phone)throw new ConflictError('This saved checkout record is not available for this session and phone.');
     }
     let campaign=null;
     if(campaignKey){
@@ -175,6 +176,7 @@ async function createOrder(input,options={}){
       if(Number(campaign.product_id)!==lines[0].productId)throw new ConflictError('The campaign product changed; reload the campaign and try again.');
     }
     const items=await loadLines(tx,lines,locale,true);
+    await orderRestriction.assertOrderAllowed(tx,{phone,ip,items,locale});
     if(campaign){const offer=asSafeInteger(campaign.offer_price_paisa,'Campaign offer price');if(offer<1)throw new ConflictError('This campaign has no valid offer price.');items[0].unitPricePaisa=offer;items[0].lineTotalPaisa=offer*items[0].qty;if(!Number.isSafeInteger(items[0].lineTotalPaisa))throw new ValidationError('Campaign line total exceeds the safe calculation range.');}
     const subtotal=items.reduce((s,x)=>s+x.lineTotalPaisa,0);if(!Number.isSafeInteger(subtotal))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
     const shipping=asSafeInteger(zone.delivery_charge_paisa,'Delivery charge');
@@ -317,7 +319,7 @@ async function createOrder(input,options={}){
     }
     if(recovery){
       await tx.execute("UPDATE incomplete_orders SET status='recovered',recovered_order_id=? WHERE id=? AND consent_withdrawn_at IS NULL",[order.insertId,recoveryId]);
-      await tx.execute("INSERT INTO incomplete_order_history (incomplete_order_id,from_status,to_status,reason) VALUES (?,?,'recovered','Customer placed order through the same consented checkout session')",[recoveryId,recovery.status]);
+      await tx.execute("INSERT INTO incomplete_order_history (incomplete_order_id,from_status,to_status,reason) VALUES (?,?,'recovered','Customer placed order through the same checkout session')",[recoveryId,recovery.status]);
       await tx.execute("INSERT INTO audit_logs (actor_type,actor_id,action,entity_type,entity_id,before_json,after_json,ip_address,user_agent) VALUES ('customer',NULL,'checkout.recovery.recovered','incomplete_order',?,?,?,?,'')",[String(recoveryId),JSON.stringify({status:recovery.status}),JSON.stringify({status:'recovered',orderId:Number(order.insertId)}),String(ip||'').slice(0,64)]);
     }
     await tx.execute(`INSERT INTO audit_logs (actor_type,actor_id,action,entity_type,entity_id,before_json,after_json,ip_address,user_agent) VALUES ('system',NULL,'checkout.order.created','order',?,NULL,?,?, '')`,[String(order.insertId),JSON.stringify({invoiceNo:invoice,totalPaisa:total,walletUsedPaisa:walletUsed,status:'pending',paymentStatus:'unpaid',reservation:'active'}),String(ip||'').slice(0,64)]);

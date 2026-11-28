@@ -1,4 +1,99 @@
-<%- include('partials/head', { title: isEn ? 'Consented checkout recovery' : 'সম্মতিসহ চেকআউট রিকভারি' }) %><%- include('partials/topbar') %><%- include('partials/sidebar') %>
-<div class="content-page"><div class="content container-fluid py-3"><h1 class="h3"><%=isEn?'Consented incomplete checkout records':'সম্মতিসহ অসম্পূর্ণ চেকআউট'%></h1><div class="alert alert-warning"><%=isEn?'Only records with explicit consent are listed. Viewing or changing a recovery status does not send a message. Withdrawal erases identifying fields.':'শুধু স্পষ্ট সম্মতিসহ রেকর্ড দেখানো হচ্ছে। স্ট্যাটাস দেখা বা বদলালে কোনো বার্তা যায় না। সম্মতি প্রত্যাহার করলে পরিচয়-সংক্রান্ত তথ্য মুছে যায়।'%></div>
-<form class="row g-2 mb-3"><div class="col-md-4"><input class="form-control" name="q" value="<%=query%>" placeholder="Phone or name"></div><div class="col-md-3"><select name="status" class="form-select"><option value=""><%=isEn?'All statuses':'সব স্ট্যাটাস'%></option><%['abandoned','contacted','recovery_started','recovered','withdrawn'].forEach(s=>{%><option value="<%=s%>" <%=status===s?'selected':''%>><%=s%></option><%})%></select></div><button class="btn btn-outline-primary col-auto"><%=isEn?'Search':'খুঁজুন'%></button></form>
-<div class="table-responsive card"><table class="table table-striped mb-0"><thead><tr><th>#</th><th><%=isEn?'Customer details':'গ্রাহক তথ্য'%></th><th><%=isEn?'Cart':'কার্ট'%></th><th><%=isEn?'Status / notification consent':'স্ট্যাটাস / বার্তা সম্মতি'%></th><th><%=isEn?'Management':'ব্যবস্থাপনা'%></th></tr></thead><tbody><%rows.forEach(r=>{%><tr><td><%=r.id%></td><td><%if(r.status!=='withdrawn'){%><%=r.customer_name||'—'%><br><%=r.phone%><%}else{%><%=isEn?'Identity withdrawn':'পরিচয় প্রত্যাহার করা হয়েছে'%><%}%></td><td><%=r.cartCount||0%> items<br><small>BDT estimate not retained</small></td><td><%=r.status%><br><small><%=r.notification_allowed?'opt-in':'no notification consent'%></small></td><td><%if(r.status!=='withdrawn'&&r.status!=='recovered'){%><form method="post" action="/admin/phase08/incomplete/<%=r.id%>/status" class="d-flex flex-wrap gap-1"><input type="hidden" name="_csrf" value="<%=csrfToken%>"><select class="form-select form-select-sm" name="status"><% (transitions[r.status]||[]).forEach(s=>{%><option value="<%=s%>"><%=s%></option><%})%></select><input class="form-control form-control-sm" name="reason" required minlength="3" maxlength="255" placeholder="Reason"><input class="form-control form-control-sm" name="recovered_order_id" type="number" min="1" placeholder="Order ID if recovered"><button class="btn btn-sm btn-primary"><%=isEn?'Save':'সংরক্ষণ'%></button></form><%}%><div class="mt-1"><form method="post" action="/admin/phase08/incomplete/<%=r.id%>/delete" class="d-inline"><input type="hidden" name="_csrf" value="<%=csrfToken%>"><button type="button" class="btn btn-sm btn-outline-danger delete-confirm"><%=isEn?'Delete':'মুছুন'%></button></form></div></td></tr><%})%><%if(!rows.length){%><tr><td colspan="5" class="text-center text-muted py-4"><%=isEn?'No consented records.':'সম্মতিসহ কোনো রেকর্ড নেই।'%></td></tr><%}%></tbody></table></div><p class="mt-3"><%=total%> records · <%=page%>/<%=totalPages||1%></p></div></div><%-include('partials/footer')%>
+<%
+  const labels = isEn
+    ? { abandoned: 'New', contacted: 'Called', recovery_started: 'Following up', recovered: 'Order completed', withdrawn: 'Withdrawn' }
+    : { abandoned: 'নতুন', contacted: 'ফোন করা হয়েছে', recovery_started: 'ফলো-আপ চলছে', recovered: 'অর্ডার সম্পন্ন', withdrawn: 'প্রত্যাহার' };
+  const taka = (paisa) => '৳' + (Number(paisa || 0) / 100).toLocaleString('en-IN');
+  const pageLink = (n) => '/admin/phase08/incomplete?page=' + n + '&status=' + encodeURIComponent(status) + '&q=' + encodeURIComponent(query);
+  const modes = isEn
+    ? [['notice', 'Save once a mobile number is typed (no tick needed; the form shows a notice and a "Do not save" option)'], ['consent', 'Save only when the shopper ticks the box'], ['off', 'Do not save']]
+    : [['notice', 'মোবাইল নম্বর লিখলেই সেভ হবে (টিক লাগবে না; ফর্মে নোটিশ ও "সেভ করবেন না" অপশন থাকবে)'], ['consent', 'ক্রেতা টিক দিলে তবেই সেভ হবে'], ['off', 'সেভ বন্ধ']];
+%>
+<%- include('partials/head', { title: isEn ? 'Incomplete orders' : 'অসম্পূর্ণ অর্ডার' }) %><%- include('partials/topbar') %><%- include('partials/sidebar') %>
+<div class="content-page"><div class="content container-fluid py-3">
+  <h1 class="h3"><%= isEn ? 'Incomplete orders' : 'অসম্পূর্ণ অর্ডার' %></h1>
+  <p class="text-muted"><%= isEn ? 'Shoppers who typed their details but did not finish the order. Nothing is sent to them automatically.' : 'যারা তথ্য লিখেছেন কিন্তু অর্ডার শেষ করেননি। তাদের কাছে নিজে থেকে কোনো বার্তা যায় না।' %></p>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body py-2"><div class="small text-muted"><%= isEn ? 'Waiting for a call' : 'ফলো-আপ বাকি' %></div><div class="h4 mb-0" data-summary="open"><%= summary.openCount %></div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body py-2"><div class="small text-muted"><%= isEn ? 'Value of those carts' : 'সেই কার্টগুলোর মোট দাম' %></div><div class="h4 mb-0" data-summary="value"><%= taka(summary.openPaisa) %></div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body py-2"><div class="small text-muted"><%= isEn ? 'Ordered afterwards' : 'পরে অর্ডার করেছেন' %></div><div class="h4 mb-0" data-summary="ordered"><%= summary.orderedCount %></div></div></div></div>
+  </div>
+
+  <% if (typeof hasPermission === 'function' && hasPermission('settings.manage')) { %>
+    <form method="post" action="/admin/phase08/incomplete/mode" class="card card-body mb-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="form-label fw-semibold" for="recoveryMode"><%= isEn ? 'When is an unfinished order saved?' : 'অসম্পূর্ণ অর্ডার কখন সেভ হবে?' %></label>
+      <div class="d-flex flex-wrap gap-2">
+        <select class="form-select flex-grow-1" style="min-width:200px;max-width:720px" id="recoveryMode" name="recovery_capture_mode">
+          <% modes.forEach((m) => { %><option value="<%= m[0] %>" <%= captureMode === m[0] ? 'selected' : '' %>><%= m[1] %></option><% }) %>
+        </select>
+        <button class="btn btn-primary"><%= isEn ? 'Save rule' : 'নিয়ম সংরক্ষণ' %></button>
+      </div>
+      <div class="small text-muted mt-2"><%= isEn ? 'Mention this in your privacy policy.' : 'প্রাইভেসি পলিসিতে বিষয়টি উল্লেখ রাখুন।' %></div>
+    </form>
+  <% } %>
+
+  <form class="row g-2 mb-3">
+    <div class="col-md-4"><input class="form-control" name="q" value="<%= query %>" placeholder="<%= isEn ? 'Phone or name' : 'নম্বর বা নাম' %>"></div>
+    <div class="col-md-3"><select name="status" class="form-select"><option value=""><%= isEn ? 'All statuses' : 'সব স্ট্যাটাস' %></option><% Object.keys(labels).forEach((s) => { %><option value="<%= s %>" <%= status === s ? 'selected' : '' %>><%= labels[s] %></option><% }) %></select></div>
+    <div class="col-auto"><button class="btn btn-outline-primary"><%= isEn ? 'Search' : 'খুঁজুন' %></button></div>
+  </form>
+
+  <div class="table-responsive card"><table class="table table-striped align-middle mb-0">
+    <thead><tr>
+      <th>#</th><th><%= isEn ? 'Customer' : 'গ্রাহক' %></th><th><%= isEn ? 'Products' : 'পণ্য' %></th><th><%= isEn ? 'Status' : 'স্ট্যাটাস' %></th><th><%= isEn ? 'Action' : 'ব্যবস্থাপনা' %></th>
+    </tr></thead>
+    <tbody>
+      <% rows.forEach((r) => { const local = String(r.phone || '').replace(/\D/g, ''); %>
+        <tr>
+          <td><%= r.id %></td>
+          <td style="min-width:200px">
+            <% if (r.status !== 'withdrawn') { %>
+              <div class="fw-semibold"><%= r.customer_name || '—' %></div>
+              <div><%= r.phone %></div>
+              <% if (r.address) { %><div class="small text-muted"><%= r.address %></div><% } %>
+              <div class="d-flex gap-1 mt-1">
+                <a class="btn btn-sm btn-success" href="tel:<%= local %>"><%= isEn ? 'Call' : 'কল' %></a>
+                <a class="btn btn-sm btn-outline-success" target="_blank" rel="noopener noreferrer" href="https://wa.me/88<%= local %>">WhatsApp</a>
+              </div>
+            <% } else { %>
+              <%= isEn ? 'Details removed' : 'তথ্য মুছে ফেলা হয়েছে' %>
+            <% } %>
+            <div class="small text-muted mt-1"><%= fmt.dateTime(r.updated_at) %></div>
+          </td>
+          <td style="min-width:200px">
+            <% (r.items || []).forEach((item) => { %>
+              <div><%= item.name %><% if (item.variant) { %> <span class="text-muted">(<%= item.variant %>)</span><% } %> × <%= item.qty %></div>
+            <% }) %>
+            <% if (Number(r.estimated_amount_paisa) > 0) { %><div class="fw-semibold mt-1"><%= taka(r.estimated_amount_paisa) %> <span class="small text-muted fw-normal"><%= isEn ? '(without delivery)' : '(ডেলিভারি ছাড়া)' %></span></div><% } %>
+          </td>
+          <td>
+            <span class="badge bg-secondary"><%= labels[r.status] || r.status %></span>
+            <% if (r.status !== 'recovered' && r.later_order_id) { %><div class="mt-1"><a class="badge bg-success text-decoration-none" href="/admin/order/view/<%= r.later_order_id %>"><%= isEn ? 'Ordered afterwards' : 'পরে অর্ডার করেছেন' %></a></div><% } %>
+            <% if (r.recovered_order_id) { %><div class="mt-1"><a class="small" href="/admin/order/view/<%= r.recovered_order_id %>"><%= isEn ? 'View order' : 'অর্ডার দেখুন' %></a></div><% } %>
+            <% if (r.status !== 'withdrawn') { %><div class="small text-muted mt-1"><%= Number(r.consent_given) === 1 ? (isEn ? 'Ticked the consent box' : 'টিক দিয়ে সম্মতি দিয়েছেন') : (isEn ? 'Saved after the notice' : 'নোটিশ দেখিয়ে সেভ') %></div><% } %>
+          </td>
+          <td style="min-width:190px">
+            <% if (r.status !== 'withdrawn' && r.status !== 'recovered') { %>
+              <form method="post" action="/admin/phase08/incomplete/<%= r.id %>/status" class="d-grid gap-1">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <select class="form-select form-select-sm" name="status"><% (transitions[r.status] || []).filter((s) => s !== 'recovered').forEach((s) => { %><option value="<%= s %>"><%= labels[s] || s %></option><% }) %></select>
+                <input class="form-control form-control-sm" name="reason" maxlength="255" placeholder="<%= isEn ? 'Note (optional)' : 'নোট (ঐচ্ছিক)' %>">
+                <button class="btn btn-sm btn-primary"><%= isEn ? 'Save' : 'সংরক্ষণ' %></button>
+              </form>
+            <% } %>
+            <div class="mt-1"><form method="post" action="/admin/phase08/incomplete/<%= r.id %>/delete" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="button" class="btn btn-sm btn-outline-danger delete-confirm"><%= isEn ? 'Delete' : 'মুছুন' %></button></form></div>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!rows.length) { %><tr><td colspan="5" class="text-center text-muted py-4"><%= isEn ? 'No incomplete orders yet.' : 'এখনো কোনো অসম্পূর্ণ অর্ডার নেই।' %></td></tr><% } %>
+    </tbody>
+  </table></div>
+
+  <div class="d-flex align-items-center gap-2 mt-3">
+    <span><%= total %> <%= isEn ? 'records' : 'টি রেকর্ড' %> · <%= page %>/<%= totalPages || 1 %></span>
+    <% if (page > 1) { %><a class="btn btn-sm btn-outline-secondary" href="<%= pageLink(page - 1) %>"><%= isEn ? 'Previous' : 'আগের' %></a><% } %>
+    <% if (page < totalPages) { %><a class="btn btn-sm btn-outline-secondary" href="<%= pageLink(page + 1) %>"><%= isEn ? 'Next' : 'পরের' %></a><% } %>
+  </div>
+</div></div>
+<%- include('partials/footer') %>

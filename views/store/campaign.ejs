@@ -91,6 +91,10 @@
         </div>
       </div>
 
+      <% if (canonicalCampaignCheckout && product && product.id) { %>
+        <div class="row"><%- include('partials/recovery-capture', { captureSource: 'campaign', captureProductId: product.id, columnClass: 'col-12 mt-3' }) %></div>
+      <% } %>
+
       <div class="bg-light rounded-3 p-3 my-4 border">
         <div class="d-flex justify-content-between small py-1">
           <span><%= L('Package:', 'প্যাকেজ:') %> <strong><%= campaign.title %></strong></span>

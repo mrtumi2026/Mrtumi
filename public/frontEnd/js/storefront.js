@@ -762,6 +762,26 @@
       });
     }
 
+    // Promotional offer popup: shown once a day, and never over the checkout or cart.
+    var promo = document.getElementById('promoPopup');
+    if (promo && !/^\/(cart|customer\/checkout|campaign\/|order-success)/.test(window.location.pathname)) {
+      var promoKey = 'mt_offer_seen';
+      var promoStamp = new Date().toDateString() + '|' + promo.getAttribute('data-offer');
+      var promoSeen = false;
+      try { promoSeen = window.localStorage.getItem(promoKey) === promoStamp; } catch (_e) { promoSeen = false; }
+      if (!promoSeen) {
+        setTimeout(function () {
+          if (document.querySelector('.modal.show, .offcanvas.show')) return;
+          promo.hidden = false;
+          try { window.localStorage.setItem(promoKey, promoStamp); } catch (_e) { /* shown again next page */ }
+        }, 2500);
+      }
+      promo.addEventListener('click', function (event) {
+        if (event.target === promo || event.target.closest('.promo-popup-close')) promo.hidden = true;
+      });
+      document.addEventListener('keydown', function (event) { if (event.key === 'Escape') promo.hidden = true; });
+    }
+
     // Verified Order Social Proof Popup
     var voToast = document.getElementById('verifiedOrderToast');
     if (voToast) {

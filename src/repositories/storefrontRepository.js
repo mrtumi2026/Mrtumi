@@ -25,6 +25,24 @@ function isMysqlMode(config = env) {
 function getClient(poolOverride = null) {
   return createQueryClient(poolOverride || getPool());
 }
+/**
+ * One recently ordered product for the storefront sales popup. Only real orders from the last
+ * seven days are used, and nothing about the buyer is returned.
+ */
+async function getRecentOrderNotice(locale = 'bn', poolOverride = null) {
+  const rows = await getClient(poolOverride).queryAll(`SELECT
+        CASE WHEN ?='en' THEN COALESCE(NULLIF(p.name_en,''),p.name_bn) ELSE COALESCE(NULLIF(p.name_bn,''),p.name_en) END AS name,
+        p.slug,p.image_url AS image,TIMESTAMPDIFF(MINUTE,o.created_at,CURRENT_TIMESTAMP) AS minutes_ago
+      FROM orders o JOIN order_items oi ON oi.order_id=o.id JOIN products p ON p.id=oi.product_id
+     WHERE o.order_status NOT IN ('cancelled','failed','returned') AND o.test_data_group_id IS NULL
+       AND o.created_at>DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 7 DAY)
+       AND p.status=1 AND p.is_archived=0 AND p.approval_status='approved'
+     ORDER BY o.id DESC LIMIT 12`, [locale]);
+  if (!rows.length) return null;
+  const row = rows[Math.floor(Math.random() * rows.length)];
+  return { name: String(row.name || row.slug), slug: String(row.slug), image: sanitizeImagePath(row.image), minutesAgo: Math.max(0, Number(row.minutes_ago || 0)) };
+}
+
 async function getSearchSuggestions(query, locale = 'bn', poolOverride = null, config = env) {
   const term = String(query || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 80);
   if (term.length < 2) return [];
@@ -1511,6 +1529,7 @@ module.exports = {
   getCatalogFacets,
   listStorefrontProducts,
   getSearchSuggestions,
+  getRecentOrderNotice,
   getHomepageData,
   getStorefrontProductDetail,
   getStorefrontVendorStore,

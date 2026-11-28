@@ -508,6 +508,46 @@ body {
 .store-card-actions .btn-add-cart-card span { display:inline; }
 .store-mobile-bottom-nav { display:none; }
 
+/* Customer account */
+.account-page { max-width:860px; }
+.account-hero { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:18px; border-radius:18px; color:#fff; background:linear-gradient(135deg,#0d3b26,#17663a); box-shadow:0 10px 26px rgba(13,59,38,.18); }
+.account-hero h1 { color:#bfe8cb; font-size:12px; font-weight:700; }
+.account-avatar { display:grid; place-items:center; width:54px; height:54px; flex:0 0 54px; border-radius:50%; background:#ffc107; color:#173b26; font-size:24px; font-weight:800; }
+.account-who { flex:1; min-width:0; }
+.account-name { font-size:18px; font-weight:800; overflow-wrap:anywhere; }
+.account-phone { font-size:13px; opacity:.85; }
+.account-wallet { display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:13px; background:rgba(255,255,255,.13); color:#fff; text-decoration:none; font-weight:800; font-size:14px; }
+.account-wallet:hover { background:rgba(255,255,255,.22); color:#fff; }
+.account-wallet small { font-weight:600; font-size:11px; color:#ffe08a; }
+@media (max-width:575px) { .account-wallet { width:100%; } }
+.account-tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:14px; }
+.account-tiles a { display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 6px; border:1px solid #e1ebe3; border-radius:14px; background:#fff; color:#1f3a2a; text-align:center; text-decoration:none; font-size:12px; font-weight:700; line-height:1.3; }
+.account-tiles a:hover { border-color:#8fcea1; background:#f4fbf6; color:#11632f; }
+.account-tiles i { font-size:20px; color:#15803d; }
+@media (max-width:359px) { .account-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.account-panel { margin-bottom:10px; border:1px solid #e1ebe3; border-radius:14px; background:#fff; overflow:hidden; }
+.account-panel > summary { display:flex; align-items:center; gap:12px; padding:13px 14px; cursor:pointer; list-style:none; }
+.account-panel > summary::-webkit-details-marker { display:none; }
+.account-panel > summary:hover { background:#f7fbf8; }
+.account-panel-icon { display:grid; place-items:center; width:40px; height:40px; flex:0 0 40px; border-radius:11px; background:#e8f7ec; color:#15803d; }
+.account-panel-text { display:flex; flex-direction:column; flex:1; min-width:0; }
+.account-panel-text strong { font-size:15px; color:#17311f; }
+.account-panel-text small { font-size:12px; color:#66786c; }
+.account-panel-caret { color:#7c9284; font-size:12px; transition:transform .15s ease; }
+.account-panel[open] .account-panel-caret { transform:rotate(180deg); }
+.account-panel[open] > summary { border-bottom:1px solid #edf2ee; }
+.account-panel-body { padding:16px 14px; }
+.account-footer-links { display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:center; margin:26px 0 14px; font-size:13px; }
+.account-logout { max-width:280px; margin:0 auto; }
+
+/* Promotional offer popup */
+.promo-popup{position:fixed;inset:0;z-index:1060;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.55)}
+.promo-popup[hidden]{display:none}
+.promo-popup-card{position:relative;width:100%;max-width:360px;background:#fff;border-radius:18px;padding:28px 22px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.promo-popup-close{position:absolute;top:12px;right:12px}
+.promo-popup-icon{font-size:40px;line-height:1}
+.promo-popup-title{font-size:19px;font-weight:700;color:#1b4332;margin:12px 0 18px;overflow-wrap:anywhere}
+
 /* Category sheet */
 .store-cat-sheet.offcanvas-bottom { height:auto; max-height:86vh; max-height:86dvh; max-width:860px; margin:0 auto; border:0; border-radius:22px 22px 0 0; background:#f7faf8; }
 .store-cat-sheet-handle { width:44px; height:5px; margin:8px auto 0; border-radius:99px; background:#cddbd1; }

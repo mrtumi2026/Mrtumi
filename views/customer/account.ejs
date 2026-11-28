@@ -1,16 +1,24 @@
 <%- include('../store/partials/header', { title: isEn ? 'My account' : 'আমার অ্যাকাউন্ট' }) %>
-<main id="mainContent" class="container py-4 py-md-5">
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-    <h1 class="h3 mb-0"><%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %></h1>
-    <nav class="d-flex gap-2 flex-wrap" aria-label="<%= isEn ? 'Customer account' : 'কাস্টমার অ্যাকাউন্ট' %>">
-      <a class="btn btn-outline-warning" href="/customer/account/referrals"><i class="fas fa-gift" aria-hidden="true"></i> <%= isEn ? 'Refer & Earn' : 'রেফার ও ইনকাম' %></a>
-      <a class="btn btn-outline-success" href="/customer/account/orders"><%= isEn ? 'Order history' : 'অর্ডারের ইতিহাস' %></a>
-      <a class="btn btn-outline-info" href="/customer/account/returns"><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></a>
-      <a class="btn btn-outline-primary" href="/customer/account/privacy-requests"><%= isEn ? 'Privacy & data rights' : 'গোপনীয়তা ও তথ্য অধিকার' %></a>
-      <a class="btn btn-link" href="/customer/account/privacy/data"><%= isEn ? 'View my data' : 'আমার তথ্য দেখুন' %></a>
-      <form method="post" action="/customer/logout"<% if (needsPassword) { %> onsubmit="return confirm(<%= JSON.stringify(isEn ? 'You have not set a password. After logging out you cannot sign in again without help from customer care. Log out anyway?' : 'আপনি এখনও পাসওয়ার্ড দেননি। লগআউট করলে কাস্টমার কেয়ারের সাহায্য ছাড়া আর ঢুকতে পারবেন না। তবুও লগআউট করবেন?') %>)"<% } %>><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-secondary" type="submit"><%= isEn ? 'Log out' : 'লগআউট' %></button></form>
-    </nav>
-  </div>
+<main id="mainContent" class="container py-4 py-md-5 account-page">
+  <section class="account-hero" aria-label="<%= isEn ? 'Account summary' : 'অ্যাকাউন্টের সারাংশ' %>">
+    <div class="account-avatar" aria-hidden="true"><%= Array.from(String(profile.name || 'A').trim())[0] || 'A' %></div>
+    <div class="account-who">
+      <h1 class="h5 mb-0"><%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %></h1>
+      <div class="account-name"><%= profile.name %></div>
+      <div class="account-phone"><%= profile.phone %></div>
+    </div>
+    <a class="account-wallet" href="/customer/account/referrals">
+      <span id="walletBalance"><%= isEn ? 'Wallet balance' : 'ওয়ালেট ব্যালেন্স' %>: ৳<%= (walletBalancePaisa / 100).toFixed(2) %></span>
+      <small><%= isEn ? 'Refer friends and earn' : 'বন্ধুকে রেফার করে আয় করুন' %> →</small>
+    </a>
+  </section>
+
+  <nav class="account-tiles" aria-label="<%= isEn ? 'Customer account' : 'কাস্টমার অ্যাকাউন্ট' %>">
+    <a href="/customer/account/orders"><i class="fas fa-box" aria-hidden="true"></i><span><%= isEn ? 'Order history' : 'অর্ডারের ইতিহাস' %></span></a>
+    <a href="/customer/account/returns"><i class="fas fa-rotate-left" aria-hidden="true"></i><span><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></span></a>
+    <a href="/customer/account/referrals"><i class="fas fa-gift" aria-hidden="true"></i><span><%= isEn ? 'Refer & Earn' : 'রেফার ও ইনকাম' %></span></a>
+    <a href="/contact"><i class="fas fa-headset" aria-hidden="true"></i><span><%= isEn ? 'Help & complaints' : 'সহায়তা ও অভিযোগ' %></span></a>
+  </nav>
 
   <% if (welcome) { %>
     <div class="alert alert-success mt-4" role="status" id="welcomeOrder">
@@ -62,26 +70,13 @@
     </script>
   <% } %>
 
-  <div class="card border-0 shadow-sm rounded-3 mt-4" style="background: linear-gradient(135deg, #0d3b26, #155734); color: white;">
-    <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <div class="rounded-circle bg-warning text-dark d-flex align-items-center justify-content-center" style="width:48px;height:48px;font-size:22px;">🎁</div>
-        <div>
-          <p class="mb-1 fw-bold" id="walletBalance"><%= isEn ? 'Wallet balance' : 'ওয়ালেট ব্যালেন্স' %>: ৳<%= (walletBalancePaisa / 100).toFixed(2) %></p>
-          <h2 class="h6 text-white mb-0 fw-bold"><%= isEn ? 'Refer Friends & Earn Cashback into Wallet' : 'বন্ধুদের রেফার করুন এবং ওয়ালেটে ক্যাশব্যাক পান!' %></h2>
-          <small class="text-white-50"><%= isEn ? 'Get your personalized link and earn rewards on every completed order.' : 'আপনার পার্সোনাল রেফারেল লিংক দিয়ে ফ্রেন্ডদের ইনভাইট করুন এবং প্রতিটি অর্ডারে আয় করুন।' %></small>
-        </div>
-      </div>
-      <a href="/customer/account/referrals" class="btn btn-warning text-dark fw-bold px-3 py-2 rounded-pill"><%= isEn ? 'View Referral & Wallet' : 'রেফারেল ও ওয়ালেট দেখুন' %> &rarr;</a>
-    </div>
-  </div>
-
-  <section class="card card-body mt-4" aria-labelledby="customer-profile-title">
-    <h2 id="customer-profile-title" class="h5"><%= isEn ? 'Profile' : 'প্রোফাইল' %></h2>
-    <dl class="row mb-3">
-      <dt class="col-sm-3"><%= isEn ? 'Phone / login' : 'ফোন / লগইন' %></dt><dd class="col-sm-9"><%= profile.phone %> <span class="text-muted small">· <%= isEn ? 'Phone changes require a verified recovery channel.' : 'ফোন পরিবর্তনের জন্য যাচাইকৃত পুনরুদ্ধার মাধ্যম প্রয়োজন।' %></span></dd>
-    </dl>
-    <% if (needsPassword) { %><p class="text-muted small mb-0"><%= isEn ? 'Set your password first to edit your profile.' : 'প্রোফাইল বদলাতে আগে পাসওয়ার্ড দিন।' %></p><% } else { %>
+  <% if (!needsPassword) { %>
+  <section class="mt-4" aria-labelledby="settings-title">
+    <h2 id="settings-title" class="h6 text-muted mb-2"><%= isEn ? 'Account settings' : 'অ্যাকাউন্ট সেটিংস' %></h2>
+    <details class="account-panel" id="edit-profile">
+      <summary><span class="account-panel-icon" aria-hidden="true"><i class="fas fa-user-pen"></i></span><span class="account-panel-text"><strong><%= isEn ? 'Edit profile' : 'প্রোফাইল পরিবর্তন' %></strong><small><%= isEn ? 'Name and email' : 'নাম ও ইমেইল' %></small></span><i class="fas fa-chevron-down account-panel-caret" aria-hidden="true"></i></summary>
+      <div class="account-panel-body">
+        <p class="small text-muted"><%= isEn ? 'Login mobile number' : 'লগইন মোবাইল নম্বর' %>: <strong><%= profile.phone %></strong>. <%= isEn ? 'Phone changes require a verified recovery channel.' : 'ফোন পরিবর্তনের জন্য যাচাইকৃত পুনরুদ্ধার মাধ্যম প্রয়োজন।' %></p>
     <form method="post" action="/customer/account/profile" class="row g-3">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="col-md-6"><label class="form-label" for="profileName"><%= isEn ? 'Name' : 'নাম' %></label><input class="form-control" id="profileName" name="name" required minlength="2" maxlength="191" autocomplete="name" value="<%= profile.name %>"></div>
@@ -89,13 +84,11 @@
       <div class="col-md-6"><label class="form-label" for="profileCurrentPassword"><%= isEn ? 'Confirm with current password' : 'বর্তমান পাসওয়ার্ড দিয়ে নিশ্চিত করুন' %></label><input class="form-control" type="password" id="profileCurrentPassword" name="current_password" required autocomplete="current-password"></div>
       <div class="col-12"><button class="btn btn-success" type="submit"><%= isEn ? 'Save profile' : 'প্রোফাইল সংরক্ষণ' %></button></div>
     </form>
-    <% } %>
-  </section>
-
-  <% if (!needsPassword) { %>
-  <section class="card card-body mt-4" aria-labelledby="password-title">
-    <h2 id="password-title" class="h5"><%= isEn ? 'Change password' : 'পাসওয়ার্ড পরিবর্তন' %></h2>
-    <p class="small text-muted"><%= isEn ? 'Changing your password signs out other active sessions.' : 'পাসওয়ার্ড বদলালে অন্য সক্রিয় সেশনগুলো বন্ধ হবে।' %></p>
+      </div>
+    </details>
+    <details class="account-panel" id="change-password">
+      <summary><span class="account-panel-icon" aria-hidden="true"><i class="fas fa-key"></i></span><span class="account-panel-text"><strong><%= isEn ? 'Change password' : 'পাসওয়ার্ড পরিবর্তন' %></strong><small><%= isEn ? 'Other signed-in devices will be signed out' : 'অন্য ডিভাইস থেকে লগআউট হয়ে যাবে' %></small></span><i class="fas fa-chevron-down account-panel-caret" aria-hidden="true"></i></summary>
+      <div class="account-panel-body">
     <form method="post" action="/customer/account/password" class="row g-3">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="col-md-4"><label class="form-label" for="currentPassword"><%= isEn ? 'Current password' : 'বর্তমান পাসওয়ার্ড' %></label><input class="form-control" type="password" id="currentPassword" name="current_password" required autocomplete="current-password"></div>
@@ -103,13 +96,14 @@
       <div class="col-md-4"><label class="form-label" for="confirmPassword"><%= isEn ? 'Confirm new password' : 'নতুন পাসওয়ার্ড নিশ্চিত করুন' %></label><input class="form-control" type="password" id="confirmPassword" name="confirm_password" required minlength="10" maxlength="72" autocomplete="new-password"></div>
       <div class="col-12"><button class="btn btn-outline-primary" type="submit"><%= isEn ? 'Change password' : 'পাসওয়ার্ড পরিবর্তন করুন' %></button></div>
     </form>
+      </div>
+    </details>
   </section>
   <% } %>
 
-  <p class="mt-4"><a href="/contact"><%= isEn ? 'Contact support or submit a complaint' : 'সহায়তায় যোগাযোগ বা অভিযোগ জমা দিন' %></a></p>
-  <section class="mt-5" aria-labelledby="address-title">
-    <h2 id="address-title" class="h5"><%= isEn ? 'Saved addresses' : 'সংরক্ষিত ঠিকানা' %></h2>
-    <% if (!addresses.length) { %><div class="alert alert-light border"><%= isEn ? 'No saved addresses yet. Add one below or enter an address at checkout.' : 'এখনও কোনো ঠিকানা নেই। নিচে যোগ করুন অথবা চেকআউটে ঠিকানা লিখুন।' %></div><% } %>
+  <section class="mt-4" aria-labelledby="address-title">
+    <h2 id="address-title" class="h6 text-muted mb-2"><%= isEn ? 'Saved addresses' : 'সংরক্ষিত ঠিকানা' %></h2>
+    <% if (!addresses.length) { %><div class="alert alert-light border"><%= isEn ? 'No saved address yet. You can also type it at checkout.' : 'এখনও কোনো ঠিকানা নেই। চেকআউটেও ঠিকানা লিখতে পারবেন।' %></div><% } %>
     <div class="row g-3">
       <% addresses.forEach((a) => { %>
         <div class="col-12 col-lg-6"><article class="card h-100"><div class="card-body">
@@ -136,11 +130,11 @@
         </div></article></div>
       <% }) %>
     </div>
-  </section>
-
-  <section class="mt-5" aria-labelledby="new-address-title">
-    <h2 id="new-address-title" class="h5"><%= isEn ? 'Add address' : 'নতুন ঠিকানা' %></h2>
-    <form method="post" action="/customer/account/addresses" class="card card-body row g-3">
+    <div class="mt-3">
+    <details class="account-panel" id="add-address">
+      <summary><span class="account-panel-icon" aria-hidden="true"><i class="fas fa-location-dot"></i></span><span class="account-panel-text"><strong><%= isEn ? 'Add a new address' : 'নতুন ঠিকানা যোগ করুন' %></strong><small><%= isEn ? 'For faster checkout' : 'পরের অর্ডার দ্রুত করতে' %></small></span><i class="fas fa-chevron-down account-panel-caret" aria-hidden="true"></i></summary>
+      <div class="account-panel-body">
+    <form method="post" action="/customer/account/addresses" class="row g-3">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="col-md-4"><label class="form-label" for="newLabel"><%= isEn ? 'Label' : 'লেবেল' %></label><input class="form-control" id="newLabel" name="label" maxlength="64" placeholder="<%= isEn ? 'Home' : 'বাসা' %>"></div>
       <div class="col-md-8"><label class="form-label" for="newRecipient"><%= isEn ? 'Recipient name' : 'প্রাপকের নাম' %></label><input class="form-control" id="newRecipient" name="recipient_name" required maxlength="191" autocomplete="name"></div>
@@ -152,6 +146,19 @@
       <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" name="is_default" value="1" id="defaultNew"><label class="form-check-label" for="defaultNew"><%= isEn ? 'Make default' : 'ডিফল্ট ঠিকানা করুন' %></label></div>
       <div class="col-12"><button class="btn btn-success" type="submit"><%= isEn ? 'Save address' : 'ঠিকানা সংরক্ষণ' %></button></div>
     </form>
+      </div>
+    </details>
+    </div>
   </section>
+
+  <section class="account-footer-links">
+    <a href="/customer/account/privacy-requests"><%= isEn ? 'Privacy & data rights' : 'গোপনীয়তা ও তথ্য অধিকার' %></a>
+    <a href="/customer/account/privacy/data"><%= isEn ? 'View my data' : 'আমার তথ্য দেখুন' %></a>
+  </section>
+  <form class="account-logout" method="post" action="/customer/logout"<% if (needsPassword) { %> onsubmit="return confirm(<%= JSON.stringify(isEn ? 'You have not set a password. After logging out you cannot sign in again without help from customer care. Log out anyway?' : 'আপনি এখনও পাসওয়ার্ড দেননি। লগআউট করলে কাস্টমার কেয়ারের সাহায্য ছাড়া আর ঢুকতে পারবেন না। তবুও লগআউট করবেন?') %>)"<% } %>><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-danger w-100 rounded-pill" type="submit"><i class="fas fa-right-from-bracket me-1" aria-hidden="true"></i> <%= isEn ? 'Log out' : 'লগআউট' %></button></form>
+  <script>
+  // A link such as /customer/account#change-password opens that panel.
+  (function () { var panel = location.hash && document.getElementById(location.hash.slice(1)); if (panel && panel.tagName === 'DETAILS') panel.open = true; })();
+  </script>
 </main>
 <%- include('../store/partials/footer') %>

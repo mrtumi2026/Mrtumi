@@ -1211,12 +1211,31 @@ router.post('/checkout/apply-coupon', requireCsrf, asyncHandler(async (req, res)
 router.post('/checkout/save-incomplete', requireCsrf, asyncHandler(async (req, res) => {
   const { name, phone, address } = req.body;
   if (storefrontRepo.isMysqlMode()) {
-    if (req.body.consent !== 'true' || req.body.notification_consent === 'true') return res.json({ ok: false, reason: 'explicit_consent_required' });
+    const mode = await phase08Repo.getRecoveryCaptureMode();
+    if (mode === 'off') return res.json({ ok: false, reason: 'capture_off' });
+    // No route here ever opts a shopper in to messages.
+    if (req.body.notification_consent === 'true') return res.json({ ok: false, reason: 'explicit_consent_required' });
+    const consented = req.body.consent === 'true';
+    if (mode === 'consent' && !consented) return res.json({ ok: false, reason: 'explicit_consent_required' });
+    // Quick-order popup and campaign pages send the one product; checkout uses the ticked cart lines.
+    const singleProductId = Number(req.body.product_id || 0);
+    let cart;
+    if (singleProductId) {
+      const variantId = await checkoutRepo.resolveQuickOrderVariant(singleProductId, req.body.size, req.body.color);
+      cart = [{ product_id: singleProductId, variant_id: variantId, qty: Number(req.body.qty || 1) }];
+    } else {
+      cart = cartSelection.selectedLines(req.session).map((item) => ({ product_id: item.product_id ?? item.productId ?? item.id, variant_id: item.variant_id ?? item.variantId ?? null, qty: item.qty ?? item.quantity }));
+    }
+    let estimatedPaisa = 0;
+    try { estimatedPaisa = Number((await checkoutRepo.quoteCart(cart, { locale: req.locale })).subtotalPaisa) || 0; } catch (_) { estimatedPaisa = 0; }
     const result = await phase08Repo.recordIncompleteCheckout({
-      consent: true, notificationConsent: false, phone, name, sessionSid: req.sessionID,
-      cart: cartSelection.selectedLines(req.session).map((item) => ({ product_id: item.product_id ?? item.productId ?? item.id, variant_id: item.variant_id ?? item.variantId ?? null, qty: item.qty ?? item.quantity })),
+      consent: consented, basis: mode === 'notice' ? 'notice' : '', notificationConsent: false, phone, name, address, estimatedPaisa, sessionSid: req.sessionID, cart,
     });
-    if (result.recorded) req.session.incompleteCheckoutId = result.id;
+    if (!singleProductId) {
+      if (result.recorded) req.session.incompleteCheckoutId = result.id;
+      else delete req.session.incompleteCheckoutId;
+    }
+    // A single-product record is never linked to the cart checkout; the id is only for opt-out.
     return res.json({ ok: Boolean(result.recorded), id: result.id || null, reason: result.reason || null });
   }
   const cleanPhone = String(phone || '').trim();
@@ -1314,7 +1333,7 @@ router.post('/customer/checkout', requireCsrf, asyncHandler(async (req, res) => 
     if (req.body.confirm_order !== 'yes') throw new (require('../utils/errors').ValidationError)('Confirm the order details before submitting.');
     const isReplay = matches(replayKey);
     const sourceCart = isReplay ? (req.session.checkoutLastCart || []) : cartSelection.selectedLines(req.session);
-    const incompleteOrderId = isReplay ? (req.session.checkoutLastRecoveryId || null) : (req.session.incompleteCheckoutId || null);
+    let incompleteOrderId = isReplay ? (req.session.checkoutLastRecoveryId || null) : (req.session.incompleteCheckoutId || null);
     if (!Array.isArray(sourceCart) || !sourceCart.length) throw new (require('../utils/errors').ValidationError)('Your server-side cart is empty.');
     const checkoutInput = { ...req.body };
     const savedAddressId = String(req.body.address_id || '').trim();
@@ -1333,6 +1352,9 @@ router.post('/customer/checkout', requireCsrf, asyncHandler(async (req, res) => 
     }
     const { normalizeBdPhone } = require('../utils/validator');
     const cleanCustomerPhone = normalizeBdPhone(checkoutInput.phone);
+    if (!isReplay && incompleteOrderId) {
+      incompleteOrderId = await phase08Repo.resolveRecoveryLink(incompleteOrderId, req.sessionID, cleanCustomerPhone);
+    }
     const isOtpSessionVerified = Boolean(req.session.orderOtpVerified && req.session.orderOtpPhone === cleanCustomerPhone);
     const verifiedAccountId = await checkoutAccount.resolveCheckoutAccount({ phone: cleanCustomerPhone, password: req.body.account_password, sessionCustomer: req.customerUser || null, ip: req.ip || '' });
     const result = await checkoutRepo.createOrder({
@@ -2032,9 +2054,16 @@ router.post(
   })
 );
 
-router.get('/api/recent-verified-order', (_req, res) => {
+router.get('/api/recent-verified-order', asyncHandler(async (req, res) => {
   if (storefrontRepo.isMysqlMode()) {
-    return res.json({ enabled: false });
+    if (res.locals.siteSettings?.sale_notification_enabled !== '1') return res.json({ enabled: false });
+    const notice = await storefrontRepo.getRecentOrderNotice(req.locale);
+    if (!notice) return res.json({ enabled: false });
+    const en = req.locale === 'en';
+    const minutes = notice.minutesAgo;
+    const [amount, unit] = minutes < 60 ? [Math.max(1, minutes), en ? 'minutes' : 'মিনিট'] : minutes < 1440 ? [Math.floor(minutes / 60), en ? 'hours' : 'ঘণ্টা'] : [Math.floor(minutes / 1440), en ? 'days' : 'দিন'];
+    const number = en ? String(amount) : String(amount).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+    return res.json({ enabled: true, customer: en ? `Ordered ${number} ${unit} ago` : `${number} ${unit} আগে অর্ডার হয়েছে`, product: notice.name, image: notice.image, url: `/product/${notice.slug}` });
   }
   const s = db.getSettings();
   if (s.sale_notification_enabled === '0') {
@@ -2056,7 +2085,7 @@ router.get('/api/recent-verified-order', (_req, res) => {
     image: ord.product_image || '/uploads/product/lychee-fresh.jpg',
     url: safeProductPath(ord),
   });
-});
+}));
 
 router.get('/robots.txt', (req, res) => {
   const baseUrl = buildBaseUrl(req);

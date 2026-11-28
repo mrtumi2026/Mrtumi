@@ -53,6 +53,21 @@
         </form>
       </div>
 
+      <% if (typeof canBookCourier !== 'undefined' && canBookCourier) { %>
+        <div class="d-flex flex-wrap gap-2 align-items-center px-3 py-2 border-bottom" id="quickCourierBar" data-csrf="<%= csrfToken %>" data-locale="<%= typeof locale !== 'undefined' ? locale : 'bn' %>">
+          <% if (quickCouriers.length) { %>
+            <label class="small fw-semibold mb-0" for="quickCourier">🚚 <%= L('Courier for one-click booking', 'এক ক্লিকে বুকিংয়ের কুরিয়ার') %></label>
+            <select id="quickCourier" class="form-select form-select-sm" style="width:auto;max-width:220px">
+              <% quickCouriers.forEach(function(c) { %><option value="<%= c.id %>"><%= c.name %><%= c.testMode ? L(' (test mode)', ' (টেস্ট মোড)') : '' %></option><% }) %>
+            </select>
+            <button type="button" class="btn btn-sm btn-success" id="bulkBookBtn"><%= L('Book ticked orders', 'টিক দেওয়া অর্ডার বুক করুন') %></button>
+            <span class="small" id="quickCourierSummary" role="status"></span>
+          <% } else { %>
+            <span class="small text-muted"><%= L('For one-click booking, first add a live Pathao or Steadfast API in', 'এক ক্লিকে বুকিং করতে আগে চালু (Live) Pathao বা Steadfast API দিন:') %> <a href="/admin/courierapi/manage"><%= L('Courier API', 'কুরিয়ার API') %></a></span>
+          <% } %>
+        </div>
+      <% } %>
+
       <div class="tbl-card-body">
         <table class="table clean mb-0">
           <thead>
@@ -95,12 +110,17 @@
                   <span class="small"><%= o.payment_method %></span>
                   <% if (o.trx_id) { %><div class="badge bg-info-subtle text-info">Trx: <%= o.trx_id %></div><% } %>
                 </td>
-                <td>
+                <td class="js-courier-cell">
+                  <% const offerBooking = typeof canBookCourier !== 'undefined' && canBookCourier && quickCouriers.length && o.courier_bookable; %>
                   <% if (o.courier_name) { %>
                     <span class="badge bg-light text-dark border"><%= o.courier_name %></span>
                     <div class="text-muted" style="font-size:10.5px;"><%= o.courier_tracking_id %></div>
-                  <% } else { %>
+                  <% } else if (!offerBooking) { %>
                     <span class="text-muted small">—</span>
+                  <% } %>
+                  <% if (offerBooking) { %>
+                    <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 mt-1 js-book-courier" data-id="<%= o.id %>" data-invoice="<%= o.invoice_id %>" style="white-space:nowrap;">🚚 <%= L('Book', 'বুক করুন') %></button>
+                    <div class="small js-book-result" role="status" style="max-width:220px;"></div>
                   <% } %>
                 </td>
                 <td>
@@ -161,5 +181,7 @@
     document.querySelectorAll('.order-row-cb').forEach(function(cb) { cb.checked = checked; });
   });
 </script>
+
+<script src="/backEnd/js/admin-courier-quick.js?v=<%= locals.assetV || '' %>"></script>
 
 <%- include('partials/footer') %>
