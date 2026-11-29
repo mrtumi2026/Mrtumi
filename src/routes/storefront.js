@@ -705,8 +705,9 @@ router.post(
       (it) =>
         Number(it.product_id) === Number(prod.id) &&
         Number(it.variant_id || 0) === Number(matchedVariant ? matchedVariant.id : 0) &&
-        it.size === chosenSize &&
-        it.color === chosenColor
+        // MariaDB orders tell lines apart by product and variant only, so two lines
+        // that differ just in a typed size would move together.
+        (storefrontRepo.isMysqlMode() || (it.size === chosenSize && it.color === chosenColor))
     );
 
     if (storefrontRepo.isMysqlMode() && req.customerUser?.id) {
@@ -744,10 +745,18 @@ router.post(
 
     if (!(storefrontRepo.isMysqlMode() && req.customerUser?.id)) await persistCustomerCart(req);
     cartSelection.setSelected(req.session, [{ product_id: prod.id, variant_id: matchedVariant ? matchedVariant.id : null }], true);
+    // One order can hold one size of a product. Another size already in the cart stays
+    // there but is un-ticked, so checkout does not fail on it.
+    const otherSizes = storefrontRepo.isMysqlMode()
+      ? cartSelection.selectedLines(req.session).filter((it) => Number(it.product_id) === Number(prod.id)
+        && Number(it.variant_id || 0) !== Number(matchedVariant ? matchedVariant.id : 0))
+      : [];
+    if (otherSizes.length) cartSelection.setSelected(req.session, otherSizes, false);
+    const addedMsg = t('store.addedToCartMsg', { name: prod.name })
+      + (otherSizes.length ? ` ${t('store.otherSizeUnticked')}` : '');
+
     const state = computeCartTotals(req);
     const isBuyNow = String(buy_now || '') === '1' || buy_now === true;
-    const addedMsg = t('store.addedToCartMsg', { name: prod.name });
-
     if (wantsJson(req)) {
       return res.json({
         success: true,

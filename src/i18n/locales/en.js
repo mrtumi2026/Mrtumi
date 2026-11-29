@@ -202,6 +202,7 @@ module.exports = {
     faqQ1: 'How fast does Mr. Tumi deliver inside and outside Dhaka?',
     faqA1: 'Orders inside Dhaka are typically delivered within 24–48 hours, and nationwide courier deliveries outside Dhaka arrive within 2–4 business days depending on district coverage.',
     faqQ2: 'What are the delivery charges?',
+    otherSizeUnticked: 'One order can hold one size of this product, so the other size in your cart is now un-ticked. You can order it separately.',
     faqA2Flat: 'Delivery charge is {insideFee} inside Dhaka and {outsideFee} outside Dhaka. The charge shown at checkout applies.',
     faqA2: 'Standard delivery charge is {insideFee} inside Dhaka and {outsideFee} outside Dhaka. Orders meeting the qualifying threshold ({freeMin}) enjoy free delivery when active.',
     faqQ3: 'Can I send a gift hamper directly to someone else?',

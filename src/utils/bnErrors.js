@@ -40,7 +40,7 @@ const EXACT = new Map(Object.entries({
   'Your server-side cart is empty.': 'আপনার কার্ট খালি।',
   'Your cart contains an invalid item.': 'কার্টের একটি পণ্য সঠিক নয়। কার্ট থেকে বাদ দিয়ে আবার যোগ করুন।',
   'Per-item quantity cannot exceed 99.': 'একটি পণ্য সর্বোচ্চ ৯৯টি অর্ডার করা যায়।',
-  'This checkout currently supports one variant per product; consolidate the cart before ordering.': 'একটি অর্ডারে একই পণ্যের একটি সাইজ/কালার নেওয়া যায়।',
+  'This checkout currently supports one variant per product; consolidate the cart before ordering.': 'একটি অর্ডারে একই পণ্যের একটি সাইজ/কালার নেওয়া যায়। কার্টে একটি রেখে অন্যটির টিক তুলে দিন।',
   'The selected product size/color is no longer available. Refresh the product and choose a valid option.': 'বেছে নেওয়া সাইজ/কালার এখন নেই। পেজ রিফ্রেশ করে আবার বেছে নিন।',
   'Select an active, configured delivery location.': 'ডেলিভারি এলাকা নির্বাচন করুন।',
   'Select a valid delivery area.': 'ডেলিভারি এলাকা নির্বাচন করুন।',
