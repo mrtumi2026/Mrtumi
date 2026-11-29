@@ -48,6 +48,7 @@ const adminResellerCommerceRoutes = require('./src/routes/adminResellerCommerce'
 const adminAffiliateRoutes = require('./src/routes/adminAffiliates');
 const storefrontRoutes = require('./src/routes/storefront');
 const customerAccountRoutes = require('./src/routes/customerAccount');
+const blogCommunityRoutes = require('./src/routes/blogCommunity');
 const phase08AdminRoutes = require('./src/routes/phase08Admin');
 const d7AdminRoutes = require('./src/routes/d7Admin');
 const paymentRoutes = require('./src/routes/paymentRoutes');
@@ -165,6 +166,7 @@ app.use(affiliatePanelRoutes);
 app.use(adminResellerCommerceRoutes);
 app.use(adminAffiliateRoutes);
 app.use(customerAccountRoutes);
+app.use(blogCommunityRoutes);
 app.use(paymentRoutes);
 app.use(logisticsRoutes);
 app.use(adminTestDataRoutes);

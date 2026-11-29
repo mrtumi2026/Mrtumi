@@ -17,8 +17,21 @@
     <a href="/customer/account/orders"><i class="fas fa-box" aria-hidden="true"></i><span><%= isEn ? 'Order history' : 'অর্ডারের ইতিহাস' %></span></a>
     <a href="/customer/account/returns"><i class="fas fa-rotate-left" aria-hidden="true"></i><span><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></span></a>
     <a href="/customer/account/referrals"><i class="fas fa-gift" aria-hidden="true"></i><span><%= isEn ? 'Refer & Earn' : 'রেফার ও ইনকাম' %></span></a>
+    <% if (typeof blogMember !== 'undefined' && blogMember && blogMember.subscribed) { %>
+    <a href="/customer/account/blog" id="accountBlog"><i class="fas fa-newspaper" aria-hidden="true"></i><span><%= isEn ? 'Blog' : 'ব্লগ' %></span></a>
+    <% } else if (typeof blogMember !== 'undefined' && blogMember) { %>
+    <button type="button" id="accountBlog" class="account-tile-locked" disabled aria-describedby="blogLockedNote"><i class="fas fa-lock" aria-hidden="true"></i><span><%= isEn ? 'Blog' : 'ব্লগ' %></span></button>
+    <% } %>
     <a href="/contact"><i class="fas fa-headset" aria-hidden="true"></i><span><%= isEn ? 'Help & complaints' : 'সহায়তা ও অভিযোগ' %></span></a>
   </nav>
+
+  <% if (typeof blogMember !== 'undefined' && blogMember && !blogMember.subscribed && blogMember.phone) { %>
+    <form method="post" action="/customer/account/blog/subscribe" class="account-blog-unlock">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <span id="blogLockedNote"><i class="fas fa-lock" aria-hidden="true"></i> <%= isEn ? 'Subscribe with your own number to open Blog.' : 'ব্লগ চালু করতে নিজের নম্বরে Subscribe করুন।' %></span>
+      <button class="btn btn-success btn-sm"><%= isEn ? 'Subscribe' : 'Subscribe করুন' %></button>
+    </form>
+  <% } %>
 
   <% if (welcome) { %>
     <div class="alert alert-success mt-4" role="status" id="welcomeOrder">

@@ -1,0 +1,41 @@
+<% const L = (en, bn) => (locale === 'en' ? en : bn); %>
+<section id="community" class="mx-auto mb-4 mt-community" style="max-width: 840px;">
+  <% if (!community) { %>
+    <div class="bg-white rounded-4 border p-3 small text-muted">
+      <i class="fas fa-comments me-1" aria-hidden="true"></i>
+      <%= L('Members can comment and react.', 'সদস্যরা মন্তব্য ও লাইক/ডিসলাইক দিতে পারেন।') %>
+      <a class="fw-semibold text-success" href="<%= isCustomer ? '/customer/account/blog' : '/customer/login' %>"><%= isCustomer ? L('Open Blog from your account', 'অ্যাকাউন্ট থেকে ব্লগ চালু করুন') : L('Sign in to your account', 'অ্যাকাউন্টে লগইন করুন') %></a>
+    </div>
+  <% } else { const action = '/blog/' + encodeURIComponent(page.slug); %>
+    <div class="bg-white rounded-4 border p-3 p-md-4">
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <% [['like', 1, 'fa-thumbs-up', L('Like', 'লাইক'), community.likes], ['dislike', -1, 'fa-thumbs-down', L('Dislike', 'ডিসলাইক'), community.dislikes]].forEach(function (b) { %>
+          <form method="post" action="<%= action %>/react"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="value" value="<%= b[0] %>">
+            <button class="btn rounded-pill <%= community.mine === b[1] ? 'btn-success' : 'btn-outline-secondary' %>" aria-pressed="<%= community.mine === b[1] %>"><i class="fas <%= b[2] %> me-1" aria-hidden="true"></i><%= b[3] %> <span class="fw-bold"><%= b[4] %></span></button>
+          </form>
+        <% }) %>
+        <details class="ms-auto small"><summary class="text-muted"><%= L('Report this post', 'পোস্টটি রিপোর্ট করুন') %></summary>
+          <form method="post" action="<%= action %>/report" class="d-flex gap-1 mt-1"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input class="form-control form-control-sm" name="reason" maxlength="300" placeholder="<%= L('Reason', 'কারণ') %>" aria-label="<%= L('Reason', 'কারণ') %>"><button class="btn btn-sm btn-outline-danger"><%= L('Send', 'পাঠান') %></button></form>
+        </details>
+      </div>
+      <h2 class="h6 fw-bold"><%= L('Comments', 'মন্তব্য') %> (<%= community.comments.length %>)</h2>
+      <% community.comments.forEach(function (c) { %>
+        <div class="border rounded-3 p-2 px-3 mb-2">
+          <div class="d-flex justify-content-between gap-2 small"><strong><%= c.name %></strong><span class="text-muted"><%= fmt.date(c.createdAt) %></span></div>
+          <div style="white-space: pre-line; overflow-wrap: anywhere;"><%= c.body %></div>
+          <% if (!c.own) { %><form method="post" action="<%= action %>/report" class="text-end"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="comment_id" value="<%= c.id %>"><button class="btn btn-link btn-sm text-muted p-0"><%= L('Report', 'রিপোর্ট') %></button></form><% } %>
+        </div>
+      <% }) %>
+      <% if (community.blocked) { %>
+        <div class="alert alert-warning small mb-0"><%= L('Writing is switched off for your account because a rule was broken.', 'নিয়ম ভাঙার কারণে আপনার লেখা ও মন্তব্য বন্ধ আছে।') %></div>
+      <% } else { %>
+        <form method="post" action="<%= action %>/comment" class="mt-2"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label class="form-label small fw-semibold" for="commentBody"><%= L('Write a comment', 'মন্তব্য লিখুন') %></label>
+          <textarea class="form-control" id="commentBody" name="body" rows="3" minlength="2" maxlength="1000" required><%= commentDraft %></textarea>
+          <div class="small text-danger my-1"><%= L('Phone numbers, email addresses, links and requests for direct contact are not allowed.', 'ফোন নম্বর, ইমেইল, লিংক বা সরাসরি যোগাযোগের কথা লেখা নিষেধ।') %></div>
+          <button class="btn btn-success btn-sm px-4"><%= L('Post comment', 'মন্তব্য দিন') %></button>
+        </form>
+      <% } %>
+    </div>
+  <% } %>
+</section>

@@ -5,6 +5,7 @@ const { env } = require('../config/env');
 const { getPool, withTransaction, createQueryClient } = require('../db/mysqlPool');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 const logger = require('../utils/logger');
+const { assertNoContact } = require('../services/contactPolicy');
 
 function client() {
   if (env.db.client !== 'mysql') throw new Error('Admin blog repository requires MySQL.');
@@ -30,8 +31,8 @@ const MAX_WAITING_PER_VENDOR = 10;
 
 async function listBlogs() {
   return client().queryAll(`SELECT b.id,b.title,b.slug,b.category,b.image_url AS image,b.excerpt,b.content,b.author,b.status,b.created_at,
-      b.vendor_id,b.review_status,b.review_note,b.updated_at,v.shop_name
-    FROM blogs b LEFT JOIN vendors v ON v.id=b.vendor_id ORDER BY (b.review_status='pending') DESC, b.id DESC`);
+      b.vendor_id,b.review_status,b.review_note,b.updated_at,v.shop_name,b.customer_id,c.name AS customer_name,c.phone AS customer_phone
+    FROM blogs b LEFT JOIN vendors v ON v.id=b.vendor_id LEFT JOIN customers c ON c.id=b.customer_id ORDER BY (b.review_status='pending') DESC, b.id DESC`);
 }
 function positiveId(id, label = 'Blog ID') {
   const value = Number(id);
@@ -56,13 +57,14 @@ async function listVendorPublicProducts(vendorId) {
   return client().queryAll("SELECT id,name_bn,name_en FROM products WHERE vendor_id=? AND approval_status='approved' AND status=1 ORDER BY id DESC LIMIT 300", [positiveId(vendorId, 'Vendor ID')]);
 }
 
+const DEFAULT_IMAGE = '/uploads/banner/banner-1.jpg';
 function postFields(input) {
   const image = boundedText(input.image, 'Image', 500);
   if (image && !/^(\/uploads\/|https:\/\/)[^\s"'<>\\]+$/.test(image)) throw new ValidationError('ছবির ঠিকানা /uploads/ অথবা https:// দিয়ে শুরু হতে হবে।');
   return {
     title: boundedText(input.title, 'Title', 255, { required: true }),
     category: boundedText(input.category || 'কেনাকাটা ও টিপস', 'Category', 100),
-    image: image || '/uploads/banner/banner-1.jpg',
+    image: image || DEFAULT_IMAGE,
     excerpt: boundedText(input.excerpt, 'Excerpt', 20000),
     content: boundedText(input.content, 'Content', 500000, { required: true }),
   };
@@ -116,6 +118,7 @@ async function setVendorApproval(required, actor = {}) {
 async function saveVendorBlog(vendorId, input, { id = null } = {}) {
   const owner = positiveId(vendorId, 'Vendor ID');
   const productId = String(input.product_id || '').trim() ? positiveId(input.product_id, 'Product ID') : null;
+  await assertNoContact([input.title, input.category, input.excerpt, input.content], { actorType: 'vendor', actorId: owner, surface: 'blog_post' });
   return withTransaction(async (tx) => {
     const vendor = await tx.queryOne('SELECT id,shop_name,status,lifecycle_status FROM vendors WHERE id=? FOR UPDATE', [owner]);
     if (!vendor || Number(vendor.status) !== 1 || vendor.lifecycle_status !== 'active') throw new ConflictError('Only an active vendor can post.');
@@ -130,7 +133,9 @@ async function saveVendorBlog(vendorId, input, { id = null } = {}) {
       throw new ValidationError('নিজের অনুমোদিত পণ্যই বেছে নিতে পারবেন।');
     }
     const wasStopped = ['rejected', 'hidden'].includes(before?.review_status);
-    const needsReview = wasStopped || await vendorApprovalRequired(tx);
+    // Text inside a picture cannot be checked automatically.
+    const ownPicture = f.image !== DEFAULT_IMAGE;
+    const needsReview = wasStopped || ownPicture || await vendorApprovalRequired(tx);
     const review = needsReview ? 'pending' : 'approved';
     const status = needsReview ? 0 : 1;
     if (needsReview && before?.review_status !== 'pending') {

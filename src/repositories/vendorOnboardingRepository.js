@@ -1,5 +1,7 @@
 'use strict';
 
+const { assertNoContact } = require('../services/contactPolicy');
+
 const crypto=require('node:crypto');
 const bcrypt=require('bcryptjs');
 const {env}=require('../config/env');
@@ -55,6 +57,7 @@ async function register(input,documents,{pool}={}){
   if(!documents.nid_front||!documents.nid_back)throw new ValidationError('জাতীয় পরিচয়পত্রের সামনে ও পেছনের কপি আপলোড করুন।');
   const password=String(input.password||'');if(password.length<10||Buffer.byteLength(password,'utf8')>72)throw new ValidationError('Password must contain at least 10 characters and no more than 72 UTF-8 bytes.');
   const wantedSlug=requestedStoreSlug(input.store_slug);
+  await assertNoContact([shop,category,wantedSlug],{actorType:'vendor',actorId:null,surface:'shop_profile'});
   const passwordHash=await bcrypt.hash(password,12),nidCipher=pii.encryptVendorPii(nid),nidHash=pii.hashVendorPii(nid);
   try{return await mysql.withTransaction(async tx=>{
     const duplicate=await tx.queryOne('SELECT id FROM vendors WHERE phone=? OR email=? LIMIT 1 FOR UPDATE',[phone,mail]);
@@ -75,6 +78,7 @@ async function resubmitApplication(vendorId,input,documents,actor={type:'vendor'
   assertMysql();const id=requirePositiveInt(vendorId,'Vendor ID'),shop=text(input.shop_name,'Shop name',191),owner=text(input.owner_name,'Owner name',191),mail=email(input.email),address=text(input.address,'Shop address',1000),location=geo.normalizeLocation(input.district,input.upazila),district=location.district,upazila=location.upazila,category=text(input.business_category,'Business category',100),nid=normalizeNid(input.nid_number),kind=business({business_type:input.business_type,trade_license_document:documents.trade_license||''});
   if(!input.terms_accepted)throw new ValidationError('Accept the vendor onboarding terms to continue.');
   if(!documents.nid_front||!documents.nid_back)throw new ValidationError('জাতীয় পরিচয়পত্রের সামনে ও পেছনের কপি আপলোড করুন।');
+  await assertNoContact([shop,input.business_category],{actorType:'vendor',actorId:id,surface:'shop_profile'});
   const nidCipher=pii.encryptVendorPii(nid),nidHash=pii.hashVendorPii(nid);
   return mysql.withTransaction(async tx=>{
     const vendor=await tx.queryOne('SELECT id,phone,email,lifecycle_status,trust_level FROM vendors WHERE id=? FOR UPDATE',[id]);if(!vendor)throw new NotFoundError('Vendor not found.');
@@ -239,6 +243,9 @@ async function updateVendorProfile(vendorId, input, actor = { type: 'vendor' }, 
   const cleanDescription = input.description !== undefined && input.description !== null ? String(input.description).trim().slice(0, 2000) : undefined;
   const logoUrl = input.logo_url !== undefined && input.logo_url ? String(input.logo_url).trim().slice(0, 500) : undefined;
   const bannerUrl = input.banner_url !== undefined && input.banner_url ? String(input.banner_url).trim().slice(0, 500) : undefined;
+
+  // Everything here is shown on the public shop page.
+  await assertNoContact([shop, cleanSlug, cleanTagline, cleanDescription], { actorType: 'vendor', actorId: id, surface: 'shop_profile' });
 
   if (password && (password.length < 10 || Buffer.byteLength(password, 'utf8') > 72)) {
     throw new ValidationError('New password must contain at least 10 characters and no more than 72 UTF-8 bytes.');

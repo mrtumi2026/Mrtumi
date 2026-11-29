@@ -196,7 +196,7 @@ module.exports = {
     contactValidationError: 'Please provide your name, active mobile number, and message.',
     complaintSuccessMsg: 'Your feedback/complaint has been logged. Our support team will contact you promptly.',
     complaintValidationError: 'Name, mobile number, and details are required.',
-    newsletterSuccessMsg: 'Thank you for subscribing to Mr. Tumi updates!',
+    newsletterSuccessMsg: 'Thank you for subscribing! If this is your account mobile number, Blog is now open in your account.',
     faqPageTitle: 'Frequently Asked Questions (FAQ)',
     faqPageSub: 'Clear answers about grocery & gift ordering, delivery zones, Cash on Delivery, and returns.',
     faqQ1: 'How fast does Mr. Tumi deliver inside and outside Dhaka?',

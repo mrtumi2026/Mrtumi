@@ -101,6 +101,24 @@ router.post('/admin/blog/review/:id', asyncHandler(async (req, res) => {
   req.flash('success', 'সিদ্ধান্ত সংরক্ষণ হয়েছে।');
   res.redirect('/admin/blogs');
 }));
+const blogMembers = require('../repositories/blogCommunityRepository');
+router.get('/admin/blog/community', asyncHandler(async (req, res) => {
+  blogMysqlOnly();
+  return res.render('admin/blog-community', { pageTitle: 'ব্লগ কমিউনিটি', csrfToken: req.csrfToken(), ...(await blogMembers.adminOverview()) });
+}));
+function communityAction(path, work) {
+  router.post(path, asyncHandler(async (req, res) => {
+    blogMysqlOnly();
+    await work(req);
+    req.adminDomainAudit = true;
+    req.flash('success', 'সিদ্ধান্ত সংরক্ষণ হয়েছে।');
+    res.redirect('/admin/blog/community');
+  }));
+}
+communityAction('/admin/blog/community/approval', (req) => blogMembers.setApproval(req.body.required === 'on', actor(req)));
+communityAction('/admin/blog/community/comment/:id', (req) => blogMembers.setCommentStatus(req.params.id, req.body.status, actor(req)));
+communityAction('/admin/blog/community/report/:id', (req) => blogMembers.resolveReport(req.params.id, actor(req)));
+communityAction('/admin/blog/community/writer/:id', (req) => blogMembers.setBlocked(req.params.id, req.body.blocked === 'yes', actor(req)));
 router.post('/admin/blog/vendor-approval', asyncHandler(async (req, res) => {
   blogMysqlOnly();
   const value = await adminBlogRepository.setVendorApproval(req.body.required === 'on', actor(req));

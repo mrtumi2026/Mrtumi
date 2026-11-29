@@ -1130,7 +1130,8 @@ function normalizeBlogRow(row, locale = 'bn') {
     title: replaceLegacyBrandTokens(row.title || '', locale),
     slug: String(row.slug || ''),
     category: replaceLegacyBrandTokens(row.category || '', locale),
-    image: sanitizeImagePath(row.image_url || row.image, '/uploads/banner/banner-1.jpg'),
+    // A member's post has text only, so no stand-in photograph is put on its page.
+    image: row.customer_id && !row.image_url ? '' : sanitizeImagePath(row.image_url || row.image, '/uploads/banner/banner-1.jpg'),
     summary: excerpt || content.slice(0, 180),
     excerpt: excerpt || content.slice(0, 180),
     content,
@@ -1279,6 +1280,13 @@ async function submitProductReview(payload = {}, poolOverride = null, config = e
     return { ok: false, reason: 'VALIDATION_ERROR' };
   }
 
+  try {
+    await require('../services/contactPolicy').assertNoContact([customerName, comment], { actorType: customerId ? 'customer' : 'visitor', actorId: customerId, surface: 'review' });
+  } catch (error) {
+    if (!error.contactReason) throw error;
+    return { ok: false, reason: 'CONTACT_BLOCKED', message: { bn: error.message, en: error.messageEn } };
+  }
+
   const product = await findProductForCart(productId, {}, poolOverride, config);
   if (!product) {
     return { ok: false, reason: 'PRODUCT_NOT_FOUND' };
@@ -1364,8 +1372,10 @@ async function submitComplaint(payload = {}, poolOverride = null, config = env) 
 }
 
 async function subscribeNewsletter(emailOrPhoneInput, poolOverride = null, config = env) {
-  const value = String(emailOrPhoneInput || '').trim().slice(0, 190);
+  let value = String(emailOrPhoneInput || '').trim().slice(0, 190);
   if (!value) return { ok: false, reason: 'VALIDATION_ERROR' };
+  // A mobile number is stored in one form, so it can be matched with the account that owns it.
+  try { value = require('./customerRepository').normalizeBdPhone(require('../utils/contactGuard').normalize(value)); } catch (_error) { /* an email address or another value */ }
 
   if (!isMysqlMode(config) && !poolOverride) {
     sqliteDb.run(

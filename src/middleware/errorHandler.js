@@ -96,7 +96,7 @@ function createErrorHandler({ persistErrorLog } = {}) {
     }
 
     if (statusCode >= 500) return res.status(statusCode).send('Internal Server Error');
-    return res.status(statusCode).send(clientErrorPage(req, statusCode, localizeError(safeMessage, req.locale)));
+    return res.status(statusCode).send(clientErrorPage(req, statusCode, req.locale === 'en' && err.messageEn ? err.messageEn : localizeError(safeMessage, req.locale)));
   };
 }
 

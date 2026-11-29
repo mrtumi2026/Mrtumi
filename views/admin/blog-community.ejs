@@ -1,0 +1,62 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/head', { title: pageTitle }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const surfaces = { blog_post: L('Blog post', 'ব্লগ পোস্ট'), blog_comment: L('Comment', 'মন্তব্য'), blog_comment_split: L('Split comments', 'ভাঙা মন্তব্য'), profile_name: L('Profile name', 'প্রোফাইলের নাম'), review: L('Product review', 'পণ্যের রিভিউ'), product: L('Product', 'পণ্য'), shop_profile: L('Shop profile', 'দোকানের পরিচিতি') }; %>
+<% const kinds = { phone: L('Phone number', 'ফোন নম্বর'), email: L('Email or ID', 'ইমেইল বা আইডি'), link: L('Link', 'লিংক'), contact: L('Contact request', 'যোগাযোগের কথা') }; %>
+<% const hidden = (value) => '<input type="hidden" name="_csrf" value="' + csrfToken + '">'; %>
+<div class="content-page"><div class="content"><div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="fw-bold mb-0"><%= L('Blog community', 'ব্লগ কমিউনিটি') %></h4>
+    <a href="/admin/blogs" class="btn btn-outline-dark btn-sm">← <%= L('Posts and approval', 'পোস্ট ও অনুমোদন') %></a>
+  </div>
+  <div class="tbl-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div><strong><%= L('Approval for customer posts', 'গ্রাহকের পোস্টের অনুমোদন') %>: <span class="badge <%= approvalRequired ? 'bg-success' : 'bg-secondary' %>"><%= approvalRequired ? L('On', 'চালু') : L('Off', 'বন্ধ') %></span></strong>
+      <div class="small text-muted"><%= L('Comments appear at once after the automatic check.', 'মন্তব্য স্বয়ংক্রিয় যাচাই পার হলে সঙ্গে সঙ্গে দেখা যায়।') %></div></div>
+    <form method="post" action="/admin/blog/community/approval"><%- hidden() %><input type="hidden" name="required" value="<%= approvalRequired ? 'off' : 'on' %>"><button class="btn btn-sm <%= approvalRequired ? 'btn-outline-danger' : 'btn-success' %>"><%= approvalRequired ? L('Turn approval off', 'অনুমোদন বন্ধ করুন') : L('Turn approval on', 'অনুমোদন চালু করুন') %></button></form>
+  </div>
+  <div class="alert alert-warning small"><%= L('The filter cannot read text inside pictures and cannot catch every trick. Check reports and recent comments regularly.', 'ফিল্টার ছবির ভেতরের লেখা পড়তে পারে না, সব কৌশলও ধরতে পারে না। রিপোর্ট ও নতুন মন্তব্য নিয়মিত দেখুন।') %></div>
+
+  <div class="tbl-card p-3 mb-3">
+    <h5 class="fw-bold"><%= L('Open reports', 'নতুন রিপোর্ট') %> (<%= reports.length %>)</h5>
+    <% if (!reports.length) { %><div class="text-muted small"><%= L('No report.', 'কোনো রিপোর্ট নেই।') %></div><% } %>
+    <% reports.forEach(function (r) { %>
+      <div class="border rounded p-2 mb-2 d-flex flex-wrap justify-content-between gap-2">
+        <div class="small"><a href="/blog/<%= encodeURIComponent(r.slug) %>" target="_blank" rel="noopener"><%= r.title %></a>
+          <% if (Number(r.comment_id)) { %><div><%= L('Comment', 'মন্তব্য') %>: <%= r.comment_body %></div><% } %>
+          <div class="text-muted"><%= L('Reported by', 'রিপোর্ট করেছেন') %> <%= r.reporter %><% if (r.reason) { %>: <%= r.reason %><% } %></div></div>
+        <div class="d-flex gap-1 align-items-start">
+          <% if (Number(r.comment_id) && r.comment_status === 'visible') { %><form method="post" action="/admin/blog/community/comment/<%= r.comment_id %>"><%- hidden() %><input type="hidden" name="status" value="hidden"><button class="btn btn-sm btn-outline-danger"><%= L('Hide comment', 'মন্তব্য লুকান') %></button></form><% } %>
+          <form method="post" action="/admin/blog/community/report/<%= r.id %>"><%- hidden() %><button class="btn btn-sm btn-success"><%= L('Done', 'দেখা হয়েছে') %></button></form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
+  <div class="tbl-card p-3 mb-3">
+    <h5 class="fw-bold"><%= L('Recent comments', 'সাম্প্রতিক মন্তব্য') %></h5>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th><%= L('Writer', 'লেখক') %></th><th><%= L('Comment', 'মন্তব্য') %></th><th></th></tr></thead><tbody>
+    <% comments.forEach(function (c) { %><tr><td class="small"><%= c.name %><br><span class="text-muted"><%= c.phone %></span></td>
+      <td class="small" style="min-width:220px;overflow-wrap:anywhere"><%= c.body %><br><a href="/blog/<%= encodeURIComponent(c.slug) %>" target="_blank" rel="noopener"><%= c.title %></a><% if (c.status === 'hidden') { %> <span class="badge bg-secondary"><%= L('Hidden', 'লুকানো') %></span><% } %></td>
+      <td class="text-nowrap"><form method="post" action="/admin/blog/community/comment/<%= c.id %>" class="d-inline"><%- hidden() %><input type="hidden" name="status" value="<%= c.status === 'visible' ? 'hidden' : 'visible' %>"><button class="btn btn-sm btn-outline-secondary"><%= c.status === 'visible' ? L('Hide', 'লুকান') : L('Show', 'দেখান') %></button></form>
+        <% if (!Number(c.community_blocked)) { %><form method="post" action="/admin/blog/community/writer/<%= c.customer_id %>" class="d-inline"><%- hidden() %><input type="hidden" name="blocked" value="yes"><button class="btn btn-sm btn-outline-danger"><%= L('Stop writer', 'লেখা বন্ধ করুন') %></button></form><% } %></td></tr><% }) %>
+    <% if (!comments.length) { %><tr><td colspan="3" class="text-muted small"><%= L('No comment yet.', 'এখনো কোনো মন্তব্য নেই।') %></td></tr><% } %>
+    </tbody></table></div>
+  </div>
+
+  <div class="tbl-card p-3 mb-3">
+    <h5 class="fw-bold"><%= L('Writers who are stopped', 'যাদের লেখা বন্ধ') %></h5>
+    <% if (!blocked.length) { %><div class="text-muted small"><%= L('Nobody.', 'কেউ নেই।') %></div><% } %>
+    <% blocked.forEach(function (w) { %><form method="post" action="/admin/blog/community/writer/<%= w.id %>" class="d-flex justify-content-between gap-2 border-bottom py-1"><%- hidden() %><input type="hidden" name="blocked" value="no"><span class="small"><%= w.name %> (<%= w.phone %>)</span><button class="btn btn-sm btn-outline-success"><%= L('Allow again', 'আবার চালু করুন') %></button></form><% }) %>
+  </div>
+
+  <div class="tbl-card p-3">
+    <h5 class="fw-bold"><%= L('Blocked attempts', 'আটকানো চেষ্টা') %></h5>
+    <p class="small text-muted"><%= L('The blocked text is not stored.', 'আটকানো লেখাটি সংরক্ষণ করা হয় না।') %></p>
+    <div class="table-responsive"><table class="table table-sm"><thead><tr><th><%= L('Who', 'কে') %></th><th><%= L('Where', 'কোথায়') %></th><th><%= L('What', 'কী') %></th><th><%= L('When', 'কখন') %></th></tr></thead><tbody>
+    <% attempts.forEach(function (a) { %><tr class="small"><td><%= a.actor_type === 'vendor' ? L('Vendor', 'ভেন্ডর') + ': ' + (a.shop_name || a.actor_id) : a.customer_name ? a.customer_name + ' (' + a.customer_phone + ')' : L('Visitor', 'ভিজিটর') %></td><td><%= surfaces[a.surface] || a.surface %></td><td><%= kinds[a.reason] || a.reason %></td><td><%= fmt.date(a.created_at) %></td></tr><% }) %>
+    <% if (!attempts.length) { %><tr><td colspan="4" class="text-muted small"><%= L('None.', 'কোনো চেষ্টা নেই।') %></td></tr><% } %>
+    </tbody></table></div>
+  </div>
+</div></div></div>
+<%- include('partials/footer') %>

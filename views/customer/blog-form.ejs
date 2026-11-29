@@ -1,0 +1,18 @@
+<%- include('../store/partials/header', { title: isEn ? 'Write a post' : 'ব্লগ লিখুন' }) %>
+<% const L = (en, bn) => (isEn ? en : bn); %>
+<main id="mainContent" class="container py-4 account-page" style="max-width:760px">
+  <a href="/customer/account/blog" class="small">← <%= L('Blog', 'ব্লগ') %></a>
+  <h1 class="h5 fw-bold my-2"><%= post.id ? L('Edit post', 'লেখা এডিট') : L('New post', 'নতুন লেখা') %></h1>
+  <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
+  <% if (approvalRequired) { %><div class="alert alert-info small"><%= post.id ? L('After you save, the post is checked again. The link stays the same.', 'সেভ করলে লেখাটি আবার যাচাই হবে। লিংক আগের মতোই থাকবে।') : L('The post goes live after the admin approves it.', 'অ্যাডমিন অনুমোদন দিলে লেখাটি প্রকাশ হবে।') %></div><% } %>
+  <form method="post" action="<%= post.id ? '/customer/account/blog/edit/' + encodeURIComponent(post.id) : '/customer/account/blog/new' %>" class="card card-body">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label class="form-label fw-semibold" for="postTitle"><%= L('Title', 'শিরোনাম') %></label>
+    <input class="form-control mb-3" id="postTitle" name="title" value="<%= post.title %>" minlength="5" maxlength="150" required>
+    <label class="form-label fw-semibold" for="postContent"><%= L('Your text', 'আপনার লেখা') %></label>
+    <textarea class="form-control" id="postContent" name="content" rows="12" minlength="20" maxlength="10000" required><%= post.content %></textarea>
+    <div class="small text-danger my-2"><%= L('Phone numbers, email addresses, links and requests for direct contact are not allowed. Pictures cannot be added.', 'ফোন নম্বর, ইমেইল, লিংক বা সরাসরি যোগাযোগের কথা লেখা নিষেধ। ছবি যোগ করা যায় না।') %></div>
+    <button class="btn btn-success"><%= L('Save', 'সেভ করুন') %></button>
+  </form>
+</main>
+<%- include('../store/partials/footer') %>

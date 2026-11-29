@@ -4,6 +4,8 @@
   <a href="/vendor/blogs">← <%= L('My posts', 'আমার পোস্ট') %></a>
   <h1 class="h5 fw-bold my-2"><%= post.id ? L('Edit post', 'পোস্ট এডিট') : L('New post', 'নতুন পোস্ট') %></h1>
   <% if (approvalRequired) { %><div class="alert alert-info small"><%= post.id ? L('After you save, the post is checked again and returns when the admin approves it. The link stays the same.', 'সেভ করলে পোস্টটি আবার যাচাই হবে; অ্যাডমিন অনুমোদন দিলে আবার দেখা যাবে। লিংক একই থাকবে।') : L('The post goes live after the admin approves it.', 'অ্যাডমিন অনুমোদন দিলে পোস্ট প্রকাশ হবে।') %></div><% } %>
+  <% if (typeof formError !== 'undefined' && formError) { %><div class="alert alert-danger" role="alert"><%= formError %> <%= L('Choose the picture again if you had selected one.', 'ছবি বেছে থাকলে আবার বেছে নিন।') %></div><% } %>
+  <div class="alert alert-warning small"><%= L('Phone numbers, email addresses, links and requests for direct contact are not allowed, also inside pictures. A post with your own picture is always checked by the admin first.', 'ফোন নম্বর, ইমেইল, লিংক বা সরাসরি যোগাযোগের কথা দেওয়া নিষেধ, ছবির ভেতরেও। নিজের ছবি দেওয়া পোস্ট সবসময় অ্যাডমিন যাচাইয়ের পর প্রকাশ হয়।') %></div>
   <form method="post" enctype="multipart/form-data" action="<%= post.id ? '/vendor/blogs/edit/' + post.id : '/vendor/blogs/create' %>" class="tbl-card p-4">
     <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
     <%- include('../partials/blog-fields', { post }) %>

@@ -1808,10 +1808,24 @@ router.get(
     if (!found) return renderStoreNotFound(req, res);
 
     if (found.blog.product) found.blog.productUrl = safeProductPath(found.blog.product);
+    // Everyone reads the post. Comments and reactions are for members only.
+    let community = null;
+    let commentDraft = '';
+    const customer = req.session?.customerUser && req.customerUser !== null ? req.session.customerUser : null;
+    if (customer && storefrontRepo.isMysqlMode()) {
+      const members = require('../repositories/blogCommunityRepository');
+      const state = await members.membership(customer.id);
+      if (state.subscribed) community = { blocked: state.blocked, ...(await members.engagement(found.blog.id, customer.id)) };
+      commentDraft = req.session.commentDraft || '';
+      delete req.session.commentDraft;
+    }
     const baseUrl = buildBaseUrl(req);
     return res.render('store/page', {
       mode: 'blog_detail',
       blogs: [],
+      community,
+      commentDraft,
+      isCustomer: Boolean(customer),
       relatedBlogs: found.relatedBlogs,
       page: found.blog,
       pageMeta: {
@@ -2091,9 +2105,9 @@ router.post(
     });
     if (!result.ok) {
       if (wantsJson(req)) {
-        return res.status(400).json({ success: false, message: t('store.reviewValidationError') });
+        return res.status(400).json({ success: false, message: result.message ? result.message[req.locale === 'en' ? 'en' : 'bn'] : t('store.reviewValidationError') });
       }
-      req.flash('error', t('store.reviewValidationError'));
+      req.flash('error', result.message ? result.message[req.locale === 'en' ? 'en' : 'bn'] : t('store.reviewValidationError'));
       return res.redirect(safeReferrer(req, '/all-products'));
     }
     if (wantsJson(req)) {

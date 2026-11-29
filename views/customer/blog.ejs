@@ -1,0 +1,42 @@
+<%- include('../store/partials/header', { title: isEn ? 'Blog' : 'ব্লগ' }) %>
+<% const L = (en, bn) => (isEn ? en : bn); const statusText = { approved: L('Published', 'প্রকাশিত'), pending: L('Waiting for approval', 'অনুমোদনের অপেক্ষায়'), rejected: L('Rejected', 'বাতিল'), hidden: L('Hidden', 'লুকানো') }; %>
+<main id="mainContent" class="container py-4 account-page">
+  <a href="/customer/account" class="small">← <%= L('My account', 'আমার অ্যাকাউন্ট') %></a>
+  <h1 class="h4 fw-bold my-2">📰 <%= L('Blog', 'ব্লগ') %></h1>
+  <% if (!state.subscribed) { %>
+    <section class="card border-0 shadow-sm"><div class="card-body text-center py-4">
+      <div class="fs-1" aria-hidden="true">🔒</div>
+      <h2 class="h5"><%= L('Blog is not open yet', 'ব্লগ এখনো চালু হয়নি') %></h2>
+      <p class="text-muted"><%= L('Subscribe with your account’s mobile number to write, comment and react.', 'লেখা, মন্তব্য ও লাইক/ডিসলাইক দিতে অ্যাকাউন্টের মোবাইল নম্বরে Subscribe করুন।') %></p>
+      <% if (state.phone) { %><form method="post" action="/customer/account/blog/subscribe"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-success px-4"><%= L('Subscribe with', 'Subscribe করুন') %> <%= state.phone %></button></form><% } %>
+      <a class="d-inline-block mt-3 small" href="/blogs"><%= L('Just read the posts', 'শুধু পোস্ট পড়ুন') %> →</a>
+    </div></section>
+  <% } else { %>
+    <div class="alert alert-warning small"><strong><%= L('Rule:', 'নিয়ম:') %></strong> <%= L('Sharing phone numbers, email, links or anything that lets buyers and sellers contact each other directly is strictly forbidden. Others see only your name.', 'ফোন নম্বর, ইমেইল, লিংক বা ক্রেতা-বিক্রেতার সরাসরি যোগাযোগ হয় এমন কোনো তথ্য দেওয়া কঠোরভাবে নিষেধ। অন্যরা শুধু আপনার নাম দেখবে।') %></div>
+    <section class="mb-4">
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="h6 fw-bold mb-0"><%= L('My posts', 'আমার লেখা') %></h2>
+        <% if (!state.blocked) { %><a class="btn btn-success btn-sm" href="/customer/account/blog/new">+ <%= L('Write a post', 'নতুন লেখা') %></a><% } %>
+      </div>
+      <% if (state.blocked) { %><div class="alert alert-danger small"><%= L('Writing is switched off for your account because a rule was broken.', 'নিয়ম ভাঙার কারণে আপনার লেখা ও মন্তব্য বন্ধ আছে।') %></div><% } %>
+      <% if (!mine.length) { %><p class="text-muted small"><%= L('You have not written anything yet.', 'আপনি এখনো কিছু লেখেননি।') %></p><% } %>
+      <% mine.forEach(function (row) { %>
+        <div class="card mb-2"><div class="card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><div class="fw-semibold"><%= row.title %></div><div class="small text-muted"><%= statusText[row.review_status] %><% if (row.review_note) { %> · <span class="text-danger"><%= row.review_note %></span><% } %></div></div>
+          <div class="d-flex gap-2">
+            <% if (Number(row.status) === 1) { %><a class="btn btn-sm btn-outline-secondary" href="/blog/<%= encodeURIComponent(row.slug) %>"><%= L('View', 'দেখুন') %></a><% } %>
+            <% if (!state.blocked) { %><a class="btn btn-sm btn-outline-primary" href="/customer/account/blog/edit/<%= row.id %>"><%= L('Edit', 'এডিট') %></a><% } %>
+          </div>
+        </div></div>
+      <% }) %>
+    </section>
+    <section>
+      <h2 class="h6 fw-bold"><%= L('Read, comment and react', 'পড়ুন, মন্তব্য ও লাইক দিন') %></h2>
+      <div class="list-group">
+        <% latest.forEach(function (b) { %><a class="list-group-item list-group-item-action" href="/blog/<%= encodeURIComponent(b.slug) %>#community"><div class="fw-semibold"><%= b.title %></div><div class="small text-muted"><%= b.author %> · <%= fmt.date(b.created_at) %></div></a><% }) %>
+      </div>
+      <a class="d-inline-block mt-2 small" href="/blogs"><%= L('All posts', 'সব পোস্ট') %> →</a>
+    </section>
+  <% } %>
+</main>
+<%- include('../store/partials/footer') %>

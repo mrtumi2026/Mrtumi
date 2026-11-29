@@ -68,6 +68,8 @@
       <% } %>
     </article>
 
+    <%- include('partials/blog-community', { page, community: typeof community !== 'undefined' ? community : null, commentDraft: typeof commentDraft !== 'undefined' ? commentDraft : '', isCustomer: typeof isCustomer !== 'undefined' && isCustomer }) %>
+
     <% if (typeof relatedBlogs !== 'undefined' && relatedBlogs && relatedBlogs.length) { %>
       <section class="mx-auto" style="max-width: 840px;" aria-label="Related Articles">
         <h2 class="h5 fw-bold mb-3">📰 <%= t('common.blogs') %></h2>

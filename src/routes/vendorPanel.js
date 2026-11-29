@@ -253,6 +253,31 @@ router.get('/vendor/referrals', async (req, res, next) => {
 });
 
 // ─── Vendor Products Management ───
+function shownError(error, locale) {
+  return locale === 'en' ? (error.messageEn || error.message) : localizeError(error.message, locale);
+}
+
+async function rejectedProductForm(req, res, next, error) {
+  if (!(error instanceof AppError) || error.statusCode !== 400) return next(error);
+  try {
+    const sql = require('../db/mysqlPool');
+    const vendorId = req.session.vendorUser.id;
+    const [categories, brands, rows] = await Promise.all([
+      sql.queryAll('SELECT id,name_bn AS name,status FROM categories WHERE status=1 ORDER BY sort_order,id'),
+      sql.queryAll('SELECT id,name_bn AS name,status FROM brands WHERE status=1 ORDER BY id'),
+      req.params.id ? vendorPortal.listProducts(vendorId) : [],
+    ]);
+    const product = req.params.id ? rows.find((row) => Number(row.id) === Number(req.params.id)) : null;
+    if (req.params.id && !product) return next(error);
+    const draft = {};
+    for (const key of ['name', 'name_en', 'category_id', 'brand_id', 'old_price', 'new_price', 'wholesale_price', 'stock', 'unit_label', 'is_returnable', 'description']) {
+      if (typeof req.body[key] === 'string') draft[key] = req.body[key];
+    }
+    const variants = product ? await vendorPortal.listVariants(vendorId, req.params.id) : [];
+    return res.status(400).render('vendor/product-form', { product, categories, brands, variants, draft, formError: shownError(error, req.locale) });
+  } catch (renderError) { return next(renderError); }
+}
+
 router.get('/vendor/products', async (req, res, next) => {
   const vendorId = req.session.vendorUser.id;
   if (mysqlActive()) { try { return res.render('vendor/products', { products: await vendorPortal.listProducts(vendorId) }); } catch (error) { return next(error); } }
@@ -275,7 +300,7 @@ router.get('/vendor/products/create', async (_req, res, next) => {
 });
 
 router.post('/vendor/products/create', upload.single('image'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
-  if (mysqlActive()) { try { await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, slug: require('../utils/slug').seoSlugFromEnglishName(req.body.name_en), image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }); req.flash('success', 'Product submitted for review.'); return res.redirect('/vendor/products'); } catch (error) { return next(error); } }
+  if (mysqlActive()) { try { await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, slug: require('../utils/slug').seoSlugFromEnglishName(req.body.name_en), image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }); req.flash('success', 'Product submitted for review.'); return res.redirect('/vendor/products'); } catch (error) { return rejectedProductForm(req, res, next, error); } }
   const vendor = db.get('SELECT * FROM vendors WHERE id = ?', req.session.vendorUser.id);
   const b = req.body;
   const imgPath = req.file ? `/uploads/custom/${req.file.filename}` : '/uploads/product/lychee-fresh.jpg';
@@ -330,7 +355,7 @@ router.get('/vendor/products/edit/:id', async (req, res, next) => {
 });
 
 router.post('/vendor/products/edit/:id', upload.single('image'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
-  if (mysqlActive()) { try { const saved = await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }, { id: req.params.id }); req.flash('success', saved.reviewRequired ? (req.locale === 'en' ? 'Changes saved. The product returns to the shop after the admin approves it.' : 'পরিবর্তন সংরক্ষণ হয়েছে। অ্যাডমিন অনুমোদন দিলে পণ্যটি আবার দোকানে দেখা যাবে।') : (req.locale === 'en' ? 'Product updated.' : 'পণ্য হালনাগাদ হয়েছে।')); return res.redirect('/vendor/products'); } catch (error) { return next(error); } }
+  if (mysqlActive()) { try { const saved = await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }, { id: req.params.id }); req.flash('success', saved.reviewRequired ? (req.locale === 'en' ? 'Changes saved. The product returns to the shop after the admin approves it.' : 'পরিবর্তন সংরক্ষণ হয়েছে। অ্যাডমিন অনুমোদন দিলে পণ্যটি আবার দোকানে দেখা যাবে।') : (req.locale === 'en' ? 'Product updated.' : 'পণ্য হালনাগাদ হয়েছে।')); return res.redirect('/vendor/products'); } catch (error) { return rejectedProductForm(req, res, next, error); } }
   const existing = db.get(
     'SELECT * FROM products WHERE id = ? AND vendor_id = ?',
     req.params.id,
@@ -650,9 +675,9 @@ router.post('/vendor/subscription', requireCsrf, async (req, res, next) => {
 // ─── Blog posts about the vendor's own products and offers ───
 const blogs = require('../repositories/adminBlogRepository');
 const emptyVendorPost = { id: null, title: '', category: '', image: '', excerpt: '', content: '', product_id: null };
-async function renderVendorBlogForm(req, res, post) {
+async function renderVendorBlogForm(req, res, post, formError = '') {
   const [products, approvalRequired] = await Promise.all([blogs.listVendorPublicProducts(req.session.vendorUser.id), blogs.vendorApprovalRequired()]);
-  return res.render('vendor/blog-form', { post, products, approvalRequired });
+  return res.status(formError ? 400 : 200).render('vendor/blog-form', { post, products, approvalRequired, formError });
 }
 router.get('/vendor/blogs', async (req, res, next) => {
   try {
@@ -676,7 +701,13 @@ for (const path of ['/vendor/blogs/create', '/vendor/blogs/edit/:id']) {
       return res.redirect('/vendor/blogs');
     } catch (error) {
       if (req.file) upload.safeUnlink(req.file.path);
-      return next(error);
+      if (!(error instanceof AppError) || error.statusCode !== 400) return next(error);
+      try {
+        // Show the form again with what was typed, so nothing has to be written twice.
+        const stored = req.params.id ? await blogs.getVendorBlog(req.session.vendorUser.id, req.params.id) : emptyVendorPost;
+        const { title = '', category = '', excerpt = '', content = '', product_id = null } = req.body;
+        return await renderVendorBlogForm(req, res, { ...stored, title, category, excerpt, content, product_id }, shownError(error, req.locale));
+      } catch (renderError) { return next(renderError); }
     }
   });
 }
@@ -804,7 +835,7 @@ router.post('/vendor/profile', upload.single('logo'), requireCsrfAndCleanupUploa
     } catch (error) {
       if (req.file && req.file.path) upload.safeUnlink(req.file.path);
       if (error.code === 'VALIDATION_ERROR' || error.code === 'CONFLICT') {
-        req.flash('error', error.message);
+        req.flash('error', req.locale === 'en' && error.messageEn ? error.messageEn : error.message);
         return res.redirect('/vendor/profile');
       }
       return next(error);
