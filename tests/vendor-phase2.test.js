@@ -29,13 +29,14 @@ test('vendor OTP adapter stops on zero balance, missing config, provider refusal
   assert.equal(calls,0);
 });
 
-test('admin phone override, tier controls and verified-tier sensitive-edit review are explicitly gated',()=>{
+test('admin phone override, tier controls and approved-product edit review are explicitly gated',()=>{
   const routes=fs.readFileSync(path.join(root,'src/routes/vendorOnboarding.js'),'utf8');
   assert.match(routes,/phone-override',requireAdmin,requireCsrf/);assert.match(routes,/vendors\/:id\/trust-level',requireAdmin,requireCsrf/);
   const repository=fs.readFileSync(path.join(root,'src/repositories/vendorOnboardingRepository.js'),'utf8');
   assert.match(repository,/vendor\.phone\.admin_verified/);assert.match(repository,/identity_verified_at/);assert.match(repository,/vendor\.trust_level\.changed/);
   const portal=fs.readFileSync(path.join(root,'src/repositories/vendorPortalRepository.js'),'utf8');
-  assert.match(portal,/approval\.trust_level==='trusted'\?'approved':'pending'/);assert.match(portal,/reviewRequired=existing\.approval_status==='rejected'\|\|\(approval\.trust_level!=='trusted'&&sensitive\)/);
+  assert.match(portal,/approval\.trust_level==='trusted'\?'approved':'pending'/);// Owner rule: any content edit to a product is reviewed again, whatever the vendor's trust level.
+  assert.match(portal,/reviewRequired=existing\.approval_status==='rejected'\|\|edited;/);
 });
 
 test('trust-tier migration backfills legacy publication trust and adds indexed new-level defaults',()=>{

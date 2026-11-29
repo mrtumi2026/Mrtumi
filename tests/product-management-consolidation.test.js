@@ -216,7 +216,7 @@ test('Vendor Product Variants: allows vendor to create and update variants with 
         release() {},
         async query(sql, params = []) {
           calls.push({ sql, params });
-          if (sql.includes('SELECT p.id,v.lifecycle_status,v.status AS vendor_status FROM products p')) {
+          if (sql.includes('SELECT p.id,p.approval_status,v.lifecycle_status,v.status AS vendor_status FROM products p')) {
             return [[{ id: 501, lifecycle_status: 'active', vendor_status: 1 }], []];
           }
           if (sql.includes('SELECT v.id,v.variant_sku,v.size_label,v.color_label,v.price_paisa,v.stock_on_hand,v.stock_reserved,v.status FROM product_variants v')) {
