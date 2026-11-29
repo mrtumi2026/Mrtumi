@@ -70,7 +70,7 @@
     <footer style="background: #072618; color: #e2e8f0;" class="pb-footer pt-5 pb-4" role="contentinfo">
       <div class="container">
         <div class="row g-4">
-          <div class="col-lg-4">
+          <div class="col-lg-3">
             <img
               src="<%= siteSettings.logo_light %>"
               alt="<%= siteSettings.site_name %>"
@@ -115,7 +115,16 @@
             </ul>
           </div>
 
-          <div class="col-6 col-lg-3">
+          <div class="col-6 col-lg-2">
+            <h6 class="fw-bold text-white mb-3"><%= footEn ? 'Earn with us' : 'আয় করুন' %></h6>
+            <ul class="list-unstyled small">
+              <% [['/earn', 'All ways to earn', 'আয়ের সব পথ'], ['/sell-on-mrtumi', 'Become a Seller', 'বিক্রেতা হোন'], ['/reseller-program', 'Reseller / Dropshipping', 'রিসেলার / ড্রপশিপিং'], ['/affiliate-program', 'Affiliate Program', 'অ্যাফিলিয়েট প্রোগ্রাম'], ['/refer-and-earn', 'Refer & Earn', 'রেফার করে বোনাস']].forEach(function(link) { %>
+                <li class="mb-2"><a href="<%= link[0] %>" style="color: #cbd5e1;" class="text-decoration-none"><%= footEn ? link[1] : link[2] %></a></li>
+              <% }) %>
+            </ul>
+          </div>
+
+          <div class="col-6 col-lg-2">
             <h6 class="fw-bold text-white mb-3"><%= typeof locale !== 'undefined' && locale === 'en' ? 'About & Policies' : 'আমাদের সম্পর্কে ও নীতিমালা' %></h6>
             <ul class="list-unstyled small">
               <li class="mb-2"><a href="/about" style="color: #cbd5e1;" class="text-decoration-none"><%= t('store.aboutNav') %></a></li>

@@ -1,0 +1,31 @@
+<%
+  const jl = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn);
+  const info = {
+    vendor: {
+      title: jl('Sell on Mr. Tumi', 'Mr. Tumi-তে বিক্রি করুন'), more: '/sell-on-mrtumi',
+      sub: jl('Your own shop link and a seller panel for products and orders.', 'নিজের দোকানের লিংক, পণ্য ও অর্ডার সামলানোর বিক্রেতা প্যানেল।'),
+      points: [['fa-link', jl('Your shop link', 'দোকানের লিংক'), 'mrtumi.com/your-shop'], ['fa-boxes-stacked', jl('Products and stock', 'পণ্য ও স্টক'), jl('Add and update them yourself.', 'নিজেই যোগ ও হালনাগাদ করুন।')], ['fa-wallet', jl('Wallet', 'ওয়ালেট'), jl('See earnings and request withdrawals.', 'আয় দেখুন, টাকা তোলার আবেদন করুন।')]],
+    },
+    reseller: {
+      title: jl('Reseller / Dropshipping', 'রিসেলার / ড্রপশিপিং'), more: '/reseller-program',
+      sub: jl('No stock to keep. You bring the order, we deliver it.', 'পণ্য কিনে রাখতে হয় না। আপনি অর্ডার আনুন, ডেলিভারি আমরা দেব।'),
+      points: [['fa-warehouse', jl('No stock', 'স্টক লাগে না'), jl('Choose from products open to resellers.', 'রিসেলারদের জন্য চালু পণ্য থেকে বাছুন।')], ['fa-truck-fast', jl('Delivery to your customer', 'আপনার ক্রেতার কাছে ডেলিভারি'), jl('Follow the order in your panel.', 'প্যানেলে অর্ডারের অবস্থা দেখুন।')], ['fa-user-check', jl('Verification', 'যাচাই'), jl('Money features start after verification.', 'যাচাইয়ের পর টাকার সুবিধা চালু হয়।')]],
+    },
+    affiliate: {
+      title: jl('Affiliate Program', 'অ্যাফিলিয়েট প্রোগ্রাম'), more: '/affiliate-program',
+      sub: jl('Share your link and earn commission on delivered orders.', 'লিংক শেয়ার করুন, ডেলিভারি হওয়া অর্ডারে কমিশন পান।'),
+      points: [['fa-percent', jl('Usual rate 5%', 'সাধারণ হার ৫%'), jl('On the order total.', 'অর্ডারের মোট টাকার ওপর।')], ['fa-calendar-days', jl('30 days', '৩০ দিন'), jl('Your link is remembered.', 'আপনার লিংক মনে রাখা হয়।')], ['fa-wallet', jl('Withdraw from ৳500', '৳৫০০ থেকে উত্তোলন'), 'bKash, Nagad, Rocket, Bank']],
+    },
+  }[kind];
+%>
+<aside class="mt-join-aside">
+  <img src="<%= (typeof siteSettings !== 'undefined' && siteSettings.logo_light) || '/uploads/brand/mt-logo-on-dark.png' %>" alt="<%= (typeof siteSettings !== 'undefined' && siteSettings.site_name) || 'Mr. Tumi' %>" data-brand-asset-status="<%= (typeof brand !== 'undefined' && brand && brand.isDefaultLogo) ? 'official' : 'custom' %>" />
+  <h1><%= info.title %></h1>
+  <p><%= info.sub %></p>
+  <ul class="mt-join-points">
+    <% info.points.forEach(function (point) { %>
+      <li><i class="fas <%= point[0] %>" aria-hidden="true"></i><div><strong><%= point[1] %></strong><span><%= point[2] %></span></div></li>
+    <% }) %>
+  </ul>
+  <a class="mt-join-more" href="<%= info.more %>"><%= jl('How it works', 'কীভাবে কাজ করে') %> →</a>
+</aside>

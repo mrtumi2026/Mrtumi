@@ -9,10 +9,24 @@
       <% if (help.badge) { %><span class="mt-help-badge"><%= help.badge %></span><% } %>
       <h1><%= help.title %></h1>
       <p><%= help.lead %></p>
+      <% if (help.actions) { %><div class="mt-help-actions"><% help.actions.forEach(function(action) { %><a href="<%= action.url %>" class="btn rounded-pill px-4 fw-bold <%= action.main ? 'btn-warning' : 'btn-outline-light' %>"><%= action.label %></a><% }) %></div><% } %>
     </div>
   </header>
 
-  <% if (help.highlights) { %>
+  <% if (help.cards) { %>
+    <div class="mt-earn-cards">
+      <% help.cards.forEach(function(card) { %>
+        <a href="<%= card[3] %>">
+          <span aria-hidden="true"><i class="fas <%= card[0] %>"></i></span>
+          <h2><%= card[1] %></h2>
+          <p><%= card[2] %></p>
+          <strong><%= locale === 'en' ? 'See details' : 'বিস্তারিত দেখুন' %> →</strong>
+        </a>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <% if (help.highlights && help.highlights.length) { %>
     <ul class="mt-help-facts">
       <% help.highlights.forEach(function(item) { %>
         <li class="is-<%= item[0] %>">
@@ -79,11 +93,11 @@
         </section>
       <% }) %>
 
+      <% const cta = help.cta || { title: locale === 'en' ? 'Still need help?' : 'আরও সাহায্য লাগবে?', buttons: [{ url: '/customer/account', label: locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট' }, { url: '/contact', label: locale === 'en' ? 'Contact us' : 'যোগাযোগ করুন', main: true }] }; %>
       <div class="mt-help-cta">
-        <div class="fw-bold"><%= locale === 'en' ? 'Still need help?' : 'আরও সাহায্য লাগবে?' %></div>
+        <div class="fw-bold"><%= cta.title %></div>
         <div class="d-flex flex-wrap gap-2">
-          <a href="/customer/account" class="btn btn-outline-light rounded-pill px-3"><%= locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট' %></a>
-          <a href="/contact" class="btn btn-warning rounded-pill px-3 fw-bold"><%= locale === 'en' ? 'Contact us' : 'যোগাযোগ করুন' %></a>
+          <% cta.buttons.forEach(function(action) { %><a href="<%= action.url %>" class="btn rounded-pill px-3 <%= action.main ? 'btn-warning fw-bold' : 'btn-outline-light' %>"><%= action.label %></a><% }) %>
         </div>
       </div>
     </div>

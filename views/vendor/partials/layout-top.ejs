@@ -17,7 +17,9 @@
   </head>
   <body data-theme="light" data-topbar-color="dark" data-leftbar-color="dark">
     <a href="#mainContent" class="mt-skip-link"><%= t('a11y.skipToContent') %></a>
+    <% const bareLayout = typeof bare !== 'undefined' && bare === true; %>
     <div id="wrapper">
+      <% if (!bareLayout) { %>
       <!-- Vendor Topbar -->
       <header class="navbar-custom" style="background: #0d3b26;" role="banner">
         <div class="container-fluid">
@@ -101,6 +103,8 @@
       </aside>
       <div class="mt-sidebar-backdrop" id="mtSidebarBackdrop" aria-hidden="true"></div>
 
-      <main id="mainContent" class="content-page">
+      <% } %>
+
+      <main id="mainContent" class="<%= bareLayout ? '' : 'content-page' %>">
         <div class="content">
         <%- include('../../partials/partner-due') %>

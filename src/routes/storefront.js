@@ -21,6 +21,7 @@ const { safeReferrer } = require('../utils/urlSecurity');
 const { isReservedRoute, SLUG_REGEX } = require('../utils/vendorSlug');
 
 const { NAV: HELP_NAV, buildHelpPage } = require('../content/helpPages');
+const { NAV: EARN_NAV, buildEarnPage } = require('../content/earnPages');
 const router = express.Router();
 
 router.use((req, res, next) => {
@@ -1896,6 +1897,16 @@ const helpFacts = (res) => {
   };
 };
 
+// Public "earn with us" pages. Referral amounts come from the admin settings.
+for (const [path, key] of [['/earn', 'earn'], ['/sell-on-mrtumi', 'sell'], ['/reseller-program', 'reseller'], ['/affiliate-program', 'affiliate'], ['/refer-and-earn', 'refer']]) {
+  router.get(path, asyncHandler(async (req, res) => {
+    const settings = await require('../services/referralService').getReferralSettings();
+    const taka = (paisa) => `৳${(Number(paisa || 0) / 100).toLocaleString('en-IN')}`;
+    const help = buildEarnPage(key, req.locale === 'en', { referral: { ...settings, rewardLabel: taka(settings.rewardValuePaisa), minLabel: taka(settings.minOrderPaisa) } });
+    return res.render('store/help', { help, helpNav: EARN_NAV, helpNavLabel: req.locale === 'en' ? 'Earn with us' : 'আয় করুন', pageTitle: help.title, metaDescription: help.lead, canonicalPath: path });
+  }));
+}
+
 for (const [path, key] of [['/how-to-buy', 'how-to-buy'], ['/returns-refunds', 'returns'], ['/terms-and-conditions', 'terms']]) {
   router.get(path, (req, res) => {
     const help = buildHelpPage(key, req.locale === 'en', helpFacts(res));
@@ -2157,6 +2168,7 @@ router.get(
       `${baseUrl}/faq`,
       `${baseUrl}/contact`,
       `${baseUrl}/how-to-buy`,
+      ...['earn', 'sell-on-mrtumi', 'reseller-program', 'affiliate-program', 'refer-and-earn'].map((slug) => `${baseUrl}/${slug}`),
       `${baseUrl}/returns-refunds`,
       `${baseUrl}/terms-and-conditions`,
       `${baseUrl}/blogs`,

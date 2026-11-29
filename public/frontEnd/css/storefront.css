@@ -695,6 +695,16 @@ body {
 .mt-help-list li::before { content: "\2713"; position: absolute; left: 0; top: 11px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 700; }
 .mt-help-list.is-no li::before { content: "\2715"; background: #fee2e2; color: #b91c1c; }
 .mt-help-cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; background: #14532d; color: #fff; border-radius: 18px; padding: 20px 24px; }
+.mt-help-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; position: relative; z-index: 1; }
+.mt-earn-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.mt-earn-cards a { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 22px; color: #0f172a; text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.mt-earn-cards a:hover { transform: translateY(-3px); border-color: #15803d; box-shadow: 0 14px 30px rgba(15, 80, 45, .14); }
+.mt-earn-cards a > span { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(135deg, #14532d, #178a46); color: #fde047; font-size: 22px; }
+.mt-earn-cards h2 { font-size: 18px; font-weight: 700; margin: 0; }
+.mt-earn-cards p { color: #475569; margin: 0; line-height: 1.7; flex: 1; }
+.mt-earn-cards strong { color: #15803d; font-size: 14px; }
+@media (max-width: 991px) { .mt-earn-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 575px) { .mt-earn-cards { grid-template-columns: 1fr; } }
 .mt-help-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
 .mt-help-quick a { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 12px; text-align: center; text-decoration: none; color: #0f172a; font-weight: 600; }
 .mt-help-quick i { display: block; font-size: 22px; color: #15803d; margin-bottom: 8px; }

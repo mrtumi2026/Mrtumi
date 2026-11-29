@@ -1,7 +1,15 @@
-<%- include('partials/layout-top', { title: 'Verify mobile | Mrtumi' }) %>
-<main class="container py-5" style="max-width:620px"><h1 class="h3">Verify your mobile number</h1><p class="text-muted">Application phone: <strong><%= application.phone %></strong></p>
-  <div class="alert alert-info">Phone verification is required. SMS delivery uses the configured BulkSMSBD gateway. If delivery fails or the gateway is out of balance, contact support for a manual phone-call verification; your application will remain pending until an authorized admin confirms the call.</div>
-  <% if(siteSettings?.email){ %><p>Support: <a href="mailto:<%= siteSettings.email %>"><%= siteSettings.email %></a></p><% } %>
-  <form method="post" action="/vendor/verify-phone/request" class="mb-4"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><button class="btn btn-outline-primary" type="submit">Request verification code</button></form>
-  <form method="post" action="/vendor/verify-phone"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><div class="mb-3"><label class="form-label" for="code">Six-digit code</label><input id="code" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required></div><button class="btn btn-primary" type="submit">Verify</button></form>
-</main><%- include('partials/layout-bottom') %>
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { bare: true, title: L('Verify mobile', 'মোবাইল যাচাই') }) %>
+<link href="/shared/css/mt-join.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+<div class="container py-4 mt-apply" style="max-width:640px">
+  <div class="mt-apply-top"><a href="/">← <%= L('Back to the store', 'স্টোরে ফিরে যান') %></a><%- include('../partials/lang-switch') %></div>
+  <section class="mt-apply-card">
+    <h2><i class="fas fa-mobile-screen-button" aria-hidden="true"></i><%= L('Verify your mobile number', 'আপনার মোবাইল নম্বর যাচাই করুন') %></h2>
+    <p class="text-muted"><%= L('Application phone:', 'আবেদনের মোবাইল নম্বর:') %> <strong><%= application.phone %></strong></p>
+    <div class="alert alert-info"><%= L('A code is sent to this number by SMS. If it does not arrive, contact support. An admin can then confirm your number by phone call. Your application stays pending until the number is verified.', 'এই নম্বরে এসএমএসে একটি কোড যাবে। কোড না এলে সাপোর্টে যোগাযোগ করুন। তখন অ্যাডমিন ফোন কল করে নম্বর যাচাই করতে পারবেন। নম্বর যাচাই না হওয়া পর্যন্ত আবেদন অপেক্ষায় থাকবে।') %></div>
+    <% if (typeof siteSettings !== 'undefined' && siteSettings && siteSettings.email) { %><p><%= L('Support:', 'সাপোর্ট:') %> <a href="mailto:<%= siteSettings.email %>"><%= siteSettings.email %></a></p><% } %>
+    <form method="post" action="/vendor/verify-phone/request" class="mb-4"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><button class="btn btn-outline-success w-100" type="submit"><%= L('Send verification code', 'যাচাই কোড পাঠান') %></button></form>
+    <form method="post" action="/vendor/verify-phone"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><div class="mb-3"><label class="form-label" for="code"><%= L('Six-digit code', '৬ সংখ্যার কোড') %></label><input id="code" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required></div><button class="btn btn-success mt-apply-submit" type="submit"><%= L('Verify', 'যাচাই করুন') %></button></form>
+  </section>
+</div>
+<%- include('partials/layout-bottom') %>
