@@ -41,7 +41,7 @@
                 <div class="collapse" id="sidebar-orders">
                   <ul class="nav-second-level">
                     <li><a href="/admin/order/all"><i data-feather="file-plus"></i> <%= t('admin.menu.allOrders') %></a></li>
-                    <% if (hasPermission('orders.manage')) { %><li><a href="/admin/phase08/orders"><i data-feather="repeat"></i> <%= locale === 'bn' ? 'অর্ডার লাইফসাইকেল (Phase 08)' : 'Order Lifecycle (Phase 08)' %></a></li><% } %>
+                    <% if (hasPermission('orders.manage')) { %><li><a href="/admin/phase08/orders"><i data-feather="repeat"></i> <%= locale === 'bn' ? 'অর্ডার লাইফসাইকেল' : 'Order Lifecycle' %></a></li><% } %>
                     <li><a href="/admin/reseller-orders"><i data-feather="users"></i> <%= t('admin.menu.resellerOrders') %></a></li>
                     <li><a href="/admin/phase08/incomplete"><i data-feather="file-plus"></i> <%= locale === 'bn' ? 'অসম্পূর্ণ অর্ডার' : 'Incomplete Orders' %></a></li>
                     <li><a href="/admin/order/pending"><i data-feather="file-plus"></i> <%= t('admin.menu.pending') %> (<%= fmt.number(pendingOrdersCount || 0) %>)</a></li>
@@ -71,7 +71,7 @@
                     <li><a href="/admin/refunds?status=approved"><i data-feather="check-circle"></i> <%= locale === 'bn' ? 'অনুমোদিত রিফান্ড' : 'Approved Refunds' %></a></li>
                     <li><a href="/admin/refunds?status=succeeded"><i data-feather="check"></i> <%= locale === 'bn' ? 'সম্পন্ন রিফান্ড' : 'Processed Refunds' %></a></li>
                     <% if (hasPermission('returns.review')) { %><li><a href="/admin/d7/returns"><i data-feather="corner-up-left"></i> <%= locale === 'bn' ? 'রিটার্ন অনুরোধ' : 'Return Requests' %></a></li><% } %>
-                    <% if (hasPermission('refunds.review')) { %><li><a href="/admin/phase08/refunds"><i data-feather="shield"></i> <%= locale === 'bn' ? 'রিফান্ড রিভিউ (Phase 08)' : 'Refund Review (Phase 08)' %></a></li><% } %>
+                    <% if (hasPermission('refunds.review')) { %><li><a href="/admin/phase08/refunds"><i data-feather="shield"></i> <%= locale === 'bn' ? 'রিফান্ড রিভিউ' : 'Refund Review' %></a></li><% } %>
                     <% if (hasPermission('checkout.recovery.view')) { %><li><a href="/admin/phase08/incomplete"><i data-feather="user-check"></i> <%= locale === 'bn' ? 'অসম্পূর্ণ অর্ডার রিকভারি' : 'Incomplete Order Recovery' %></a></li><% } %>
                     <% if (hasPermission('settings.manage')) { %><li><a href="/admin/phase08/settings"><i data-feather="settings"></i> <%= locale === 'bn' ? 'OTP ও অগ্রিম নীতি' : 'OTP & Advance Policy' %></a></li><% } %>
                   </ul>
@@ -91,7 +91,7 @@
                     <li><a href="/admin/products/pending"><i data-feather="clock"></i> <%= t('admin.menu.vendorProducts') %><% if (typeof pendingVendorProductsCount !== 'undefined' && pendingVendorProductsCount > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(pendingVendorProductsCount) %></span><% } %></a></li>
                     <li><a href="/admin/products/wholesale"><i data-feather="layers"></i> <%= locale === 'bn' ? 'পাইকারি পণ্য' : 'Wholesale Products' %></a></li>
                     <li><a href="/admin/products/create"><i data-feather="plus-circle"></i> <%= t('admin.menu.productCreate') %></a></li>
-                    <li><a href="/admin/phase06"><i data-feather="layers"></i> <%= locale === 'bn' ? 'ইনভেন্টরি ও পারচেজ (Phase 06)' : 'Inventory & Purchasing (Phase 06)' %></a></li>
+                    <li><a href="/admin/phase06"><i data-feather="layers"></i> <%= locale === 'bn' ? 'ইনভেন্টরি ও পারচেজ' : 'Inventory & Purchasing' %></a></li>
                     <li><hr class="dropdown-divider my-1" /></li>
                     <li><a href="/admin/categories/manage"><i data-feather="grid"></i> <%= t('admin.menu.categories') %></a></li>
                     <li><a href="/admin/subcategories/manage"><i data-feather="file-plus"></i> <%= t('admin.menu.subcategories') %></a></li>
