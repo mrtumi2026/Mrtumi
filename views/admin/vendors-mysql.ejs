@@ -2,7 +2,7 @@
 <div class="container-fluid py-3">
   <h1 class="h3"><%= locale === 'bn' ? 'ভেন্ডর ও Trust Level' : 'Vendors & Trust Levels' %></h1>
   <p class="text-muted">
-    New vendors need manual product approval. Verified vendors are identity/shop verified. Trusted vendors' new products publish immediately.
+    <%= typeof locale !== 'undefined' && locale === 'en' ? "New vendors need manual product approval. Verified vendors are identity/shop verified. Trusted vendors' new products publish immediately. Any edit to an approved product needs approval again." : 'নতুন ভেন্ডরের পণ্য আপনাকে অনুমোদন করতে হয়। Verified মানে পরিচয়/দোকান যাচাই করা। Trusted ভেন্ডরের নতুন পণ্য সাথে সাথে প্রকাশ হয়। তবে অনুমোদিত পণ্য বদলালে সবার ক্ষেত্রেই আবার অনুমোদন লাগে।' %>
   </p>
   <div class="card shadow-sm border-0">
     <div class="table-responsive">

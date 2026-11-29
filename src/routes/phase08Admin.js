@@ -90,11 +90,20 @@ router.post('/admin/phase08/incomplete/:id/status',requirePermission('checkout.r
   req.flash('success',isEn(req)?'The record status was updated.':'রেকর্ডের স্ট্যাটাস পরিবর্তন হয়েছে।');
   return res.redirect('/admin/phase08/incomplete');
 }));
+// The form is in taka; the stored policy stays in paisa. Older paisa fields are still accepted.
+function advanceInTaka(body){
+  const paisa=(value)=>{const text=String(value??'').trim();return text===''?'':Math.round(Number(text)*100);};
+  const out={...body};
+  if(body.advance_amount!==undefined)out.advance_payment_value=body.advance_payment_mode==='percent'?Number(body.advance_amount):paisa(body.advance_amount);
+  if(body.advance_min_order_taka!==undefined)out.advance_min_order_paisa=paisa(body.advance_min_order_taka)||0;
+  if(body.advance_max_order_taka!==undefined)out.advance_max_order_paisa=paisa(body.advance_max_order_taka);
+  return out;
+}
 router.get('/admin/phase08/settings',requirePermission('settings.manage'),asyncHandler(async(req,res)=>res.render('admin/phase08-settings',{settings:await repo.getPhase08Settings(),isEn:isEn(req),csrfToken:req.csrfToken()})));
 router.post('/admin/phase08/settings',requirePermission('settings.manage'),requireCsrf,asyncHandler(async(req,res)=>{
-  await repo.savePhase08Settings(req.body,actor(req));
+  await repo.savePhase08Settings(advanceInTaka(req.body),actor(req));
   if(wantsJson(req))return res.json({success:true});
-  req.flash('success',isEn(req)?'Phase 08 policy settings saved. SMS delivery is not enabled by this setting.':'Phase 08 সেটিং সংরক্ষিত হয়েছে। এই সেটিং SMS পাঠায় না।');
+  req.flash('success',isEn(req)?'Checkout verification and advance payment rules saved. This setting does not send SMS.':'অর্ডার যাচাই ও অগ্রিম পেমেন্টের নিয়ম সংরক্ষণ হয়েছে। এই সেটিং SMS পাঠায় না।');
   return res.redirect('/admin/phase08/settings');
 }));
 module.exports=router;

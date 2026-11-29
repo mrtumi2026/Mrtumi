@@ -7,8 +7,8 @@
   <div class="content">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <div>
-        <h4 id="order-detail-heading" class="fw-bold mb-0">Order #<%= order.invoice_id %> <span class="sb <%= order.badge_class %> ms-2"><%= order.status_label %></span></h4>
-        <p class="text-muted small mb-0">Placed on <%= order.created_at %> &bull; Source: <%= order.traffic_source || 'Direct' %> &bull; Type: <%= order.order_type || 'website' %></p>
+        <h4 id="order-detail-heading" class="fw-bold mb-0"><%= L('Order', 'অর্ডার') %> #<%= order.invoice_id %> <span class="sb <%= order.badge_class %> ms-2"><%= order.status_label %></span></h4>
+        <p class="text-muted small mb-0"><%= L('Placed on', 'অর্ডারের সময়') %>: <%= order.created_at %> &bull; <%= L('Source', 'কোথা থেকে') %>: <%= order.traffic_source || 'Direct' %> &bull; <%= L('Type', 'ধরন') %>: <%= order.order_type || 'website' %></p>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <% if (order.status === 'delivered' && order.payment_status === 'unpaid' && order.payment_method === 'cod' && (Number(order.has_vendor_part) === 0 || (Number(order.has_own_part) === 1 && Number(order.open_vendor_parts) === 0))) { %>
@@ -22,16 +22,16 @@
         <% if (Number(order.has_vendor_part) === 1) { %>
           <a href="/admin/reseller-commerce#orders" class="btn btn-outline-primary btn-sm">🏪 <%= locale === 'en' ? 'Vendor parcels & courier money' : 'ভেন্ডর পার্সেল ও কুরিয়ারের টাকা মেলানো' %></a>
         <% } %>
-        <a href="/admin/manual-fraud-check?phone=<%= encodeURIComponent(order.phone) %>" class="btn btn-outline-info btn-sm">🛡️ Check Fraud Ratio</a>
+        <a href="/admin/manual-fraud-check?phone=<%= encodeURIComponent(order.phone) %>" class="btn btn-outline-info btn-sm">🛡️ <%= L('Check fraud ratio', 'ফ্রড ঝুঁকি দেখুন') %></a>
         <% if (order.payment_status === 'pending_verification') { %>
           <form action="/admin/order/<%= order.id %>/verify-payment" method="POST" class="d-inline">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-            <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Confirm TrxID verification and mark order paid?');">
-              ✅ Verify TrxID & Confirm Payment
+            <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('<%= L('Confirm TrxID verification and mark order paid?', 'বিকাশ/নগদ/রকেট অ্যাপে টাকা ও TrxID মিলিয়ে দেখেছেন? অর্ডারটি পেইড হয়ে যাবে।') %>');">
+              ✅ <%= L('Verify TrxID & confirm payment', 'TrxID মিলিয়ে পেমেন্ট নিশ্চিত করুন') %>
             </button>
           </form>
         <% } %>
-        <a href="/admin/order/invoice/<%= order.id %>" target="_blank" class="btn btn-outline-dark btn-sm"><i class="fas fa-print me-1"></i>Print Invoice</a>
+        <a href="/admin/order/invoice/<%= order.id %>" target="_blank" class="btn btn-outline-dark btn-sm"><i class="fas fa-print me-1"></i><%= L('Print invoice', 'ইনভয়েস প্রিন্ট') %></a>
         <a href="/admin/order/all" class="btn btn-outline-secondary btn-sm">← Back</a>
       </div>
     </div>
@@ -40,7 +40,7 @@
       <div class="col-lg-7">
         <div class="tbl-card mb-3">
           <div class="tbl-card-head">
-            <h4>Ordered Products (<%= items.length %>)</h4>
+            <h4><%= L('Ordered products', 'অর্ডারের পণ্য') %> (<%= items.length %>)</h4>
           </div>
           <div class="tbl-card-body">
             <table class="table clean mb-0 align-middle">
@@ -108,25 +108,25 @@
           </div>
 
           <div id="order-detail-totals" class="p-3 bg-light border-top">
-            <div class="d-flex justify-content-between small mb-1"><span>Subtotal:</span><strong>৳<%= order.subtotal %></strong></div>
-            <div class="d-flex justify-content-between small mb-1"><span>Shipping (<%= order.shipping_area %>):</span><strong>৳<%= order.shipping_charge %></strong></div>
-            <div class="d-flex justify-content-between small mb-1"><span>Discount <%= order.coupon_code ? '(' + order.coupon_code + ')' : '' %>:</span><strong class="text-danger">-৳<%= order.discount %></strong></div>
-            <% if (order.wallet_used > 0) { %><div class="small text-muted mb-1"><%= L('Of the discount above, ৳', 'উপরের ডিসকাউন্টের মধ্যে ৳') %><%= order.wallet_used %> <%= L('was paid from the customer\'s wallet. "Total Payable" is the amount to collect from the customer.', 'কাস্টমারের ওয়ালেট থেকে দেওয়া হয়েছে। "Total Payable" হলো যে টাকা কাস্টমারের কাছ থেকে নিতে হবে।') %></div><% } %>
-            <div class="d-flex justify-content-between fs-6 fw-bold text-success border-top pt-2 mt-1"><span>Total Payable:</span><span>৳<%= Number(order.amount).toLocaleString('en-IN') %></span></div>
+            <div class="d-flex justify-content-between small mb-1"><span><%= L('Subtotal', 'পণ্যের দাম') %>:</span><strong>৳<%= order.subtotal %></strong></div>
+            <div class="d-flex justify-content-between small mb-1"><span><%= L('Delivery charge', 'ডেলিভারি চার্জ') %> (<%= order.shipping_area %>):</span><strong>৳<%= order.shipping_charge %></strong></div>
+            <div class="d-flex justify-content-between small mb-1"><span><%= L('Discount', 'ছাড়') %> <%= order.coupon_code ? '(' + order.coupon_code + ')' : '' %>:</span><strong class="text-danger">-৳<%= order.discount %></strong></div>
+            <% if (order.wallet_used > 0) { %><div class="small text-muted mb-1"><%= L('Of the discount above, ৳', 'উপরের ডিসকাউন্টের মধ্যে ৳') %><%= order.wallet_used %> <%= L('was paid from the customer\'s wallet. "Total Payable" is the amount to collect from the customer.', 'কাস্টমারের ওয়ালেট থেকে দেওয়া হয়েছে। "মোট দিতে হবে" হলো যে টাকা কাস্টমারের কাছ থেকে নিতে হবে।') %></div><% } %>
+            <div class="d-flex justify-content-between fs-6 fw-bold text-success border-top pt-2 mt-1"><span><%= L('Total payable', 'মোট দিতে হবে') %>:</span><span>৳<%= Number(order.amount).toLocaleString('en-IN') %></span></div>
           </div>
         </div>
 
         <div id="order-detail-payment" class="tbl-card p-3">
-          <h6 class="fw-bold mb-2">Payment &amp; Customer Note</h6>
-          <p class="small mb-1"><strong>Payment Method:</strong> <%= order.payment_method %> (<span class="badge bg-secondary"><%= order.payment_status %></span>)</p>
+          <h6 class="fw-bold mb-2"><%= L('Payment & customer note', 'পেমেন্ট ও কাস্টমারের নোট') %></h6>
+          <p class="small mb-1"><strong><%= L('Payment method', 'পেমেন্ট পদ্ধতি') %>:</strong> <%= order.payment_method %> (<span class="badge bg-secondary"><%= order.payment_status %></span>)</p>
           <% if (order.trx_id || order.manual_trx_id) { %>
-            <p class="small mb-1"><strong>Transaction ID:</strong> <code><%= order.manual_trx_id || order.trx_id %></code> | Sender: <%= order.manual_sender_number || order.sender_number || '—' %></p>
+            <p class="small mb-1"><strong><%= L('Transaction ID', 'লেনদেন আইডি (TrxID)') %>:</strong> <code><%= order.manual_trx_id || order.trx_id %></code> | <%= L('Sender', 'যে নম্বর থেকে') %>: <%= order.manual_sender_number || order.sender_number || '—' %></p>
           <% } %>
           <% if (order.verified_at) { %>
             <p class="small text-success mb-1"><strong>Verified:</strong> <%= order.verified_at %> (Admin #<%= order.verified_by_user_id || 'Staff' %>)</p>
           <% } %>
           <% if (order.note) { %>
-            <p class="small mb-0"><strong>Customer Note:</strong> <%= order.note %></p>
+            <p class="small mb-0"><strong><%= L('Customer note', 'কাস্টমারের নোট') %>:</strong> <%= order.note %></p>
           <% } %>
         </div>
       </div>
@@ -152,11 +152,11 @@
 
           <div class="row g-2 mb-2">
             <div class="col-6">
-              <label class="form-label small fw-semibold mb-1">Shipping (৳)</label>
+              <label class="form-label small fw-semibold mb-1"><%= L('Delivery charge (৳)', 'ডেলিভারি চার্জ (৳)') %></label>
               <input type="number" name="shipping_charge" value="<%= order.shipping_charge %>" class="form-control form-control-sm" />
             </div>
             <div class="col-6">
-              <label class="form-label small fw-semibold mb-1">Discount (৳)</label>
+              <label class="form-label small fw-semibold mb-1"><%= L('Discount (৳)', 'ছাড় (৳)') %></label>
               <input type="number" name="discount" value="<%= order.discount %>" class="form-control form-control-sm" />
             </div>
           </div>
@@ -192,7 +192,7 @@
             </div>
             <div class="col-6">
               <label class="form-label small fw-semibold mb-1">Consignment / Tracking ID</label>
-              <input type="text" name="courier_tracking_id" value="<%= order.courier_tracking_id %>" class="form-control form-control-sm" placeholder="Auto-generated if blank" />
+              <input type="text" name="courier_tracking_id" value="<%= order.courier_tracking_id %>" class="form-control form-control-sm" placeholder="<%= L('Auto-generated if blank', 'ফাঁকা রাখলে নিজে তৈরি হবে') %>" />
             </div>
           </div>
 

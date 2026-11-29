@@ -743,6 +743,12 @@
     "Retention note": "নোট",
     "Retention days (blank = no automatic schedule)": "কত দিন রাখা হবে (ফাঁকা = স্বয়ংক্রিয় নয়)",
     "Manual review required": "হাতে যাচাই লাগবে",
+    "To": "পরে",
+    "STATUS NAME": "স্ট্যাটাসের নাম",
+    "Status Name": "স্ট্যাটাসের নাম",
+    "Feather Icon": "আইকন",
+    "FEATHER ICON": "আইকন",
+    "Review vendor applications →": "ভেন্ডর আবেদন যাচাই করুন →",
     "yes": "হ্যাঁ"
   };
   var has = function (key) { return Object.prototype.hasOwnProperty.call(WORDS, key); };
