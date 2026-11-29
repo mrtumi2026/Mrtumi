@@ -605,7 +605,11 @@ router.get(
       };
     }
 
+    const vendorTrusted = env.db.client === 'mysql' && product.vendor_id
+      ? await require('../repositories/vendorTrustSubscriptionRepository').isTrusted(product.vendor_id) : false;
+
     return res.render('store/product', {
+      vendorTrusted,
       product,
       reviews,
       reviewStats,
@@ -2177,8 +2181,11 @@ router.get(
     const actionPath = `/${encodeURIComponent(rawSlug)}`;
     const paginationBaseUrl = buildPaginationBaseUrl(actionPath, req.query);
 
+    const trusted = env.db.client === 'mysql'
+      ? await require('../repositories/vendorTrustSubscriptionRepository').isTrusted(storeData.vendor.id) : false;
+
     return res.render('store/vendor-store', {
-      vendor: storeData.vendor,
+      vendor: { ...storeData.vendor, trusted },
       products: storeData.products,
       totalProducts: storeData.pagination.total,
       page: storeData.pagination.page,

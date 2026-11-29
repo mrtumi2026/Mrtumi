@@ -2,7 +2,8 @@
 <div class="container-fluid py-3">
   <h1 class="h3"><%= locale === 'bn' ? 'ভেন্ডর ও Trust Level' : 'Vendors & Trust Levels' %></h1>
   <p class="text-muted">
-    <%= typeof locale !== 'undefined' && locale === 'en' ? "New vendors need manual product approval. Verified vendors are identity/shop verified. Trusted vendors' new products publish immediately. Any edit to an approved product needs approval again." : 'নতুন ভেন্ডরের পণ্য আপনাকে অনুমোদন করতে হয়। Verified মানে পরিচয়/দোকান যাচাই করা। Trusted ভেন্ডরের নতুন পণ্য সাথে সাথে প্রকাশ হয়। তবে অনুমোদিত পণ্য বদলালে সবার ক্ষেত্রেই আবার অনুমোদন লাগে।' %>
+    <%= typeof locale !== 'undefined' && locale === 'en' ? "New products of New and Verified vendors need your approval. New products of Trusted vendors publish immediately; any change to an approved product still needs your approval. The Trusted tag comes only from an approved subscription." : 'নতুন ও যাচাইকৃত (verified) ভেন্ডরের নতুন পণ্য আপনার অনুমোদন লাগে। Trusted ভেন্ডরের নতুন পণ্য সাথে সাথে প্রকাশ হয়; অনুমোদিত পণ্য বদলালে আবার অনুমোদন লাগে। Trusted ট্যাগ শুধু অনুমোদিত সাবস্ক্রিপশন থেকে আসে।' %>
+    <a href="/admin/vendors/subscriptions"><%= typeof locale !== 'undefined' && locale === 'en' ? 'Trusted subscriptions →' : 'Trusted সাবস্ক্রিপশন →' %></a>
   </p>
   <div class="card shadow-sm border-0">
     <div class="table-responsive">
@@ -64,16 +65,19 @@
                 </span>
               </td>
               <td>
+                <% if (v.trust_level === 'trusted') { %>
+                  <a class="btn btn-sm btn-outline-success" href="/admin/vendors/subscriptions"><%= typeof locale !== 'undefined' && locale === 'en' ? 'Subscription' : 'সাবস্ক্রিপশন' %></a>
+                <% } else { %>
                 <form method="post" action="/admin/vendors/<%= v.id %>/trust-level" class="d-flex gap-1">
                   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
                   <label class="visually-hidden" for="trust-<%= v.id %>">Trust level for <%= v.shop_name %></label>
                   <select class="form-select form-select-sm" id="trust-<%= v.id %>" name="trust_level">
                     <option value="new" <%= v.trust_level === 'new' ? 'selected' : '' %>>new</option>
                     <option value="verified" <%= v.trust_level === 'verified' ? 'selected' : '' %>>verified</option>
-                    <option value="trusted" <%= v.trust_level === 'trusted' ? 'selected' : '' %>>trusted</option>
                   </select>
                   <button class="btn btn-sm btn-primary" type="submit">Save</button>
                 </form>
+                <% } %>
               </td>
             </tr>
           <% }) %>

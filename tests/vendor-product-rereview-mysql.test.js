@@ -27,6 +27,7 @@ describe('A changed vendor product goes back to the admin', () => {
     const pool = getPool(); db = createQueryClient(pool); await resetDisposableMysqlDatabase(pool);
     category = (await db.execute('INSERT INTO categories(name_bn,name_en,slug,status) VALUES(?,?,?,1)', ['রিভিউ', 'Review', `review-${suffix}`])).insertId;
     vendor = await makeVendor('013', 'standard'); trusted = await makeVendor('014', 'trusted');
+    await db.execute("INSERT INTO vendor_trust_subscriptions(vendor_id,price_paisa,duration_days,payment_method,sender_number,trx_id,status,starts_at,ends_at) VALUES(?,100,30,'bkash','01712345678',?,'approved',UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 29 DAY)", [trusted, `RV${suffix}`]);
   });
   after(async () => { if (MYSQL_HOST) await closePool(); });
 

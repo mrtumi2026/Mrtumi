@@ -52,6 +52,9 @@
         <div class="flex-grow-1">
           <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <h1 class="h3 fw-bold mb-0 text-dark"><%= vendor.shop_name %></h1>
+            <% if (vendor.trusted) { %>
+              <span class="badge bg-success rounded-pill px-2 py-1 small">★ <%= locale === 'bn' ? 'Trusted ভেন্ডর' : 'Trusted Vendor' %></span>
+            <% } %>
             <% if (vendor.verified) { %>
               <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small">
                 ✓ <%= locale === 'bn' ? 'ভেরিফাইড স্টোর' : 'Verified Store' %>

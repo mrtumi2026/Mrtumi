@@ -107,6 +107,25 @@ router.post('/admin/vendor-applications/:id/phone-override',requireAdmin,require
   try{await onboarding.adminVerifyPhone(req.params.id,req.body.reason,actor(req));req.flash('success','Phone verification recorded by manual call. No OTP was generated or sent.');}catch(error){return flashAndRedirect(req,res,error,`/admin/vendor-applications/${encodeURIComponent(req.params.id)}`);}
   return res.redirect(`/admin/vendor-applications/${encodeURIComponent(req.params.id)}`);
 }));
+const trustSubscriptions=require('../repositories/vendorTrustSubscriptionRepository');
+const SUBSCRIPTION_PAGE='/admin/vendors/subscriptions';
+router.get(SUBSCRIPTION_PAGE,requireAdmin,asyncHandler(async(req,res)=>{
+  if(!mysqlActive())return res.redirect('/admin/vendors');
+  return res.render('admin/vendor-subscriptions',await trustSubscriptions.listForAdmin());
+}));
+router.post(`${SUBSCRIPTION_PAGE}/settings`,requireAdmin,requireCsrf,asyncHandler(async(req,res)=>{
+  try{await trustSubscriptions.savePackage(req.body,actor(req));req.adminDomainAudit=true;req.flash('success',req.locale==='en'?'Package saved.':'প্যাকেজ সংরক্ষণ হয়েছে।');}catch(error){return flashAndRedirect(req,res,error,SUBSCRIPTION_PAGE);}
+  return res.redirect(SUBSCRIPTION_PAGE);
+}));
+router.post(`${SUBSCRIPTION_PAGE}/:id/:decision(approve|reject|revoke)`,requireAdmin,requireCsrf,asyncHandler(async(req,res)=>{
+  const done={approve:['Approved. The vendor is now Trusted.','অনুমোদন হয়েছে। ভেন্ডর এখন Trusted।'],reject:['Request rejected.','আবেদন বাতিল হয়েছে।'],revoke:['Subscription stopped.','সাবস্ক্রিপশন বন্ধ হয়েছে।']}[req.params.decision];
+  try{
+    if(req.params.decision==='approve')await trustSubscriptions.approve(req.params.id,actor(req));
+    else await trustSubscriptions[req.params.decision](req.params.id,req.body.reason,actor(req));
+    req.adminDomainAudit=true;req.flash('success',done[req.locale==='en'?0:1]);
+  }catch(error){return flashAndRedirect(req,res,error,SUBSCRIPTION_PAGE);}
+  return res.redirect(SUBSCRIPTION_PAGE);
+}));
 router.post('/admin/vendors/:id/trust-level',requireAdmin,requireCsrf,asyncHandler(async(req,res)=>{
   try{const result=await onboarding.setTrustLevel(req.params.id,req.body.trust_level,actor(req));req.flash('success',`Vendor trust level ${result.replayed?'unchanged':'updated'}: ${result.trust_level}.`);}catch(error){return flashAndRedirect(req,res,error,'/admin/vendors');}
   return res.redirect('/admin/vendors');

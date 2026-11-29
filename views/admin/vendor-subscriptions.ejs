@@ -1,0 +1,71 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<% const taka = (paisa) => '৳' + (Number(paisa) / 100).toLocaleString('en-IN'); %>
+<% const methodName = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' }; %>
+<%- include('partials/layout-top', { title: L('Trusted subscriptions', 'Trusted সাবস্ক্রিপশন') }) %>
+<div class="container-fluid py-3">
+  <h1 class="h3"><%= L('Trusted vendor subscriptions', 'Trusted ভেন্ডর সাবস্ক্রিপশন') %></h1>
+  <p class="text-muted"><%= L('A vendor is Trusted only during an approved subscription. Their new products publish immediately; changes to approved products still need your approval. The tag ends by itself on the end date.', 'অনুমোদিত সাবস্ক্রিপশনের মেয়াদেই কেবল ভেন্ডর Trusted থাকবেন। তাদের নতুন পণ্য সাথে সাথে প্রকাশ হবে; অনুমোদিত পণ্য বদলালে আপনার অনুমোদন লাগবে। মেয়াদ শেষে ট্যাগ নিজে উঠে যাবে।') %></p>
+
+  <div class="card p-3 mb-3">
+    <h2 class="h5"><%= L('Package', 'প্যাকেজ') %></h2>
+    <form method="post" action="/admin/vendors/subscriptions/settings" class="row g-2 align-items-end">
+      <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+      <div class="col-sm-3"><label class="form-label" for="trust-price"><%= L('Price (taka)', 'দাম (টাকা)') %></label>
+        <input class="form-control" id="trust-price" name="price" type="number" min="1" step="0.01" required value="<%= plan.pricePaisa ? plan.pricePaisa / 100 : '' %>"></div>
+      <div class="col-sm-3"><label class="form-label" for="trust-days"><%= L('Duration (days)', 'মেয়াদ (দিন)') %></label>
+        <input class="form-control" id="trust-days" name="duration_days" type="number" min="1" max="3660" step="1" required value="<%= plan.durationDays || '' %>"></div>
+      <div class="col-sm-4"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="trust-enabled" name="enabled" value="1" <%= plan.enabled ? 'checked' : '' %>>
+        <label class="form-check-label" for="trust-enabled"><%= L('Vendors can buy it now', 'ভেন্ডররা এখন কিনতে পারবেন') %></label></div></div>
+      <div class="col-sm-2"><button class="btn btn-primary w-100"><%= L('Save', 'সংরক্ষণ') %></button></div>
+    </form>
+    <div class="small text-muted mt-2"><%= L('Vendors pay to the same bKash, Nagad and Rocket numbers that customers see at checkout.', 'ক্রেতারা চেকআউটে যে বিকাশ, নগদ ও রকেট নম্বর দেখেন, ভেন্ডররাও সেখানেই টাকা পাঠাবেন।') %> <a href="/admin/payment-gateways"><%= L('Payment numbers', 'পেমেন্ট নম্বর') %></a></div>
+  </div>
+
+  <div class="card p-3 mb-3">
+    <h2 class="h5"><%= L('Waiting for approval', 'অনুমোদনের অপেক্ষায়') %> (<%= pending.length %>)</h2>
+    <% if (!pending.length) { %><p class="text-muted mb-0"><%= L('Nothing is waiting.', 'কিছু অপেক্ষায় নেই।') %></p><% } %>
+    <% pending.forEach(function(r) { %>
+      <div class="border rounded p-3 mb-2">
+        <div><strong><%= r.shop_name %></strong> (<%= r.phone %>) · <%= taka(r.price_paisa) %> / <%= r.duration_days %> <%= L('days', 'দিন') %></div>
+        <div class="small"><%= methodName[r.payment_method] || r.payment_method %> · <%= L('From', 'যে নম্বর থেকে') %>: <%= r.sender_number %> · TrxID: <code><%= r.trx_id %></code> · <%= fmt.dateTime(r.created_at) %></div>
+        <div class="small text-muted mb-2"><%= L('Check that this money has arrived in your wallet before you approve.', 'অনুমোদনের আগে আপনার ওয়ালেটে টাকা এসেছে কি না মিলিয়ে নিন।') %></div>
+        <div class="d-flex flex-wrap gap-2">
+          <form method="post" action="/admin/vendors/subscriptions/<%= r.id %>/approve" onsubmit="return confirm(<%= JSON.stringify(L('Has the money arrived? Approve this subscription?', 'টাকা পেয়েছেন? সাবস্ক্রিপশন অনুমোদন করবেন?')) %>)">
+            <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><button class="btn btn-sm btn-success"><%= L('Approve', 'অনুমোদন করুন') %></button></form>
+          <form method="post" action="/admin/vendors/subscriptions/<%= r.id %>/reject" class="d-flex gap-2">
+            <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+            <input class="form-control form-control-sm" name="reason" minlength="5" maxlength="500" required placeholder="<%= L('Reason for rejecting', 'বাতিলের কারণ') %>" aria-label="<%= L('Reason for rejecting', 'বাতিলের কারণ') %>">
+            <button class="btn btn-sm btn-outline-danger"><%= L('Reject', 'বাতিল করুন') %></button></form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
+  <div class="card p-3">
+    <h2 class="h5"><%= L('Earlier requests', 'আগের আবেদন') %></h2>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+      <thead><tr><th><%= L('Shop', 'শপ') %></th><th><%= L('Payment', 'পেমেন্ট') %></th><th><%= L('Status', 'অবস্থা') %></th><th><%= L('Period', 'মেয়াদ') %></th><th></th></tr></thead>
+      <tbody>
+        <% if (!recent.length) { %><tr><td colspan="5" class="text-muted text-center"><%= L('No record yet.', 'এখনো কোনো রেকর্ড নেই।') %></td></tr><% } %>
+        <% recent.forEach(function(r) { const over = Number(r.is_over) === 1; %>
+          <tr>
+            <td><%= r.shop_name %></td>
+            <td class="small"><%= taka(r.price_paisa) %><br><%= methodName[r.payment_method] || r.payment_method %> · <code><%= r.trx_id %></code></td>
+            <td><%= r.status === 'approved' ? (over ? L('Ended', 'মেয়াদ শেষ') : L('Approved', 'অনুমোদিত')) : r.status === 'rejected' ? L('Rejected', 'বাতিল') : L('Stopped', 'বন্ধ করা হয়েছে') %>
+              <% if (r.decision_reason) { %><div class="small text-muted"><%= r.decision_reason %></div><% } %></td>
+            <td class="small"><%= r.starts_at ? fmt.date(r.starts_at) + ' – ' + fmt.date(r.ends_at) : '—' %></td>
+            <td>
+              <% if (r.status === 'approved' && !over) { %>
+                <form method="post" action="/admin/vendors/subscriptions/<%= r.id %>/revoke" class="d-flex gap-1" onsubmit="return confirm(<%= JSON.stringify(L('Stop this subscription now? No money is returned automatically.', 'এই সাবস্ক্রিপশন এখনই বন্ধ করবেন? টাকা নিজে ফেরত যাবে না।')) %>)">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+                  <input class="form-control form-control-sm" name="reason" minlength="5" maxlength="500" required placeholder="<%= L('Reason', 'কারণ') %>" aria-label="<%= L('Reason', 'কারণ') %>">
+                  <button class="btn btn-sm btn-outline-danger"><%= L('Stop', 'বন্ধ করুন') %></button></form>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table></div>
+  </div>
+</div>
+<%- include('partials/layout-bottom') %>

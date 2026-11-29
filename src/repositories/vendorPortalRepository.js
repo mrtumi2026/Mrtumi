@@ -25,6 +25,8 @@ async function saveProduct(vendorId,input,{id,pool}={}) {
     if(brand && !await tx.queryOne('SELECT id FROM brands WHERE id=? AND status=1',[brand])) throw new ValidationError('Select an active brand.');
     const approval=await tx.queryOne('SELECT lifecycle_status,trust_level,status,verified,trusted_auto_publish FROM vendors WHERE id=? FOR UPDATE',[owner]);
     if(!approval||Number(approval.status)!==1)throw new NotFoundError('Vendor account not found.');
+    // The Trusted tag only counts inside a paid subscription period.
+    if(approval.trust_level==='trusted'&&!await require('./vendorTrustSubscriptionRepository').isTrusted(owner,tx))approval.trust_level='verified';
     if(approval.lifecycle_status!=='active')throw new ConflictError('Only active vendors can submit or edit products.');
     if(id){
       const existing=await tx.queryOne('SELECT id,approval_status,name_bn,category_id,brand_id,regular_price_paisa,sale_price_paisa,wholesale_price_paisa,status,name_en,image_url,short_desc_bn,description_bn,unit_label FROM products WHERE id=? AND vendor_id=? FOR UPDATE',[requirePositiveInt(id,'product ID'),owner]);if(!existing)throw new NotFoundError('Product not found.');

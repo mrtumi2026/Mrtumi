@@ -842,6 +842,7 @@ router.get('/admin/vendor-verifications', asyncHandler(async (_req, res) => rend
 
 async function renderVendors(res, pendingOnly) {
   const mysqlMode = env.db.client === 'mysql';
+  if (mysqlMode) await require('../repositories/vendorTrustSubscriptionRepository').syncExpired();
   const rows = mysqlMode
     ? await adminPartnerDirectoryRepository.listVendors({ pendingOnly })
     : pendingOnly

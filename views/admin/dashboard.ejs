@@ -17,6 +17,12 @@
         </span>
       </div>
 
+      <% if (typeof pendingTrustRequests !== 'undefined' && pendingTrustRequests > 0) { %>
+        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+          <strong>🔔 <%= L(`${pendingTrustRequests} Trusted subscription payment(s) waiting for approval`, `${fmt.number(pendingTrustRequests)}টি Trusted সাবস্ক্রিপশন পেমেন্ট অনুমোদনের অপেক্ষায়`) %></strong>
+          <a class="btn btn-sm btn-dark" href="/admin/vendors/subscriptions"><%= L('Review now', 'যাচাই করুন') %></a>
+        </div>
+      <% } %>
       <% if (typeof vendorReview !== 'undefined' && vendorReview && vendorReview.total > 0) { %>
         <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-start gap-2" role="status">
           <div>

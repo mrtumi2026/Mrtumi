@@ -1,4 +1,5 @@
 const express = require('express');
+const { AppError } = require('../utils/errors');
 const { localizeError } = require('../utils/bnErrors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
@@ -618,6 +619,33 @@ router.post('/vendor/orders/mark-ready/:orderId', requireCsrf, (req, res) => {
 });
 
 // ─── Vendor Wallet & Withdrawals ───
+// ─── Trusted vendor subscription ───
+const trustSubscriptions = require('../repositories/vendorTrustSubscriptionRepository');
+
+router.get('/vendor/subscription', async (req, res, next) => {
+  if (!mysqlActive()) return res.redirect('/vendor/dashboard');
+  try {
+    const checkout = require('../repositories/checkoutRepository');
+    const [view, methods] = await Promise.all([trustSubscriptions.getVendorView(req.session.vendorUser.id), checkout.listCheckoutMethods()]);
+    // The same wallet numbers that customers pay to at checkout.
+    const wallets = methods.map((m) => ({ ...m, brand: String(m.code).replace(/^manual_/, '').replace(/_manual$/, '') }))
+      .filter((m) => trustSubscriptions.METHODS.includes(m.brand));
+    return res.render('vendor/subscription', { ...view, wallets });
+  } catch (error) { return next(error); }
+});
+
+router.post('/vendor/subscription', requireCsrf, async (req, res, next) => {
+  if (!mysqlActive()) return res.redirect('/vendor/dashboard');
+  try {
+    await trustSubscriptions.submitRequest(req.session.vendorUser.id, req.body, { type: 'vendor', id: req.session.vendorUser.id, ip: req.ip, userAgent: req.get('user-agent') });
+    req.flash('success', req.locale === 'en' ? 'Your payment was sent for approval.' : 'আপনার পেমেন্ট অনুমোদনের জন্য পাঠানো হয়েছে।');
+  } catch (error) {
+    if (!(error instanceof AppError) || error.statusCode >= 500) return next(error);
+    req.flash('error', localizeError(error.message, req.locale));
+  }
+  return res.redirect('/vendor/subscription');
+});
+
 router.get('/vendor/withdrawals', async (req, res, next) => {
   if (mysqlActive()) {
     try {
