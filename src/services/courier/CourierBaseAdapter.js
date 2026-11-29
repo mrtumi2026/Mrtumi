@@ -1,6 +1,7 @@
 'use strict';
 
 const { validateCourierBaseUrl } = require('../../utils/ssrfValidator');
+const { decryptProviderToken } = require('../../utils/providerTokenSecurity');
 
 /**
  * Base abstract adapter for courier service integrations.
@@ -14,7 +15,8 @@ class CourierBaseAdapter {
     this.providerType = String(config.provider_type || config.code || '').trim().toLowerCase();
     this.baseUrl = String(config.base_url || '').trim();
     this.apiKey = String(config.api_key || config.apiKey || '').trim();
-    this.secretKey = String(config.secret_key || config.secretKey || '').trim();
+    // Saved encrypted by Admin → Courier API; a value saved before that is still plain text and passes through.
+    this.secretKey = String(decryptProviderToken(String(config.secret_key || config.secretKey || '').trim()) || '');
     this.clientId = String(config.client_id || config.clientId || '').trim();
     this.isSandbox = Boolean(Number(config.sandbox || 0) || config.isSandbox);
     this.supportsLiveQuotes = Boolean(Number(config.supports_live_quotes || 0));

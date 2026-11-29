@@ -53,3 +53,51 @@ test('Vendor OTP SMS follows the admin switch', async () => {
   assert.equal(sent.sent, true);
   await assert.rejects(deliverVendorOtp({ phone: '01712345678', code: '123456', settings: { ...settings, vendor_otp_sms_enabled: '1', bulksms_enabled: '0' }, fetchImpl }), /disabled/);
 });
+
+test('The courier secret is saved encrypted, and an older plain-text one is encrypted on the next save', async () => {
+  const mysql = require('../src/db/mysqlPool');
+  const repo = require('../src/repositories/courierApiAdminRepository');
+  const original = { execute: mysql.execute, withTransaction: mysql.withTransaction };
+  const writes = [];
+  let row = null;
+  mysql.execute = async (sql, params) => { writes.push(params); return { insertId: 1 }; };
+  mysql.withTransaction = async (work) => work({
+    queryOne: async () => row,
+    execute: async (sql, params) => { writes.push(params); return { affectedRows: 1 }; }
+  });
+  const form = { name: 'Pathao', code: 'pathao', provider_type: 'pathao', sandbox: '0', client_id: 'cid', pathao_username: 'shop@example.com', store_id: '77' };
+  try {
+    await repo.create({ ...form, secret_key: 'csecret-new' });
+    const created = writes.at(-1)[5];
+    assert.match(created, /^enc:v1:/);
+    assert.equal(created.includes('csecret-new'), false);
+
+    // The adapter reads both the encrypted value and one stored before encryption.
+    for (const stored of [created, 'csecret-new']) {
+      assert.equal(new PathaoAdapter({ code: 'pathao', sandbox: 0, client_id: 'cid', secret_key: stored }).clientSecret, 'csecret-new');
+    }
+
+    const savedOptions = JSON.stringify({ username: 'shop@example.com', store_id: 77, encrypted_refresh_token: 'keep-me' });
+    const update = async (stored, extra = {}) => {
+      row = { client_id: 'cid', secret_key: stored, sandbox: 0, service_options_json: savedOptions };
+      await repo.update(1, { ...form, ...extra });
+      const params = writes.at(-1);
+      return { secret: params[7], options: JSON.parse(params[10]) };
+    };
+
+    // Blank field + plain-text row: encrypted, same value, login token kept.
+    const migrated = await update('csecret-old');
+    assert.match(migrated.secret, /^enc:v1:/);
+    assert.equal(new PathaoAdapter({ code: 'pathao', secret_key: migrated.secret }).clientSecret, 'csecret-old');
+    assert.equal(migrated.options.encrypted_refresh_token, 'keep-me');
+
+    // Blank field + encrypted row: left exactly as it is.
+    assert.equal((await update(created)).secret, created);
+    // Retyping the same secret is not a login change; a different one is.
+    assert.equal((await update(created, { secret_key: 'csecret-new' })).options.encrypted_refresh_token, 'keep-me');
+    // No stored secret and a blank field stays empty.
+    assert.equal((await update(null)).secret, null);
+  } finally {
+    Object.assign(mysql, original);
+  }
+});

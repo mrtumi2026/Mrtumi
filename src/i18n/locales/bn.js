@@ -303,7 +303,7 @@ module.exports = {
     deliveryModeUnknown: 'ডেলিভারির দায়িত্ব নির্ধারিত নয়; অ্যাডমিনের সহায়তা প্রয়োজন',
     platformManaged: 'প্ল্যাটফর্ম-পরিচালিত ডেলিভারি',
     vendorManaged: 'ভেন্ডার-পরিচালিত ডেলিভারি',
-    compareAndBookCourier: 'কুরিয়ার তুলনা ও ওয়ান-ক্লিক বুকিং',
+    compareAndBookCourier: 'কুরিয়ার তুলনা ও বুকিং অনুরোধ',
     recommendedCourier: 'সুপারিশকৃত কুরিয়ার',
     whyRecommended: 'কেন এই কুরিয়ারটি সেরা?',
     deliveryCharge: 'ডেলিভারি চার্জ',

@@ -906,3 +906,77 @@ code,
   --mt-store-sale-soft: #fff7ed;
   --mt-store-focus-ring: #f59e0b;
 }
+
+.content-page .tbl-card-body table td.mt-card-actions {
+  white-space: nowrap;
+}
+
+/* Phones: each row of an admin list becomes a card, so Edit and Delete never sit off-screen. */
+@media (max-width: 767.98px) {
+  .content-page .tbl-card-body table.mt-card-table,
+  .content-page .tbl-card-body table.mt-card-table tbody,
+  .content-page .tbl-card-body table.mt-card-table tr {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .content-page .tbl-card-body table.mt-card-table thead {
+    display: none;
+  }
+
+  .content-page .tbl-card-body table.mt-card-table tr {
+    width: auto;
+    margin: 10px;
+    padding: 6px 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .content-page .tbl-card-body table.mt-card-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 5px 12px;
+    border: 0;
+    box-shadow: none;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .content-page .tbl-card-body table.mt-card-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+  }
+
+  .content-page .tbl-card-body table.mt-card-table td.mt-card-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .content-page .tbl-card-body table.mt-card-table td.mt-card-actions .btn {
+    min-height: 36px;
+    min-width: 44px;
+    margin: 0 !important;
+  }
+}
+
+/* The floating assistant button must not cover a dialog's Save button. */
+body.modal-open #gaw-toggle {
+  display: none;
+}

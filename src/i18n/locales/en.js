@@ -304,7 +304,7 @@ module.exports = {
     deliveryModeUnknown: 'Delivery ownership is not assigned; contact an administrator',
     platformManaged: 'Platform-managed delivery',
     vendorManaged: 'Vendor-managed delivery',
-    compareAndBookCourier: 'Compare & One-Click Book Courier',
+    compareAndBookCourier: 'Compare couriers & request booking',
     recommendedCourier: 'Recommended Courier',
     whyRecommended: 'Why is this courier recommended?',
     deliveryCharge: 'Delivery Charge',

@@ -2,7 +2,7 @@
 
 /** Admin → Courier API: the credentials typed there are all a courier needs. */
 const mysql = require('../db/mysqlPool');
-const { encryptProviderToken } = require('../utils/providerTokenSecurity');
+const { encryptProviderToken, decryptProviderToken } = require('../utils/providerTokenSecurity');
 const { validateCourierBaseUrl } = require('../utils/ssrfValidator');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 
@@ -63,7 +63,7 @@ async function create(body) {
   try {
     await mysql.execute(
       'INSERT INTO courier_apis (name,code,provider_type,base_url,api_key,secret_key,client_id,status,sandbox,service_options_json) VALUES (?,?,?,?,?,?,?,0,?,?)',
-      [form.name, form.code, form.provider, form.baseUrl, form.apiKey || null, form.secretKey || null, form.clientId, form.sandbox, JSON.stringify(options)]);
+      [form.name, form.code, form.provider, form.baseUrl, form.apiKey || null, form.secretKey ? encryptProviderToken(form.secretKey) : null, form.clientId, form.sandbox, JSON.stringify(options)]);
   } catch (error) { await duplicateGuard(error); }
 }
 
@@ -77,7 +77,12 @@ async function update(idInput, body) {
       const current = parseOptions(row.service_options_json);
       const options = buildOptions(form, current);
       // A stored Pathao login token belongs to the old account or mode, so it is fetched again.
-      const loginChanged = Boolean(form.password) || Boolean(form.secretKey && form.secretKey !== row.secret_key)
+      const storedSecret = String(row.secret_key || '');
+      const savedSecret = String(decryptProviderToken(storedSecret) || '');
+      // A secret saved as plain text is encrypted the next time the courier is saved.
+      const nextSecret = form.secretKey ? encryptProviderToken(form.secretKey)
+        : (storedSecret && !storedSecret.startsWith('enc:v1:') ? encryptProviderToken(storedSecret) : storedSecret || null);
+      const loginChanged = Boolean(form.password) || Boolean(form.secretKey && form.secretKey !== savedSecret)
         || form.clientId !== String(row.client_id || '') || form.username !== String(current.username || '')
         || form.sandbox !== Number(row.sandbox);
       const forgetToken = form.provider === 'pathao' && !form.apiKey && loginChanged && Boolean(options.username && (options.password_enc || options.password));
@@ -85,9 +90,9 @@ async function update(idInput, body) {
       await tx.execute(
         `UPDATE courier_apis SET name=?,code=?,provider_type=?,base_url=?,
            api_key=CASE WHEN ?<>'' THEN ? WHEN ?=1 THEN NULL ELSE api_key END,
-           secret_key=CASE WHEN ?<>'' THEN ? ELSE secret_key END,client_id=?,sandbox=?,service_options_json=? WHERE id=?`,
+           secret_key=?,client_id=?,sandbox=?,service_options_json=? WHERE id=?`,
         [form.name, form.code, form.provider, form.baseUrl, form.apiKey, form.apiKey, forgetToken ? 1 : 0,
-          form.secretKey, form.secretKey, form.clientId, form.sandbox, JSON.stringify(options), id]);
+          nextSecret, form.clientId, form.sandbox, JSON.stringify(options), id]);
     });
   } catch (error) { await duplicateGuard(error); }
 }

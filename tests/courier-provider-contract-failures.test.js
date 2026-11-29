@@ -540,7 +540,12 @@ test('Database-backed Safety: Concurrent requests, idempotency replays, ambiguou
   `, [orderId, vendId]);
   const subOrderId = subOrderRes.insertId;
 
-  const actor = { vendorId: vendId };
+  // Only an admin (the approval step) can book; a vendor actor is refused before the courier is contacted.
+  const adminRes = await db.execute(`
+    INSERT INTO users (name, email, password_hash, role_label, status)
+    VALUES ('Approving Admin', 'approver-contract@example.invalid', 'dummy_hash', 'Super Admin', 1)
+  `);
+  const actor = { userId: Number(adminRes.insertId), role: 'admin', platformAdmin: true };
   const idempotencyKey = `idemp-safe-${Date.now()}`;
 
   // Step A: First booking succeeds

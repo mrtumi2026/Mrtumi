@@ -219,7 +219,9 @@ test('Admin and Vendor routes have multi-courier quote, one-click booking, and t
 
   const vendorRoutes = fs.readFileSync(path.join(root, 'src/routes/vendorPanel.js'), 'utf8');
   assert.match(vendorRoutes, /\/vendor\/sub-orders\/:subOrderId\/courier-quotes/);
-  assert.match(vendorRoutes, /\/vendor\/sub-orders\/:subOrderId\/one-click-book[\s\S]*?requireCsrf/);
+  // Vendors only send booking requests; the courier account is used after admin approval.
+  assert.doesNotMatch(vendorRoutes, /one-click-book|executeOneClickBooking/);
+  assert.match(vendorRoutes, /\/vendor\/sub-orders\/:subOrderId\/request-courier-booking', requireCsrf/);
   assert.match(vendorRoutes, /\/vendor\/sub-orders\/:subOrderId\/track-sync/);
 });
 
@@ -374,7 +376,12 @@ test('Live disposable MySQL/MariaDB: timeout persistence, duplicate booking prev
   `, [orderId, vendId]);
   const subOrderId = subOrderRes.insertId;
 
-  const actor = { vendorId: vendId };
+  // Only an admin (the approval step) can book; a vendor actor is refused before the courier is contacted.
+  const adminRes = await db.execute(`
+    INSERT INTO users (name, email, password_hash, role_label, status)
+    VALUES ('Approving Admin', 'approver-engine@example.invalid', 'dummy_hash', 'Super Admin', 1)
+  `);
+  const actor = { userId: Number(adminRes.insertId), role: 'admin', platformAdmin: true };
 
   // Step A: Attempt booking that triggers timeout (recipient phone 01800000000)
   await assert.rejects(
@@ -400,11 +407,14 @@ test('Live disposable MySQL/MariaDB: timeout persistence, duplicate booking prev
   assert.equal(shipmentAfterTimeout.booking_status, 'unknown_timeout');
 
   const timeoutEvent = await db.queryOne(
-    `SELECT event_type, result_code FROM fulfillment_shipment_events WHERE vendor_id = ? ORDER BY id DESC LIMIT 1`,
-    [vendId]
+    `SELECT e.event_type, e.result_code, e.actor_type, e.user_id FROM fulfillment_shipment_events e
+     JOIN fulfillment_shipments s ON s.id = e.shipment_id WHERE s.vendor_sub_order_id = ? ORDER BY e.id DESC LIMIT 1`,
+    [subOrderId]
   );
   assert.ok(timeoutEvent);
   assert.equal(timeoutEvent.result_code, 'timeout');
+  assert.equal(timeoutEvent.actor_type, 'admin');
+  assert.equal(Number(timeoutEvent.user_id), actor.userId);
 
   // Step C: Duplicate/ambiguous booking prevention: Attempting to re-book while in unknown_timeout MUST throw ValidationError
   await assert.rejects(

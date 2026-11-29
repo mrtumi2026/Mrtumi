@@ -28,7 +28,7 @@
       </div>
 
       <div class="tbl-card-body">
-        <table class="table clean mb-0" id="crudDataTable">
+        <table class="table clean mb-0 mt-card-table" id="crudDataTable">
           <thead>
             <tr>
               <% columns.forEach(function(col) { %>
@@ -48,7 +48,7 @@
                 <% columns.forEach(function(col) {
                      const val = r[col.key];
                 %>
-                  <td>
+                  <td data-label="<%= AT(col.label) %>">
                     <% if (col.type === 'image') { %>
                       <img src="<%= val || '/uploads/product/lychee-fresh.jpg' %>" class="p-thumb" alt="" />
                     <% } else if (col.type === 'currency') { %>
@@ -67,7 +67,7 @@
                     <% } %>
                   </td>
                 <% }) %>
-                <td class="text-end" style="white-space: nowrap;">
+                <td class="text-end mt-card-actions">
                   <% if (typeof publicLinkPrefix !== 'undefined' && publicLinkPrefix && r[publicLinkKey]) { %>
                     <a href="<%= publicLinkPrefix %>/<%= r[publicLinkKey] %>" target="_blank" class="btn btn-sm btn-outline-success py-1 px-2 me-1" title="Open Live Page">
                       ↗ Live

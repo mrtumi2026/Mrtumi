@@ -223,13 +223,21 @@ test('Operational Recovery & Monitoring: Reporting, vendor isolation, audit hist
   const vendorActorA = { vendorId: vendIdA };
   const vendorActorB = { vendorId: vendIdB };
 
+  // A vendor cannot book with the marketplace owner's courier account, even for their own parcel.
+  await assert.rejects(
+    () => courierRepo.executeOneClickBooking({ subOrderId: subOrderId1, courierCode: 'mock_courier', actor: vendorActorA }),
+    (err) => err instanceof AuthorizationError && /booking request/.test(err.message)
+  );
+  const untouched = await db.queryOne('SELECT COUNT(*) AS n FROM fulfillment_shipments WHERE vendor_sub_order_id = ? AND booking_status IS NOT NULL AND booking_status <> \'\'', [subOrderId1]);
+  assert.equal(Number(untouched.n), 0);
+
   // Step A: Trigger timeout booking for Sub-Order 1 (phone 01800000000)
   await assert.rejects(
     async () => {
       await courierRepo.executeOneClickBooking({
         subOrderId: subOrderId1,
         courierCode: 'mock_courier',
-        actor: vendorActorA
+        actor: superAdminActor
       });
     },
     (err) => {
@@ -258,7 +266,7 @@ test('Operational Recovery & Monitoring: Reporting, vendor isolation, audit hist
   const bookSuccess3 = await courierRepo.executeOneClickBooking({
     subOrderId: subOrderId3,
     courierCode: 'mock_courier',
-    actor: vendorActorA
+    actor: superAdminActor
   });
   assert.equal(bookSuccess3.success, true);
   assert.ok(bookSuccess3.trackingId.startsWith('MCK-'));
@@ -377,7 +385,7 @@ test('Operational Recovery & Monitoring: Reporting, vendor isolation, audit hist
       await courierRepo.executeOneClickBooking({
         subOrderId: subOrderId1,
         courierCode: 'mock_courier',
-        actor: vendorActorA
+        actor: superAdminActor
       });
     },
     (err) => {
@@ -435,7 +443,7 @@ test('Operational Recovery & Monitoring: Reporting, vendor isolation, audit hist
       await courierRepo.executeOneClickBooking({
         subOrderId: subOrderId1,
         courierCode: 'mock_courier',
-        actor: vendorActorA
+        actor: superAdminActor
       });
     },
     (err) => {
@@ -468,7 +476,7 @@ test('Operational Recovery & Monitoring: Reporting, vendor isolation, audit hist
   const retrySubOrder2 = await courierRepo.executeOneClickBooking({
     subOrderId: subOrderId2,
     courierCode: 'mock_courier',
-    actor: vendorActorB
+    actor: superAdminActor
   });
   assert.equal(retrySubOrder2.success, true);
   assert.ok(retrySubOrder2.trackingId.startsWith('MCK-'));

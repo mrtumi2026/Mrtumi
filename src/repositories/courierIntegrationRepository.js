@@ -219,9 +219,10 @@ async function executeOneClickBooking({ subOrderId, courierCode, actor, idempote
     if (!subOrder) throw new NotFoundError('Vendor sub-order not found.');
     assertActorAccess(subOrder, actor);
 
-    // Delivery mode permission check
-    if (actor.vendorId && subOrder.delivery_mode === 'platform_managed') {
-      throw new AuthorizationError('This shipment is platform-managed. Super Admin will book the courier.');
+    // Parcels are booked on the marketplace owner's courier account, so a vendor can only send a booking
+    // request; the parcel is created when an admin approves it.
+    if (actor.vendorId) {
+      throw new AuthorizationError('Vendors cannot book a courier directly. Send a booking request; it is booked after admin approval.');
     }
 
     // Must be prepared / ready for pickup
