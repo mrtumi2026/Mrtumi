@@ -1,12 +1,29 @@
-<%- include('partials/head', { title: locale === 'bn' ? 'অ্যাডমিন অডিট লগ' : 'Admin Audit Log' }) %>
+<%- include('partials/head', { title: 'অ্যাডমিন অডিট লগ' }) %>
 <%- include('partials/topbar') %>
 <%- include('partials/sidebar') %>
+<% const query = new URLSearchParams(); if (filters.actorType) query.set('actor', filters.actorType); if (filters.search) query.set('q', filters.search); if (filters.hideLogins) query.set('hide_logins', '1'); const pageLink = (n) => { const next = new URLSearchParams(query); next.set('page', n); return '?' + next.toString(); }; %>
 <div class="content-page"><div class="content">
-  <div class="d-flex justify-content-between align-items-center mb-3"><div><h4 class="fw-bold"><%= locale === 'bn' ? 'অ্যাডমিন অডিট লগ' : 'Admin Audit Log' %></h4><p class="text-muted small"><%= locale === 'bn' ? 'শুধুমাত্র পঠনযোগ্য; লগ পরিবর্তন বা মুছে ফেলার কোনো অ্যাকশন নেই।' : 'Read-only history. No edit or delete actions are provided.' %></p></div></div>
-  <div class="tbl-card"><div class="tbl-card-body"><div class="table-responsive"><table class="table clean"><thead><tr><th>ID</th><th>Actor</th><th>Action</th><th>Entity</th><th>Before</th><th>After</th><th>UTC time</th></tr></thead><tbody>
-  <% if(!result.rows.length){ %><tr><td colspan="7" class="text-center text-muted">No audit records.</td></tr><% } %>
-  <% result.rows.forEach(function(row){ %><tr><td><%= row.id %></td><td><%= row.actor_type %> #<%= row.actor_id || '—' %></td><td><%= row.action %></td><td><%= row.entity_type %> <%= row.entity_id || '' %></td><td><code><%= row.before_json || '—' %></code></td><td><code><%= row.after_json || '—' %></code></td><td><%= row.created_at %></td></tr><% }); %>
+  <div class="mb-3"><h4 class="fw-bold">অ্যাডমিন অডিট লগ — কে কখন কী করেছেন</h4><p class="text-muted small mb-0">শুধু দেখার জন্য; এই লগ বদলানো বা মুছে ফেলা যায় না।</p></div>
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-3"><label class="form-label small" for="audit-actor">কে করেছেন</label><select class="form-select" id="audit-actor" name="actor"><option value="">সবাই</option><% [['admin','অ্যাডমিন/স্টাফ'],['customer','কাস্টমার'],['vendor','ভেন্ডর'],['reseller','রিসেলার'],['affiliate','অ্যাফিলিয়েট'],['system','সিস্টেম']].forEach(function(option){ %><option value="<%= option[0] %>" <%= filters.actorType === option[0] ? 'selected' : '' %>><%= option[1] %></option><% }); %></select></div>
+    <div class="col-md-4"><label class="form-label small" for="audit-q">খুঁজুন (যেমন: order, product, refund বা নম্বর)</label><input class="form-control" id="audit-q" name="q" maxlength="80" value="<%= filters.search %>"></div>
+    <div class="col-md-3"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="audit-hide" name="hide_logins" value="1" <%= filters.hideLogins ? 'checked' : '' %>><label class="form-check-label small" for="audit-hide">লগইন ও তথ্য-দেখার লাইন লুকান</label></div></div>
+    <div class="col-md-2"><button class="btn btn-success w-100" type="submit">দেখান</button></div>
+  </form>
+  <div class="tbl-card"><div class="tbl-card-body"><div class="table-responsive"><table class="table clean align-middle"><thead><tr><th>সময় (ঢাকা)</th><th>কে</th><th>কী করেছেন</th><th>কোনটিতে</th><th>বিস্তারিত</th></tr></thead><tbody>
+  <% if (!result.rows.length) { %><tr><td colspan="5" class="text-center text-muted">কোনো রেকর্ড নেই।</td></tr><% } %>
+  <% result.rows.forEach(function(row) { %><tr>
+    <td class="small text-nowrap"><%= row.created_at %></td>
+    <td class="small"><%= row.actorText %><% if (row.ip_address) { %><div class="text-muted">IP <%= row.ip_address %></div><% } %></td>
+    <td><div><%= row.actionText %></div><% if (row.actionText !== row.action) { %><div class="text-muted" style="font-size:.72rem;word-break:break-all"><%= row.action %></div><% } %></td>
+    <td class="small" style="word-break:break-word"><%= row.entityText %></td>
+    <td class="small" style="max-width:420px;word-break:break-word">
+      <% if (!row.changes.length) { %><span class="text-muted">—</span><% } %>
+      <% row.changes.slice(0, 4).forEach(function(line) { %><div><%= line %></div><% }); %>
+      <% if (row.changes.length > 4) { %><details><summary class="text-success">আরও <%= row.changes.length - 4 %>টি</summary><% row.changes.slice(4).forEach(function(line) { %><div><%= line %></div><% }); %></details><% } %>
+    </td>
+  </tr><% }); %>
   </tbody></table></div></div></div>
-  <nav class="mt-3 d-flex gap-2"><% if(result.page>1){ %><a class="btn btn-sm btn-outline-secondary" href="?page=<%= result.page-1 %>">Previous</a><% } %><span class="small text-muted align-self-center">Page <%= result.page %> · <%= result.total %> records</span><% if(result.page*result.limit<result.total){ %><a class="btn btn-sm btn-outline-secondary" href="?page=<%= result.page+1 %>">Next</a><% } %></nav>
+  <nav class="mt-3 d-flex gap-2"><% if (result.page > 1) { %><a class="btn btn-sm btn-outline-secondary" href="<%= pageLink(result.page - 1) %>">আগের পাতা</a><% } %><span class="small text-muted align-self-center">পাতা <%= result.page %> · মোট <%= result.total %>টি রেকর্ড</span><% if (result.page * result.limit < result.total) { %><a class="btn btn-sm btn-outline-secondary" href="<%= pageLink(result.page + 1) %>">পরের পাতা</a><% } %></nav>
 </div></div>
 <%- include('partials/footer') %>

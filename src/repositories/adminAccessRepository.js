@@ -163,14 +163,29 @@ async function setRoleStatus(roleId, status, actor, { pool = null } = {}) {
     return {id,status:Number(status)};
   },{pool});
 }
-async function listAuditLogs({ page = 1, limit = 50, pool = null } = {}) {
+async function listAuditLogs({ page = 1, limit = 50, actorType = '', search = '', hideLogins = false, pool = null } = {}) {
   const p = Math.max(1,Math.min(100000,Number(page)||1));
   const n = Math.max(1,Math.min(100,Number(limit)||50));
   const offset = (p-1)*n;
   const c = client(pool);
+  const where = [], params = [];
+  if (['admin','customer','vendor','reseller','affiliate','system'].includes(actorType)) { where.push('a.actor_type=?'); params.push(actorType); }
+  const needle = String(search||'').trim().slice(0,80);
+  if (needle) {
+    const like = `%${needle.replace(/[\\%_]/g,'\\$&')}%`;
+    where.push('(a.action LIKE ? OR a.entity_type LIKE ? OR a.entity_id = ?)'); params.push(like,like,needle);
+  }
+  if (hideLogins) where.push("a.action NOT LIKE 'admin.login%' AND a.action <> 'admin.logout' AND a.action <> 'vendor.private_data.viewed'");
+  const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
+  // The actor's name comes from whichever account table matches the actor type.
   const [rows,total] = await Promise.all([
-    c.queryAll('SELECT id,actor_type,actor_id,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_logs ORDER BY id DESC LIMIT ? OFFSET ?',[n,offset]),
-    c.queryOne('SELECT COUNT(*) AS count FROM audit_logs')
+    c.queryAll(`SELECT a.id,a.actor_type,a.actor_id,a.action,a.entity_type,a.entity_id,a.before_json,a.after_json,a.ip_address,a.created_at,
+      CASE a.actor_type WHEN 'admin' THEN (SELECT name FROM users WHERE id=a.actor_id)
+        WHEN 'customer' THEN (SELECT name FROM customers WHERE id=a.actor_id)
+        WHEN 'vendor' THEN (SELECT shop_name FROM vendors WHERE id=a.actor_id)
+        WHEN 'reseller' THEN (SELECT name FROM resellers WHERE id=a.actor_id) END AS actor_name
+      FROM audit_logs a${clause} ORDER BY a.id DESC LIMIT ? OFFSET ?`,[...params,n,offset]),
+    c.queryOne(`SELECT COUNT(*) AS count FROM audit_logs a${clause}`,params)
   ]);
   return { rows, page:p, limit:n, total:Number(total.count||0) };
 }

@@ -10,6 +10,7 @@ const repo = require('../repositories/adminAccessRepository');
 const { ValidationError, AppError } = require('../utils/errors');
 const { createLoginRateLimiters } = require('../middleware/rateLimit');
 
+const { describeRow } = require('../utils/auditDescribe');
 const router = express.Router();
 router.use('/admin', requireAdmin);
 const actor = (req) => ({ id:req.adminUser?.id, roleId:req.adminUser?.role_id, ip:req.ip, userAgent:req.get('user-agent') || '' });
@@ -105,8 +106,9 @@ router.post('/admin/roles/delete/:id', requirePermission('roles.manage'), requir
 router.post('/admin/permissions/create', requirePermission('roles.manage'), requireCsrf, (_req,res)=>res.status(405).json({error:'METHOD_NOT_ALLOWED',message:'Permission definitions are migration-managed.'}));
 router.post('/admin/permissions/delete/:id', requirePermission('roles.manage'), requireCsrf, (_req,res)=>res.status(405).json({error:'METHOD_NOT_ALLOWED',message:'Permission definitions cannot be deleted through the admin interface.'}));
 router.get('/admin/audit-logs', requirePermission('audit_logs.view'), asyncHandler(async (req,res) => {
-  const result=await repo.listAuditLogs({page:req.query.page,limit:req.query.limit});
-  if(req.accepts(['html','json'])==='html')return res.render('admin/audit-logs',{result});
+  const filters={actorType:String(req.query.actor||''),search:String(req.query.q||'').slice(0,80),hideLogins:req.query.hide_logins==='1'};
+  const result=await repo.listAuditLogs({page:req.query.page,limit:req.query.limit,...filters});
+  if(req.accepts(['html','json'])==='html')return res.render('admin/audit-logs',{result:{...result,rows:result.rows.map(describeRow)},filters});
   return res.json({data:result});
 }));
 
