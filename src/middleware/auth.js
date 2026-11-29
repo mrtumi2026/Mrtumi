@@ -155,6 +155,7 @@ async function attachGlobals(req, res, next) {
       res.locals.pendingOrdersCount = navContext.pendingOrdersCount;
       res.locals.pendingOrdersList = navContext.pendingOrdersList;
       res.locals.pendingReviewsCount = navContext.pendingReviewsCount;
+      res.locals.pendingVendorProductsCount = navContext.pendingVendorProductsCount || 0;
     }
 
     return next();

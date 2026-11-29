@@ -328,7 +328,7 @@ router.get('/vendor/products/edit/:id', async (req, res, next) => {
 });
 
 router.post('/vendor/products/edit/:id', upload.single('image'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
-  if (mysqlActive()) { try { await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }, { id: req.params.id }); req.flash('success', 'Product updated.'); return res.redirect('/vendor/products'); } catch (error) { return next(error); } }
+  if (mysqlActive()) { try { const saved = await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }, { id: req.params.id }); req.flash('success', saved.reviewRequired ? (req.locale === 'en' ? 'Changes saved. The product returns to the shop after the admin approves it.' : 'পরিবর্তন সংরক্ষণ হয়েছে। অ্যাডমিন অনুমোদন দিলে পণ্যটি আবার দোকানে দেখা যাবে।') : (req.locale === 'en' ? 'Product updated.' : 'পণ্য হালনাগাদ হয়েছে।')); return res.redirect('/vendor/products'); } catch (error) { return next(error); } }
   const existing = db.get(
     'SELECT * FROM products WHERE id = ? AND vendor_id = ?',
     req.params.id,
@@ -379,11 +379,11 @@ router.post('/vendor/products/:id/status', requireCsrf, async (req, res, next) =
 
 router.post('/vendor/products/:id/variants', requireCsrf, async (req, res, next) => {
   if (!mysqlActive()) return res.status(409).send('Variant management requires MySQL.');
-  try { await vendorPortal.saveVariant(req.session.vendorUser.id, req.params.id, req.body); req.flash('success', 'Variant saved.'); return res.redirect(`/vendor/products/edit/${req.params.id}`); } catch (error) { return next(error); }
+  try { await vendorPortal.saveVariant(req.session.vendorUser.id, req.params.id, req.body); req.flash('success', req.locale === 'en' ? 'Variant saved. A change to its name, option or price needs admin approval before the product shows again.' : 'ভ্যারিয়েন্ট সংরক্ষণ হয়েছে। নাম, অপশন বা দাম বদলে থাকলে অ্যাডমিন অনুমোদনের পর পণ্যটি আবার দেখা যাবে।'); return res.redirect(`/vendor/products/edit/${req.params.id}`); } catch (error) { return next(error); }
 });
 router.post('/vendor/products/:id/variants/:variantId', requireCsrf, async (req, res, next) => {
   if (!mysqlActive()) return res.status(409).send('Variant management requires MySQL.');
-  try { await vendorPortal.saveVariant(req.session.vendorUser.id, req.params.id, req.body, { variantId: req.params.variantId }); req.flash('success', 'Variant updated.'); return res.redirect(`/vendor/products/edit/${req.params.id}`); } catch (error) { return next(error); }
+  try { await vendorPortal.saveVariant(req.session.vendorUser.id, req.params.id, req.body, { variantId: req.params.variantId }); req.flash('success', req.locale === 'en' ? 'Variant saved. A change to its name, option or price needs admin approval before the product shows again.' : 'ভ্যারিয়েন্ট সংরক্ষণ হয়েছে। নাম, অপশন বা দাম বদলে থাকলে অ্যাডমিন অনুমোদনের পর পণ্যটি আবার দেখা যাবে।'); return res.redirect(`/vendor/products/edit/${req.params.id}`); } catch (error) { return next(error); }
 });
 
 router.post('/vendor/products/delete/:id', requireCsrf, async (req, res, next) => {

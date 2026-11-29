@@ -81,14 +81,14 @@
               <li>
                 <a href="#siebar-product" data-bs-toggle="collapse" aria-expanded="false" aria-controls="siebar-product">
                   <i data-feather="database"></i>
-                  <span><%= t('admin.menu.products') %></span>
+                  <span><%= t('admin.menu.products') %></span><% if (typeof pendingVendorProductsCount !== 'undefined' && pendingVendorProductsCount > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(pendingVendorProductsCount) %></span><% } %>
                   <span class="menu-arrow"></span>
                 </a>
                 <div class="collapse" id="siebar-product">
                   <ul class="nav-second-level">
                     <li><a href="/admin/inhouse-products/manage"><i data-feather="package"></i> <%= locale === 'bn' ? 'ইন-হাউস পণ্য তালিকা' : 'All Inhouse Products' %></a></li>
                     <li><a href="/admin/products/manage"><i data-feather="shopping-bag"></i> <%= locale === 'bn' ? 'ভেন্ডর পণ্য তালিকা' : 'All Vendor Products' %></a></li>
-                    <li><a href="/admin/products/pending"><i data-feather="clock"></i> <%= t('admin.menu.vendorProducts') %></a></li>
+                    <li><a href="/admin/products/pending"><i data-feather="clock"></i> <%= t('admin.menu.vendorProducts') %><% if (typeof pendingVendorProductsCount !== 'undefined' && pendingVendorProductsCount > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(pendingVendorProductsCount) %></span><% } %></a></li>
                     <li><a href="/admin/products/wholesale"><i data-feather="layers"></i> <%= locale === 'bn' ? 'পাইকারি পণ্য' : 'Wholesale Products' %></a></li>
                     <li><a href="/admin/products/create"><i data-feather="plus-circle"></i> <%= t('admin.menu.productCreate') %></a></li>
                     <li><a href="/admin/phase06"><i data-feather="layers"></i> <%= locale === 'bn' ? 'ইনভেন্টরি ও পারচেজ (Phase 06)' : 'Inventory & Purchasing (Phase 06)' %></a></li>

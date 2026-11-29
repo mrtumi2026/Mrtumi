@@ -58,7 +58,7 @@ async function listProducts({mode='all',search=''}={}, {pool=null}={}){
   return client(pool).queryAll(`SELECT p.id,p.sku AS code,p.slug,p.name_bn AS name,p.image_url AS image,
       CAST(p.regular_price_paisa/100 AS DECIMAL(20,2)) AS old_price,CAST(p.sale_price_paisa/100 AS DECIMAL(20,2)) AS new_price,
       CAST(p.wholesale_price_paisa/100 AS DECIMAL(20,2)) AS wholesale_price,p.wholesale_min_qty,
-      p.stock_on_hand AS stock,p.is_flash_sale,p.is_hot_deal,p.is_wholesale,p.approval_status,p.status,
+      CASE WHEN p.vendor_id IS NULL THEN p.stock_on_hand ELSE p.vendor_stock_on_hand END AS stock,p.is_flash_sale,p.is_hot_deal,p.is_wholesale,p.approval_status,p.status,
       c.name_bn AS category_name,v.shop_name AS vendor_name
     FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN vendors v ON v.id=p.vendor_id
     WHERE ${where.join(' AND ')} ORDER BY p.id DESC LIMIT 1000`,params);
@@ -171,7 +171,7 @@ async function approveReview(idInput,actor={}, {pool=null}={}){
   },{pool:pool||getPool()});
 }
 
-async function approvePendingVendorProduct(idInput,actor={}, {pool=null}={}){
+async function approvePendingVendorProduct(idInput,actor={}, {pool=null,reviewVersion=null}={}){
   const productId=id(idInput,'Product');
   return withTransaction(async tx=>{
     const before=await tx.queryOne('SELECT p.id,p.vendor_id,p.approval_status,p.status,p.is_archived,v.status AS vendor_status,v.lifecycle_status FROM products p JOIN vendors v ON v.id=p.vendor_id WHERE p.id=? FOR UPDATE',[productId]);
@@ -179,7 +179,9 @@ async function approvePendingVendorProduct(idInput,actor={}, {pool=null}={}){
     if(!before.vendor_id||before.approval_status!=='pending')throw new ConflictError('Only pending vendor products can be approved.');
     if(Number(before.vendor_status)!==1||before.lifecycle_status!=='active')throw new ConflictError('Products cannot be approved for inactive vendors.');
     if(Number(before.is_archived))throw new ValidationError('Archived products cannot be approved.');
+    if(reviewVersion!==null&&reviewVersion!==undefined&&reviewVersion!==''&&Number(reviewVersion)!==await require('./vendorProductReview').currentVersionTx(tx,productId))throw new ConflictError('ভেন্ডর পণ্যটি আবার বদলেছেন। পেজটি রিফ্রেশ করে নতুন তথ্য দেখে অনুমোদন দিন।');
     await tx.execute("UPDATE products SET approval_status='approved',approval_rejection_reason='',status=1 WHERE id=?",[productId]);
+    await require('./vendorProductReview').recordApprovalTx(tx,productId,Number(before.vendor_id));
     await recordAuditLog({actorType:'admin',actorId:actor.id||null,action:'product.vendor.approve',entityType:'product',entityId:productId,beforeState:{approval_status:before.approval_status,status:Number(before.status)},afterState:{approval_status:'approved',status:1},ipAddress:actor.ip||'',userAgent:actor.userAgent||''},tx);
     return {id:productId,status:1,approval_status:'approved'};
   },{pool:pool||getPool()});

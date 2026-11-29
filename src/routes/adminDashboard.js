@@ -15,7 +15,8 @@ router.use('/admin', requireAdmin);
 // Main Dashboard. Production/MySQL reads are isolated in the async repository.
 router.get('/admin/dashboard', requirePermission('dashboard.view'), asyncHandler(async (req, res) => {
   if (env.db.client === 'mysql') {
-    return res.render('admin/dashboard', await dashboardRepository.getDashboardData());
+    const [data, vendorReview] = await Promise.all([dashboardRepository.getDashboardData(), require('../repositories/vendorProductReview').pendingSummary()]);
+    return res.render('admin/dashboard', { ...data, vendorReview });
   }
   // Legacy local prototype only; SQLite is prohibited by the DB guard in production/MySQL.
   const totalOrders = db.get('SELECT COUNT(*) AS c FROM orders').c;

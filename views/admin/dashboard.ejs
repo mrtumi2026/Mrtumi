@@ -17,6 +17,19 @@
         </span>
       </div>
 
+      <% if (typeof vendorReview !== 'undefined' && vendorReview && vendorReview.total > 0) { %>
+        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-start gap-2" role="status">
+          <div>
+            <strong>🔔 <%= L(`${vendorReview.total} vendor product(s) waiting for your approval`, `${fmt.number(vendorReview.total)}টি ভেন্ডর পণ্য আপনার অনুমোদনের অপেক্ষায়`) %></strong>
+            <div class="small"><%= L(`New: ${vendorReview.fresh} · Edited: ${vendorReview.edits}`, `নতুন: ${fmt.number(vendorReview.fresh)} · পরিবর্তন করা: ${fmt.number(vendorReview.edits)}`) %></div>
+            <ul class="small mb-0 ps-3">
+              <% vendorReview.latest.forEach(function(item) { %><li><%= item.name %> — <%= item.shop %> (<%= item.isEdit ? L('edited', 'পরিবর্তন') : L('new', 'নতুন') %>)</li><% }) %>
+            </ul>
+          </div>
+          <a class="btn btn-sm btn-dark" href="/admin/products/pending"><%= L('Review now', 'যাচাই করুন') %></a>
+        </div>
+      <% } %>
+
       <!-- Quick Operational Action Cards -->
       <section aria-label="<%= t('admin.quickActionsTitle') %>" class="mb-3">
         <div class="row g-2">

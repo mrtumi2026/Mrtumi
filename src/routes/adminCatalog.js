@@ -72,7 +72,16 @@ async function renderProductList(req, res, mode, pageTitle) {
       ...params
     );
 
+  const reviewChanges = mysqlMode() && mode === 'pending'
+    ? await require('../repositories/vendorProductReview').listReviewChanges(products.map((p) => p.id))
+    : new Map();
+  const reviewVersions = mysqlMode()
+    ? await require('../repositories/vendorProductReview').listReviewVersions(products.filter((p) => p.approval_status === 'pending').map((p) => p.id))
+    : new Map();
+
   res.render('admin/products', {
+    reviewChanges,
+    reviewVersions,
     pageTitle,
     mode,
     products,
@@ -228,7 +237,7 @@ router.post('/admin/products/toggle/:id', asyncHandler(async (req, res) => {
 
 router.post('/admin/products/approve/:id', asyncHandler(async (req, res) => {
   if(mysqlMode()){
-    await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req));req.adminDomainAudit=true;
+    await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req),{reviewVersion:req.body.review_version});req.adminDomainAudit=true;
   }else db.run("UPDATE products SET approval_status='approved',status=1 WHERE id=?",req.params.id);
   req.flash('success','প্রোডাক্ট সফলভাবে Approve করা হয়েছে!');
   res.redirect(req.get('Referrer')||'/admin/products/pending');

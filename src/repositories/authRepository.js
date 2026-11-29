@@ -238,14 +238,17 @@ async function loadLayoutNavigationContext(isAdminPath = false, poolOverride = n
   let pendingOrdersCount = 0;
   let pendingOrdersList = [];
   let pendingReviewsCount = 0;
+  let pendingVendorProductsCount = 0;
   if (isAdminPath) {
-    const [pendingRow, rawOrders, reviewsRow] = await Promise.all([
+    const [pendingRow, rawOrders, reviewsRow, vendorProductsRow] = await Promise.all([
       client.queryOne("SELECT COUNT(*) AS cnt FROM `orders` WHERE `order_status` = 'pending'"),
       client.queryAll(
         "SELECT `id`, `invoice_no` AS `invoice_id`, `customer_name`, `total_paisa`, `created_at` FROM `orders` WHERE `order_status` = 'pending' ORDER BY `id` DESC LIMIT 10"
       ),
       client.queryOne("SELECT COUNT(*) AS cnt FROM `reviews` WHERE `status` = 'pending'"),
+      client.queryOne("SELECT COUNT(*) AS cnt FROM `products` WHERE `vendor_id` IS NOT NULL AND `is_archived` = 0 AND `approval_status` = 'pending'"),
     ]);
+    pendingVendorProductsCount = Number(vendorProductsRow?.cnt || 0);
     pendingOrdersCount = Number(pendingRow?.cnt || 0);
     pendingOrdersList = rawOrders.map((o) => ({
       ...o,
@@ -262,6 +265,7 @@ async function loadLayoutNavigationContext(isAdminPath = false, poolOverride = n
     pendingOrdersCount,
     pendingOrdersList,
     pendingReviewsCount,
+    pendingVendorProductsCount,
   };
 }
 

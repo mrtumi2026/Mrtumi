@@ -9,6 +9,12 @@
   <a href="/vendor/products" class="btn btn-outline-secondary btn-sm"><%= L('← Back', '← ফিরে যান') %></a>
 </div>
 
+<% if (product && product.approval_status === 'approved') { %>
+  <div class="alert alert-info small" role="note"><%= L('If you change the name, photo, price, description, category, brand, unit or a variant, the admin checks the product again. It stays hidden from the shop until approved. Stock changes do not need approval.', 'নাম, ছবি, দাম, বিবরণ, ক্যাটাগরি, ব্র্যান্ড, একক বা ভ্যারিয়েন্ট বদলালে অ্যাডমিন পণ্যটি আবার যাচাই করবেন। অনুমোদন না হওয়া পর্যন্ত পণ্যটি দোকানে দেখা যাবে না। স্টক বদলাতে অনুমোদন লাগে না।') %></div>
+<% } else if (product && product.approval_status === 'pending') { %>
+  <div class="alert alert-warning small" role="note"><%= L('This product is waiting for admin approval.', 'এই পণ্যটি অ্যাডমিন অনুমোদনের অপেক্ষায় আছে।') %></div>
+<% } %>
+
 <form action="<%= product ? ('/vendor/products/edit/' + product.id) : '/vendor/products/create' %>" method="POST" enctype="multipart/form-data" class="tbl-card p-4">
   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
   <div class="row g-3">
@@ -40,19 +46,24 @@
 
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Previous price / MRP (৳)', 'পূর্বের মূল্য / MRP (৳)') %></label>
-      <input type="number" name="old_price" value="<%= product ? product.old_price : '' %>" class="form-control" />
+      <input type="number" min="0" step="0.01" name="old_price" value="<%= product ? product.old_price : '' %>" class="form-control" />
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Sale price (৳) *', 'বিক্রয় মূল্য (৳) *') %></label>
-      <input type="number" name="new_price" value="<%= product ? product.new_price : '' %>" class="form-control" required />
+      <input type="number" min="0" step="0.01" name="new_price" value="<%= product ? product.new_price : '' %>" class="form-control" required />
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Wholesale price (৳)', 'পাইকারি মূল্য (৳)') %></label>
-      <input type="number" name="wholesale_price" value="<%= product ? product.wholesale_price : '' %>" class="form-control" />
+      <input type="number" min="0" step="0.01" name="wholesale_price" value="<%= product ? product.wholesale_price : '' %>" class="form-control" />
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Stock quantity *', 'স্টক সংখ্যা *') %></label>
-      <input type="number" name="stock" value="<%= product ? product.stock : '' %>" class="form-control" required />
+      <% if (product) { %>
+        <input type="number" value="<%= product.stock %>" class="form-control" readonly aria-describedby="vp-stock-help" />
+        <div id="vp-stock-help" class="form-text"><%= L('Change stock from the product list ("Save stock").', 'স্টক বদলাতে পণ্য তালিকার "স্টক সংরক্ষণ" ব্যবহার করুন।') %></div>
+      <% } else { %>
+        <input type="number" min="0" name="stock" value="" class="form-control" required />
+      <% } %>
     </div>
 
     <div class="col-md-3">
@@ -75,10 +86,6 @@
         <option value="500 ml">৫০০ মিলি / 500 ml</option>
         <option value="250 ml">২৫০ মিলি / 250 ml</option>
       </datalist>
-    </div>
-    <div class="col-md-3">
-      <label class="form-label fw-semibold small"><%= L('Grade / option', 'গ্রেড / অপশন') %></label>
-      <input type="text" name="colors" value="<%= product ? (product.colors || '') : '' %>" class="form-control" placeholder="<%= L('e.g. Premium grade, red', 'যেমন: প্রিমিয়াম গ্রেড, লাল') %>" />
     </div>
     <div class="col-md-6">
       <label class="form-label fw-semibold small"><%= L('Upload product photo', 'পণ্যের ছবি আপলোড') %></label>
