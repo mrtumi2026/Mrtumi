@@ -51,7 +51,7 @@ async function listPaymentRecords({status='all',search='',limit=250}={}, {pool=n
   const clause=where.length?`WHERE ${where.join(' AND ')}`:'';
   const rows=await client.queryAll(`SELECT op.id,op.order_id,o.invoice_no,o.customer_name,o.customer_phone,
     op.gateway_code,op.provider_trx_id,op.sender_number,op.amount_paisa,op.payment_purpose,op.status,
-    op.verified_at,op.created_at FROM order_payments op JOIN orders o ON o.id=op.order_id
+    op.verified_at,op.created_at,o.order_status FROM order_payments op JOIN orders o ON o.id=op.order_id
     ${clause} ORDER BY op.created_at DESC,op.id DESC LIMIT ?`,[...params,rowLimit]);
   return rows.map((row)=>({...row,amount:amount(row.amount_paisa)}));
 }

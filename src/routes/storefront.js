@@ -1853,7 +1853,8 @@ router.get('/faq', (req, res) => {
     { q: t('store.faqQ1'), a: t('store.faqA1') },
     {
       q: t('store.faqQ2'),
-      a: t('store.faqA2', {
+      // The MariaDB checkout charges delivery on every order, so no free-delivery promise there.
+      a: t(storefrontRepo.isMysqlMode() ? 'store.faqA2Flat' : 'store.faqA2', {
         insideFee: fmt.bdt(Number(s.inside_dhaka_charge || 60)),
         outsideFee: fmt.bdt(Number(s.outside_dhaka_charge || 120)),
         freeMin: fmt.bdt(Number(s.free_shipping_min || 2500)),

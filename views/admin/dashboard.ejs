@@ -83,7 +83,7 @@
               <div class="table-responsive"><table class="table table-sm align-middle mb-0">
                 <thead><tr><th><%= L('Order ID','অর্ডার') %></th><th><%= L('Customer phone','ক্রেতার ফোন') %></th><th><%= L('Gateway','মাধ্যম') %></th><th><%= L('Sender number','প্রেরকের নম্বর') %></th><th>TrxID</th><th><%= L('Amount','টাকা') %></th><th><%= L('Actions','কাজ') %></th></tr></thead>
                 <tbody><% pendingManualPayments.forEach(function(payment) { %><tr>
-                  <td><a href="/admin/order/view/<%= payment.order_id %>">#<%= payment.order_id %> · <%= payment.invoice_no %></a></td>
+                  <td><a href="/admin/order/view/<%= payment.order_id %>">#<%= payment.order_id %> · <%= payment.invoice_no %></a><% if (['cancelled','failed'].includes(payment.order_status)) { %><div class="small text-danger"><%= L('Order cancelled: approve only if the money arrived (it goes back to the wallet)', 'অর্ডার বাতিল: টাকা এসে থাকলে তবেই অনুমোদন দিন (ওয়ালেটে ফেরত যাবে)') %></div><% } %></td>
                   <td><%= payment.customer_phone %></td><td><%= payment.gateway_name || payment.gateway_code %></td><td><%= payment.sender_number %></td><td><%= payment.provider_trx_id %></td><td>৳<%= Number(payment.amount).toLocaleString('en-IN') %></td>
                   <td><% if (typeof hasPermission === 'function' && hasPermission('finance.manage')) { %><div class="d-flex gap-1">
                     <form method="POST" action="/admin/payment-records/<%= payment.id %>/approve"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit" class="btn btn-success btn-sm"><%= L('Approve Payment', 'পেমেন্ট অনুমোদন') %></button></form>

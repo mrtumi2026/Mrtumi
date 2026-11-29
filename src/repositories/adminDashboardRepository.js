@@ -69,7 +69,7 @@ async function getDashboardData({ pool = null, now = new Date() } = {}) {
       COALESCE(SUM(CASE WHEN expense_date=? THEN amount_paisa ELSE 0 END),0) AS today,
       COALESCE(SUM(CASE WHEN expense_date>=? AND expense_date<? THEN amount_paisa ELSE 0 END),0) AS monthly
       FROM expenses`, [today, monthStart, new Date(Date.UTC(Number(today.slice(0,4)), Number(today.slice(5,7)), 1)).toISOString().slice(0,10)]),
-    client.queryAll(`SELECT op.id,op.order_id,o.invoice_no,o.customer_phone,op.gateway_code,g.name AS gateway_name,op.sender_number,op.provider_trx_id,op.amount_paisa
+    client.queryAll(`SELECT op.id,op.order_id,o.invoice_no,o.customer_phone,op.gateway_code,g.name AS gateway_name,op.sender_number,op.provider_trx_id,op.amount_paisa,o.order_status
       FROM order_payments op JOIN orders o ON o.id=op.order_id LEFT JOIN payment_gateways g ON g.code=op.gateway_code WHERE op.status='pending_verification'
       AND op.gateway_code IN ('bkash','nagad','rocket','manual_bkash','manual_nagad','manual_rocket','bkash_manual','nagad_manual','rocket_manual')
       ORDER BY op.created_at,op.id LIMIT 8`),

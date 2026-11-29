@@ -694,9 +694,12 @@ router.get('/admin/payment-records', asyncHandler(async (req, res) => {
 
 router.post('/admin/payment-records/:id/approve',requireCsrf,asyncHandler(async(req,res)=>{
   if(env.db.client!=='mysql')throw new ConflictError('Manual payment review is available only in MySQL mode.');
-  await adminManualPaymentRepository.decideManualPayment(req.params.id,'approve',{id:req.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||''});
+  const result=await adminManualPaymentRepository.decideManualPayment(req.params.id,'approve',{id:req.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||''});
   req.adminDomainAudit=true;
-  req.flash('success','Manual payment approved and order payment marked as paid.');
+  const bn=req.locale!=='en';
+  if(result.orderClosed&&result.walletRefundPaisa>0){const taka=(result.walletRefundPaisa/100).toFixed(2);req.flash('success',bn?`পেমেন্ট রেকর্ড হয়েছে। অর্ডারটি বাতিল, তাই ৳${taka} ক্রেতার ওয়ালেটে ফেরত গেছে।`:`Payment recorded. The order is cancelled, so ৳${taka} went back to the buyer's wallet.`);}
+  else if(result.orderClosed)req.flash('success',bn?'পেমেন্ট রেকর্ড হয়েছে। অর্ডারটি বাতিল এবং টাকা ওয়ালেটে যায়নি (রিসেলার অর্ডার বা আগেই রিফান্ড অনুরোধ আছে)। রিফান্ড পেজ দেখে টাকা ফেরত দিন।':'Payment recorded. The order is cancelled and nothing went to a wallet (reseller order, or a refund request already exists). Check Refunds and return the money.');
+  else req.flash('success',bn?'ম্যানুয়াল পেমেন্ট অনুমোদন হয়েছে এবং অর্ডার পরিশোধিত।':'Manual payment approved and order payment marked as paid.');
   return res.redirect('/admin/dashboard');
 }));
 

@@ -310,7 +310,7 @@
     <!-- Initial Cart & Bilingual Client Strings for JS -->
     <script>
       window.__INITIAL_CART = <%- JSON.stringify(cart || []).replace(/</g, '\\u003c') %>;
-      window.__FREE_SHIP_MIN = <%= Number(siteSettings.free_shipping_min || 2500) %>;
+      window.__FREE_SHIP_MIN = <%= typeof mysqlCheckoutEnabled !== 'undefined' && mysqlCheckoutEnabled ? 0 : Number(siteSettings.free_shipping_min || 2500) %>;
       window.__MT_I18N = <%- JSON.stringify({
         locale: locale,
         miniCartEmptyTitle: t('store.miniCartEmptyTitle'),

@@ -397,12 +397,12 @@ async function refundCancelledOrderToWalletTx(tx, orderId, actor = {}) {
 }
 
 // Orders whose received cash has not been returned yet, for the one-click wallet refund.
-async function listWalletRefundDue(limit = 50) {
+async function listWalletRefundDue(limit = 50, { resellerOrders = false } = {}) {
   assertMysql();
   const marks = RESERVED_REFUND_STATES.map(()=>'?').join(',');
   return client().queryAll(`SELECT o.id,o.invoice_no,o.customer_name,o.customer_phone,o.order_status,o.paid_paisa,o.shipping_paisa,
       o.paid_paisa-COALESCE((SELECT SUM(r.amount_paisa) FROM refunds r WHERE r.order_id=o.id AND r.status IN (${marks})),0) AS due_paisa
-    FROM orders o WHERE o.order_status IN ('returned','cancelled','failed') AND o.reseller_id IS NULL AND o.paid_paisa>0
+    FROM orders o WHERE o.order_status IN ('returned','cancelled','failed') AND o.reseller_id IS ${resellerOrders ? 'NOT NULL' : 'NULL'} AND o.paid_paisa>0
     HAVING due_paisa>0 ORDER BY o.id DESC LIMIT ${Math.min(Number(limit)||50,200)}`, [...RESERVED_REFUND_STATES]);
 }
 
