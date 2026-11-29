@@ -214,7 +214,7 @@ router.post('/admin/settings/save', upload.single('logo_file'), requireCsrfAndCl
     changes.logo_light = uploadedPath;
   }
   // A blank password field keeps the stored SMTP password.
-  for (const secretKey of ['smtp_pass', 'bulksms_api_key', 'bdcourier_api_key']) {
+  for (const secretKey of ['smtp_pass', 'bulksms_api_key', 'bdcourier_api_key', 'gemini_api_key', 'google_client_secret', 'facebook_app_secret', 'fb_page_access_token', 'fb_capi_token']) {
     if (Object.prototype.hasOwnProperty.call(changes, secretKey) && !String(changes[secretKey]).trim()) delete changes[secretKey];
   }
   // The balance field is read-only information from the provider.

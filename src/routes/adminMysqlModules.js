@@ -141,8 +141,10 @@ page('/admin/bonuses', async () => ({
     FROM bonuses b LEFT JOIN employees e ON e.id=b.employee_id ORDER BY b.id DESC LIMIT 500`),
 }));
 action('/admin/bonuses/create', '/admin/bonuses', 'বোনাস যুক্ত হয়েছে।', async (tx, req) => {
+  // The cancel mark is written only by the cancel button, or a new bonus would silently be left out of the accounts.
+  const title = input.required(req.body.title, 180, 'Title').replace(/^(?:\[বাতিল\]\s*)+/u, '');
   await tx.execute('INSERT INTO bonuses(employee_id,title,amount_paisa,bonus_date) VALUES(?,?,?,?)',
-    [await employeeId(tx, req.body.employee_id), input.required(req.body.title, 180, 'Title'), input.positiveTaka(req.body.amount), input.today()]);
+    [await employeeId(tx, req.body.employee_id), input.required(title, 180, 'Title'), input.positiveTaka(req.body.amount), input.today()]);
 });
 // A bonus stays on record. The title mark takes it out of the cash book and the profit report.
 action('/admin/bonuses/delete/:id', '/admin/bonuses', 'বোনাসটি বাতিল করা হয়েছে; রেকর্ড থেকে গেছে।', async (tx, req) => {

@@ -74,15 +74,13 @@
 
     <% } else if (section === 'cron_jobs') { %>
       <div class="tbl-card p-4">
-        <h6 class="fw-bold mb-3">Scheduled Cron Jobs</h6>
-        <div class="mb-3 p-3 bg-light rounded border">
-          <div class="fw-semibold">1. Steadfast &amp; Pathao Courier Status Auto-Sync</div>
-          <code class="small">*/15 * * * * curl -s https://yourdomain.com/admin/steadfast/dashboard-widget</code>
-        </div>
-        <div class="p-3 bg-light rounded border">
-          <div class="fw-semibold">2. Abandoned Checkout Reminder</div>
-          <code class="small">0 * * * * node scripts/abandoned-reminder.js</code>
-        </div>
+        <h6 class="fw-bold mb-3"><%= L('Scheduled jobs', 'নির্দিষ্ট সময় পরপর চলা কাজ') %></h6>
+        <div class="alert alert-warning small"><%= L('No scheduled job is set up from this page, and none runs by itself. Ordering, payment approval and courier booking work without them. Set one up on the server only after it has been tested there.', 'এই পেজ থেকে কোনো স্বয়ংক্রিয় কাজ চালু হয় না, এবং এগুলো নিজে নিজে চলে না। অর্ডার, পেমেন্ট অনুমোদন ও কুরিয়ার বুকিং এগুলো ছাড়াই চলে। সার্ভারে পরীক্ষা করার পরেই কেবল চালু করুন।') %></div>
+        <ul class="small mb-0">
+          <li><code>scripts/sync-courier-tracking.js</code> — <%= L('update courier parcel status', 'কুরিয়ার পার্সেলের অবস্থা হালনাগাদ') %></li>
+          <li><code>scripts/expire-reservations.js</code> — <%= L('release stock held by unfinished orders', 'অসম্পূর্ণ অর্ডারে আটকে থাকা স্টক ছাড়া') %></li>
+          <li><code>scripts/process-matured-settlements.js</code> — <%= L('release matured vendor and reseller earnings', 'মেয়াদ পূর্ণ হওয়া ভেন্ডর/রিসেলার আয় ছাড়া') %></li>
+        </ul>
       </div>
 
     <% } else if (section === 'license' || section === 'updates') { %>
@@ -339,7 +337,7 @@
             <div class="col-12"><div class="alert alert-warning mb-0"><%= L('Not connected yet: saving here does not change anything on the website.', 'এই সুবিধাটি এখনো চালু হয়নি। এখানে সেভ করলেও ওয়েবসাইটে কিছু বদলাবে না।') %></div></div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Gemini API Key</label>
-              <input type="password" name="gemini_api_key" value="<%= siteSettings.gemini_api_key || '' %>" class="form-control" placeholder="AIzaSy..." />
+              <input type="password" name="gemini_api_key" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.gemini_api_key ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
               <div class="form-text"><%= L('API key from Google AI Studio.', 'Google AI Studio থেকে প্রাপ্ত API কী।') %></div>
             </div>
             <div class="col-md-6">
@@ -367,7 +365,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Facebook Page Access Token</label>
-              <input type="password" name="fb_page_access_token" value="<%= siteSettings.fb_page_access_token || '' %>" class="form-control" placeholder="EAAB..." />
+              <input type="password" name="fb_page_access_token" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.fb_page_access_token ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Auto-Post on New Product</label>
@@ -385,7 +383,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Google Client Secret</label>
-              <input type="password" name="google_client_secret" value="<%= siteSettings.google_client_secret || '' %>" class="form-control" />
+              <input type="password" name="google_client_secret" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.google_client_secret ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Facebook App ID</label>
@@ -393,7 +391,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Facebook App Secret</label>
-              <input type="password" name="facebook_app_secret" value="<%= siteSettings.facebook_app_secret || '' %>" class="form-control" />
+              <input type="password" name="facebook_app_secret" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.facebook_app_secret ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
             </div>
 
           <% } else if (section === 'gtm') { %>
@@ -442,7 +440,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Conversion API Access Token</label>
-              <input type="password" name="fb_capi_token" value="<%= siteSettings.fb_capi_token || '' %>" class="form-control" />
+              <input type="password" name="fb_capi_token" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.fb_capi_token ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Test Event Code (Optional)</label>
@@ -464,7 +462,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Facebook CAPI Access Token</label>
-              <input type="text" name="fb_capi_token" value="<%= siteSettings.fb_capi_token || '' %>" class="form-control" />
+              <input type="password" name="fb_capi_token" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.fb_capi_token ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Gemini AI Model</label>

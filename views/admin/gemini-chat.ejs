@@ -7,11 +7,13 @@
   <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <div>
-        <h4 class="fw-bold mb-0">🤖 Gemini AI Store Assistant</h4>
+        <h4 class="fw-bold mb-0">🤖 <%= L('Store report assistant', 'দোকানের রিপোর্ট সহকারী') %></h4>
         <p class="text-muted small mb-0"><%= L('Get help with orders, stock, revenue and store management from the live database', 'লাইভ ডাটাবেস থেকে অর্ডার, স্টক, রেভিনিউ এবং স্টোর ম্যানেজমেন্ট সহায়তা নিন') %></p>
       </div>
       <button type="button" id="fullClearBtn" class="btn btn-outline-danger btn-sm">🗑️ Clear Conversation</button>
     </div>
+
+    <div class="alert alert-warning small"><%= L('This is not connected to Gemini AI yet. It only shows a few fixed reports (orders, stock, funds) from your own database.', 'এটি এখনো আসল Gemini AI-এর সাথে যুক্ত নয়। আপনার ডাটাবেস থেকে কয়েকটি নির্দিষ্ট রিপোর্ট (অর্ডার, স্টক, ফান্ড) দেখায় মাত্র।') %></div>
 
     <div class="tbl-card d-flex flex-column" style="height: 72vh;">
       <div id="fullChatBox" class="p-4 flex-grow-1" style="overflow-y: auto; background: #f8fafc;">
