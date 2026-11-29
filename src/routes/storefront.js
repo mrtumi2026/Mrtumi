@@ -20,6 +20,7 @@ const { captureAttribution, consentGranted } = require('../analytics/attribution
 const { safeReferrer } = require('../utils/urlSecurity');
 const { isReservedRoute, SLUG_REGEX } = require('../utils/vendorSlug');
 
+const { NAV: HELP_NAV, buildHelpPage } = require('../content/helpPages');
 const router = express.Router();
 
 router.use((req, res, next) => {
@@ -1885,11 +1886,33 @@ router.get('/faq', (req, res) => {
   });
 });
 
+const helpFacts = (res) => {
+  const s = res.locals.siteSettings || {};
+  const taka = (value, fallback) => res.locals.fmt.bdt(Number(value || fallback));
+  return {
+    site: s.site_name || 'Mr. Tumi', phone: s.site_phone || '', email: s.site_email || '', address: s.site_address || '',
+    inside: taka(s.inside_dhaka_charge, 60), outside: taka(s.outside_dhaka_charge, 120),
+  };
+};
+
+for (const [path, key] of [['/how-to-buy', 'how-to-buy'], ['/returns-refunds', 'returns'], ['/terms-and-conditions', 'terms']]) {
+  router.get(path, (req, res) => {
+    const help = buildHelpPage(key, req.locale === 'en', helpFacts(res));
+    res.render('store/help', {
+      help,
+      helpNav: HELP_NAV,
+      pageMeta: { title: help.title, description: help.lead, canonicalUrl: `${buildBaseUrl(req)}${path}`, ogType: 'website' },
+    });
+  });
+}
+router.get('/terms', (_req, res) => res.redirect(301, '/terms-and-conditions'));
+
 router.get('/contact', (req, res) => {
   const t = res.locals.t;
   const baseUrl = buildBaseUrl(req);
   res.render('store/page', {
     mode: 'contact',
+    helpNav: HELP_NAV,
     blogs: [],
     relatedBlogs: [],
     page: { title: t('store.contactPageTitle') },
@@ -2132,6 +2155,9 @@ router.get(
       `${baseUrl}/about`,
       `${baseUrl}/faq`,
       `${baseUrl}/contact`,
+      `${baseUrl}/how-to-buy`,
+      `${baseUrl}/returns-refunds`,
+      `${baseUrl}/terms-and-conditions`,
       `${baseUrl}/blogs`,
       ...entries.categories.map((c) => `${baseUrl}/category/${encodeURIComponent(c.slug)}`),
       ...entries.subcategories.map((sc) => `${baseUrl}/subcategory/${encodeURIComponent(sc.slug)}`),

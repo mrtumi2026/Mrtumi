@@ -106,28 +106,23 @@
           </div>
 
           <div class="col-6 col-lg-2">
-            <h6 class="fw-bold text-white mb-3"><%= t('store.footerCategories') %></h6>
+            <% const footEn = typeof locale !== 'undefined' && locale === 'en'; %>
+            <h6 class="fw-bold text-white mb-3"><%= footEn ? 'Customer Care' : 'গ্রাহক সেবা' %></h6>
             <ul class="list-unstyled small">
-              <li class="mb-2"><a href="/all-products" style="color: #cbd5e1;" class="text-decoration-none"><%= t('common.allProducts') %></a></li>
-              <li class="mb-2"><a href="/flash-sales" style="color: #cbd5e1;" class="text-decoration-none"><%= t('common.flashSale') %></a></li>
-              <li class="mb-2"><a href="/hot-deals" style="color: #cbd5e1;" class="text-decoration-none"><%= t('common.hotDeal') %></a></li>
-              <% navCategories.slice(0, 5).forEach(function(c) { %>
-                <li class="mb-2"><a href="/category/<%= c.slug %>" style="color: #cbd5e1;" class="text-decoration-none"><%= c.name %></a></li>
+              <% [['/how-to-buy', 'How to Buy', 'কীভাবে কিনবেন'], ['/returns-refunds', 'Returns & Refunds', 'রিটার্ন ও রিফান্ড'], ['/contact', 'Contact Us', 'যোগাযোগ করুন'], ['/terms-and-conditions', 'Terms & Conditions', 'শর্তাবলি'], ['/faq', 'FAQ', 'জিজ্ঞাসা (FAQ)'], ['/track-order', 'Track Order', 'অর্ডার ট্র্যাক']].forEach(function(link) { %>
+                <li class="mb-2"><a href="<%= link[0] %>" style="color: #cbd5e1;" class="text-decoration-none"><%= footEn ? link[1] : link[2] %></a></li>
               <% }) %>
             </ul>
           </div>
 
           <div class="col-6 col-lg-3">
-            <h6 class="fw-bold text-white mb-3"><%= t('store.footerPolicies') %></h6>
+            <h6 class="fw-bold text-white mb-3"><%= typeof locale !== 'undefined' && locale === 'en' ? 'About & Policies' : 'আমাদের সম্পর্কে ও নীতিমালা' %></h6>
             <ul class="list-unstyled small">
               <li class="mb-2"><a href="/about" style="color: #cbd5e1;" class="text-decoration-none"><%= t('store.aboutNav') %></a></li>
-              <li class="mb-2"><a href="/faq" style="color: #cbd5e1;" class="text-decoration-none"><%= t('store.faqNav') %></a></li>
-              <li class="mb-2"><a href="/contact" style="color: #cbd5e1;" class="text-decoration-none"><%= t('store.contactNav') %></a></li>
               <li class="mb-2"><a href="/blogs" style="color: #cbd5e1;" class="text-decoration-none"><%= t('common.blogs') %></a></li>
-              <li class="mb-2"><a href="/track-order" style="color: #cbd5e1;" class="text-decoration-none"><%= t('common.trackOrder') %></a></li>
               <li class="mb-2"><a href="/privacy-policy" style="color: #cbd5e1;" class="text-decoration-none"><%= typeof locale !== 'undefined' && locale === 'en' ? 'Privacy Policy' : 'গোপনীয়তা নীতি' %></a></li>
               <% footerPages.forEach(function(fp) { %>
-                <% if (fp.slug !== 'about-us' && fp.slug !== 'privacy-policy') { %>
+                <% if (!['about-us', 'privacy-policy', 'terms', 'terms-and-conditions', 'returns-refunds', 'how-to-buy'].includes(fp.slug)) { %>
                   <li class="mb-2"><a href="/page/<%= fp.slug %>" style="color: #cbd5e1;" class="text-decoration-none"><%= fp.title %></a></li>
                 <% } %>
               <% }) %>

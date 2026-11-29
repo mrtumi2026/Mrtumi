@@ -646,3 +646,27 @@ body {
 
 /* Screen-reader-only labels inside wide tables must not widen the page. */
 .table-responsive { position: relative; }
+
+/* Customer help pages */
+.mt-help-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.mt-help-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; color: #0f172a; text-decoration: none; text-align: center; font-weight: 600; font-size: 14px; }
+.mt-help-tile:hover, .mt-help-tile.is-current { border-color: #15803d; color: #14532d; background: #f0fdf4; }
+.mt-help-icon { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #dcfce7; color: #15803d; font-size: 19px; }
+.mt-help-tile.is-current .mt-help-icon { background: #15803d; color: #fff; }
+.mt-help-hero { background: linear-gradient(135deg, #0d3b26, #15803d); color: #fff; border-radius: 16px; padding: 22px; margin-bottom: 16px; text-align: center; }
+.mt-help-hero h1 { color: #fff; }
+.mt-help-tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+.mt-help-tabs a { border: 1px solid #15803d; border-radius: 999px; padding: 8px 16px; color: #14532d; text-decoration: none; font-weight: 600; font-size: 14px; background: #fff; }
+.mt-help-section, .mt-help-quick { scroll-margin-top: 180px; }
+.mt-help-toc a { color: #14532d; text-decoration: none; }
+@media (min-width: 992px) { .mt-help-toc { position: sticky; top: 180px; } }
+.mt-help-steps { list-style: none; padding: 0; margin: 0; counter-reset: helpstep; }
+.mt-help-steps li { display: flex; gap: 14px; padding-bottom: 18px; position: relative; counter-increment: helpstep; }
+.mt-help-steps li:not(:last-child)::before { content: ""; position: absolute; left: 21px; top: 44px; bottom: 0; border-left: 2px dashed #86efac; }
+.mt-help-step-icon { flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #15803d; color: #fff; }
+.mt-help-steps h3::before { content: counter(helpstep) ". "; }
+.mt-help-list { padding-left: 20px; margin-bottom: 0; line-height: 1.85; }
+.mt-help-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.mt-help-quick a { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 12px; text-align: center; text-decoration: none; color: #0f172a; font-weight: 600; }
+.mt-help-quick i { display: block; font-size: 22px; color: #15803d; margin-bottom: 8px; }
+@media (max-width: 575px) { .mt-help-nav { grid-template-columns: repeat(2, 1fr); } }

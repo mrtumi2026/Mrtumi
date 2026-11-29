@@ -128,9 +128,21 @@
 
   <% } else if (mode === 'contact') { %>
     <div class="mx-auto" style="max-width: 960px;">
+      <%- include('partials/help-nav', { helpKey: 'contact' }) %>
       <div class="mb-4">
         <h1 class="fw-bold fs-3 mb-1">📞 <%= t('store.contactPageTitle') %></h1>
         <p class="text-muted"><%= t('store.contactPageSub') %></p>
+      </div>
+
+      <% const cEn = locale === 'en'; const waNumber = String(siteSettings.site_phone || '').replace(/\D/g, '').replace(/^0/, '880'); %>
+      <h2 class="h5 fw-bold mb-2"><%= cEn ? 'Hi, how can we help you?' : 'আমরা কীভাবে সাহায্য করতে পারি?' %></h2>
+      <div class="mt-help-quick">
+        <a href="/track-order"><i class="fas fa-truck" aria-hidden="true"></i><%= cEn ? 'Track my order' : 'অর্ডার ট্র্যাক করুন' %></a>
+        <a href="/returns-refunds#how"><i class="fas fa-rotate-left" aria-hidden="true"></i><%= cEn ? 'Return a product' : 'পণ্য ফেরত দিন' %></a>
+        <a href="/how-to-buy#track"><i class="fas fa-ban" aria-hidden="true"></i><%= cEn ? 'Cancel an order' : 'অর্ডার বাতিল করুন' %></a>
+        <a href="/faq"><i class="fas fa-circle-question" aria-hidden="true"></i><%= cEn ? 'Other questions' : 'অন্য প্রশ্ন' %></a>
+        <% if (waNumber) { %><a href="https://wa.me/<%= waNumber %>" target="_blank" rel="noopener noreferrer"><i class="fab fa-whatsapp" aria-hidden="true"></i>WhatsApp</a><% } %>
+        <% if (siteSettings.site_phone) { %><a href="tel:<%= siteSettings.site_phone %>"><i class="fas fa-phone" aria-hidden="true"></i><%= cEn ? 'Call us' : 'কল করুন' %></a><% } %>
       </div>
 
       <div class="row g-4">

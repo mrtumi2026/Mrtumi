@@ -1,0 +1,69 @@
+<%- include('partials/header', { title: help.title }) %>
+
+<main id="mainContent" class="container py-4 mt-help">
+  <%- include('partials/help-nav', { helpKey: help.key }) %>
+
+  <header class="mt-help-hero">
+    <% if (help.badge) { %><span class="badge bg-warning text-dark mb-2"><%= help.badge %></span><% } %>
+    <h1 class="fw-bold fs-3 mb-1"><%= help.title %></h1>
+    <p class="mb-0"><%= help.lead %></p>
+  </header>
+
+  <% if (help.tabs) { %>
+    <div class="mt-help-tabs">
+      <% help.tabs.forEach(function(tab) { %>
+        <a href="#<%= tab[0] %>"><i class="fas <%= tab[1] %>" aria-hidden="true"></i> <%= tab[2] %></a>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <div class="row g-4">
+    <% if (help.toc) { %>
+      <aside class="col-lg-3">
+        <div class="bg-white rounded-4 border p-3 mt-help-toc">
+          <div class="fw-bold mb-2"><%= locale === 'en' ? 'Contents' : 'সূচি' %></div>
+          <ul class="list-unstyled small mb-0">
+            <% help.sections.forEach(function(sec) { %><li class="mb-1"><a href="#<%= sec.id %>"><%= sec.title %></a></li><% }) %>
+          </ul>
+        </div>
+      </aside>
+    <% } %>
+    <div class="<%= help.toc ? 'col-lg-9' : 'col-12' %>">
+      <% help.sections.forEach(function(sec) { %>
+        <section id="<%= sec.id %>" class="bg-white rounded-4 border p-3 p-md-4 mb-3 mt-help-section">
+          <h2 class="h5 fw-bold mb-3"><%= sec.title %></h2>
+          <% (sec.paragraphs || []).forEach(function(text) { %><p class="mb-0" style="line-height: 1.85;"><%= text %></p><% }) %>
+          <% if (sec.steps) { %>
+            <ol class="mt-help-steps">
+              <% sec.steps.forEach(function(step) { %>
+                <li>
+                  <span class="mt-help-step-icon" aria-hidden="true"><i class="fas <%= step[0] %>"></i></span>
+                  <div><h3 class="h6 fw-bold mb-1"><%= step[1] %></h3><p class="mb-0 text-secondary"><%= step[2] %></p></div>
+                </li>
+              <% }) %>
+            </ol>
+          <% } %>
+          <% if (sec.table) { %>
+            <div class="table-responsive"><table class="table table-bordered mb-2">
+              <thead class="table-light"><tr><% sec.table.head.forEach(function(h) { %><th scope="col"><%= h %></th><% }) %></tr></thead>
+              <tbody><% sec.table.rows.forEach(function(row) { %><tr><% row.forEach(function(cell) { %><td><%= cell %></td><% }) %></tr><% }) %></tbody>
+            </table></div>
+          <% } %>
+          <% if (sec.list) { %><ul class="mt-help-list"><% sec.list.forEach(function(item) { %><li><%= item %></li><% }) %></ul><% } %>
+          <% if (sec.subTitle) { %><h3 class="h6 fw-bold mt-3"><%= sec.subTitle %></h3><ul class="mt-help-list"><% sec.subList.forEach(function(item) { %><li><%= item %></li><% }) %></ul><% } %>
+          <% if (sec.note) { %><p class="small text-muted mt-3 mb-0"><%= sec.note %></p><% } %>
+        </section>
+      <% }) %>
+
+      <div class="bg-light rounded-4 border p-3 p-md-4 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <div class="fw-bold"><%= locale === 'en' ? 'Still need help?' : 'আরও সাহায্য লাগবে?' %></div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="/customer/account" class="btn btn-outline-success rounded-pill px-3"><%= locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট' %></a>
+          <a href="/contact" class="btn btn-success rounded-pill px-3"><%= locale === 'en' ? 'Contact us' : 'যোগাযোগ করুন' %></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>

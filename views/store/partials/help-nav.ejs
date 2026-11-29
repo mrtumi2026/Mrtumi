@@ -1,0 +1,9 @@
+<% const helpEn = locale === 'en'; %>
+<nav class="mt-help-nav" aria-label="<%= helpEn ? 'Customer care' : 'গ্রাহক সেবা' %>">
+  <% helpNav.forEach(function(item) { const on = item.key === helpKey; %>
+    <a href="<%= item.url %>" class="mt-help-tile <%= on ? 'is-current' : '' %>" <%- on ? 'aria-current="page"' : '' %>>
+      <span class="mt-help-icon" aria-hidden="true"><i class="fas <%= item.icon %>"></i></span>
+      <span><%= helpEn ? item.en : item.bn %></span>
+    </a>
+  <% }) %>
+</nav>
