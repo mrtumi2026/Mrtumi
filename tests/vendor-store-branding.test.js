@@ -613,9 +613,9 @@ test('Migration 0037 - File naming, pairing, and duplicate detection conforms to
   const upFiles = files.filter((f) => f.endsWith('.up.sql'));
   const downFiles = files.filter((f) => f.endsWith('.down.sql'));
 
-  // Exactly 39 pairs (0001-0039)
-  assert.equal(upFiles.length, 39, 'Must have continuous .up.sql migration files (0001-0039)');
-  assert.equal(downFiles.length, 39, 'Must have matching .down.sql rollback files');
+  // Exactly 42 pairs (0001-0042)
+  assert.equal(upFiles.length, 42, 'Must have continuous .up.sql migration files (0001-0042)');
+  assert.equal(downFiles.length, 42, 'Must have matching .down.sql rollback files');
 
   const seenVersions = new Set();
   for (const up of upFiles) {
@@ -630,10 +630,11 @@ test('Migration 0037 - File naming, pairing, and duplicate detection conforms to
     assert.ok(fs.existsSync(path.join(migDir, pairedDown)), `Missing matching rollback file for ${up}: ${pairedDown}`);
   }
 
-  // First must be 0001, last must be 0039
+  // First must be 0001, last must be 0042
   assert.equal(upFiles[0].startsWith('0001_'), true);
   assert.equal(upFiles[37].startsWith('0038_'), true);
   assert.equal(upFiles[38].startsWith('0039_'), true);
+  assert.equal(upFiles[41].startsWith('0042_'), true);
 
   // Regex strictness against malformed filenames
   const migrationRegex = /^(\d{4})_([a-z0-9_]+)\.up\.sql$/;

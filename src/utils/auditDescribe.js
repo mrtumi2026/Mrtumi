@@ -49,7 +49,7 @@ const NOUNS = {
   retention: 'তথ্য রাখার মেয়াদ', return: 'রিটার্ন', return_category: 'রিটার্ন ক্যাটাগরি', review: 'রিভিউ', role: 'রোল', salaries: 'বেতন',
   settings: 'সেটিংস', settlement: 'সেটেলমেন্ট', settlements: 'সেটেলমেন্ট', sizes: 'সাইজ', 'social-media': 'সোশ্যাল মিডিয়া', staff: 'স্টাফ',
   status: 'অবস্থা', status_definition: 'অর্ডার স্ট্যাটাস', subcategories: 'সাব-ক্যাটাগরি', supplier: 'সরবরাহকারী', test_data: 'টেস্ট ডাটা',
-  trust_level: 'বিশ্বাসের স্তর', trust_subscription: 'Trusted সাবস্ক্রিপশন', trust_package: 'Trusted প্যাকেজ', requested: 'আবেদন', revoked: 'বন্ধ', expired: 'মেয়াদ শেষ', vendor: 'ভেন্ডর', wallet: 'ওয়ালেট', withdrawal: 'টাকা উত্তোলন', earning: 'আয়', cleanup: 'পরিষ্কার',
+  trust_level: 'বিশ্বাসের স্তর', trust_subscription: 'Trusted সাবস্ক্রিপশন', trust_package: 'Trusted প্যাকেজ', paid_by_hand: 'হাতে ফেরত', requested: 'আবেদন', revoked: 'বন্ধ', expired: 'মেয়াদ শেষ', vendor: 'ভেন্ডর', wallet: 'ওয়ালেট', withdrawal: 'টাকা উত্তোলন', earning: 'আয়', cleanup: 'পরিষ্কার',
 };
 
 const VERBS = {

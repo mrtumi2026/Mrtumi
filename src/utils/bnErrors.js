@@ -81,6 +81,8 @@ const EXACT = new Map(Object.entries({
   'Product is no longer available.': 'পণ্যটি এখন আর পাওয়া যাচ্ছে না।',
   'Selected product is unavailable.': 'বেছে নেওয়া পণ্যটি এখন পাওয়া যাচ্ছে না।',
   'Insufficient available stock.': 'পর্যাপ্ত স্টক নেই।',
+  'A selected product is not returnable. If it arrived wrong, damaged, expired or incomplete, choose that reason.': 'বেছে নেওয়া একটি পণ্য ফেরতযোগ্য নয়। পণ্য ভুল, নষ্ট, মেয়াদোত্তীর্ণ বা কম এলে সেই কারণটি বেছে নিন।',
+  'Choose whether the product can be returned.': 'পণ্যটি ফেরতযোগ্য কি না বেছে নিন।',
   'The Trusted tag comes only from an approved subscription.': 'Trusted ট্যাগ শুধু অনুমোদিত সাবস্ক্রিপশন থেকে আসে।',
   'This vendor has a running Trusted subscription. Stop it from the subscription page first.': 'এই ভেন্ডরের Trusted সাবস্ক্রিপশন চলছে। আগে সাবস্ক্রিপশন পেজ থেকে বন্ধ করুন।',
   'Duration must be a whole number of days from 1 to 3660.': 'মেয়াদ ১ থেকে ৩৬৬০ দিনের মধ্যে পূর্ণ সংখ্যা হতে হবে।',

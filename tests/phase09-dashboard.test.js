@@ -14,7 +14,7 @@ const { collectAdminRoutes } = require('./helpers/adminRouteInventory');
 describe('Phase 09 dashboard repository contract', () => {
   test('dashboard route delegates MySQL-mode reads to repository; SQLite calls stay only in explicit local branches', () => {
     const source = fs.readFileSync(path.join(__dirname, '../src/routes/adminDashboard.js'), 'utf8');
-    assert.match(source, /if \(env\.db\.client === 'mysql'\)\s*\{\s*const \[data, vendorReview\] = await Promise\.all\(\[dashboardRepository\.getDashboardData\(\), require\('\.\.\/repositories\/vendorProductReview'\)\.pendingSummary\(\)\]\);\s*return res\.render\('admin\/dashboard'/);
+    assert.match(source, /if \(env\.db\.client === 'mysql'\)\s*\{\s*const \[data, vendorReview, pendingTrustRequests\] = await Promise\.all\(\[dashboardRepository\.getDashboardData\(\), require\('\.\.\/repositories\/vendorProductReview'\)\.pendingSummary\(\), require\('\.\.\/repositories\/vendorTrustSubscriptionRepository'\)\.pendingCount\(\)\]\);\s*return res\.render\('admin\/dashboard'/);
     assert.match(source, /router\.use\('\/admin', requireAdmin\)/);
     assert.match(source, /router\.get\('\/admin\/dashboard', requirePermission\('dashboard\.view'\)/);
     assert.match(source, /router\.get\('\/admin\/orders\/poll-new', requirePermission\('orders\.poll'\)/);

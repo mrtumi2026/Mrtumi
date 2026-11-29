@@ -450,7 +450,14 @@ async function requestRefund(orderId, amountPaisa, reason, requestKey, actor = {
     throw err;
   }
 }
-async function transitionRefund(refundId, targetStatus, reason, actor = {}, requestKey) {
+// The admin already sent the money by bKash, Nagad or cash: record it and leave the wallet alone.
+async function markRefundPaidByHandTx(tx, order, refund, note, actor = {}) {
+  await tx.execute("UPDATE refunds SET status='succeeded',method='manual' WHERE id=?", [refund.id]);
+  await tx.execute("INSERT INTO refund_status_history (refund_id,from_status,to_status,reason,request_key,actor_user_id) VALUES (?,'approved','succeeded',?,?,?)", [refund.id, note, `hand:${refund.id}`, actor.id||null]);
+  await insertAudit(tx, actor, 'refund.paid_by_hand', 'refund', refund.id, { status:'approved' }, { status:'succeeded', method:'manual', amountPaisa:refund.amountPaisa, orderId:Number(order.id), note });
+}
+
+async function transitionRefund(refundId, targetStatus, reason, actor = {}, requestKey, { paidByHand = false } = {}) {
   assertMysql();
   const id = requirePositiveInt(refundId, 'refund ID');
   const target = String(targetStatus || '').trim();
@@ -486,6 +493,10 @@ async function transitionRefund(refundId, targetStatus, reason, actor = {}, requ
     await insertAudit(tx, actor, `refund.${target}`, 'refund', id, { status:refund.status }, { status:target, reason:note });
     // A buyer's refund is paid into the buyer's wallet in the same transaction. Reseller
     // orders are settled with the reseller outside this wallet, so they stay "approved".
+    if (target === 'approved' && paidByHand && !order.reseller_id) {
+      await markRefundPaidByHandTx(tx, order, { id, amountPaisa:Number(refund.amount_paisa) }, note, actor);
+      return { id, status:target, paidByHand:true, replayed:false };
+    }
     if (target === 'approved' && !order.reseller_id) {
       await payRefundToWalletTx(tx, order, { id, amountPaisa:Number(refund.amount_paisa) }, actor);
       return { id, status:target, paidToWallet:true, replayed:false };

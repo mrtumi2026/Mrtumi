@@ -223,6 +223,7 @@ function normalizeMysqlProduct(row, variants = [], locale = 'bn') {
     vendor_logo_url: row.vendor_logo_url ? sanitizeImagePath(row.vendor_logo_url, '') : '',
     vendor_tagline: String(row.vendor_tagline || ''),
     vendor_verified: Boolean(Number(row.vendor_verified || 0)),
+    is_returnable: row.is_returnable === undefined || row.is_returnable === null ? null : Boolean(Number(row.is_returnable)),
     old_price_paisa: regularPricePaisa,
     new_price_paisa: salePricePaisa,
     wholesale_price_paisa: hasValidWholesale ? wholesalePricePaisa : 0,
@@ -319,6 +320,7 @@ function normalizeSqliteProduct(row, locale = 'bn') {
     vendor_logo_url: row.vendor_logo_url ? sanitizeImagePath(row.vendor_logo_url, '') : '',
     vendor_tagline: String(row.vendor_tagline || ''),
     vendor_verified: Boolean(Number(row.vendor_verified || 0)),
+    is_returnable: row.is_returnable === undefined || row.is_returnable === null ? null : Boolean(Number(row.is_returnable)),
     old_price_paisa: oldPricePaisa,
     new_price_paisa: newPricePaisa,
     wholesale_price_paisa: hasValidWholesale ? wholesalePricePaisa : 0,
@@ -1416,7 +1418,7 @@ async function getCampaignBySlug(slugInput, locale = 'bn', poolOverride = null, 
   }
   const client = getClient(poolOverride);
   const campaign = await client.queryOne(`SELECT id,title,slug,theme_key,product_id,headline,subheadline,banner_image,
-    offer_price_paisa,regular_price_paisa,benefits_json,publish_state,status
+    offer_price_paisa,regular_price_paisa,benefits_json,publish_state,status,free_delivery
     FROM campaigns WHERE slug=? AND status=1 AND publish_state='published' LIMIT 1`, [slug]);
   if (!campaign) return null;
   let benefits = [];

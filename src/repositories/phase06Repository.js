@@ -304,7 +304,7 @@ async function getProductForEdit(idInput) {
   if (isMysql()) {
     const product = await require('../db/mysqlPool').queryOne(`SELECT id,sku,barcode,slug,product_type,name_bn,name_en,category_id,subcategory_id,childcategory_id,brand_id,
       regular_price_paisa,sale_price_paisa,cost_price_paisa,wholesale_price_paisa,wholesale_min_qty,low_stock_threshold,unit_label,
-      image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status
+      image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable
       FROM products WHERE id=?`, [id]);
     if (!product) throw new NotFoundError('Product not found.');
     return product;
@@ -360,6 +360,13 @@ async function validateTaxonomyRelations(ids, db = null) {
   }
 }
 
+// undefined means the form did not send the choice, so the stored value stays.
+function parseReturnable(value) {
+  if (value === undefined || value === null || String(value) === '') return undefined;
+  if (!['0', '1'].includes(String(value))) throw new ValidationError('Choose whether the product can be returned.');
+  return Number(value);
+}
+
 function normalizeProductEditInput(input, productId = null) {
   const product = {
     nameBn: cleanText(input.name_bn, 255, 'Bangla product name', true),
@@ -371,6 +378,7 @@ function normalizeProductEditInput(input, productId = null) {
     childcategoryId: input.childcategory_id ? positiveId(input.childcategory_id, 'Child category') : null,
     brandId: input.brand_id ? positiveId(input.brand_id, 'Brand') : null,
     unit: cleanText(input.unit_label, 50, 'Unit', true),
+    returnable: parseReturnable(input.is_returnable),
     regular: toPaisa(input.regular_price_bdt, 'Regular price'),
     sale: toPaisa(input.sale_price_bdt, 'Sale price'),
     cost: toPaisa(input.cost_price_bdt, 'Cost price'),
@@ -397,7 +405,7 @@ async function updateProduct(idInput, input, actor = {}) {
     return withTransaction(async (tx) => {
       const before = await tx.queryOne(`SELECT id,sku,barcode,slug,product_type,name_bn,name_en,category_id,subcategory_id,childcategory_id,brand_id,
         regular_price_paisa,sale_price_paisa,cost_price_paisa,wholesale_price_paisa,wholesale_min_qty,low_stock_threshold,unit_label,
-        image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status
+        image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable
         FROM products WHERE id=? FOR UPDATE`, [id]);
       if (!before) throw new NotFoundError('Product not found.');
       if (Number(before.is_archived)) throw new ValidationError('Archived products must be restored before editing.');
@@ -416,6 +424,7 @@ async function updateProduct(idInput, input, actor = {}) {
         [product.slug,product.type,product.nameBn,product.nameEn,product.categoryId,product.subcategoryId,product.childcategoryId,product.brandId,product.regular,product.sale,
           product.cost,product.wholesale,product.minQty,product.threshold,product.unit,product.image,product.shortBn,product.shortEn,
           product.descriptionBn,product.descriptionEn,id]);
+      if (product.returnable !== undefined) await tx.execute('UPDATE products SET is_returnable=? WHERE id=?', [product.returnable, id]);
       await recordAuditLog({ actorType:'admin',actorId:actor.id||null,action:'product.update',entityType:'product',entityId:id,
         beforeState:before,afterState:snapshot,ipAddress:actor.ip||'',userAgent:actor.userAgent||'' }, tx);
       return { id, sku:before.sku, product:snapshot };
@@ -757,6 +766,7 @@ async function createProduct(input, actor = {}) {
     childcategoryId: input.childcategory_id ? positiveId(input.childcategory_id, 'Child category') : null,
     brandId: input.brand_id ? positiveId(input.brand_id, 'Brand') : null,
     unit: cleanText(input.unit_label || input.unit || '1 pc', 50, 'Unit', true),
+    returnable: parseReturnable(input.is_returnable),
     regular: toPaisa(input.regular_price_bdt ?? input.old_price ?? '0', 'Regular price'),
     sale: toPaisa(input.sale_price_bdt ?? input.new_price ?? '0', 'Sale price'),
     cost: toPaisa(input.cost_price_bdt ?? input.purchase_price ?? '0', 'Cost price'),
@@ -788,6 +798,7 @@ async function createProduct(input, actor = {}) {
         [product.sku, product.barcode || null, product.slug, product.type, product.nameBn, product.nameEn, product.categoryId, product.subcategoryId, product.childcategoryId, product.brandId,
           product.regular, product.sale, product.cost, product.wholesale, product.minQty, product.threshold, product.unit,
           product.image, product.shortBn, product.shortEn, product.descriptionBn, product.descriptionEn]);
+      if (product.returnable) await tx.execute('UPDATE products SET is_returnable=1 WHERE id=?', [result.insertId]);
       if (input.opening_stock !== undefined && String(input.opening_stock).trim() !== '') {
         const qty = positiveInteger(input.opening_stock, 'Opening stock', true);
         if (qty > 0) {

@@ -38,7 +38,7 @@ async function requestReturn(customerId, orderId, input={}){
     if(!order||Number(order.customer_id)!==customer)throw new NotFoundError('Order not found.');
     if(!['delivered','shipped','return_requested'].includes(order.order_status))throw new ConflictError('Returns can only be requested for dispatched orders.');
     const ids=normalized.map(x=>x.id);
-    const lines=await tx.queryAll(`SELECT oi.id,oi.qty,oi.product_id,p.category_id FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? AND oi.id IN (${ids.map(()=>'?').join(',')}) FOR UPDATE`,[orderIdNum,...ids]);
+    const lines=await tx.queryAll(`SELECT oi.id,oi.qty,oi.product_id,p.category_id,COALESCE(oi.is_returnable,p.is_returnable) AS is_returnable FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? AND oi.id IN (${ids.map(()=>'?').join(',')}) FOR UPDATE`,[orderIdNum,...ids]);
     if(lines.length!==normalized.length)throw new NotFoundError('One or more selected items do not belong to this order.');
     const claimException=['wrong','damaged','expired','missing','refusal'].includes(claim);
     if(!claimException){
@@ -47,9 +47,11 @@ async function requestReturn(customerId, orderId, input={}){
       const elapsed=(Date.now()-new Date(delivered?.created_at||order.created_at).getTime())/86400000;
       if(elapsed<0||elapsed>days)throw new ConflictError(`Standard returns are limited to ${days} days after delivery.`);
       for(const row of lines){
+        if(Number(row.is_returnable)!==1)throw new ConflictError('A selected product is not returnable. If it arrived wrong, damaged, expired or incomplete, choose that reason.');
+        // A category rule is optional: it can close a whole category or give it a shorter window.
         const policy=await tx.queryOne('SELECT eligible,window_days FROM return_category_policies WHERE category_id=?',[row.category_id]);
-        if(!policy||Number(policy.eligible)!==1)throw new ConflictError('A selected category is not configured as return-eligible.');
-        if(elapsed>Number(policy.window_days))throw new ConflictError('The category return window has expired.');
+        if(policy&&Number(policy.eligible)!==1)throw new ConflictError('A selected category is not configured as return-eligible.');
+        if(policy&&elapsed>Number(policy.window_days))throw new ConflictError('The category return window has expired.');
       }
     }
     for(const line of lines){const requested=normalized.find(x=>x.id===Number(line.id));if(requested.qty>Number(line.qty))throw new ValidationError('Return quantity exceeds the purchased quantity.');const prior=await tx.queryOne(`SELECT COALESCE(SUM(ri.qty),0) AS n FROM customer_return_items ri JOIN customer_return_requests rr ON rr.id=ri.return_request_id WHERE rr.order_id=? AND ri.order_item_id=? AND rr.status IN ('requested','approved','escalated','inspected')`,[orderIdNum,line.id]);if(Number(prior?.n||0)+requested.qty>Number(line.qty))throw new ConflictError('Return quantity exceeds the units not already claimed or returned.');}
@@ -63,7 +65,7 @@ async function requestReturn(customerId, orderId, input={}){
 async function listCustomerReturns(customerId){assertMysql();return client().queryAll('SELECT r.*,o.invoice_no FROM customer_return_requests r JOIN orders o ON o.id=r.order_id WHERE r.customer_id=? ORDER BY r.id DESC',[requirePositiveInt(customerId,'customer ID')]);}
 async function listReturns(status=''){
   assertMysql();const valid=['requested','approved','rejected','escalated','inspected','completed'];if(status&&!valid.includes(status))throw new ValidationError('Invalid return status filter.');
-  return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone,o.reseller_id FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
+  return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone,o.reseller_id,TIMESTAMPDIFF(HOUR,(SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id=r.order_id AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),r.created_at) AS hours_after_delivery FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
 }
 async function listReturnItems(returnId){return client().queryAll('SELECT ri.*,oi.product_name,oi.vendor_id,oi.product_id FROM customer_return_items ri JOIN order_items oi ON oi.id=ri.order_item_id WHERE ri.return_request_id=? ORDER BY ri.id',[requirePositiveInt(returnId,'return ID')]);}
 async function decideReturn(id,status,note,actor={}){
@@ -128,7 +130,7 @@ async function saveSettings(input,actor={}){
   });
 }
 async function getSettings(){const db=client(),rows=await db.queryAll("SELECT setting_key,setting_value FROM settings WHERE setting_key LIKE 'd7_%'");return Object.fromEntries(rows.map(r=>[r.setting_key,r.setting_value]));}
-async function listCategoryPolicies(){return client().queryAll('SELECT c.id,c.name_bn AS name,COALESCE(p.eligible,0) AS eligible,COALESCE(p.window_days,7) AS window_days FROM categories c LEFT JOIN return_category_policies p ON p.category_id=c.id ORDER BY c.name_bn');}
+async function listCategoryPolicies(){return client().queryAll('SELECT c.id,c.name_bn AS name,COALESCE(p.eligible,0) AS eligible,COALESCE(p.window_days,7) AS window_days,(p.category_id IS NOT NULL) AS has_rule FROM categories c LEFT JOIN return_category_policies p ON p.category_id=c.id ORDER BY c.name_bn');}
 async function saveCategoryPolicy(categoryId,eligible,windowDays,actor={}){
   const id=requirePositiveInt(categoryId,'category ID'),days=Number(windowDays);if(!['0','1',0,1,false,true].includes(eligible)||!Number.isInteger(days)||days<1||days>60)throw new ValidationError('Category eligibility and return window are invalid.');
   const enabled=eligible===true||eligible===1||eligible==='1';

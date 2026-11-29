@@ -13,7 +13,7 @@ const REQUESTED = 'review_requested';
 const APPROVED = 'review_approved';
 
 const PRODUCT_COLUMNS = `p.name_bn,p.name_en,p.category_id,p.brand_id,p.regular_price_paisa,p.sale_price_paisa,
-  p.wholesale_price_paisa,p.image_url,p.short_desc_bn,p.description_bn,p.unit_label,
+  p.wholesale_price_paisa,p.image_url,p.short_desc_bn,p.description_bn,p.unit_label,p.is_returnable,
   c.name_bn AS category_name,b.name_bn AS brand_name`;
 
 const FIELDS = [
@@ -28,6 +28,7 @@ const FIELDS = [
   ['short_desc_bn', 'সংক্ষিপ্ত বিবরণ', 'Short description', (s) => s.short_desc_bn],
   ['description_bn', 'বিস্তারিত বিবরণ', 'Description', (s) => s.description_bn],
   ['unit_label', 'একক', 'Unit', (s) => s.unit_label],
+  ['is_returnable', 'ফেরত', 'Return', (s) => (Number(s.is_returnable) === 1 ? 'ফেরতযোগ্য' : 'ফেরতযোগ্য নয়')],
 ];
 
 function taka(paisa) { return `৳${(Number(paisa || 0) / 100).toFixed(2).replace(/\.00$/, '')}`; }
@@ -77,7 +78,8 @@ function variantText(v) {
 function describeChanges(before, after) {
   const changes = [];
   for (const [key, bn, en, show] of FIELDS) {
-    if (normal(before[key]) === normal(after[key])) continue;
+    // A version saved before a field existed has nothing to compare it with.
+    if (before[key] === undefined || normal(before[key]) === normal(after[key])) continue;
     changes.push({ key, bn, en, from: normal(show(before)), to: normal(show(after)) });
   }
   const old = new Map((before.variants || []).map((v) => [Number(v.id), v]));

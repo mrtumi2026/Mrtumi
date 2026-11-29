@@ -174,7 +174,7 @@ async function createOrder(input,options={}){
     }
     let campaign=null;
     if(campaignKey){
-      campaign=await tx.queryOne("SELECT id,slug,title,product_id,offer_price_paisa,publish_state,status FROM campaigns WHERE slug=? FOR UPDATE",[campaignKey]);
+      campaign=await tx.queryOne("SELECT id,slug,title,product_id,offer_price_paisa,publish_state,status,free_delivery FROM campaigns WHERE slug=? FOR UPDATE",[campaignKey]);
       if(!campaign||Number(campaign.status)!==1||campaign.publish_state!=='published')throw new ConflictError('This campaign is not active.');
       if(Number(campaign.product_id)!==lines[0].productId)throw new ConflictError('The campaign product changed; reload the campaign and try again.');
     }
@@ -182,7 +182,8 @@ async function createOrder(input,options={}){
     await orderRestriction.assertOrderAllowed(tx,{phone,ip,items,locale});
     if(campaign){const offer=asSafeInteger(campaign.offer_price_paisa,'Campaign offer price');if(offer<1)throw new ConflictError('This campaign has no valid offer price.');items[0].unitPricePaisa=offer;items[0].lineTotalPaisa=offer*items[0].qty;if(!Number.isSafeInteger(items[0].lineTotalPaisa))throw new ValidationError('Campaign line total exceeds the safe calculation range.');}
     const subtotal=items.reduce((s,x)=>s+x.lineTotalPaisa,0);if(!Number.isSafeInteger(subtotal))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
-    const shipping=asSafeInteger(zone.delivery_charge_paisa,'Delivery charge');
+    // The admin can switch on free delivery for one campaign.
+    const shipping=campaign&&Number(campaign.free_delivery)===1?0:asSafeInteger(zone.delivery_charge_paisa,'Delivery charge');
     let coupon={amount:0,code:''};const couponCode=String(input.coupon_code||'').trim().toUpperCase();
     if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);coupon=couponAmount(row,subtotal);}
     let customerId=null;

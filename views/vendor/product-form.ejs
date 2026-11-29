@@ -87,6 +87,15 @@
         <option value="250 ml">২৫০ মিলি / 250 ml</option>
       </datalist>
     </div>
+    <div class="col-md-3">
+      <label class="form-label fw-semibold small" for="v-returnable"><%= L('Can it be returned? *', 'ফেরত নেওয়া যাবে? *') %></label>
+      <% const returnValue = product && product.is_returnable !== undefined && product.is_returnable !== null ? String(Number(product.is_returnable)) : ''; %>
+      <select id="v-returnable" name="is_returnable" class="form-select" required>
+        <% if (returnValue === '') { %><option value=""><%= L('Choose', 'বেছে নিন') %></option><% } %>
+        <option value="1" <%= returnValue === '1' ? 'selected' : '' %>><%= L('Returnable', 'ফেরতযোগ্য') %></option>
+        <option value="0" <%= returnValue === '0' ? 'selected' : '' %>><%= L('Not returnable', 'ফেরতযোগ্য নয়') %></option>
+      </select>
+    </div>
     <div class="col-md-6">
       <label class="form-label fw-semibold small"><%= L('Upload product photo', 'পণ্যের ছবি আপলোড') %></label>
       <input type="file" name="image" accept="image/*" class="form-control" />

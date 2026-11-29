@@ -1,3 +1,4 @@
+<% const freeDelivery = Number(campaign.free_delivery || 0) === 1; %>
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
 <%- include('partials/header', { title: campaign.title }) %>
 
@@ -75,7 +76,7 @@
                 cLocations.forEach(function(location) { 
                   const label = location.upazila || [location.division, location.district].filter(Boolean).join(' / ');
               %>
-                <option value="<%= location.id %>" data-ship="<%= Number(location.delivery_charge_paisa) / 100 %>"><%= label %> (৳<%= Number(location.delivery_charge_paisa) / 100 %>)</option>
+                <option value="<%= location.id %>" data-ship="<%= freeDelivery ? 0 : Number(location.delivery_charge_paisa) / 100 %>"><%= label %> (<%= freeDelivery ? L('free delivery', 'ফ্রি ডেলিভারি') : '৳' + Number(location.delivery_charge_paisa) / 100 %>)</option>
               <% }); %>
             </select>
           <% } else { %>
@@ -101,17 +102,17 @@
           <span>৳<%= campaign.offer_price %> × <span id="campQtyLbl">1</span></span>
         </div>
         <div class="d-flex justify-content-between small py-1">
-          <span><%= L('Delivery charge:', 'ডেলিভারি চার্জ:') %></span>
-          <span>৳<span id="campShipLbl">60</span></span>
+          <span><%= L('Delivery charge:', 'ডেলিভারি চার্জ:') %><% if (freeDelivery) { %> <span class="badge bg-success"><%= L('FREE', 'ফ্রি') %></span><% } %></span>
+          <span>৳<span id="campShipLbl"><%= freeDelivery ? 0 : 60 %></span></span>
         </div>
         <div class="d-flex justify-content-between fw-bold fs-5 text-success border-top pt-2 mt-1">
           <span><%= L('Total cash on delivery:', 'সর্বমোট ক্যাশ অন ডেলিভারি:') %></span>
-          <span>৳<span id="campGrandLbl"><%= Number(campaign.offer_price) + (canonicalCampaignCheckout ? 0 : 60) %></span></span>
+          <span>৳<span id="campGrandLbl"><%= Number(campaign.offer_price) + (canonicalCampaignCheckout || freeDelivery ? 0 : 60) %></span></span>
         </div>
       </div>
 
       <button type="submit" class="btn btn-success btn-lg w-100 fw-bold rounded-3 py-3" style="background:#1b4332;">
-        <%= L('✓ Confirm order (৳', '✓ অর্ডার নিশ্চিত করুন (৳') %><span id="campBtnTotal"><%= Number(campaign.offer_price) + (canonicalCampaignCheckout ? 0 : 60) %></span>)
+        <%= L('✓ Confirm order (৳', '✓ অর্ডার নিশ্চিত করুন (৳') %><span id="campBtnTotal"><%= Number(campaign.offer_price) + (canonicalCampaignCheckout || freeDelivery ? 0 : 60) %></span>)
       </button>
     </form>
     <% } %>
@@ -130,6 +131,7 @@
     document.getElementById('campGrandLbl').textContent = total.toLocaleString('en-IN');
     document.getElementById('campBtnTotal').textContent = total.toLocaleString('en-IN');
   }
+  if (document.getElementById('campArea')) calcCampTotal();
 </script>
 
 <%- include('partials/footer') %>

@@ -299,14 +299,17 @@ action('/admin/page/delete/:id', '/admin/page/manage', 'মুছে ফেল�
 const campaignPage = (openModal) => async () => ({
   pageTitle: 'Landing Page Campaigns', subtitle: 'সিঙ্গেল প্রোডাক্ট হাই-কনভার্টিং ল্যান্ডিং পেজ তৈরি ও লাইভ লিংক কপি করুন',
   createAction: '/admin/campaign/create', deletePrefix: '/admin/campaign/delete', publicLinkPrefix: '/campaign', publicLinkKey: 'slug', autoOpenModal: openModal,
-  columns: [col('id', '#'), col('title', 'Campaign Title'), col('product_name', 'Linked Product'), col('slug', 'URL Slug'), col('offer_price', 'Offer Price', 'currency'), col('status', 'Status', 'status')],
+  columns: [col('id', '#'), col('title', 'Campaign Title'), col('product_name', 'Linked Product'), col('slug', 'URL Slug'), col('offer_price', 'Offer Price', 'currency'), col('free_delivery_label', 'ফ্রি ডেলিভারি'), col('status', 'Status', 'status')],
+  customActionPrefix: '/admin/campaign/free-delivery', customActionLabel: 'ফ্রি ডেলিভারি চালু/বন্ধ',
   fields: [field('title', 'Campaign Title', 'text', { required: true }), field('slug', 'Landing Page Slug (e.g. mango-fest)', 'text', { required: true }),
     select('product_id', 'Target Product', await options("SELECT id,name_bn,sale_price_paisa,regular_price_paisa FROM products WHERE status=1 AND is_archived=0 AND approval_status='approved' ORDER BY id DESC LIMIT 500",
       (p) => `${p.name_bn} (৳${Number(p.sale_price_paisa || p.regular_price_paisa) / 100})`)),
     field('headline', 'Hero Headline (বাংলা)', 'text', { required: true }), field('subheadline', 'Subheadline'),
     field('regular_price', 'Regular Price (৳)', 'number'), field('offer_price', 'Offer Price (৳)', 'number', { required: true }),
-    field('benefits', 'Key Benefits (separate with |)', 'textarea')],
-  rows: await mysql.queryAll(`SELECT c.id,c.title,p.name_bn AS product_name,c.slug,c.offer_price_paisa/100 AS offer_price,c.status
+    field('benefits', 'Key Benefits (separate with |)', 'textarea'),
+    select('free_delivery', 'ফ্রি ডেলিভারি', [{ value: '0', label: 'না, স্বাভাবিক ডেলিভারি চার্জ' }, { value: '1', label: 'হ্যাঁ, এই ক্যাম্পেইনে ডেলিভারি ফ্রি' }])],
+  rows: await mysql.queryAll(`SELECT c.id,c.title,p.name_bn AS product_name,c.slug,c.offer_price_paisa/100 AS offer_price,c.status,
+    IF(c.free_delivery=1,'চালু','বন্ধ') AS free_delivery_label
     FROM campaigns c LEFT JOIN products p ON p.id=c.product_id ORDER BY c.id DESC`),
 });
 page('/admin/campaign/manage', campaignPage(false));
@@ -321,7 +324,13 @@ action('/admin/campaign/create', '/admin/campaign/manage', 'ল্যান্�
   await tx.execute(`INSERT INTO campaigns(title,slug,product_id,headline,subheadline,regular_price_paisa,offer_price_paisa,benefits_json,publish_state,status)
     VALUES(?,?,?,?,?,?,?,?,'published',1)`, [title, slug, productId, input.optional(b.headline, 255) || title, input.optional(b.subheadline, 2000),
     input.taka(b.regular_price || 0, 'Regular price'), input.positiveTaka(b.offer_price), JSON.stringify(benefits)]);
+  if (String(b.free_delivery) === '1') await tx.execute('UPDATE campaigns SET free_delivery=1 WHERE slug=?', [slug]);
   return { message: `ল্যান্ডিং পেজ তৈরি হয়েছে! ভিজিট করুন: /campaign/${slug}` };
+});
+action('/admin/campaign/free-delivery/:id', '/admin/campaign/manage', 'ফ্রি ডেলিভারি সেটিং বদলানো হয়েছে।', async (tx, req) => {
+  const id = input.id(req.params.id, 'Campaign');
+  await requireRow(tx, 'campaigns', id, 'ক্যাম্পেইন পাওয়া যায়নি।');
+  await tx.execute('UPDATE campaigns SET free_delivery=1-free_delivery WHERE id=?', [id]);
 });
 action('/admin/campaign/delete/:id', '/admin/campaign/manage', 'মুছে ফেলা হয়েছে।', removeById('campaigns'));
 

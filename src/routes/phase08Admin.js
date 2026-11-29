@@ -38,9 +38,11 @@ router.get('/admin/phase08/refunds',requirePermission('refunds.review'),asyncHan
   res.render('admin/phase08-refunds',{...data,walletDue,resellerDue,history,isEn:isEn(req),query:String(req.query.q||''),status:String(req.query.status||''),csrfToken:req.csrfToken(),rows:data.rows.map(row=>({...row,decisionKey:idempotencyId()}))});
 }));
 router.post('/admin/phase08/refunds/:id/decision',requirePermission('refunds.review'),requireCsrf,asyncHandler(async(req,res)=>{
-  const result=await repo.transitionRefund(req.params.id,req.body.status,req.body.reason,actor(req),req.body.request_key||req.get('Idempotency-Key'));
+  const byHand=req.body.status==='paid_by_hand';
+  const result=await repo.transitionRefund(req.params.id,byHand?'approved':req.body.status,req.body.reason,actor(req),req.body.request_key||req.get('Idempotency-Key'),{paidByHand:byHand});
   if(wantsJson(req))return res.json({success:true,...result});
-  if(result.paidToWallet)req.flash('success',isEn(req)?'Refund approved and added to the customer wallet.':'রিফান্ড অনুমোদন হয়েছে এবং টাকা ক্রেতার ওয়ালেটে যোগ হয়েছে।');
+  if(result.paidByHand)req.flash('success',isEn(req)?'Recorded as paid by hand. Nothing was added to the wallet.':'হাতে ফেরত দেওয়া হিসেবে রেকর্ড হয়েছে। ওয়ালেটে কোনো টাকা যোগ হয়নি।');
+  else if(result.paidToWallet)req.flash('success',isEn(req)?'Refund approved and added to the customer wallet.':'রিফান্ড অনুমোদন হয়েছে এবং টাকা ক্রেতার ওয়ালেটে যোগ হয়েছে।');
   else if(result.status==='approved')req.flash('success',isEn(req)?'Refund approved. This is a reseller order: nothing was added to a wallet, so return the money yourself.':'রিফান্ড অনুমোদন হয়েছে। এটি রিসেলার অর্ডার: কোনো ওয়ালেটে টাকা যায়নি, টাকাটি আপনাকে নিজে ফেরত দিতে হবে।');
   else req.flash('success',isEn(req)?`Refund request ${result.status}.`:(result.status==='rejected'?'রিফান্ড অনুরোধ বাতিল হয়েছে।':'রিফান্ড অনুরোধ অনুমোদন হয়েছে।'));
   return res.redirect('/admin/phase08/refunds');
@@ -55,13 +57,13 @@ router.post('/admin/phase08/refunds/order/:id/wallet',requirePermission('refunds
   req.flash('success',isEn(req)?'The money was added to the customer wallet.':'টাকা ক্রেতার ওয়ালেটে যোগ হয়েছে।');
   return res.redirect('/admin/phase08/refunds');
 }));
-// Reseller orders are paid back by hand; this records that it was done.
+// Records money the admin already returned by hand (reseller orders, or a buyer paid by bKash or Nagad).
 router.post('/admin/phase08/refunds/order/:id/manual',requirePermission('refunds.review'),requireCsrf,asyncHandler(async(req,res)=>{
   const taka=String(req.body.amount_taka||'').trim();
   if(!/^\d{1,9}(\.\d{1,2})?$/.test(taka)||Number(taka)<=0)throw new ValidationError('Enter a valid refund amount in taka.');
   const key=String(req.body.request_key||'');
   const request=await repo.requestRefund(req.params.id,Math.round(Number(taka)*100),req.body.reason,key,actor(req));
-  const result=await repo.transitionRefund(request.id,'approved',req.body.reason,actor(req),`${key}-decide`);
+  const result=await repo.transitionRefund(request.id,'approved',req.body.reason,actor(req),`${key}-decide`,{paidByHand:req.body.paid_by_hand==='1'});
   req.flash('success',result.paidToWallet?(isEn(req)?'The money was added to the customer wallet.':'টাকা ক্রেতার ওয়ালেটে যোগ হয়েছে।'):(isEn(req)?'The refund you made by hand is recorded.':'হাতে ফেরত দেওয়া টাকা রেকর্ড হয়েছে।'));
   return res.redirect('/admin/phase08/refunds');
 }));
