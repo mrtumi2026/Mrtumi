@@ -55,7 +55,7 @@ async function listProducts({mode='all',search=''}={}, {pool=null}={}){
   if(mode==='pending'){where.push('p.vendor_id IS NOT NULL');where.push("p.approval_status='pending'");}
   if(mode==='wholesale')where.push('(p.is_wholesale=1 OR p.wholesale_price_paisa>0)');
   if(q){where.push("(p.name_bn LIKE ? ESCAPE '!' OR p.name_en LIKE ? ESCAPE '!' OR p.sku LIKE ? ESCAPE '!')");const escaped=q.replace(/[!%_]/g,c=>`!${c}`);params.push(`%${escaped}%`,`%${escaped}%`,`%${escaped}%`);}
-  return client(pool).queryAll(`SELECT p.id,p.sku AS code,p.slug,p.name_bn AS name,p.image_url AS image,
+  return client(pool).queryAll(`SELECT p.id,p.vendor_id,p.sku AS code,p.slug,p.name_bn AS name,p.image_url AS image,
       CAST(p.regular_price_paisa/100 AS DECIMAL(20,2)) AS old_price,CAST(p.sale_price_paisa/100 AS DECIMAL(20,2)) AS new_price,
       CAST(p.wholesale_price_paisa/100 AS DECIMAL(20,2)) AS wholesale_price,p.wholesale_min_qty,
       CASE WHEN p.vendor_id IS NULL THEN p.stock_on_hand ELSE p.vendor_stock_on_hand END AS stock,p.is_flash_sale,p.is_hot_deal,p.is_wholesale,p.approval_status,p.status,
