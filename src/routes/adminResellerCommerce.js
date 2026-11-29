@@ -7,16 +7,21 @@ const { requirePermission } = require('../middleware/rbac');
 const { env } = require('../config/env');
 const repo = require('../repositories/adminResellerCommerceRepository');
 const settlementRepo = require('../repositories/partnerSettlementRepository');
+const regFeeRepo = require('../repositories/resellerRegFeeRepository');
+const { offerFormValues } = require('../services/commissionRules');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 const router = express.Router();
 const actor = (req) => ({ id: req.adminUser?.id || null, ip: req.ip || '', userAgent: req.get('user-agent') || '' });
 router.use('/admin/reseller-commerce', requireAdmin, requirePermission('resellers.manage'));
+// The product pages show the saved affiliate and reseller offer.
+router.use('/admin/reseller-commerce', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
 const write = (handler) => [requireCsrf, asyncHandler(handler)];
 
 router.get('/admin/reseller-commerce', asyncHandler(async (req, res) => {
   if (env.db.client !== 'mysql') return res.status(503).render('admin/error', { message: 'Reseller commerce administration requires MySQL.' });
   const settings = await repo.getCommerceSettings();
+  const [regFee, regFeeStatuses] = await Promise.all([regFeeRepo.getRegFeeSettings(), regFeeRepo.listRegFeeStatuses()]);
   const [products, resellers, subOrders, codShipments, wallets, settlements, withdrawals, audit, ownEarnings] = await Promise.all([
     repo.listProducts({ search: String(req.query.product || '').slice(0, 80) }), repo.listResellers(),
     repo.listVendorSubOrders(), repo.listCodShipments(), repo.getWalletSummary(),
@@ -24,13 +29,21 @@ router.get('/admin/reseller-commerce', asyncHandler(async (req, res) => {
     repo.listAuditTrail({ orderId: req.query.orderId || '', resellerId: req.query.resellerId || '', reference: req.query.reference || '' }),
     settlementRepo.listOwnProductResellerEarnings({ returnWindowDays: Number(settings.return_window_days) }),
   ]);
-  res.render('admin/reseller-commerce', { title: 'Reseller Commerce Operations', settings, products, resellers, subOrders, codShipments, wallets, settlements, withdrawals, audit, ownEarnings,
+  res.render('admin/reseller-commerce', { title: 'Reseller Commerce Operations', regFee, regFeeStatuses, settings, products, resellers, subOrders, codShipments, wallets, settlements, withdrawals, audit, ownEarnings,
     query: req.query });
 }));
 
 router.post('/admin/reseller-commerce/settings', ...write(async (req, res) => {
   await repo.updateCommerceSettings(req.body, actor(req));
   req.session.flash = { type: 'success', message: 'Reseller pricing settings saved.' }; res.redirect('/admin/reseller-commerce#pricing');
+}));
+router.post('/admin/reseller-commerce/reg-fee', ...write(async (req, res) => {
+  await regFeeRepo.saveRegFeeSettings(req.body, actor(req));
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Registration fee setting saved.' : 'রেজিস্ট্রেশন ফি-র সেটিং সেভ হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
+}));
+router.post('/admin/reseller-commerce/resellers/:id/reg-fee', ...write(async (req, res) => {
+  await regFeeRepo.decideRegFee(req.params.id, req.body.action, actor(req));
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Registration fee updated.' : 'রেজিস্ট্রেশন ফি আপডেট হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
 }));
 router.post('/admin/reseller-commerce/products/:id/eligibility', ...write(async (req, res) => {
   await repo.setProductEligibility(req.params.id, req.body, actor(req));

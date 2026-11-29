@@ -5,6 +5,7 @@ const { bdtToPaisa } = require('../utils/money');
 const { requirePositiveInt } = require('../utils/validator');
 const { recordAuditLog } = require('./auditLogRepository');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
+const { getRegFeeStatus } = require('./resellerRegFeeRepository');
 
 function cleanText(value, label, max, required = false) {
   const text = String(value ?? '').trim();
@@ -95,7 +96,8 @@ async function listProducts({ search = '', pool = null } = {}) {
   const term = cleanText(search, 'Search', 80);
   const pattern = `%${term}%`;
   return db.queryAll(
-    `SELECT p.id,p.sku,p.name_bn,p.name_en,p.slug,COALESCE(e.reseller_price_mode_enabled,0) AS reseller_price_mode_enabled,
+    `SELECT p.id,p.sku,p.name_bn,p.name_en,p.slug,p.vendor_id,p.affiliate_rate_bps,p.reseller_mode,p.reseller_rate_bps,p.reseller_price_paisa,
+            COALESCE(e.reseller_price_mode_enabled,0) AS reseller_price_mode_enabled,
             COALESCE(e.official_price_mode_enabled,0) AS official_price_mode_enabled,
             e.minimum_price_paisa,e.maximum_price_paisa,e.vendor_entitlement_paisa
      FROM products p LEFT JOIN reseller_product_eligibility e ON e.product_id=p.id
@@ -147,6 +149,9 @@ async function setResellerStatus(resellerIdInput, action, actor = {}, { pool = n
     if (!before) throw new NotFoundError('Reseller not found.');
     const verified = action === 'approve' || action === 'reactivate' ? 1 : Number(before.verified);
     const status = action === 'suspend' ? 0 : 1;
+    if (verified === 1 && action !== 'suspend' && (await getRegFeeStatus(id, tx)).owedPaisa > 0) {
+      throw new ConflictError('এই রিসেলারের রেজিস্ট্রেশন ফি বাকি। ফি অনুমোদন করুন বা মওকুফ করুন, তারপর যাচাই করুন।');
+    }
     await tx.execute('UPDATE resellers SET verified=?,status=? WHERE id=?', [verified, status, id]);
     await recordAuditLog({ ...auditArgs(actor), action: `reseller.${action}`, entityType: 'reseller', entityId: id,
       beforeState: { verified: Number(before.verified), status: Number(before.status) }, afterState: { verified, status } }, tx);

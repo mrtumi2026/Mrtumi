@@ -14,6 +14,7 @@ const APPROVED = 'review_approved';
 
 const PRODUCT_COLUMNS = `p.name_bn,p.name_en,p.category_id,p.brand_id,p.regular_price_paisa,p.sale_price_paisa,
   p.wholesale_price_paisa,p.image_url,p.short_desc_bn,p.description_bn,p.unit_label,p.is_returnable,
+  p.affiliate_rate_bps,p.reseller_mode,p.reseller_rate_bps,p.reseller_price_paisa,
   c.name_bn AS category_name,b.name_bn AS brand_name`;
 
 const FIELDS = [
@@ -29,7 +30,14 @@ const FIELDS = [
   ['description_bn', 'বিস্তারিত বিবরণ', 'Description', (s) => s.description_bn],
   ['unit_label', 'একক', 'Unit', (s) => s.unit_label],
   ['is_returnable', 'ফেরত', 'Return', (s) => (Number(s.is_returnable) === 1 ? 'ফেরতযোগ্য' : 'ফেরতযোগ্য নয়')],
+  ['affiliate_rate_bps', 'অ্যাফিলিয়েট কমিশন', 'Affiliate commission', (s) => rate(s.affiliate_rate_bps)],
+  ['reseller_mode', 'রিসেলারের নিয়ম', 'Reseller rule', (s) => RESELLER_RULE[String(s.reseller_mode || '')]],
+  ['reseller_rate_bps', 'রিসেলার কমিশন', 'Reseller commission', (s) => rate(s.reseller_rate_bps)],
+  ['reseller_price_paisa', 'রিসেলার দাম', 'Reseller price', (s) => (s.reseller_price_paisa == null ? 'নেই' : taka(s.reseller_price_paisa))],
 ];
+
+const RESELLER_RULE = { '': 'রিসেলার বিক্রি করবে না', commission: 'শতাংশ কমিশন', price: 'রিসেলার দাম' };
+function rate(bps) { return bps === null || bps === undefined ? 'নেই' : `${Number(bps) / 100}%`; }
 
 function taka(paisa) { return `৳${(Number(paisa || 0) / 100).toFixed(2).replace(/\.00$/, '')}`; }
 

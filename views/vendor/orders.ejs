@@ -12,14 +12,17 @@
       <table class="table clean mb-0 align-middle">
         <thead><tr>
           <th><%= t('vendorFulfillment.invoice') %></th><th><%= t('vendorFulfillment.customerAddress') %></th><th><%= t('vendorFulfillment.productPack') %></th><th><%= t('vendorFulfillment.salePrice') %></th>
-          <th><%= t('vendorFulfillment.netIncome') %> (<%= 100 - Number(vendor.commission_rate || 10) %>%)</th><th><%= t('vendorFulfillment.parentOrder') %></th>
+          <th><%= t('vendorFulfillment.netIncome') %></th><th><%= t('vendorFulfillment.parentOrder') %></th>
           <th><%= t('vendorFulfillment.subOrder') %></th><th class="text-end"><%= L('Action', 'অ্যাকশন') %></th>
         </tr></thead>
         <tbody>
           <% if (!orderLines.length) { %><tr><td colspan="8" class="text-center py-4 text-muted"><%= t('vendorFulfillment.noOrders') %></td></tr><% } %>
           <% orderLines.forEach(function(ol) {
                const gross=Number(ol.price)*Number(ol.qty);
-               const net=Math.round(gross*(1-Number(vendor.commission_rate||10)/100));
+               // The share stored with the order; the current rate is only a fallback for old rows without one.
+               const recorded=ol.vendor_unit_paisa!==null&&ol.vendor_unit_paisa!==undefined;
+               const net=recorded?(Number(ol.vendor_unit_paisa)*Number(ol.qty))/100:Math.round(gross*(1-Number(vendor.commission_rate??10)/100));
+               const affiliateCut=(Number(ol.affiliate_unit_paisa||0)*Number(ol.qty))/100;
                const parentLabel=t('orderStatus.'+String(ol.order_status||''),{},t('vendorFulfillment.unknownStatus'));
                const subKey=String(ol.vendor_sub_order_status||'');
                const subLabel=t('vendorFulfillment.'+subKey,{},t('vendorFulfillment.unknownStatus'));
@@ -32,7 +35,7 @@
               <td><div class="fw-bold">#<%= ol.invoice_id %></div><small class="text-muted"><%= (isNaN(new Date(ol.created_at)) ? '' : new Date(ol.created_at).toLocaleDateString(typeof locale !== 'undefined' && locale === 'en' ? 'en-GB' : 'bn-BD', { timeZone: 'Asia/Dhaka' })) %></small></td>
               <td><div class="small text-muted"><%= t('vendorFulfillment.customerPrivacy') %></div></td>
               <td><%= ol.product_name %> <span class="badge bg-light text-dark border"><%= ol.size %> × <%= ol.qty %></span></td>
-              <td>৳<%= gross.toLocaleString('en-IN') %></td><td class="fw-bold text-success">৳<%= net.toLocaleString('en-IN') %></td>
+              <td>৳<%= gross.toLocaleString('en-IN') %></td><td class="fw-bold text-success">৳<%= net.toLocaleString('en-IN') %><% if (affiliateCut > 0) { %><div class="small text-muted fw-normal"><%= L('Affiliate commission deducted: ৳', 'অ্যাফিলিয়েট কমিশন বাদ: ৳') %><%= affiliateCut.toLocaleString('en-IN') %></div><% } %><% if (Number(ol.reseller_unit_paisa || 0) > 0) { %><div class="small text-muted fw-normal"><%= L('Reseller order', 'রিসেলার অর্ডার') %></div><% } %></td>
               <td><span class="sb <%= ['delivered','completed'].includes(ol.order_status)?'sb-6':'sb-1' %>"><%= parentLabel %></span></td>
               <td>
                 <% if (ol.vendor_sub_order_id) { %>

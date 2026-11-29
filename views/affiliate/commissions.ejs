@@ -28,8 +28,8 @@
               <th><%= L('Date', 'তারিখ') %></th>
               <th><%= L('Order ID', 'অর্ডার আইডি') %></th>
               <th><%= L('Tier level', 'টিয়ার লেভেল') %></th>
-              <th><%= L('Order total', 'অর্ডারের মোট মূল্য') %></th>
-              <th><%= L('Commission rate', 'কমিশন রেট') %></th>
+              <th><%= L('Product value (after coupon)', 'পণ্যের দাম (কুপন বাদে)') %></th>
+              <th><%= L('Rate (average)', 'হার (গড়)') %></th>
               <th><%= L('Commission earned', 'অর্জিত কমিশন') %></th>
               <th><%= L('Status', 'অবস্থা') %></th>
             </tr>
@@ -46,10 +46,10 @@
                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><%= L('Tier-1 (Direct Sale)', 'টায়ার-১ (সরাসরি বিক্রি)') %></span>
                   <% } %>
                 </td>
-                <td>৳<%= Math.round(Number(c.sale_amount_paisa || 0) / 100).toLocaleString('en-IN') %></td>
-                <td><%= (Number(c.rate_bps || 500) / 100).toFixed(1) %>%</td>
+                <td>৳<%= (Number(c.sale_amount_paisa || 0) / 100).toLocaleString('en-IN') %></td>
+                <td><%= Number(c.rate_bps || 0) / 100 %>%</td>
                 <td>
-                  <strong class="text-success">+৳<%= Math.round(Number(c.commission_paisa || 0) / 100).toLocaleString('en-IN') %></strong>
+                  <strong class="text-success">+৳<%= (Number(c.commission_paisa || 0) / 100).toLocaleString('en-IN') %></strong>
                 </td>
                 <td>
                   <% if (c.status === 'approved') { %>

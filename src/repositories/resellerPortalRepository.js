@@ -7,6 +7,26 @@ const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool
 const { requirePositiveInt } = require('../utils/validator');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 const { normalizeBdPhone } = require('./customerRepository');
+const { getRegFeeSettings, getRegFeeStatus } = require('./resellerRegFeeRepository');
+
+// A manual payment of the registration fee. The amount is the one stored with the account; only an
+// admin approval marks it paid.
+async function createRegFeePayment(resellerId, input = {}, { pool, methods } = {}) {
+  const ownerId = requirePositiveInt(resellerId, 'Reseller ID');
+  const { chosen, trxId, sender } = readManualPayment(input, methods);
+  assertMysql();
+  return withTransaction(async (tx) => {
+    const reseller = await tx.queryOne('SELECT id,status FROM resellers WHERE id=? FOR UPDATE', [ownerId]);
+    if (!reseller || Number(reseller.status) !== 1) throw new NotFoundError('Reseller account not found.');
+    const status = await getRegFeeStatus(ownerId, tx);
+    if (!status.owedPaisa) throw new ConflictError('আপনার কোনো রেজিস্ট্রেশন ফি বাকি নেই।');
+    if (status.pending) throw new ConflictError('আপনার জমা দেওয়া ফি যাচাইয়ের অপেক্ষায় আছে।');
+    await assertTrxUnusedTx(tx, trxId);
+    const made = await tx.execute("INSERT INTO reseller_transactions(reseller_id,tx_type,amount_paisa,method,trx_id,status) VALUES(?,'registration_fee',?,?,?,'pending')", [ownerId, status.owedPaisa, `${chosen.name} · ${sender}`.slice(0, 64), trxId]);
+    await tx.execute("INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,after_json) VALUES('reseller',?,'reseller.registration_fee.submitted','reseller_transaction',?,?)", [ownerId, String(made.insertId), JSON.stringify({ amount_paisa: status.owedPaisa, method: chosen.code })]);
+    return { id: Number(made.insertId), amountPaisa: status.owedPaisa };
+  }, { pool });
+}
 
 function assertMysql() {
   if (env.db.client !== 'mysql') throw new Error('Reseller portal repository requires MySQL.');
@@ -72,15 +92,18 @@ async function register(input, pool) {
 
   try {
     return await withTransaction(async (tx) => {
+      // The fee in force now is stored with the account, so a later change does not affect it.
+      const fee = await getRegFeeSettings(tx);
+      const feePaisa = fee.enabled ? fee.amountPaisa : 0;
       const result = await tx.execute(
-        'INSERT INTO resellers(name,shop_name,phone,email,password_hash,verified,status) VALUES(?,?,?,?,?,0,1)',
-        [name, shop, phone, email || null, passwordHash]
+        'INSERT INTO resellers(name,shop_name,phone,email,password_hash,verified,status,registration_fee_paisa) VALUES(?,?,?,?,?,0,1,?)',
+        [name, shop, phone, email || null, passwordHash, feePaisa]
       );
       await tx.execute(
         "INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,before_json,after_json) VALUES('reseller',?,'reseller.account.registered','reseller',?,'{}',?)",
         [result.insertId, String(result.insertId), JSON.stringify({ created: true, verified: false })]
       );
-      return { id: Number(result.insertId), name, shop_name: shop, phone, email, verified: 0 };
+      return { id: Number(result.insertId), name, shop_name: shop, phone, email, verified: 0, registration_fee_paisa: feePaisa };
     }, { pool });
   } catch (error) {
     if (error.code === 'DB_DUPLICATE_ENTRY') {
@@ -235,14 +258,8 @@ const DEPOSIT_MIN_PAISA = 10000;
 const DEPOSIT_MAX_PAISA = 50000000;
 const DEPOSIT_MAX_PENDING = 3;
 
-// A manual security-deposit claim: the reseller sends money to the shop's own number and reports the
-// transaction ID. Nothing is credited here; only an admin approval adds it to the deposit balance.
-async function createDepositRequest(resellerId, input = {}, { pool, methods } = {}) {
-  const ownerId = requirePositiveInt(resellerId, 'Reseller ID');
-  const rawAmount = String(input.amount || '').trim();
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(rawAmount)) throw new ValidationError('সঠিক টাকার পরিমাণ লিখুন।');
-  const amount = Math.round(Number(rawAmount) * 100);
-  if (amount < DEPOSIT_MIN_PAISA || amount > DEPOSIT_MAX_PAISA) throw new ValidationError('ডিপোজিট ৳১০০ থেকে ৳৫,০০,০০০ এর মধ্যে হতে হবে।');
+// The method, transaction ID and sender number of a manual payment to the shop's own wallet.
+function readManualPayment(input, methods) {
   const chosen = (methods || []).find((item) => item.code === String(input.method || ''));
   if (!chosen) throw new ValidationError('চালু থাকা একটি পেমেন্ট মাধ্যম নির্বাচন করুন।');
   const trxId = String(input.trx_id || '').trim().toUpperCase();
@@ -252,15 +269,32 @@ async function createDepositRequest(resellerId, input = {}, { pool, methods } = 
     sender = (String(chosen.code).startsWith('rocket') && normalizeWalletNumber(input.sender_number, 'rocket'))
       || normalizeBdPhone(input.sender_number);
   } catch (_error) { throw new ValidationError('যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি সঠিকভাবে লিখুন।'); }
+  return { chosen, trxId, sender };
+}
+
+// One transaction ID pays for one thing only.
+async function assertTrxUnusedTx(tx, trxId) {
+  const used = await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type IN ('deposit','registration_fee') AND UPPER(trx_id)=? AND status<>'rejected' LIMIT 1", [trxId]);
+  const usedByOrder = used || await tx.queryOne("SELECT id FROM order_payments WHERE UPPER(provider_trx_id)=? AND status<>'rejected' LIMIT 1", [trxId]);
+  if (usedByOrder) throw new ConflictError('এই Transaction ID আগেই ব্যবহার করা হয়েছে।');
+}
+
+// A manual security-deposit claim: the reseller sends money to the shop's own number and reports the
+// transaction ID. Nothing is credited here; only an admin approval adds it to the deposit balance.
+async function createDepositRequest(resellerId, input = {}, { pool, methods } = {}) {
+  const ownerId = requirePositiveInt(resellerId, 'Reseller ID');
+  const rawAmount = String(input.amount || '').trim();
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(rawAmount)) throw new ValidationError('সঠিক টাকার পরিমাণ লিখুন।');
+  const amount = Math.round(Number(rawAmount) * 100);
+  if (amount < DEPOSIT_MIN_PAISA || amount > DEPOSIT_MAX_PAISA) throw new ValidationError('ডিপোজিট ৳১০০ থেকে ৳৫,০০,০০০ এর মধ্যে হতে হবে।');
+  const { chosen, trxId, sender } = readManualPayment(input, methods);
   assertMysql();
   const work = async (tx) => {
     const reseller = await tx.queryOne('SELECT id,status FROM resellers WHERE id=? FOR UPDATE', [ownerId]);
     if (!reseller || Number(reseller.status) !== 1) throw new NotFoundError('Reseller account not found.');
     const pending = await tx.queryOne("SELECT COUNT(*) AS total FROM reseller_transactions WHERE reseller_id=? AND tx_type='deposit' AND status='pending'", [ownerId]);
     if (Number(pending?.total || 0) >= DEPOSIT_MAX_PENDING) throw new ConflictError('আপনার ৩টি ডিপোজিট অনুমোদনের অপেক্ষায় আছে। সেগুলো যাচাই হওয়ার পর আবার চেষ্টা করুন।');
-    const used = await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type='deposit' AND UPPER(trx_id)=? AND status<>'rejected' LIMIT 1", [trxId]);
-    const usedByOrder = used || await tx.queryOne("SELECT id FROM order_payments WHERE UPPER(provider_trx_id)=? AND status<>'rejected' LIMIT 1", [trxId]);
-    if (usedByOrder) throw new ConflictError('এই Transaction ID আগেই ব্যবহার করা হয়েছে।');
+    await assertTrxUnusedTx(tx, trxId);
     const made = await tx.execute("INSERT INTO reseller_transactions(reseller_id,tx_type,amount_paisa,method,trx_id,status) VALUES(?,'deposit',?,?,?,'pending')", [ownerId, amount, `${chosen.name} · ${sender}`.slice(0, 64), trxId]);
     await tx.execute("INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,after_json) VALUES('reseller',?,'reseller.deposit.requested','reseller_transaction',?,?)", [ownerId, String(made.insertId), JSON.stringify({ amount_paisa: amount, method: chosen.code })]);
     return { id: Number(made.insertId), amountPaisa: amount };
@@ -298,14 +332,67 @@ async function listTransactions(resellerId, type = '', { page: pageInput = 1, pe
 async function listPublicProducts(search = '', pool) {
   assertMysql();
   const query = text(search || '', 'Search', 80);
-  return client(pool).queryAll(
-    `SELECT p.id,p.sku,p.slug,p.name_bn AS name,p.name_bn,p.name_en,p.image_url AS image,p.unit_label AS sizes,CAST(p.regular_price_paisa/100 AS DECIMAL(20,2)) AS old_price,CAST(CASE WHEN p.sale_price_paisa>0 THEN p.sale_price_paisa ELSE p.regular_price_paisa END/100 AS DECIMAL(20,2)) AS new_price,EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id=p.id AND pv.status=1) AS has_variants,NULL AS wholesale_price,NULL AS reseller_cost,COALESCE(e.reseller_price_mode_enabled,0) AS reseller_price_mode_enabled,COALESCE(e.official_price_mode_enabled,0) AS official_price_mode_enabled,COALESCE(e.minimum_price_paisa,s.minimum_price_paisa)/100 AS minimum_price,(p.stock_on_hand-p.stock_reserved+p.vendor_stock_on_hand-p.vendor_stock_reserved) AS available_stock,p.sold_count,c.name_bn AS category_name FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN vendors v ON v.id=p.vendor_id JOIN reseller_commerce_settings s ON s.id=1 LEFT JOIN reseller_product_eligibility e ON e.product_id=p.id WHERE p.status=1 AND p.is_archived=0 AND p.approval_status='approved' AND (p.vendor_id IS NULL OR (v.status=1 AND v.lifecycle_status='active')) AND ((s.reseller_price_mode_enabled=1 AND e.reseller_price_mode_enabled=1) OR (s.official_price_mode_enabled=1 AND e.official_price_mode_enabled=1)) AND (p.stock_on_hand-p.stock_reserved+p.vendor_stock_on_hand-p.vendor_stock_reserved)>0 AND (?='' OR p.name_bn LIKE ? OR p.name_en LIKE ?) ORDER BY p.sold_count DESC,p.id LIMIT 100`,
+  const db = client(pool);
+  const settings = await db.queryOne('SELECT * FROM reseller_commerce_settings WHERE id=1');
+  if (!settings) return [];
+  const rows = await db.queryAll(
+    `SELECT p.id,p.sku,p.slug,p.vendor_id,p.name_bn AS name,p.name_bn,p.name_en,p.image_url AS image,p.unit_label AS sizes,
+       p.regular_price_paisa,p.sale_price_paisa,p.reseller_mode,p.reseller_rate_bps,p.reseller_price_paisa,
+       CAST(p.regular_price_paisa/100 AS DECIMAL(20,2)) AS old_price,
+       CAST(CASE WHEN p.sale_price_paisa>0 THEN p.sale_price_paisa ELSE p.regular_price_paisa END/100 AS DECIMAL(20,2)) AS new_price,
+       e.minimum_price_paisa AS product_minimum_paisa,e.maximum_price_paisa AS product_maximum_paisa,
+       CASE WHEN p.vendor_id IS NULL THEN p.stock_on_hand-p.stock_reserved ELSE p.vendor_stock_on_hand-p.vendor_stock_reserved END AS base_stock,
+       p.sold_count,c.name_bn AS category_name
+     FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN vendors v ON v.id=p.vendor_id
+     LEFT JOIN reseller_product_eligibility e ON e.product_id=p.id
+     WHERE p.status=1 AND p.is_archived=0 AND p.approval_status='approved' AND p.reseller_mode<>''
+       AND (p.vendor_id IS NULL OR (v.status=1 AND v.lifecycle_status='active'))
+       AND (?='' OR p.name_bn LIKE ? OR p.name_en LIKE ?)
+     ORDER BY p.sold_count DESC,p.id LIMIT 300`,
     [query, `%${query}%`, `%${query}%`]
   );
+  const ids = rows.map((row) => Number(row.id));
+  const variants = ids.length ? await db.queryAll(
+    `SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand-stock_reserved AS available
+     FROM product_variants WHERE status=1 AND product_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids
+  ) : [];
+  const { offeredMode, variantRetailPaisa, variantResellerPricePaisa } = require('../services/resellerOffer');
+  const { shareOf } = require('../services/commissionRules');
+  return rows.map((row) => {
+    const mode = offeredMode(row, settings);
+    if (!mode) return null;
+    const isPrice = mode === 'reseller_price';
+    // Only what the reseller needs: never the vendor's share or the marketplace commission.
+    const choice = (variant) => {
+      const retail = variantRetailPaisa(row, variant);
+      return {
+        retailPaisa: retail,
+        resellerPricePaisa: isPrice ? variantResellerPricePaisa(row, variant) : null,
+        earningPaisa: isPrice ? null : shareOf(retail, Number(row.reseller_rate_bps)),
+      };
+    };
+    const own = variants.filter((v) => Number(v.product_id) === Number(row.id));
+    const options = own.filter((v) => Number(v.available) > 0).map((v) => ({
+      id: Number(v.id), label: [v.size_label, v.color_label].filter(Boolean).join(' / ') || v.variant_sku,
+      stock: Number(v.available), ...choice(v),
+    }));
+    const stock = own.length ? options.reduce((sum, v) => sum + v.stock, 0) : Number(row.base_stock);
+    if (stock <= 0) return null;
+    return {
+      id: Number(row.id), sku: row.sku, slug: row.slug, name: row.name, name_bn: row.name_bn, name_en: row.name_en,
+      image: row.image, sizes: row.sizes, old_price: row.old_price, new_price: row.new_price, category_name: row.category_name,
+      sold_count: Number(row.sold_count || 0), available_stock: stock, has_variants: own.length ? 1 : 0, variants: options,
+      wholesale_price: null, reseller_cost: null, pricing_mode: mode,
+      commission_percent: isPrice ? null : Number(row.reseller_rate_bps) / 100,
+      minimum_price: Number(row.product_minimum_paisa ?? settings.minimum_price_paisa ?? 0) / 100,
+      maximum_price: (row.product_maximum_paisa ?? settings.maximum_price_paisa) == null ? null : Number(row.product_maximum_paisa ?? settings.maximum_price_paisa) / 100,
+      ...choice(null),
+    };
+  }).filter(Boolean).slice(0, 100);
 }
 
 module.exports = {
-  createDepositRequest,
+  createDepositRequest, createRegFeePayment,
   authenticate,
   register,
   getProfile,

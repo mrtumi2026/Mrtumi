@@ -4,6 +4,7 @@ const { env } = require('../config/env');
 const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool');
 const { recordAuditLog } = require('./auditLogRepository');
 const { ConflictError, NotFoundError, ValidationError } = require('../utils/errors');
+const { offerFromRow, readOfferInput, assertOfferFits, sameOffer, retailPaisa, OFFER_UPDATE_SQL, offerParams } = require('../services/commissionRules');
 
 const TAXONOMY = Object.freeze({
   categories:{table:'categories',name:'Category',join:'',select:'c.id,c.name_bn AS name,c.name_bn,c.name_en,c.slug,c.icon,c.sort_order,c.status,COUNT(p.id) AS product_count',from:'categories c LEFT JOIN products p ON p.category_id=c.id',group:'GROUP BY c.id,c.name_bn,c.name_en,c.slug,c.icon,c.sort_order,c.status',order:'c.sort_order ASC,c.id ASC'},
@@ -59,7 +60,8 @@ async function listProducts({mode='all',search=''}={}, {pool=null}={}){
       CAST(p.regular_price_paisa/100 AS DECIMAL(20,2)) AS old_price,CAST(p.sale_price_paisa/100 AS DECIMAL(20,2)) AS new_price,
       CAST(p.wholesale_price_paisa/100 AS DECIMAL(20,2)) AS wholesale_price,p.wholesale_min_qty,
       CASE WHEN p.vendor_id IS NULL THEN p.stock_on_hand ELSE p.vendor_stock_on_hand END AS stock,p.is_flash_sale,p.is_hot_deal,p.is_wholesale,p.approval_status,p.status,
-      c.name_bn AS category_name,v.shop_name AS vendor_name
+      p.affiliate_rate_bps,p.reseller_mode,p.reseller_rate_bps,p.reseller_price_paisa,
+      c.name_bn AS category_name,v.shop_name AS vendor_name,v.commission_rate_bps AS vendor_commission_bps
     FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN vendors v ON v.id=p.vendor_id
     WHERE ${where.join(' AND ')} ORDER BY p.id DESC LIMIT 1000`,params);
 }
@@ -171,18 +173,25 @@ async function approveReview(idInput,actor={}, {pool=null}={}){
   },{pool:pool||getPool()});
 }
 
-async function approvePendingVendorProduct(idInput,actor={}, {pool=null,reviewVersion=null}={}){
+// `offerInput` carries the affiliate and reseller fields of the approval form: the admin sees the
+// vendor's rates and may change them while approving. Fields that were not sent stay as they are.
+async function approvePendingVendorProduct(idInput,actor={}, {pool=null,reviewVersion=null,offerInput=null}={}){
   const productId=id(idInput,'Product');
   return withTransaction(async tx=>{
-    const before=await tx.queryOne('SELECT p.id,p.vendor_id,p.approval_status,p.status,p.is_archived,v.status AS vendor_status,v.lifecycle_status FROM products p JOIN vendors v ON v.id=p.vendor_id WHERE p.id=? FOR UPDATE',[productId]);
+    const before=await tx.queryOne('SELECT p.id,p.vendor_id,p.approval_status,p.status,p.is_archived,p.regular_price_paisa,p.sale_price_paisa,p.affiliate_rate_bps,p.reseller_mode,p.reseller_rate_bps,p.reseller_price_paisa,v.status AS vendor_status,v.lifecycle_status,v.commission_rate_bps FROM products p JOIN vendors v ON v.id=p.vendor_id WHERE p.id=? FOR UPDATE',[productId]);
     if(!before)throw new NotFoundError('Product not found.');
     if(!before.vendor_id||before.approval_status!=='pending')throw new ConflictError('Only pending vendor products can be approved.');
     if(Number(before.vendor_status)!==1||before.lifecycle_status!=='active')throw new ConflictError('Products cannot be approved for inactive vendors.');
     if(Number(before.is_archived))throw new ValidationError('Archived products cannot be approved.');
     if(reviewVersion!==null&&reviewVersion!==undefined&&reviewVersion!==''&&Number(reviewVersion)!==await require('./vendorProductReview').currentVersionTx(tx,productId))throw new ConflictError('ভেন্ডর পণ্যটি আবার বদলেছেন। পেজটি রিফ্রেশ করে নতুন তথ্য দেখে অনুমোদন দিন।');
+    const vendorOffer=offerFromRow(before);
+    const offer=readOfferInput(offerInput||{},before);
+    assertOfferFits(offer,{retail:retailPaisa(before),vendorCommissionBps:Number(before.commission_rate_bps||0)});
     await tx.execute("UPDATE products SET approval_status='approved',approval_rejection_reason='',status=1 WHERE id=?",[productId]);
+    const offerChanged=!sameOffer(vendorOffer,offer);
+    if(offerChanged)await tx.execute(OFFER_UPDATE_SQL,offerParams(offer,productId));
     await require('./vendorProductReview').recordApprovalTx(tx,productId,Number(before.vendor_id));
-    await recordAuditLog({actorType:'admin',actorId:actor.id||null,action:'product.vendor.approve',entityType:'product',entityId:productId,beforeState:{approval_status:before.approval_status,status:Number(before.status)},afterState:{approval_status:'approved',status:1},ipAddress:actor.ip||'',userAgent:actor.userAgent||''},tx);
+    await recordAuditLog({actorType:'admin',actorId:actor.id||null,action:'product.vendor.approve',entityType:'product',entityId:productId,beforeState:{approval_status:before.approval_status,status:Number(before.status),...(offerChanged?{offer:vendorOffer}:{})},afterState:{approval_status:'approved',status:1,...(offerChanged?{offer}:{})},ipAddress:actor.ip||'',userAgent:actor.userAgent||''},tx);
     return {id:productId,status:1,approval_status:'approved'};
   },{pool:pool||getPool()});
 }

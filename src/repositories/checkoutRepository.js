@@ -9,6 +9,7 @@ const {ValidationError,ConflictError,AccountPasswordError,NotFoundError}=require
 const lifecycle=require('./phase08Repository');
 const settingsRepository=require('./settingsRepository');
 const paymentMethodEligibility=require('../services/paymentMethodEligibility');
+const {splitSaleUnit}=require('../services/commissionRules');
 const {CONSENT_VERSION, EMPTY_ATTRIBUTION, normalizeAttribution}=require('../analytics/attribution');
 
 function localizedText(locale,bnValue,enValue,fallback=''){
@@ -42,7 +43,7 @@ function normalizeLines(cart){
   return lines;
 }
 async function loadLines(tx,lines,locale='bn',lock=true){
-  const products=await tx.queryAll(`SELECT id,sku,name_bn,name_en,image_url,regular_price_paisa,sale_price_paisa,wholesale_price_paisa,wholesale_min_qty,is_wholesale,approval_status,vendor_id,stock_on_hand,stock_reserved,vendor_stock_on_hand,vendor_stock_reserved,status,is_archived FROM products WHERE id IN (${lines.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,lines.map(x=>x.productId));
+  const products=await tx.queryAll(`SELECT id,sku,name_bn,name_en,image_url,regular_price_paisa,sale_price_paisa,wholesale_price_paisa,wholesale_min_qty,is_wholesale,approval_status,vendor_id,stock_on_hand,stock_reserved,vendor_stock_on_hand,vendor_stock_reserved,status,is_archived,affiliate_rate_bps FROM products WHERE id IN (${lines.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,lines.map(x=>x.productId));
   const productMap=new Map(products.map(p=>[Number(p.id),p]));
   const vendorIds=[...new Set(products.map(p=>Number(p.vendor_id)).filter(Boolean))];
   const vendors=vendorIds.length?await tx.queryAll(`SELECT id,lifecycle_status,status,commission_rate_bps FROM vendors WHERE id IN (${vendorIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,vendorIds):[];
@@ -242,7 +243,7 @@ async function createOrder(input,options={}){
     if(isManualPayment){
       // The database key is per gateway; one Send Money must not pay twice through another method or a reseller deposit.
       const usedTrx=await tx.queryOne("SELECT id FROM order_payments WHERE UPPER(provider_trx_id)=? AND status<>'rejected' LIMIT 1",[trxId.toUpperCase()])
-        ||await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type='deposit' AND UPPER(trx_id)=? AND status<>'rejected' LIMIT 1",[trxId.toUpperCase()]);
+        ||await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type IN ('deposit','registration_fee') AND UPPER(trx_id)=? AND status<>'rejected' LIMIT 1",[trxId.toUpperCase()]);
       if(usedTrx)throw new ValidationError('এই Transaction ID আগেই ব্যবহার করা হয়েছে। সঠিক TrxID দিন।');
     }
     const zoneLabel=[zone.division,zone.district,zone.upazila].filter(Boolean).join(' / ');
@@ -252,14 +253,24 @@ async function createOrder(input,options={}){
     const order=await tx.execute(`INSERT INTO orders (invoice_no,idempotency_key,checkout_request_hash,customer_id,customer_name,customer_phone,shipping_address,division,district,upazila,shipping_zone,subtotal_paisa,discount_paisa,shipping_paisa,total_paisa,advance_required_paisa,paid_paisa,cod_due_paisa,coupon_code,payment_method,payment_status,order_status,order_channel,traffic_source,utm_source,utm_medium,utm_campaign,analytics_consent_at,analytics_consent_version,client_ip,customer_note,consent_accepted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())`,[invoice,key,payloadHash,customerId,name,phone,address,zone.division,zone.district,zone.upazila,zoneLabel,subtotal,discount,shipping,total,0,0,codDue,coupon.code,paymentMethod,paymentStatus,'pending',orderChannel,trafficSource,attributionData.utmSource,attributionData.utmMedium,attributionData.utmCampaign,attributionAllowed?new Date():null,attributionAllowed?CONSENT_VERSION:null,String(ip||'').slice(0,64),customerNote]);
     if(isManualPayment)await tx.execute("INSERT INTO order_payments (order_id,gateway_code,provider_trx_id,sender_number,amount_paisa,payment_purpose,status) VALUES (?,?,?,?,?,'full','pending_verification')",[order.insertId,gateway.code,trxId,senderNumber,total]);
     if(walletUsed>0)await require('../services/customerWalletService').spendTx(tx,{customerId,orderId:Number(order.insertId),invoiceNo:invoice,amountPaisa:walletUsed});
+    // The affiliate must be known before the lines are saved: each line's price snapshot is permanent.
+    const affiliateService=require('../services/affiliateService');
+    const affiliate=options.affiliateCode?await affiliateService.findAffiliateForOrder(options.affiliateCode,{buyerPhone:phone,tx}):null;
+    let affiliateBasePaisa=0,affiliateCommissionPaisa=0;
     const vendorSubOrders=new Map();
     for(const item of items){
       const insertedItem=await tx.execute('INSERT INTO order_items (order_id,product_id,variant_id,vendor_id,product_name,product_image,unit_price_paisa,qty,line_total_paisa,size_label,color_label) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[order.insertId,item.productId,item.variantId,item.product.vendor_id||null,item.name,item.image,item.unitPricePaisa,item.qty,item.lineTotalPaisa,item.size,item.color]);
       const vendorId=item.product.vendor_id?Number(item.product.vendor_id):null;
       const bps=vendorId?Number(item.vendorCommissionRateBps):0;
       if(!Number.isSafeInteger(bps)||bps<0||bps>10000)throw new ConflictError('Vendor commission configuration is invalid.');
-      const feeUnit=Number((BigInt(item.unitPricePaisa)*BigInt(bps))/10000n);
-      const entitlementUnit=item.unitPricePaisa-feeUnit;
+      const affiliateRateBps=affiliate?Number(item.product.affiliate_rate_bps||0):0;
+      const split=splitSaleUnit({unitPricePaisa:item.unitPricePaisa,vendorCommissionBps:bps,affiliateRateBps,couponPaisa:coupon.amount,subtotalPaisa:subtotal,isVendor:Boolean(vendorId)});
+      const feeUnit=split.feeUnit,entitlementUnit=split.vendorEntitlementUnit;
+      if(split.affiliateUnit>0){
+        await tx.execute('INSERT INTO order_item_affiliate_shares(order_item_id,order_id,affiliate_id,quantity,rate_bps,base_unit_paisa,commission_unit_paisa) VALUES(?,?,?,?,?,?,?)',[insertedItem.insertId,order.insertId,affiliate.id,item.qty,affiliateRateBps,split.affiliateBaseUnit,split.affiliateUnit]);
+        affiliateBasePaisa+=split.affiliateBaseUnit*item.qty;
+        affiliateCommissionPaisa+=split.affiliateUnit*item.qty;
+      }
       await tx.execute('INSERT INTO order_price_snapshots(order_item_id,vendor_id,reseller_id,quantity,customer_unit_price_paisa,vendor_entitlement_unit_paisa,reseller_margin_unit_paisa,marketplace_revenue_unit_paisa) VALUES(?,?,NULL,?,?,?,0,?)',[insertedItem.insertId,vendorId,item.qty,item.unitPricePaisa,entitlementUnit,feeUnit]);
       if(vendorId){
         const current=vendorSubOrders.get(vendorId)||{vendorId,items:[],entitlementPaisa:0,feePaisa:0,customerSubtotalPaisa:0};
@@ -301,18 +312,9 @@ async function createOrder(input,options={}){
         });
       } catch (_refErr) {}
     }
-    const affiliateCode = options.affiliateCode || null;
-    if (affiliateCode) {
-      try {
-        const affiliateService = require('../services/affiliateService');
-        await affiliateService.recordOrderAffiliatePending({
-          orderId: order.insertId,
-          orderTotalPaisa: total,
-          affiliateCode,
-          tx,
-        });
-      } catch (_affErr) {}
-    }
+    // Not wrapped in try/catch: the vendor's share above already excludes this commission, so
+    // the order and the affiliate's commission must be saved together or not at all.
+    if(affiliate)await affiliateService.recordOrderAffiliatePending({orderId:Number(order.insertId),affiliate,basePaisa:affiliateBasePaisa,commissionPaisa:affiliateCommissionPaisa,tx});
     if(customerId){
       await tx.execute('UPDATE customers SET total_orders=total_orders+1,address=? WHERE id=?',[address,customerId]);
       // A password-verified guest keeps whatever was already saved in that account's cart.

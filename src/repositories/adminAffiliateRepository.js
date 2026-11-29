@@ -5,6 +5,7 @@ const { recordAuditLog } = require('./auditLogRepository');
 const { requirePositiveInt } = require('../utils/validator');
 const { bdtToPaisa } = require('../utils/money');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
+const { TEAM_ENABLED_KEY, TEAM_RATE_KEY } = require('../services/commissionRules');
 
 const audit = (tx, actor, action, entityType, entityId, beforeState, afterState) => recordAuditLog({
   actorType: 'admin', actorId: actor.id || null, action, entityType, entityId, beforeState, afterState,
@@ -27,7 +28,7 @@ function takaToPaisa(value, label) {
 
 async function getOverview() {
   const [affiliates, withdrawals, commissions, rewards] = await Promise.all([
-    mysql.queryAll(`SELECT id,affiliate_code,name,phone,email,commission_rate_bps,tier2_commission_rate_bps,balance_paisa,
+    mysql.queryAll(`SELECT id,affiliate_code,name,phone,email,balance_paisa,
       pending_balance_paisa,lifetime_earnings_paisa,status,created_at FROM affiliates ORDER BY id DESC LIMIT 300`),
     mysql.queryAll(`SELECT w.id,w.affiliate_id,w.amount_paisa,w.payout_method,w.payout_account,w.status,w.admin_note,w.processed_at,w.created_at,
       a.name,a.affiliate_code FROM affiliate_withdrawals w JOIN affiliates a ON a.id=w.affiliate_id
@@ -39,7 +40,8 @@ async function getOverview() {
   ]);
   const referral = await require('../services/referralService').getReferralSettings();
   const walletMaxPercent = await require('../services/customerWalletService').getMaxPercent();
-  return { affiliates, withdrawals, commissions, rewards, referral, walletMaxPercent };
+  const team = await require('../services/affiliateService').getTeamSettings();
+  return { affiliates, withdrawals, commissions, rewards, referral, walletMaxPercent, team };
 }
 
 async function saveReferralSettings(input, actor = {}) {
@@ -78,16 +80,31 @@ async function saveWalletSettings(input, actor = {}) {
   });
 }
 
+// Rates are set product by product, so only the account's on/off state is changed here.
 async function updateAffiliate(affiliateId, input, actor = {}) {
   const id = requirePositiveInt(affiliateId, 'affiliate ID');
-  const tier1 = percentToBps(input.commission_percent, 'Commission');
-  const tier2 = percentToBps(input.tier2_percent, 'Tier-2 commission');
   const status = String(input.status) === '1' ? 1 : 0;
   return mysql.withTransaction(async (tx) => {
-    const before = await tx.queryOne('SELECT status,commission_rate_bps,tier2_commission_rate_bps FROM affiliates WHERE id=? FOR UPDATE', [id]);
+    const before = await tx.queryOne('SELECT status FROM affiliates WHERE id=? FOR UPDATE', [id]);
     if (!before) throw new NotFoundError('Affiliate not found.');
-    await tx.execute('UPDATE affiliates SET commission_rate_bps=?,tier2_commission_rate_bps=?,status=? WHERE id=?', [tier1, tier2, status, id]);
-    await audit(tx, actor, 'affiliate.updated', 'affiliate', id, before, { status, commission_rate_bps: tier1, tier2_commission_rate_bps: tier2 });
+    await tx.execute('UPDATE affiliates SET status=? WHERE id=?', [status, id]);
+    await audit(tx, actor, 'affiliate.updated', 'affiliate', id, before, { status });
+  });
+}
+
+// The team (second level) commission is off unless the admin switches it on. The shop pays it.
+async function saveTeamSettings(input, actor = {}) {
+  const enabled = input.affiliate_team_enabled === 'on';
+  const rateBps = percentToBps(input.affiliate_team_percent, 'Team commission');
+  if (rateBps > 2000) throw new ValidationError('Team commission can be at most 20 percent.');
+  if (enabled && rateBps === 0) throw new ValidationError('Enter a rate above 0 to switch team commission on.');
+  return mysql.withTransaction(async (tx) => {
+    const before = await require('../services/affiliateService').getTeamSettings(tx);
+    for (const [key, value] of [[TEAM_ENABLED_KEY, enabled ? 'on' : 'off'], [TEAM_RATE_KEY, String(rateBps)]]) {
+      await tx.execute('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [key, value]);
+    }
+    await audit(tx, actor, 'affiliate.team_settings.updated', 'settings', TEAM_ENABLED_KEY, before, { enabled, rateBps });
+    return { enabled, rateBps };
   });
 }
 
@@ -113,4 +130,4 @@ async function decideWithdrawal(withdrawalId, decision, note, actor = {}) {
   });
 }
 
-module.exports = { getOverview, saveWalletSettings, saveReferralSettings, updateAffiliate, decideWithdrawal };
+module.exports = { getOverview, saveWalletSettings, saveReferralSettings, updateAffiliate, saveTeamSettings, decideWithdrawal };

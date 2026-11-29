@@ -13,6 +13,7 @@ const { registerIpCeiling } = require('../middleware/publicSubmitGuard');
 const { revokeActorSessions } = require('../repositories/sessionRepository');
 const { env } = require('../config/env');
 const resellerPortal = require('../repositories/resellerPortalRepository');
+const regFeeRepo = require('../repositories/resellerRegFeeRepository');
 const partnerWithdrawalRepository = require('../repositories/partnerWithdrawalRepository');
 const phase08Repository = require('../repositories/phase08Repository');
 const mysqlActive = () => env.db.client === 'mysql';
@@ -93,15 +94,18 @@ router.post('/reseller/login', ...resellerAuthLimiters, requireCsrf, async (req,
   });
 });
 
-router.get('/reseller/register', (req, res) => {
+router.get('/reseller/register', async (req, res, next) => {
   if (activeResellerSession(req)) return res.redirect('/reseller/dashboard');
   if (req.session) delete req.session.resellerUser;
-  res.render('reseller/auth', { mode: 'register', error: null });
+  try {
+    const regFee = mysqlActive() ? await regFeeRepo.getRegFeeSettings() : null;
+    return res.render('reseller/auth', { mode: 'register', error: null, regFee });
+  } catch (error) { return next(error); }
 });
 
 router.post('/reseller/register', registerIpCeiling, requireCsrf, async (req, res, next) => {
   const { name, shop_name, phone, email, password } = req.body;
-  if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password }); return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।'); return res.redirect('/reseller/dashboard'); }); } catch (error) { return next(error); } }
+  if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password }); const fee = Number(reseller.registration_fee_paisa || 0); delete reseller.registration_fee_paisa; return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', fee ? `রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেজিস্ট্রেশন ফি ৳${fee / 100} জমা দিন; ফি ও যাচাই শেষ হলে অর্ডার করতে পারবেন।` : 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।'); return res.redirect(fee ? '/reseller/registration-fee' : '/reseller/dashboard'); }); } catch (error) { return next(error); } }
   if (!name || !phone || !password) {
     return res.render('reseller/auth', {
       mode: 'register',
@@ -160,13 +164,15 @@ router.get('/reseller/dashboard', async (req, res, next) => {
   if (mysqlActive()) {
     try {
       const id = req.session.resellerUser.id;
-      const [reseller, summary, orders, hotProducts] = await Promise.all([
+      const [reseller, summary, orders, hotProducts, regFeeStatus] = await Promise.all([
         resellerPortal.getProfile(id),
         resellerPortal.getDashboardSummary(id),
         resellerPortal.listOrders(id, { page: 1, perPage: 8 }),
-        resellerPortal.listPublicProducts()
+        resellerPortal.listPublicProducts(),
+        regFeeRepo.getRegFeeStatus(id)
       ]);
       return res.render('reseller/dashboard', {
+        regFeeStatus,
         reseller,
         totalOrders: Number(summary.total_orders || 0),
         deliveredCount: Number(summary.delivered_orders || 0),
@@ -241,7 +247,7 @@ router.get('/reseller/orders/quote', async (req,res,next)=>{
   try{
     const mode=String(req.query.pricing_mode||'');
     const sellingUnitPricePaisa=mode==='reseller_price'?bdtToPaisa(req.query.selling_unit_price):null;
-    const quote=await resellerOrderRepository.quote({productId:req.query.product_id,mode,quantity:req.query.qty,sellingUnitPricePaisa});
+    const quote=await resellerOrderRepository.quote({productId:req.query.product_id,variantId:req.query.variant_id||null,mode,quantity:req.query.qty,sellingUnitPricePaisa});
     return res.json({productAmountPaisa:quote.productAmountPaisa,resellerEarningPaisa:quote.resellerEarningPaisa});
   }catch(error){if(['VALIDATION_ERROR','NOT_FOUND','CONFLICT'].includes(error.code)||error instanceof TypeError||error instanceof RangeError||error instanceof SyntaxError)return res.status(400).json({error:'Current price is not eligible.'});return next(error);}
 });
@@ -423,6 +429,28 @@ router.get('/reseller/transactions', async (req,res,next)=>{
 // Only the shop's own configured manual wallets (the same ones customers pay to) accept deposits.
 const depositMethods = async () => (await checkoutRepository.listCheckoutMethods()).filter((method) => method.code !== 'cod');
 const depositLimiter = createRateLimiter({ keyPrefix: 'reseller-deposit', windowMs: 60 * 60 * 1000, max: 10 });
+
+// ─── Registration fee ───
+router.get('/reseller/registration-fee', async (req, res, next) => {
+  if (!mysqlActive()) return res.redirect('/reseller/dashboard');
+  try {
+    const [status, methods] = await Promise.all([regFeeRepo.getRegFeeStatus(req.session.resellerUser.id), depositMethods()]);
+    if (!status.feePaisa) return res.redirect('/reseller/dashboard');
+    return res.render('reseller/reg-fee', { status, methods });
+  } catch (error) { return next(error); }
+});
+
+router.post('/reseller/registration-fee', requireCsrf, depositLimiter, async (req, res, next) => {
+  if (!mysqlActive()) return res.redirect('/reseller/dashboard');
+  try {
+    await resellerPortal.createRegFeePayment(req.session.resellerUser.id, req.body, { methods: await depositMethods() });
+    req.flash('success', 'ফি-র তথ্য জমা হয়েছে। অ্যাডমিন টাকা মিলিয়ে অনুমোদন করবেন।');
+  } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) return next(error);
+    req.flash('error', error.message);
+  }
+  return res.redirect('/reseller/registration-fee');
+});
 
 router.get('/reseller/deposits', async (req, res, next) => {
   if (mysqlActive()) { try { const id=req.session.resellerUser.id; const [reseller,result,methods]=await Promise.all([resellerPortal.getProfile(id),resellerPortal.listTransactions(id,'deposit',{page:req.query.page||1}),depositMethods()]); return res.render('reseller/wallet',{mode:'deposit',reseller,transactions:result.transactions,pagination:result,canonicalWallet:true,depositMethods:methods}); } catch(error) { return next(error); } }

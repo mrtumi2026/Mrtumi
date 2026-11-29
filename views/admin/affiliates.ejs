@@ -17,11 +17,26 @@
 
   <div class="card" id="partners"><div class="card-body">
     <h5><%= bn ? 'অ্যাফিলিয়েট তালিকা' : 'Affiliates' %></h5>
-    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Affiliate</th><th><%= bn ? 'ব্যালেন্স / অপেক্ষমাণ / মোট আয়' : 'Balance / pending / lifetime' %></th><th><%= bn ? 'কমিশন %, টিয়ার-২ %, অবস্থা' : 'Commission %, tier-2 %, status' %></th></tr></thead><tbody>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Affiliate</th><th><%= bn ? 'ব্যালেন্স / অপেক্ষমাণ / মোট আয়' : 'Balance / pending / lifetime' %></th><th><%= bn ? 'অবস্থা' : 'Status' %></th></tr></thead><tbody>
     <% if (!affiliates.length) { %><tr><td colspan="3" class="text-muted text-center"><%= bn ? 'এখনো কোনো অ্যাফিলিয়েট নেই' : 'No affiliates yet' %></td></tr><% } %>
     <% affiliates.forEach(a => { %><tr><td><%= a.name %> · <%= a.phone %><br><code><%= a.affiliate_code %></code></td><td><%= taka(a.balance_paisa) %> / <%= taka(a.pending_balance_paisa) %> / <%= taka(a.lifetime_earnings_paisa) %></td><td>
-      <form method="post" action="/admin/affiliates/<%= a.id %>/update" class="d-flex flex-wrap gap-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" style="width:85px" type="number" step="0.01" min="0" max="100" name="commission_percent" value="<%= Number(a.commission_rate_bps) / 100 %>" aria-label="Commission percent"><input class="form-control form-control-sm" style="width:85px" type="number" step="0.01" min="0" max="100" name="tier2_percent" value="<%= Number(a.tier2_commission_rate_bps) / 100 %>" aria-label="Tier 2 percent"><select class="form-select form-select-sm" style="width:110px" name="status" aria-label="Status"><option value="1" <%= Number(a.status) === 1 ? 'selected' : '' %>><%= bn ? 'সক্রিয়' : 'Active' %></option><option value="0" <%= Number(a.status) === 1 ? '' : 'selected' %>><%= bn ? 'বন্ধ' : 'Disabled' %></option></select><button class="btn btn-sm btn-primary"><%= bn ? 'সেভ' : 'Save' %></button></form>
+      <form method="post" action="/admin/affiliates/<%= a.id %>/update" class="d-flex flex-wrap gap-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><select class="form-select form-select-sm" style="width:110px" name="status" aria-label="Status"><option value="1" <%= Number(a.status) === 1 ? 'selected' : '' %>><%= bn ? 'সক্রিয়' : 'Active' %></option><option value="0" <%= Number(a.status) === 1 ? '' : 'selected' %>><%= bn ? 'বন্ধ' : 'Disabled' %></option></select><button class="btn btn-sm btn-primary"><%= bn ? 'সেভ' : 'Save' %></button></form>
     </td></tr><% }) %></tbody></table></div>
+  </div></div>
+
+  <div class="card" id="rates"><div class="card-body">
+    <h5><%= bn ? 'অ্যাফিলিয়েট কমিশনের হার' : 'Affiliate commission rates' %></h5>
+    <p class="small text-muted mb-0"><%= bn ? 'প্রতিটি পণ্যের হার আলাদা। ভেন্ডরের পণ্যে ভেন্ডর হার দেন (টাকা তার ভাগ থেকে যায়), অনুমোদনের সময় বা পণ্য সম্পাদনায় আপনি বদলাতে পারেন। নিজের পণ্যে পণ্যের ফর্মে আপনি হার দেন। যে পণ্যে হার দেওয়া নেই, তাতে কমিশন হয় না।' : 'Each product has its own rate. For a vendor product the vendor sets it (paid from the vendor share) and you can change it while approving or editing. For your own product you set it on the product form. A product without a rate pays no commission.' %></p>
+  </div></div>
+
+  <div class="card" id="team"><div class="card-body">
+    <h5><%= bn ? 'টিম কমিশন (দ্বিতীয় স্তর)' : 'Team commission (second level)' %> <span class="badge bg-<%= team.enabled ? 'success' : 'secondary' %>"><%= team.enabled ? (bn ? 'চালু' : 'On') : (bn ? 'বন্ধ' : 'Off') %></span></h5>
+    <p class="small text-muted"><%= bn ? 'চালু থাকলে, যে অ্যাফিলিয়েটের আমন্ত্রণে কেউ যোগ দিয়েছেন তিনি ওই ব্যক্তির বিক্রিতে এই হারে বাড়তি কমিশন পাবেন। এই টাকা দোকান দেয়, ভেন্ডর নয়। পরিবর্তন শুধু নতুন অর্ডারে লাগবে।' : 'When on, the affiliate who invited the seller earns this extra rate on that sale. The shop pays it, not the vendor. A change applies to new orders only.' %></p>
+    <form method="post" action="/admin/affiliates/team-settings" class="row g-2 align-items-end"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="col-md-2"><label class="form-label" for="teamOn"><%= bn ? 'টিম কমিশন' : 'Team commission' %></label><select class="form-select" id="teamOn" name="affiliate_team_enabled"><option value="off" <%= team.enabled ? '' : 'selected' %>><%= bn ? 'বন্ধ' : 'Off' %></option><option value="on" <%= team.enabled ? 'selected' : '' %>><%= bn ? 'চালু' : 'On' %></option></select></div>
+      <div class="col-md-2"><label class="form-label" for="teamPct"><%= bn ? 'হার (%)' : 'Rate (%)' %></label><input class="form-control" id="teamPct" name="affiliate_team_percent" type="number" min="0" max="20" step="0.01" value="<%= team.rateBps / 100 %>" required></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100"><%= bn ? 'সেভ' : 'Save' %></button></div>
+    </form>
   </div></div>
 
   <div class="card" id="referral"><div class="card-body">

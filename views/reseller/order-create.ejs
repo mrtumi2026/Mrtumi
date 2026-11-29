@@ -9,6 +9,8 @@
   <a href="/reseller/orders" class="btn btn-outline-secondary btn-sm"><%= L('← All my orders', '← আমার সকল অর্ডার') %></a>
 </div>
 
+<% const canonical = typeof canonicalOrder !== 'undefined' && canonicalOrder; const money = (paisa) => Number(paisa || 0) / 100; %>
+<% if (canonical && !products.length) { %><div class="alert alert-info"><%= L('No product is open to resellers right now. Products appear here when their seller sets a reseller commission or a reseller price.', 'এই মুহূর্তে রিসেলারের জন্য কোনো পণ্য খোলা নেই। বিক্রেতা পণ্যে রিসেলার কমিশন বা রিসেলার দাম ঠিক করলে সেটি এখানে আসবে।') %></div><% } %>
 <form action="/reseller/orders/create" method="POST" class="row g-4">
   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
   <% if (typeof canonicalOrder !== 'undefined' && canonicalOrder) { %><input type="hidden" name="request_key" value="<%= requestKey %>"><% } %>
@@ -16,6 +18,7 @@
     <div class="tbl-card p-4">
       <h6 class="fw-bold border-bottom pb-2 mb-3"><%= L('1. Choose the product and your sale price', '১. পণ্য ও আপনার বিক্রয়মূল্য নির্ধারণ') %></h6>
       <div class="row g-3 mb-4">
+<% if (!canonical) { %>
         <div class="col-12">
           <label class="form-label small fw-semibold"><%= L('Pricing mode *', 'মূল্য পদ্ধতি *') %></label>
           <select name="pricing_mode" id="rsPricingMode" class="form-select" required onchange="recalcResellerProfit()">
@@ -23,24 +26,37 @@
             <option value="marketplace_official"><%= L('Marketplace official price (if enabled)', 'মার্কেটপ্লেসের নির্ধারিত মূল্য (চালু থাকলে)') %></option>
           </select>
         </div>
+<% } else { %>
+        <input type="hidden" name="pricing_mode" id="rsPricingMode" value="" />
+<% } %>
         <div class="col-12">
-          <label class="form-label small fw-semibold"><%= L('Select a product *', 'পণ্য নির্বাচন করুন *') %></label>
+          <label class="form-label small fw-semibold" for="rsProdSelect"><%= L('Select a product *', 'পণ্য নির্বাচন করুন *') %></label>
           <select name="product_id" id="rsProdSelect" class="form-select" onchange="onResellerProdChange()">
-            <% products.filter(function(p) { return !Number(p.has_variants || 0); }).forEach(function(p) { %>
+            <% products.forEach(function(p) { %>
               <option
                 value="<%= p.id %>"
                 data-retail="<%= p.new_price %>"
-                data-reseller-mode="<%= Number(p.reseller_price_mode_enabled) === 1 ? '1' : '0' %>"
-                data-official-mode="<%= Number(p.official_price_mode_enabled) === 1 ? '1' : '0' %>"
+                data-mode="<%= canonical ? p.pricing_mode : '' %>"
+                data-base="<%= canonical && p.resellerPricePaisa !== null ? money(p.resellerPricePaisa) : '' %>"
+                data-percent="<%= canonical && p.commission_percent !== null ? p.commission_percent : '' %>"
+                data-min="<%= canonical ? p.minimum_price : 0 %>"
+                data-max="<%= canonical && p.maximum_price !== null ? p.maximum_price : '' %>"
+                data-variants="<%= canonical ? JSON.stringify(p.variants) : '[]' %>"
                 data-sizes="<%= p.sizes || '১ কেজি' %>"
                 <%= p.id === selectedId ? 'selected' : '' %>
               >
-                <%= p.name %> <%= L('— Marketplace price: ৳', '— মার্কেটপ্লেস মূল্য: ৳') %><%= p.new_price %>
+                <%= p.name %> <%= L('— Shop price: ৳', '— দোকানের দাম: ৳') %><%= p.new_price %>
               </option>
             <% }) %>
           </select>
-          <div class="form-text"><%= L('Products with separate size/colour variants cannot be ordered through reseller orders yet, so they are not in this list.', 'সাইজ/রঙ (variant) আলাদা করা পণ্যে আপাতত রিসেলার অর্ডার করা যায় না, তাই সেগুলো এই তালিকায় নেই।') %></div>
         </div>
+<% if (canonical) { %>
+        <div class="col-12" id="rsVariantWrap" hidden>
+          <label class="form-label small fw-semibold" for="rsVariant"><%= L('Size / colour *', 'সাইজ / রঙ *') %></label>
+          <select name="variant_id" id="rsVariant" class="form-select" onchange="onResellerVariantChange()"></select>
+        </div>
+        <div class="col-12"><div class="alert alert-light border small mb-0" id="rsTerms" role="status"></div></div>
+<% } %>
 
         <div class="col-sm-4"<% if (typeof canonicalOrder !== 'undefined' && canonicalOrder) { %> hidden<% } %>>
           <label class="form-label small fw-semibold"><%= L('Size / pack', 'সাইজ / প্যাক') %></label>
@@ -52,7 +68,7 @@
         </div>
         <div class="col-sm-4">
           <label class="form-label small fw-semibold text-primary"><%= L('Sale price per piece to the customer (৳) *', 'কাস্টমারের কাছে প্রতি পিস বিক্রয়মূল্য (৳) *') %></label>
-          <input type="number" name="selling_unit_price" id="rsSellPrice" value="0" min="1" class="form-control fw-bold border-primary" oninput="recalcResellerProfit()" required />
+          <input type="number" name="selling_unit_price" id="rsSellPrice" value="0" min="1" step="0.01" class="form-control fw-bold border-primary" oninput="recalcResellerProfit()" required />
         </div>
       </div>
 
@@ -91,10 +107,6 @@
       <h6 class="fw-bold border-bottom pb-2 mb-3"><%= L('💰 Live profit and customer bill calculator', '💰 লাইভ প্রফিট ও কাস্টমার বিল ক্যালকুলেটর') %></h6>
 
       <div class="d-flex justify-content-between py-2 border-bottom small">
-        <span><%= L('Vendor settlement (confidential):', 'ভেন্ডরের পাওনা (গোপন):') %></span>
-        <strong>৳<span id="lblWholesaleTotal">0</span></strong>
-      </div>
-      <div class="d-flex justify-content-between py-2 border-bottom small">
         <span><%= L('Product price for the customer:', 'কাস্টমার পণ্যের মূল্য:') %></span>
         <strong>৳<span id="lblCustomerSub">0</span></strong>
       </div>
@@ -121,20 +133,79 @@
 </form>
 
 <script>
-  function onResellerProdChange() {
+  var RS_TEXT = <%- JSON.stringify({
+    commission: L('You sell at the shop price. You earn {earn} on each piece ({percent}% of ৳{price}).', 'দোকানের দামেই বিক্রি করবেন। প্রতি পিসে আপনার আয় {earn} (৳{price}-এর {percent}%)।'),
+    price: L('Reseller price: ৳{base}. Set your own selling price; what you charge above the reseller price is yours (less any platform fee).', 'রিসেলার দাম: ৳{base}। বিক্রয়মূল্য আপনি ঠিক করবেন; রিসেলার দামের উপরে যা নেবেন তা আপনার (প্ল্যাটফর্ম ফি থাকলে বাদ যাবে)।'),
+    min: L(' Lowest selling price: ৳{v}.', ' সর্বনিম্ন বিক্রয়মূল্য ৳{v}।'),
+    max: L(' Highest selling price: ৳{v}.', ' সর্বোচ্চ বিক্রয়মূল্য ৳{v}।'),
+    stock: L('in stock', 'স্টকে আছে'),
+    unavailable: L('This price is not allowed', 'এই দামে অর্ডার হবে না')
+  }).replace(/</g, '\\u003c') %>;
+
+  function rsOption() {
     var sel = document.getElementById('rsProdSelect');
-    var opt = sel.options[sel.selectedIndex];
+    return sel.options[sel.selectedIndex] || null;
+  }
+  function rsVariants(opt) {
+    try { return JSON.parse(opt.getAttribute('data-variants') || '[]'); } catch (e) { return []; }
+  }
+  // The numbers of the chosen variant, or of the product itself when it has none.
+  function rsChoice(opt) {
+    var variants = rsVariants(opt);
+    if (variants.length) {
+      var id = Number(document.getElementById('rsVariant').value);
+      var v = variants.filter(function(x) { return x.id === id; })[0] || variants[0];
+      return { retail: v.retailPaisa / 100, base: v.resellerPricePaisa === null ? null : v.resellerPricePaisa / 100, earn: v.earningPaisa === null ? null : v.earningPaisa / 100 };
+    }
     var retail = Number(opt.getAttribute('data-retail') || 0);
+    var base = opt.getAttribute('data-base');
+    var percent = Number(opt.getAttribute('data-percent') || 0);
+    return { retail: retail, base: base ? Number(base) : null, earn: Math.floor(retail * percent) / 100 };
+  }
+  function rsMoney(n) { return Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+
+  function onResellerVariantChange() {
+    var opt = rsOption();
+    if (!opt) return;
+    var choice = rsChoice(opt);
     var mode = document.getElementById('rsPricingMode');
-    mode.querySelector('[value="reseller_price"]').disabled = opt.getAttribute('data-reseller-mode') !== '1';
-    mode.querySelector('[value="marketplace_official"]').disabled = opt.getAttribute('data-official-mode') !== '1';
-    if (mode.options[mode.selectedIndex].disabled) mode.selectedIndex = Array.from(mode.options).findIndex(function(o) { return !o.disabled; });
+    var rule = opt.getAttribute('data-mode');
+    if (rule) mode.value = rule;
+    document.getElementById('rsSellPrice').value = choice.retail;
+    var terms = document.getElementById('rsTerms');
+    if (terms && rule) {
+      var text;
+      if (rule === 'reseller_price') {
+        text = RS_TEXT.price.replace('{base}', rsMoney(choice.base));
+        if (Number(opt.getAttribute('data-min')) > 0) text += RS_TEXT.min.replace('{v}', rsMoney(opt.getAttribute('data-min')));
+        if (opt.getAttribute('data-max')) text += RS_TEXT.max.replace('{v}', rsMoney(opt.getAttribute('data-max')));
+      } else {
+        text = RS_TEXT.commission.replace('{earn}', '৳' + rsMoney(choice.earn)).replace('{percent}', opt.getAttribute('data-percent')).replace('{price}', rsMoney(choice.retail));
+      }
+      terms.textContent = text;
+    }
+    recalcResellerProfit();
+  }
+
+  function onResellerProdChange() {
+    var opt = rsOption();
+    if (!opt) return;
+    var wrap = document.getElementById('rsVariantWrap');
+    if (wrap) {
+      var variants = rsVariants(opt);
+      var variantSelect = document.getElementById('rsVariant');
+      // Variant names are typed by sellers, so they are added as plain text and never parsed as HTML.
+      variantSelect.replaceChildren.apply(variantSelect, variants.map(function(v) {
+        return new Option(v.label + ' — ৳' + rsMoney(v.retailPaisa / 100) + ' (' + v.stock + ' ' + RS_TEXT.stock + ')', v.id);
+      }));
+      variantSelect.disabled = !variants.length;
+      wrap.hidden = !variants.length;
+    }
     var sizes = (opt.getAttribute('data-sizes') || '১ কেজি').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
-    document.getElementById('rsSellPrice').value = retail;
     var szSel = document.getElementById('rsSizeSelect');
     // The unit text is typed by sellers, so it is added as plain text and never parsed as HTML.
     szSel.replaceChildren.apply(szSel, sizes.map(function(s) { return new Option(s, s); }));
-    recalcResellerProfit();
+    onResellerVariantChange();
   }
 
   var resellerQuoteTimer = null;
@@ -147,6 +218,8 @@
       var product = document.getElementById('rsProdSelect').value;
       var mode = document.getElementById('rsPricingMode').value;
       var params = new URLSearchParams({ product_id: product, pricing_mode: mode, qty: document.getElementById('rsQty').value || '1' });
+      var variant = document.getElementById('rsVariant');
+      if (variant && !variant.disabled && variant.value) params.set('variant_id', variant.value);
       if (mode === 'reseller_price') params.set('selling_unit_price', document.getElementById('rsSellPrice').value || '');
       fetch('/reseller/orders/quote?' + params.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
         .then(function(response) { if (!response.ok) throw new Error('quote unavailable'); return response.json(); })
@@ -155,26 +228,25 @@
           document.getElementById('lblCustomerSub').textContent = (Number(result.productAmountPaisa) / 100).toLocaleString('en-IN');
           document.getElementById('lblNetProfit').textContent = '৳' + (Number(result.resellerEarningPaisa) / 100).toLocaleString('en-IN');
         })
-        .catch(function() { if (revision === resellerQuoteRevision) document.getElementById('lblNetProfit').textContent = 'Unavailable'; });
+        .catch(function() { if (revision === resellerQuoteRevision) document.getElementById('lblNetProfit').textContent = RS_TEXT.unavailable; });
     }, 180);
   }
 
   function recalcResellerProfit() {
-    var sel = document.getElementById('rsProdSelect');
-    var opt = sel.options[sel.selectedIndex];
+    var opt = rsOption();
+    if (!opt) return;
     var qty = Math.max(1, parseInt(document.getElementById('rsQty').value || '1', 10));
     var mode = document.getElementById('rsPricingMode').value;
     var priceInput = document.getElementById('rsSellPrice');
-    var officialPrice = Number(opt.getAttribute('data-retail') || 0);
-    priceInput.disabled = mode === 'marketplace_official';
-    if (priceInput.disabled) priceInput.value = officialPrice;
+    var officialPrice = rsChoice(opt).retail;
+    priceInput.readOnly = mode === 'marketplace_official';
+    if (priceInput.readOnly) priceInput.value = officialPrice;
     var sellUnit = Number(priceInput.value || 0);
     var shipSel = document.getElementById('rsShipArea');
     var ship = Number(shipSel.options[shipSel.selectedIndex].getAttribute('data-ship') || 60);
 
     var custSub = sellUnit * qty;
 
-    document.getElementById('lblWholesaleTotal').textContent = '—';
     document.getElementById('lblCustomerSub').textContent = custSub.toLocaleString('en-IN');
     document.getElementById('lblShipCharge').textContent = ship;
     document.getElementById('lblCodTotal').textContent = (custSub + ship).toLocaleString('en-IN');

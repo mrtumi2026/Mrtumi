@@ -46,7 +46,7 @@
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (taka)', 'উত্তোলনের পরিমাণ (টাকায়)') %></label>
             <div class="input-group">
               <span class="input-group-text">৳</span>
-              <input type="number" name="amount" class="form-control" placeholder="<%= L('e.g. 1000', 'যেমন: ১০০০') %>" min="500" max="<%= balanceBdt %>" required>
+              <input type="number" name="amount" class="form-control" placeholder="<%= L('e.g. 1000', 'যেমন: ১০০০') %>" min="500" max="<%= Math.floor(balanceBdt) %>" required>
             </div>
             <small class="text-muted"><%= L('Minimum 500 taka, maximum your current balance ৳', 'সর্বনিম্ন ৫০০ টাকা এবং সর্বোচ্চ আপনার বর্তমান ব্যালেন্স ৳') %><%= balanceBdt %> <%= L('.', 'পর্যন্ত।') %></small>
           </div>

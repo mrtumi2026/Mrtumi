@@ -26,7 +26,7 @@ async function decideManualPayment(paymentIdInput,decisionInput,actor={}, {pool=
       const trx=String(payment.provider_trx_id||'').trim().toUpperCase();
       if(trx){
         const usedElsewhere=await tx.queryOne("SELECT id FROM order_payments WHERE UPPER(provider_trx_id)=? AND status='verified' AND id<>? LIMIT 1",[trx,paymentId])
-          ||await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type='deposit' AND UPPER(trx_id)=? AND status='completed' LIMIT 1",[trx]);
+          ||await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type IN ('deposit','registration_fee') AND UPPER(trx_id)=? AND status='completed' LIMIT 1",[trx]);
         if(usedElsewhere)throw new ConflictError('এই Transaction ID দিয়ে আগেই একটি পেমেন্ট অনুমোদন করা হয়েছে। টাকা যাচাই করে এটি বাতিল করুন।');
       }
       await tx.execute("UPDATE order_payments SET status='verified',verified_at=UTC_TIMESTAMP(),verified_by_user_id=? WHERE id=? AND status='pending_verification'",[actor.id||null,paymentId]);

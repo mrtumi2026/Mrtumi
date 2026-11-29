@@ -7,6 +7,7 @@ const { env } = require('../config/env');
 const catalogRepo = require('../repositories/adminCatalogRepository');
 const phase06Repo = require('../repositories/phase06Repository');
 const couponRepo = require('../repositories/adminCouponRepository');
+const { offerFormValues } = require('../services/commissionRules');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { ConflictError } = require('../utils/errors');
 const { generateSafeProductSlug } = require('../utils/slug');
@@ -43,6 +44,9 @@ function parseAndValidateProductImage(req,res,next) {
     });
   });
 }
+
+// The product pages show the saved affiliate and reseller offer.
+router.use('/admin/products', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
 
 // ─── Product Lists ───
 async function renderProductList(req, res, mode, pageTitle) {
@@ -237,7 +241,7 @@ router.post('/admin/products/toggle/:id', asyncHandler(async (req, res) => {
 
 router.post('/admin/products/approve/:id', asyncHandler(async (req, res) => {
   if(mysqlMode()){
-    await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req),{reviewVersion:req.body.review_version});req.adminDomainAudit=true;
+    await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req),{reviewVersion:req.body.review_version,offerInput:req.body});req.adminDomainAudit=true;
   }else db.run("UPDATE products SET approval_status='approved',status=1 WHERE id=?",req.params.id);
   req.flash('success','প্রোডাক্ট সফলভাবে Approve করা হয়েছে!');
   res.redirect(req.get('Referrer')||'/admin/products/pending');

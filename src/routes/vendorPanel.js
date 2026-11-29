@@ -1,4 +1,5 @@
 const express = require('express');
+const { offerFormValues } = require('../services/commissionRules');
 const { AppError } = require('../utils/errors');
 const { localizeError } = require('../utils/bnErrors');
 const path = require('path');
@@ -270,13 +271,25 @@ async function rejectedProductForm(req, res, next, error) {
     const product = req.params.id ? rows.find((row) => Number(row.id) === Number(req.params.id)) : null;
     if (req.params.id && !product) return next(error);
     const draft = {};
-    for (const key of ['name', 'name_en', 'category_id', 'brand_id', 'old_price', 'new_price', 'wholesale_price', 'stock', 'unit_label', 'is_returnable', 'description']) {
+    for (const key of ['name', 'name_en', 'category_id', 'brand_id', 'old_price', 'new_price', 'wholesale_price', 'stock', 'unit_label', 'is_returnable', 'description',
+      'affiliate_percent', 'reseller_mode', 'reseller_percent', 'reseller_price_bdt']) {
       if (typeof req.body[key] === 'string') draft[key] = req.body[key];
     }
     const variants = product ? await vendorPortal.listVariants(vendorId, req.params.id) : [];
     return res.status(400).render('vendor/product-form', { product, categories, brands, variants, draft, formError: shownError(error, req.locale) });
   } catch (renderError) { return next(renderError); }
 }
+
+// The offer example on the product form needs the vendor's present marketplace commission.
+router.use('/vendor/products', async (req, res, next) => {
+  res.locals.offerFormValues = offerFormValues;
+  if (!mysqlActive() || !req.session?.vendorUser?.id) return next();
+  try {
+    const row = await require('../db/mysqlPool').queryOne('SELECT commission_rate_bps FROM vendors WHERE id=?', [req.session.vendorUser.id]);
+    res.locals.vendorMarketPct = Number(row?.commission_rate_bps || 0) / 100;
+    return next();
+  } catch (error) { return next(error); }
+});
 
 router.get('/vendor/products', async (req, res, next) => {
   const vendorId = req.session.vendorUser.id;

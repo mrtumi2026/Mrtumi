@@ -44,6 +44,9 @@
             <button type="submit" class="btn mt-join-btn w-100"><%= t('reseller.enterDashboard') %> →</button>
           </form>
         <% } else { %>
+          <% if (typeof regFee !== 'undefined' && regFee && regFee.enabled) { %>
+            <div class="alert alert-info small" role="note"><%= locale === 'en' ? 'Registration fee: ৳' + (regFee.amountPaisa / 100) + '. After creating the account, send it to our wallet and submit the Transaction ID. You can take orders after the payment is checked and the account is verified.' : 'রেজিস্ট্রেশন ফি: ৳' + (regFee.amountPaisa / 100) + '। অ্যাকাউন্ট খোলার পর আমাদের ওয়ালেট নম্বরে টাকা পাঠিয়ে Transaction ID জমা দিন। টাকা মিলিয়ে অ্যাকাউন্ট যাচাই হলে অর্ডার করতে পারবেন।' %></div>
+          <% } %>
           <form action="/reseller/register" method="POST">
             <% if (typeof csrfToken !== 'undefined' && csrfToken) { %>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>" />

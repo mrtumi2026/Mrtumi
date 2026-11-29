@@ -1,0 +1,32 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { title: L('Registration fee', 'রেজিস্ট্রেশন ফি') }) %>
+
+<div class="tbl-card p-4 mx-auto" style="max-width:620px">
+  <h4 class="fw-bold"><%= L('Registration fee', 'রেজিস্ট্রেশন ফি') %>: ৳<%= status.feePaisa / 100 %></h4>
+  <% if (status.paid) { %>
+    <div class="alert alert-success mb-0"><%= L('The fee has been received. Thank you.', 'ফি পাওয়া গেছে। ধন্যবাদ।') %></div>
+  <% } else if (status.pending) { %>
+    <div class="alert alert-info mb-0"><%= L('Waiting to be checked', 'যাচাইয়ের অপেক্ষায়') %>: <%= status.pending.method %> · TrxID <code><%= status.pending.trx_id %></code></div>
+  <% } else if (!methods.length) { %>
+    <div class="alert alert-warning mb-0"><%= L('Payments are not being taken now. You can submit here after the admin switches on a bKash/Nagad/Rocket number.', 'এখন পেমেন্ট নেওয়া যাচ্ছে না। অ্যাডমিন bKash/Nagad/Rocket নম্বর চালু করলে এখান থেকে জমা দিতে পারবেন।') %></div>
+  <% } else { %>
+    <p class="small text-muted"><%= L('First send exactly this amount to one of the numbers below, then submit the Transaction ID.', 'আগে নিচের যেকোনো নম্বরে ঠিক এই পরিমাণ টাকা পাঠান, তারপর Transaction ID জমা দিন।') %></p>
+    <ul class="list-group mb-3">
+      <% methods.forEach(function(method) { %>
+        <li class="list-group-item small"><strong><%= method.name %>: <%= method.account_number %></strong><div class="text-muted"><%= locale === 'en' ? (method.instructions || method.instructions_bn) : (method.instructions_bn || method.instructions) %></div></li>
+      <% }) %>
+    </ul>
+    <form action="/reseller/registration-fee" method="POST">
+      <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+      <div class="mb-2"><label class="form-label small fw-semibold" for="feeMethod"><%= L('Method *', 'মাধ্যম *') %></label>
+        <select id="feeMethod" name="method" class="form-select" required><% methods.forEach(function(method) { %><option value="<%= method.code %>"><%= method.name %></option><% }) %></select></div>
+      <div class="mb-2"><label class="form-label small fw-semibold" for="feeSender"><%= L('Number you sent from *', 'যে নম্বর থেকে পাঠিয়েছেন *') %></label>
+        <input id="feeSender" type="tel" name="sender_number" class="form-control" placeholder="01XXXXXXXXX" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold" for="feeTrx">Transaction ID (TrxID) *</label>
+        <input id="feeTrx" type="text" name="trx_id" class="form-control" minlength="6" maxlength="40" pattern="[A-Za-z0-9]+" required></div>
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-bold"><%= L('Submit payment →', 'পেমেন্টের তথ্য জমা দিন →') %></button>
+    </form>
+  <% } %>
+</div>
+
+<%- include('partials/layout-bottom') %>

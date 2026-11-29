@@ -56,7 +56,7 @@ function sell(en) {
         ['fa-money-bill-wave', 'টাকা বুঝে নিন', 'হিসাব চূড়ান্ত হলে আয় ওয়ালেটে দেখা যায়। সেখান থেকে টাকা তোলার আবেদন করুন।'],
       ] },
       { id: 'need', icon: 'fa-clipboard-list', title: en ? 'What you need' : 'যা যা লাগবে', list: en ? ['Shop name and an English name for your shop link.', 'Mobile number, email and shop address.', 'NID number with front and back images.', 'Trade licence for a business that is not individual.'] : ['দোকানের নাম এবং দোকানের লিংকের জন্য ইংরেজি নাম।', 'মোবাইল নম্বর, ইমেইল ও দোকানের ঠিকানা।', 'NID নম্বর এবং সামনের ও পেছনের ছবি।', 'ব্যক্তিগত ছাড়া অন্য ব্যবসার জন্য ট্রেড লাইসেন্স।'] },
-      { id: 'rules', icon: 'fa-scale-balanced', title: en ? 'Important rules' : 'জরুরি নিয়ম', list: en ? ['A commission applies on sales. It is set for your shop.', 'Returned goods come to our office first. Collect them at a convenient time.', 'When a justified return is caused by your goods, you pay the return cost.', 'Do not share contact details to deal with customers directly.'] : ['বিক্রিতে কমিশন প্রযোজ্য, যা আপনার দোকানের জন্য ঠিক করা হয়।', 'ফেরত পণ্য আগে আমাদের অফিসে আসে। সুবিধামতো সময়ে নিয়ে যাবেন।', 'আপনার পণ্যের কারণে যৌক্তিক রিটার্ন হলে রিটার্নের খরচ আপনার।', 'ক্রেতার সাথে সরাসরি লেনদেনের জন্য যোগাযোগের তথ্য দেওয়া যাবে না।'] },
+      { id: 'rules', icon: 'fa-scale-balanced', title: en ? 'Important rules' : 'জরুরি নিয়ম', list: en ? ['A commission applies on sales. It is set for your shop.', 'For each product you decide whether affiliates and resellers may earn on it, and how much. That money comes from your share, only when the sale is made through them.', 'Returned goods come to our office first. Collect them at a convenient time.', 'When a justified return is caused by your goods, you pay the return cost.', 'Do not share contact details to deal with customers directly.'] : ['বিক্রিতে কমিশন প্রযোজ্য, যা আপনার দোকানের জন্য ঠিক করা হয়।', 'প্রতিটি পণ্যে অ্যাফিলিয়েট ও রিসেলার আয় করতে পারবে কিনা এবং কত, তা আপনি ঠিক করবেন। সেই টাকা আপনার ভাগ থেকে যায়, শুধু তাদের মাধ্যমে বিক্রি হলে।', 'ফেরত পণ্য আগে আমাদের অফিসে আসে। সুবিধামতো সময়ে নিয়ে যাবেন।', 'আপনার পণ্যের কারণে যৌক্তিক রিটার্ন হলে রিটার্নের খরচ আপনার।', 'ক্রেতার সাথে সরাসরি লেনদেনের জন্য যোগাযোগের তথ্য দেওয়া যাবে না।'] },
     ],
   };
 }
@@ -101,6 +101,19 @@ function reseller(en) {
         'অ্যাডমিন অনুমোদন না দেওয়া পর্যন্ত ক্রেতার অর্ডার দিতে পারবেন না। অর্ডার না হলে আয়ও হয় না।',
         'অনুমোদন হলে ড্যাশবোর্ডে “যাচাইকৃত পার্টনার” লেখা দেখবেন।',
       ] },
+      { id: 'money', icon: 'fa-coins', title: en ? 'How your earning is worked out' : 'আয়ের হিসাব কীভাবে', list: en ? [
+        'Each product has its own rule, shown in your panel.',
+        'Commission rule: you sell at the shop price and earn the stated percentage of it.',
+        'Reseller price rule: you get a reseller price and set your own selling price within the allowed limits. The amount above the reseller price is yours, less a platform fee if one applies.',
+        'Delivery charge is not part of your earning.',
+        'A registration fee may apply. When it does, the amount is shown on the sign-up page.',
+      ] : [
+        'প্রতিটি পণ্যের নিয়ম আলাদা; প্যানেলে দেখবেন।',
+        'কমিশন নিয়ম: দোকানের দামে বিক্রি করবেন, ওই দামের নির্দিষ্ট শতাংশ আপনি পাবেন।',
+        'রিসেলার দাম নিয়ম: আপনি একটি রিসেলার দাম পাবেন এবং অনুমোদিত সীমার মধ্যে নিজের দাম ঠিক করবেন। রিসেলার দামের উপরের অংশ আপনার; প্ল্যাটফর্ম ফি থাকলে তা বাদ যাবে।',
+        'ডেলিভারি চার্জ আপনার আয়ের অংশ নয়।',
+        'রেজিস্ট্রেশন ফি থাকতে পারে। থাকলে সাইন-আপ পাতায় পরিমাণ লেখা থাকবে।',
+      ] },
       { id: 'rules', icon: 'fa-scale-balanced', title: en ? 'Important rules' : 'জরুরি নিয়ম', list: en ? ['The minimum withdrawal is ৳100.', 'No earnings remain on a cancelled or returned order.', 'Give correct customer details and take orders only with the customer’s consent.'] : ['সর্বনিম্ন ৳১০০ তোলা যায়।', 'বাতিল বা ফেরত হওয়া অর্ডারে আয় থাকে না।', 'ক্রেতার সঠিক তথ্য দিন এবং তাঁর সম্মতি নিয়েই অর্ডার করুন।'] },
     ],
   };
@@ -114,8 +127,8 @@ function affiliate(en) {
     lead: en ? 'Share Mr. Tumi links. Earn a commission when an order from your link is delivered.' : 'Mr. Tumi-র লিংক শেয়ার করুন। আপনার লিংক থেকে আসা অর্ডার ডেলিভারি হলে কমিশন পাবেন।',
     actions: [button('/affiliate/register', en ? 'Join as an affiliate' : 'অ্যাফিলিয়েট হিসেবে যোগ দিন', true), button('/affiliate/login', en ? 'Affiliate sign in' : 'অ্যাফিলিয়েট লগইন')],
     highlights: [
-      ['good', 'fa-percent', en ? '5% commission' : '৫% কমিশন', en ? 'The usual rate on the order total.' : 'অর্ডারের মোট টাকার ওপর সাধারণ হার।'],
-      ['good', 'fa-user-group', en ? '1% team commission' : '১% টিম কমিশন', en ? 'From sales of affiliates you invite.' : 'আপনার আমন্ত্রিত অ্যাফিলিয়েটের বিক্রি থেকে।'],
+      ['good', 'fa-percent', en ? 'Rate per product' : 'পণ্যভেদে কমিশন', en ? 'Your dashboard lists the products and their rates.' : 'কোন পণ্যে কত %, ড্যাশবোর্ডে দেখবেন।'],
+      ['good', 'fa-tag', en ? 'On the product price' : 'পণ্যের দামের ওপর', en ? 'After any coupon. Delivery charge is not counted.' : 'কুপন ছাড় বাদে। ডেলিভারি চার্জ ধরা হয় না।'],
       ['good', 'fa-calendar-days', en ? '30 days' : '৩০ দিন', en ? 'Your link is remembered in the visitor’s browser.' : 'ভিজিটরের ব্রাউজারে আপনার লিংক মনে রাখা হয়।'],
       ['warn', 'fa-wallet', en ? 'Withdraw from ৳500' : '৳৫০০ থেকে উত্তোলন', 'bKash, Nagad, Rocket, Bank'],
     ],
@@ -131,7 +144,7 @@ function affiliate(en) {
         ['fa-share-nodes', 'শেয়ার করুন', 'আপনার পেজ, গ্রুপ বা চ্যানেলে দিন।'],
         ['fa-money-bill-wave', 'আয় করুন', 'অর্ডার হলে কমিশন অপেক্ষমাণ থাকে, ডেলিভারির পর ব্যালেন্সে যোগ হয়।'],
       ] },
-      { id: 'rules', icon: 'fa-scale-balanced', title: en ? 'Important rules' : 'জরুরি নিয়ম', list: en ? ['The rate can differ for an account. Your dashboard shows your own records.', 'No commission remains on a cancelled or returned order.', 'Spam, false claims and fake orders are not allowed; commission may be cancelled.'] : ['কোনো অ্যাকাউন্টের হার আলাদা হতে পারে। আপনার হিসাব ড্যাশবোর্ডে দেখবেন।', 'বাতিল বা ফেরত হওয়া অর্ডারে কমিশন থাকে না।', 'স্প্যাম, মিথ্যা প্রচার ও ভুয়া অর্ডার নিষিদ্ধ; করলে কমিশন বাতিল হতে পারে।'] },
+      { id: 'rules', icon: 'fa-scale-balanced', title: en ? 'Important rules' : 'জরুরি নিয়ম', list: en ? ['Each product has its own rate. A product without a rate pays no commission.', 'The rate in force when the order is placed applies to that order.', 'Your own orders earn no commission.', 'No commission remains on a cancelled or returned order.', 'Spam, false claims and fake orders are not allowed; commission may be cancelled.'] : ['প্রতিটি পণ্যের হার আলাদা। যে পণ্যে হার দেওয়া নেই, তাতে কমিশন নেই।', 'অর্ডার করার সময় যে হার থাকে, সেই অর্ডারে সেটিই লাগে।', 'নিজের কেনাকাটায় কমিশন পাওয়া যায় না।', 'বাতিল বা ফেরত হওয়া অর্ডারে কমিশন থাকে না।', 'স্প্যাম, মিথ্যা প্রচার ও ভুয়া অর্ডার নিষিদ্ধ; করলে কমিশন বাতিল হতে পারে।'] },
     ],
   };
 }

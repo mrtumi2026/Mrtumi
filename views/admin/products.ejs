@@ -103,11 +103,16 @@
                 </td>
                 <td class="text-end" style="white-space:nowrap;">
                   <% if (p.approval_status === 'pending') { %>
+                    <% const rateRow = mysqlMode && mode === 'pending' && p.vendor_id; %>
+                    <% if (rateRow) { %>
+                      <button type="submit" form="approve-<%= p.id %>" class="btn btn-sm btn-success py-1 px-2"><%= L('Approve', 'অনুমোদন') %></button>
+                    <% } else { %>
                     <form action="/admin/products/approve/<%= p.id %>" method="POST" class="d-inline">
                       <% if (typeof reviewVersions !== 'undefined' && reviewVersions.has(Number(p.id))) { %><input type="hidden" name="review_version" value="<%= reviewVersions.get(Number(p.id)) %>"><% } %>
                       <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
                       <button type="submit" class="btn btn-sm btn-success py-1 px-2">Approve</button>
                     </form>
+                    <% } %>
                     <% if (mysqlMode && p.vendor_id) { %><form action="/admin/products/reject/<%= p.id %>" method="POST" class="d-flex gap-1 align-items-center justify-content-end mt-1"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><label class="visually-hidden" for="reject-reason-<%= p.id %>"><%= L('Rejection reason', 'বাতিলের কারণ') %></label><input id="reject-reason-<%= p.id %>" name="reason" class="form-control form-control-sm" style="max-width:170px" placeholder="<%= L('Reason required', 'বাতিলের কারণ লিখুন') %>" minlength="5" maxlength="1000" required><button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2"><%= L('Reject', 'বাতিল') %></button></form><% } %>
                   <% } %>
                   <a href="/admin/products/edit/<%= p.id %>" class="btn btn-sm btn-outline-primary py-1 px-2"><i class="fas fa-edit"></i></a>
@@ -118,6 +123,18 @@
                   <% } %>
                 </td>
               </tr>
+              <% if (mysqlMode && mode === 'pending' && p.vendor_id && p.approval_status === 'pending') { %>
+                <tr class="table-light">
+                  <td colspan="9" style="white-space:normal">
+                    <form action="/admin/products/approve/<%= p.id %>" method="POST" id="approve-<%= p.id %>">
+                      <% if (typeof reviewVersions !== 'undefined' && reviewVersions.has(Number(p.id))) { %><input type="hidden" name="review_version" value="<%= reviewVersions.get(Number(p.id)) %>"><% } %>
+                      <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+                      <div class="small mb-1"><strong><%= p.name %></strong>: <%= L('the vendor\'s rates are below. Change them if needed, then approve.', 'ভেন্ডরের দেওয়া হার নিচে আছে। দরকার হলে বদলে অনুমোদন দিন।') %></div>
+                      <%- include('../partials/offer-fields', { offer: offerFormValues(p), marketPct: Number(p.vendor_commission_bps || 0) / 100, priceInput: '', priceValue: p.new_price > 0 ? p.new_price : p.old_price, idPrefix: 'ap-' + p.id, forVendor: false }) %>
+                    </form>
+                  </td>
+                </tr>
+              <% } %>
             <% }) %>
           </tbody>
         </table>

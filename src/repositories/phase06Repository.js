@@ -10,6 +10,7 @@ const { recordAuditLog } = require('./auditLogRepository');
 const { ValidationError, NotFoundError, AppError, ConflictError } = require('../utils/errors');
 const { bdtToPaisa } = require('../utils/money');
 const { generateSafeProductSlug, uniqueProductSlug } = require('../utils/slug');
+const { readOfferInput, assertOfferFits, retailPaisa, OFFER_UPDATE_SQL, offerParams } = require('../services/commissionRules');
 
 function isMysql() {
   return env.db.client === 'mysql';
@@ -304,7 +305,9 @@ async function getProductForEdit(idInput) {
   if (isMysql()) {
     const product = await require('../db/mysqlPool').queryOne(`SELECT id,sku,barcode,slug,product_type,name_bn,name_en,category_id,subcategory_id,childcategory_id,brand_id,
       regular_price_paisa,sale_price_paisa,cost_price_paisa,wholesale_price_paisa,wholesale_min_qty,low_stock_threshold,unit_label,
-      image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable
+      image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable,
+      vendor_id,affiliate_rate_bps,reseller_mode,reseller_rate_bps,reseller_price_paisa,
+      (SELECT commission_rate_bps FROM vendors v WHERE v.id=products.vendor_id) AS vendor_commission_bps
       FROM products WHERE id=?`, [id]);
     if (!product) throw new NotFoundError('Product not found.');
     return product;
@@ -405,7 +408,8 @@ async function updateProduct(idInput, input, actor = {}) {
     return withTransaction(async (tx) => {
       const before = await tx.queryOne(`SELECT id,sku,barcode,slug,product_type,name_bn,name_en,category_id,subcategory_id,childcategory_id,brand_id,
         regular_price_paisa,sale_price_paisa,cost_price_paisa,wholesale_price_paisa,wholesale_min_qty,low_stock_threshold,unit_label,
-        image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable
+        image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable,
+        vendor_id,affiliate_rate_bps,reseller_mode,reseller_rate_bps,reseller_price_paisa
         FROM products WHERE id=? FOR UPDATE`, [id]);
       if (!before) throw new NotFoundError('Product not found.');
       if (Number(before.is_archived)) throw new ValidationError('Archived products must be restored before editing.');
@@ -416,6 +420,10 @@ async function updateProduct(idInput, input, actor = {}) {
         const brand = await tx.queryOne('SELECT id FROM brands WHERE id=? AND status=1 FOR UPDATE', [product.brandId]);
         if (!brand) throw new ValidationError('Selected brand does not exist or is inactive.');
       }
+      const offer = readOfferInput(input, before);
+      const vendor = before.vendor_id ? await tx.queryOne('SELECT commission_rate_bps FROM vendors WHERE id=?', [before.vendor_id]) : null;
+      assertOfferFits(offer, { retail: retailPaisa({ sale_price_paisa: product.sale, regular_price_paisa: product.regular }), vendorCommissionBps: vendor ? Number(vendor.commission_rate_bps) : 0 });
+      Object.assign(snapshot, offer);
       const duplicate = await tx.queryOne('SELECT id FROM products WHERE slug=? AND id<>? FOR UPDATE', [product.slug, id]);
       if (duplicate) throw new AppError('DUPLICATE_PRODUCT_SLUG', 'Product slug is already in use.', 409);
       await tx.execute(`UPDATE products SET slug=?,product_type=?,name_bn=?,name_en=?,category_id=?,subcategory_id=?,childcategory_id=?,brand_id=?,regular_price_paisa=?,
@@ -425,6 +433,7 @@ async function updateProduct(idInput, input, actor = {}) {
           product.cost,product.wholesale,product.minQty,product.threshold,product.unit,product.image,product.shortBn,product.shortEn,
           product.descriptionBn,product.descriptionEn,id]);
       if (product.returnable !== undefined) await tx.execute('UPDATE products SET is_returnable=? WHERE id=?', [product.returnable, id]);
+      await tx.execute(OFFER_UPDATE_SQL, offerParams(offer, id));
       await recordAuditLog({ actorType:'admin',actorId:actor.id||null,action:'product.update',entityType:'product',entityId:id,
         beforeState:before,afterState:snapshot,ipAddress:actor.ip||'',userAgent:actor.userAgent||'' }, tx);
       return { id, sku:before.sku, product:snapshot };
@@ -782,6 +791,9 @@ async function createProduct(input, actor = {}) {
   if (product.sale > product.regular && product.regular > 0) throw new ValidationError('Sale price cannot exceed regular price.');
   if (product.wholesale > 0 && (!product.minQty || product.wholesale >= (product.sale || product.regular))) throw new ValidationError('Wholesale price requires a minimum quantity and must be lower than selling price.');
   if (isMysql()) {
+    // The shop's own product: the shop pays the affiliate and the reseller itself.
+    const offer = readOfferInput(input);
+    assertOfferFits(offer, { retail: retailPaisa({ sale_price_paisa: product.sale, regular_price_paisa: product.regular }) });
     const pool = require('../db/mysqlPool').getPool();
     const out = await withTransaction(async (tx) => {
       await validateTaxonomyRelations(product, tx);
@@ -799,6 +811,8 @@ async function createProduct(input, actor = {}) {
           product.regular, product.sale, product.cost, product.wholesale, product.minQty, product.threshold, product.unit,
           product.image, product.shortBn, product.shortEn, product.descriptionBn, product.descriptionEn]);
       if (product.returnable) await tx.execute('UPDATE products SET is_returnable=1 WHERE id=?', [result.insertId]);
+      await tx.execute(OFFER_UPDATE_SQL, offerParams(offer, result.insertId));
+      Object.assign(product, offer);
       if (input.opening_stock !== undefined && String(input.opening_stock).trim() !== '') {
         const qty = positiveInteger(input.opening_stock, 'Opening stock', true);
         if (qty > 0) {

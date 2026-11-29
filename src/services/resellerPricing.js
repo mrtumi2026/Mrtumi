@@ -24,6 +24,8 @@ function calculateResellerPricing(input = {}) {
   const vendor = money(input.vendorEntitlementUnitPaisa, 'Vendor entitlement', { allowZero: false });
   const fee = money(input.platformFeeUnitPaisa ?? 0, 'Platform fee');
   const adjustment = money(input.adjustmentUnitPaisa ?? 0, 'Adjustment');
+  // Reseller-price mode only: the marketplace commission taken out of the vendor's reseller price.
+  const marketCut = money(input.marketplaceCutUnitPaisa ?? 0, 'Marketplace commission');
   const minimum = input.minimumSellingUnitPaisa == null ? 0 : money(input.minimumSellingUnitPaisa, 'Minimum selling price');
   const maximum = input.maximumSellingUnitPaisa == null ? Number.MAX_SAFE_INTEGER : money(input.maximumSellingUnitPaisa, 'Maximum selling price');
   if (maximum < minimum) throw new ValidationError('Maximum reseller price cannot be below the minimum.');
@@ -35,9 +37,10 @@ function calculateResellerPricing(input = {}) {
   if (mode === MODES.RESELLER) {
     customerUnitPrice = money(input.resellerSellingUnitPaisa, 'Reseller selling price', { allowZero: false });
     if (customerUnitPrice < minimum || customerUnitPrice > maximum) throw new ValidationError('Reseller selling price is outside the configured range.');
-    if (customerUnitPrice < vendor) throw new ValidationError('Reseller price cannot be below the vendor entitlement.');
-    resellerUnitEarning = customerUnitPrice - vendor - fee - adjustment;
-    platformUnitRevenue = fee;
+    const base = vendor + marketCut;
+    if (customerUnitPrice < base) throw new ValidationError('Reseller price cannot be below the vendor entitlement.');
+    resellerUnitEarning = customerUnitPrice - base - fee - adjustment;
+    platformUnitRevenue = marketCut + fee;
     if (resellerUnitEarning < 0) throw new ValidationError('This price would create a negative reseller earning.');
   } else {
     customerUnitPrice = official;

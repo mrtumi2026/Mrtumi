@@ -5,6 +5,7 @@ const express = require('express');
 const { requireAdmin } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
 const repo = require('../repositories/phase06Repository');
+const { offerFormValues } = require('../services/commissionRules');
 const upload = require('../middleware/upload');
 const csvRepo = require('../repositories/phase06ProductCsvRepository');
 const { recordAuditLog } = require('../repositories/auditLogRepository');
@@ -70,6 +71,9 @@ function renderCsvPreview(req,res,preview,csvText,previewId,status=200) {
     pageTitle:req.locale==='en'?'Product CSV Import Preview':'পণ্য CSV আমদানি প্রিভিউ',
   });
 }
+
+// The product pages show the saved affiliate and reseller offer.
+router.use('/admin/phase06', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
 
 router.get('/admin/phase06', asyncRoute(async (req,res) => {
   const [products, inventory, suppliers, purchases, ledger, taxonomy, inventorySummary] = await Promise.all([

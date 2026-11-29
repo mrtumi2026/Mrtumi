@@ -30,6 +30,7 @@ const write = (anchor, message, handler) => [requireCsrf, asyncHandler(async (re
   res.redirect(`/admin/affiliates${anchor}`);
 })];
 
+router.post('/admin/affiliates/team-settings', ...write('#team', 'Team commission setting saved.', (req) => repo.saveTeamSettings(req.body, actor(req))));
 router.post('/admin/affiliates/referral-settings', ...write('#referral', 'Referral settings saved.', (req) => repo.saveReferralSettings(req.body, actor(req))));
 router.post('/admin/affiliates/wallet-settings', ...write('#wallet', 'Wallet payment limit saved.', (req) => repo.saveWalletSettings(req.body, actor(req))));
 router.post('/admin/affiliates/:id/update', ...write('#partners', 'Affiliate updated.', (req) => repo.updateAffiliate(req.params.id, req.body, actor(req))));

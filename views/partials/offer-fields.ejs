@@ -1,0 +1,45 @@
+<%# Affiliate and reseller offer of one product. Locals:
+    offer       - values from commissionRules.offerFormValues()
+    marketPct   - the vendor's marketplace commission percent; null for the shop's own product
+    priceInput  - CSS selector of the sale price input, for the live example
+    priceValue  - the price in taka when the page has no price input
+    idPrefix    - keeps ids unique on pages with several forms
+    forVendor   - true on the vendor's own form %>
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<% const pre = typeof idPrefix === 'string' ? idPrefix : 'offer'; %>
+<% const market = typeof marketPct === 'number' ? marketPct : null; %>
+<% const vendorSide = typeof forVendor !== 'undefined' && forVendor; %>
+<fieldset class="border rounded-3 p-3 js-offer" data-market="<%= market === null ? '' : market %>" data-price="<%= typeof priceInput === 'string' ? priceInput : '' %>" data-price-value="<%= typeof priceValue !== 'undefined' ? Number(priceValue) || '' : '' %>" data-en="<%= typeof locale !== 'undefined' && locale === 'en' ? '1' : '' %>" data-vendor="<%= vendorSide ? '1' : '' %>">
+  <legend class="float-none w-auto px-2 fs-6 fw-bold mb-0"><%= L('Affiliate and reseller offer', 'অ্যাফিলিয়েট ও রিসেলার সুবিধা') %></legend>
+  <p class="small text-muted mb-2">
+    <% if (vendorSide) { %><%= L('You decide these for this product. The money comes out of your share, only when a sale is made through an affiliate or reseller. It is worked out on the product price after any coupon, never on the delivery charge.', 'এই পণ্যের জন্য হার আপনি ঠিক করবেন। টাকা যাবে আপনার ভাগ থেকে, আর শুধু অ্যাফিলিয়েট বা রিসেলারের মাধ্যমে বিক্রি হলেই। হিসাব হয় কুপন ছাড় বাদে পণ্যের দামে; ডেলিভারি চার্জে নয়।') %>
+    <% } else if (market !== null) { %><%= L('This is a vendor product, so the money comes out of the vendor\'s share. It is worked out on the product price after any coupon, never on the delivery charge.', 'এটি ভেন্ডরের পণ্য, তাই টাকা যাবে ভেন্ডরের ভাগ থেকে। হিসাব হয় কুপন ছাড় বাদে পণ্যের দামে; ডেলিভারি চার্জে নয়।') %>
+    <% } else { %><%= L('For the shop\'s own product the shop pays this money. It is worked out on the product price after any coupon, never on the delivery charge.', 'নিজের পণ্যে এই টাকা দোকান দেবে। হিসাব হয় কুপন ছাড় বাদে পণ্যের দামে; ডেলিভারি চার্জে নয়।') %><% } %>
+    <%= L('A change applies to new orders only; old orders keep the old amount.', 'হার বদলালে শুধু নতুন অর্ডারে নতুন হার লাগবে; পুরোনো অর্ডারে আগের হিসাবই থাকবে।') %>
+  </p>
+  <div class="row g-2">
+    <div class="col-md-4">
+      <label class="form-label fw-semibold small" for="<%= pre %>-aff"><%= L('Affiliate commission (%)', 'অ্যাফিলিয়েট কমিশন (%)') %></label>
+      <input type="number" step="0.01" min="0" max="90" class="form-control js-offer-aff" id="<%= pre %>-aff" name="affiliate_percent" value="<%= offer.affiliate_percent %>" placeholder="<%= L('Empty = none', 'খালি = নেই') %>">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label fw-semibold small" for="<%= pre %>-mode"><%= L('Reseller rule', 'রিসেলারের নিয়ম') %></label>
+      <select class="form-select js-offer-mode" id="<%= pre %>-mode" name="reseller_mode">
+        <option value="" <%= offer.reseller_mode === '' ? 'selected' : '' %>><%= L('Not for resellers', 'রিসেলার বিক্রি করবে না') %></option>
+        <option value="commission" <%= offer.reseller_mode === 'commission' ? 'selected' : '' %>><%= L('Sells at shop price, earns a %', 'দোকানের দামে বিক্রি, % কমিশন') %></option>
+        <option value="price" <%= offer.reseller_mode === 'price' ? 'selected' : '' %>><%= L('Gets a reseller price, sets own selling price', 'রিসেলার দাম দিন, সে নিজের দামে বেচবে') %></option>
+      </select>
+    </div>
+    <div class="col-md-4 js-offer-percent">
+      <label class="form-label fw-semibold small" for="<%= pre %>-rpct"><%= L('Reseller commission (%)', 'রিসেলার কমিশন (%)') %></label>
+      <input type="number" step="0.01" min="0" max="90" class="form-control js-offer-rpct" id="<%= pre %>-rpct" name="reseller_percent" value="<%= offer.reseller_percent %>">
+    </div>
+    <div class="col-md-4 js-offer-price">
+      <label class="form-label fw-semibold small" for="<%= pre %>-rprice"><%= L('Reseller price (৳)', 'রিসেলার দাম (৳)') %></label>
+      <input type="number" step="0.01" min="0" class="form-control js-offer-rprice" id="<%= pre %>-rprice" name="reseller_price_bdt" value="<%= offer.reseller_price_bdt %>">
+    </div>
+  </div>
+  <% if (market !== null) { %><div class="small text-muted mt-2"><%= L('Marketplace commission', 'মার্কেটপ্লেস কমিশন') %>: <%= market %>%</div><% } %>
+  <ul class="small mb-0 mt-2 ps-3 js-offer-example" aria-live="polite"></ul>
+</fieldset>
+<script src="/js/offer-fields.js?v=<%= typeof assetV !== 'undefined' ? assetV : '' %>" defer></script>

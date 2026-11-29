@@ -29,7 +29,16 @@
         </div>
 
         <div class="bg-light rounded-3 p-2.5 border mb-3 small" style="padding:10px;">
-          <% if(canonicalCatalog && !canOrder){ %><div class="d-flex justify-content-between"><span><%= L('Available stock', 'উপলভ্য স্টক') %></span><strong><%= Number(p.available_stock||0) %></strong></div><p class="text-muted mb-0 mt-2"><%= L('Reseller price, profit or order fee is not set. No order can be created here.', 'রিসেলার মূল্য, লাভ বা অর্ডার ফি নির্ধারিত নয়। কোনো অর্ডার এখানে তৈরি করা যাবে না।') %></p><% } else { %>
+          <% if(canonicalCatalog && canOrder){ %>
+            <div class="d-flex justify-content-between mb-1"><span><%= L('Shop price:', 'দোকানের দাম:') %></span><strong>৳<%= Number(p.new_price).toLocaleString('en-IN') %></strong></div>
+            <% if (p.pricing_mode === 'reseller_price') { %>
+              <div class="d-flex justify-content-between mb-1"><span><%= L('Reseller price:', 'রিসেলার দাম:') %></span><strong class="text-primary fs-6">৳<%= (p.resellerPricePaisa / 100).toLocaleString('en-IN') %></strong></div>
+              <div class="border-top pt-1 text-success fw-bold"><%= L('You set the selling price; the amount above the reseller price is yours', 'বিক্রয়মূল্য আপনি ঠিক করবেন; রিসেলার দামের উপরের টাকা আপনার') %></div>
+            <% } else { %>
+              <div class="d-flex justify-content-between border-top pt-1 text-success fw-bold"><span><%= L('You earn per piece', 'প্রতি পিসে আপনার আয়') %> (<%= p.commission_percent %>%):</span><span>৳<%= (p.earningPaisa / 100).toLocaleString('en-IN') %></span></div>
+            <% } %>
+            <% if (p.has_variants) { %><div class="text-muted mt-1"><%= L('The amount changes with the size or colour you choose.', 'সাইজ বা রঙ অনুযায়ী টাকার পরিমাণ বদলাবে।') %></div><% } %>
+          <% } else if(canonicalCatalog){ %><div class="d-flex justify-content-between"><span><%= L('Available stock', 'উপলভ্য স্টক') %></span><strong><%= Number(p.available_stock||0) %></strong></div><p class="text-muted mb-0 mt-2"><%= L('Reseller price, profit or order fee is not set. No order can be created here.', 'রিসেলার মূল্য, লাভ বা অর্ডার ফি নির্ধারিত নয়। কোনো অর্ডার এখানে তৈরি করা যাবে না।') %></p><% } else { %>
           <div class="d-flex justify-content-between mb-1"><span><%= L('Your wholesale cost:', 'আপনার পাইকারি ক্রয়মূল্য:') %></span><strong class="text-primary fs-6">৳<%= Number(p.reseller_cost).toLocaleString('en-IN') %></strong></div><div class="d-flex justify-content-between mb-1"><span><%= L('Suggested retail price:', 'প্রস্তাবিত খুচরা বিক্রয়মূল্য:') %></span><strong>৳<%= Number(p.new_price).toLocaleString('en-IN') %>+</strong></div><div class="d-flex justify-content-between border-top pt-1 text-success fw-bold"><span><%= L('Possible profit per piece:', 'প্রতি পিস সম্ভাব্য লাভ:') %></span><span>৳<%= margin %>+</span></div><% } %>
         </div>
 

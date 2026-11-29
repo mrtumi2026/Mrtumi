@@ -105,10 +105,19 @@ test('Affiliate System - Multi-Tier Commission Attribution and Settlement Lifecy
 
   // 2. Order placed with Sub-Affiliate's code: Sale ৳1,000 (100,000 paisa)
   const saleAmountPaisa = 100000;
+  // The team commission is switched off until the admin turns it on.
+  assert.equal((await affiliateService.getTeamSettings()).enabled, false);
+  sqliteDb.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('affiliate_team_enabled', 'on')");
+  sqliteDb.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('affiliate_team_rate_bps', '100')");
+
+  // The checkout works out the direct commission from the rate on each product.
+  const affiliate = await affiliateService.findAffiliateForOrder(sub.affiliate_code, { buyerPhone: '01800000000' });
+  assert.equal(await affiliateService.findAffiliateForOrder(sub.affiliate_code, { buyerPhone: sub.phone }), null, 'no commission on own purchase');
   const result = await affiliateService.recordOrderAffiliatePending({
     orderId,
-    orderTotalPaisa: saleAmountPaisa,
-    affiliateCode: sub.affiliate_code,
+    affiliate,
+    basePaisa: saleAmountPaisa,
+    commissionPaisa: 5000,
   });
 
   assert.ok(result && result.success, 'Commission recorded');
@@ -146,4 +155,21 @@ test('Affiliate System - Multi-Tier Commission Attribution and Settlement Lifecy
     /পর্যাপ্ত পরিমাণ ব্যালেন্স নেই/,
     'Insufficient balance withdrawal is blocked'
   );
+});
+
+test('Affiliate System - team commission stays off unless switched on; a product without a rate pays nothing', async () => {
+  sqliteDb.run("DELETE FROM settings WHERE key IN ('affiliate_team_enabled', 'affiliate_team_rate_bps')");
+  const rand = Math.floor(10000000 + Math.random() * 90000000);
+  const parent = await affiliateService.registerAffiliate({ name: 'Off Parent', phone: `013${rand}`, password: 'password123' });
+  const child = await affiliateService.registerAffiliate({ name: 'Off Child', phone: `014${rand}`, password: 'password123', parent_code: parent.affiliate_code });
+  const found = await affiliateService.findAffiliateForOrder(child.affiliate_code, { buyerPhone: '01800000000' });
+
+  const paid = await affiliateService.recordOrderAffiliatePending({ orderId: 900000 + (rand % 90000), affiliate: found, basePaisa: 100000, commissionPaisa: 7500 });
+  assert.equal(paid.tier1CommissionPaisa, 7500);
+  assert.equal(paid.tier2CommissionPaisa, 0);
+  assert.equal(Number((await affiliateService.getAffiliateById(parent.id)).pending_balance_paisa), 0);
+
+  const none = await affiliateService.recordOrderAffiliatePending({ orderId: 1000000 + (rand % 90000), affiliate: found, basePaisa: 100000, commissionPaisa: 0 });
+  assert.equal(none.tier1CommissionPaisa, 0);
+  assert.equal(Number((await affiliateService.getAffiliateById(child.id)).pending_balance_paisa), 7500);
 });

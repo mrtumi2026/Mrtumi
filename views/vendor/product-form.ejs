@@ -109,6 +109,10 @@
     </div>
 
     <div class="col-12">
+      <%- include('../partials/offer-fields', { offer: offerFormValues(product, formDraft), marketPct: typeof vendorMarketPct === 'number' ? vendorMarketPct : 0, priceInput: 'input[name="new_price"]', idPrefix: 'vp-offer', forVendor: true }) %>
+    </div>
+
+    <div class="col-12">
       <label class="form-label fw-semibold small"><%= L('Full description', 'বিস্তারিত বিবরণ') %></label>
       <textarea name="description" rows="4" class="form-control"><%= val('description') %></textarea>
     </div>

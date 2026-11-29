@@ -5,13 +5,14 @@
 //
 // - Vendor and reseller: their share of the returned units. The administrator may waive this for a
 //   line (for example courier damage); the waiver is stored on the return's event history.
-// - Affiliate: commission in proportion to the returned product value.
+// - Affiliate: the commission of the returned units (older orders: in proportion to their value).
 // - Referral reward: taken back when the whole order is returned, or when the value kept falls
 //   below the referral minimum order.
 //
 // Money already paid out can leave a balance below zero. That negative balance is the amount due.
 
 const { reverseOrderItemTx } = require('../repositories/financialReversalRepository');
+const { shareOf } = require('./commissionRules');
 
 const WAIVED_EVENT = 'partner_waived';
 const waiverNote = (lineId, reason) => `line:${Number(lineId)} ${reason}`.slice(0, 500);
@@ -33,19 +34,38 @@ async function returnedTotals(tx, orderId) {
   };
 }
 
+// What the affiliate lines of an order earned, and how much of that belongs to returned units.
+// Null for an order without line records.
+async function lineCommissionTotals(tx, orderId) {
+  const row = await tx.queryOne(`SELECT COUNT(*) AS line_count,COALESCE(SUM(s.commission_unit_paisa*s.quantity),0) AS earned,
+      COALESCE(SUM(s.commission_unit_paisa*(SELECT COALESCE(SUM(fr.quantity),0) FROM financial_reversals fr WHERE fr.order_item_id=s.order_item_id)),0) AS returned
+    FROM order_item_affiliate_shares s WHERE s.order_id=?`, [orderId]);
+  if (!Number(row?.line_count || 0)) return null;
+  return { earned: Number(row.earned), returned: Math.min(Number(row.earned), Number(row.returned)) };
+}
+
 // A pending commission is simply reduced. An approved one gets a negative "reversed" row, so the
 // affiliate can see what was taken back.
 async function reverseAffiliateTx(tx, orderId, totals) {
   const rows = await tx.queryAll('SELECT * FROM affiliate_commissions WHERE order_id=? ORDER BY id FOR UPDATE', [orderId]);
+  const lines = await lineCommissionTotals(tx, orderId);
   let taken = 0;
   for (const base of rows.filter((row) => ['pending', 'approved'].includes(row.status))) {
     const affiliateId = Number(base.affiliate_id);
-    const original = Math.round((Number(base.sale_amount_paisa) * Number(base.rate_bps)) / 10000);
+    // Orders from before per-product rates have one rate for the whole order.
+    let original;
+    if (!lines) original = Math.round((Number(base.sale_amount_paisa) * Number(base.rate_bps)) / 10000);
+    else if (Number(base.tier) === 1) original = lines.earned;
+    else original = shareOf(Number(base.sale_amount_paisa), Number(base.rate_bps));
     const earlier = rows.filter((row) => row.status === 'reversed' && Number(row.affiliate_id) === affiliateId && Number(row.tier) === Number(base.tier))
       .reduce((sum, row) => sum + Number(row.commission_paisa), 0);
     const current = Number(base.commission_paisa) + earlier;
     let keep = 0;
-    if (!totals.allReturned && totals.subtotal > 0) {
+    if (!totals.allReturned && lines && lines.earned > 0) {
+      // Each line has its own commission. The team bonus shrinks in the same proportion.
+      keep = Number(base.tier) === 1 ? lines.earned - lines.returned
+        : original - Number((BigInt(original) * BigInt(lines.returned)) / BigInt(lines.earned));
+    } else if (!totals.allReturned && totals.subtotal > 0) {
       keep = original - Number((BigInt(original) * BigInt(totals.returnedValue)) / BigInt(totals.subtotal));
     }
     const delta = current - Math.max(0, keep);

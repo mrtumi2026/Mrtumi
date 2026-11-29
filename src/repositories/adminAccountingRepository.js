@@ -51,6 +51,7 @@ const CASH_TYPES = Object.freeze({
   courier_cod: ['কুরিয়ার থেকে পাওয়া COD', 'COD received from courier'],
   order_cash: ['অর্ডারের নগদ টাকা', 'Order cash received'],
   reseller_deposit: ['রিসেলার ডিপোজিট', 'Reseller deposit'],
+  reseller_reg_fee: ['রিসেলার রেজিস্ট্রেশন ফি', 'Reseller registration fee'],
   due_recovery: ['বকেয়া আদায়', 'Due recovered'],
   manual: ['হাতে লেখা এন্ট্রি', 'Manual entry'],
   vendor_payout: ['ভেন্ডরকে পরিশোধ', 'Vendor payout'],
@@ -85,6 +86,8 @@ const CASH_QUERIES = [
     FROM orders o WHERE o.paid_paisa>0`],
   ['reseller_deposit', 'in', `SELECT ${dhakaDay('t.created_at')} AS day, t.amount_paisa AS amount, CONCAT(r.name,' · ',t.trx_id) AS ref
     FROM reseller_transactions t LEFT JOIN resellers r ON r.id=t.reseller_id WHERE t.tx_type='deposit' AND t.status='completed'`],
+  ['reseller_reg_fee', 'in', `SELECT ${dhakaDay('t.created_at')} AS day, t.amount_paisa AS amount, CONCAT(r.name,' · ',t.trx_id) AS ref
+    FROM reseller_transactions t LEFT JOIN resellers r ON r.id=t.reseller_id WHERE t.tx_type='registration_fee' AND t.status='completed'`],
   ['vendor_payout', 'out', `SELECT ${dhakaDay('COALESCE(vt.created_at,w.updated_at)')} AS day, w.amount_paisa AS amount,
       CONCAT(COALESCE(v.shop_name,''),' · ',w.method) AS ref
     FROM vendor_withdrawals w LEFT JOIN vendors v ON v.id=w.vendor_id
@@ -290,8 +293,11 @@ async function getProfitAndLoss(input = {}, { pool = null } = {}) {
   const stock = await client.queryOne(`SELECT COALESCE(SUM(stock_on_hand*cost_price_paisa),0) AS cost, COALESCE(SUM(stock_on_hand*sale_price_paisa),0) AS retail
     FROM products WHERE is_archived=0 AND vendor_id IS NULL`);
 
+  const registrationFees = await dated(`SELECT ${dhakaDay('created_at')} AS day, amount_paisa AS amount FROM reseller_transactions
+    WHERE tx_type='registration_fee' AND status='completed'`);
+
   const netSales = t.productSales - t.coupon - t.returns - t.extraRefunds;
-  const totalIncome = netSales + t.delivery;
+  const totalIncome = netSales + t.delivery + registrationFees;
   const goodsCost = t.ownCost - t.ownCostReturned;
   const vendorCost = t.vendorShare - t.vendorShareReturned;
   const resellerCost = t.resellerShare - t.resellerShareReturned;
@@ -306,6 +312,7 @@ async function getProfitAndLoss(input = {}, { pool = null } = {}) {
     line('income', 'বাদ: ফেরত আসা পণ্য', 'Less: returned goods', -t.returns),
     line('income', 'বাদ: অতিরিক্ত রিফান্ড', 'Less: extra refunds', -t.extraRefunds),
     line('income', 'ডেলিভারি চার্জ আয়', 'Delivery charge income', t.delivery),
+    line('income', 'রিসেলার রেজিস্ট্রেশন ফি', 'Reseller registration fees', registrationFees),
     line('income', 'মোট আয়', 'Total income', totalIncome, 'subtotal'),
     line('goods', 'নিজের পণ্যের কেনা দাম', 'Cost of own goods sold', goodsCost),
     line('goods', 'ভেন্ডরদের পাওনা', 'Vendor share', vendorCost),

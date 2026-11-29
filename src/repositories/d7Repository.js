@@ -145,8 +145,15 @@ async function prepareSettlement(vendorId,periodStart,periodEnd,actor={}){
   const hold=Number(await setting('d7_settlement_hold_days','7'));
   return mysql.withTransaction(async tx=>{
     const vendor=await tx.queryOne('SELECT id,commission_rate_bps FROM vendors WHERE id=? FOR UPDATE',[id]);if(!vendor)throw new NotFoundError('Vendor not found.');
-    const rows=await tx.queryAll(`SELECT oi.order_id,oi.id AS order_item_id,oi.line_total_paisa,dh.delivered_at FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN (SELECT order_id,MAX(created_at) AS delivered_at FROM order_status_history WHERE to_status='delivered' GROUP BY order_id) dh ON dh.order_id=o.id WHERE oi.vendor_id=? AND o.order_status='delivered' AND DATE(dh.delivered_at)>=? AND DATE(dh.delivered_at)<=? AND dh.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY) ORDER BY oi.order_id,oi.id FOR UPDATE`,[id,start,end,hold]);
-    const gross=rows.reduce((n,r)=>n+BigInt(r.line_total_paisa),0n);const commission=(gross*BigInt(vendor.commission_rate_bps))/10000n;
+    const rows=await tx.queryAll(`SELECT oi.order_id,oi.id AS order_item_id,oi.qty,oi.line_total_paisa,ps.vendor_entitlement_unit_paisa,dh.delivered_at FROM order_items oi LEFT JOIN order_price_snapshots ps ON ps.order_item_id=oi.id JOIN orders o ON o.id=oi.order_id JOIN (SELECT order_id,MAX(created_at) AS delivered_at FROM order_status_history WHERE to_status='delivered' GROUP BY order_id) dh ON dh.order_id=o.id WHERE oi.vendor_id=? AND o.order_status='delivered' AND DATE(dh.delivered_at)>=? AND DATE(dh.delivered_at)<=? AND dh.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY) ORDER BY oi.order_id,oi.id FOR UPDATE`,[id,start,end,hold]);
+    const gross=rows.reduce((n,r)=>n+BigInt(r.line_total_paisa),0n);
+    // What is deducted from each line was fixed when the order was placed (marketplace commission,
+    // affiliate and reseller shares), so a rate changed later never rewrites an old order. Only a
+    // line without that record falls back to the vendor's present rate.
+    const lineDeduction=(r)=>(r.vendor_entitlement_unit_paisa===null||r.vendor_entitlement_unit_paisa===undefined
+      ? BigInt(r.line_total_paisa)*BigInt(vendor.commission_rate_bps)/10000n
+      : BigInt(r.line_total_paisa)-BigInt(r.vendor_entitlement_unit_paisa)*BigInt(r.qty));
+    const commission=rows.reduce((n,r)=>n+lineDeduction(r),0n);
     const orderIds=[...new Set(rows.map(r=>Number(r.order_id)))];let cod=0n,refunds=0n;const vendorByOrder=new Map();
     for(const row of rows)vendorByOrder.set(Number(row.order_id),(vendorByOrder.get(Number(row.order_id))||0n)+BigInt(row.line_total_paisa));
     const existingSettlement=orderIds.length?await tx.queryOne(`SELECT COUNT(*) AS n FROM vendor_settlement_items WHERE order_item_id IN (${rows.map(()=>'?').join(',')})`,rows.map(r=>r.order_item_id)):null;
@@ -167,7 +174,7 @@ async function prepareSettlement(vendorId,periodStart,periodEnd,actor={}){
     if(net<0n)throw new ConflictError('Settlement net payable cannot be negative.');
     evidence.refundDeductionPaisa=refunds.toString();evidence.codCollectionPaisa=cod.toString();evidence.adjustmentsPaisa=adjustments.toString();evidence.adjustmentIds=adjustmentRows.map(r=>Number(r.id));
     const result=await tx.execute('INSERT INTO vendor_settlement_batches(vendor_id,period_start,period_end,gross_paisa,commission_paisa,adjustments_paisa,refunds_paisa,cod_collection_paisa,net_payable_paisa,status,evidence_json,prepared_by_user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',[id,start,end,Number(gross),Number(commission),Number(adjustments),Number(refunds),Number(cod),Number(net),'prepared',JSON.stringify(evidence),actor.id||null]);
-    let allocatedCommission=0n;for(let index=0;index<rows.length;index++){const row=rows[index],lineGross=BigInt(row.line_total_paisa);const lineCommission=index===rows.length-1?commission-allocatedCommission:(gross?lineGross*BigInt(vendor.commission_rate_bps)/10000n:0n);allocatedCommission+=lineCommission;await tx.execute('INSERT INTO vendor_settlement_items(settlement_batch_id,order_item_id,gross_paisa,commission_paisa,refund_paisa,cod_collection_paisa) VALUES(?,?,?,?,0,0)',[result.insertId,row.order_item_id,Number(lineGross),Number(lineCommission)]);}
+    for(const row of rows)await tx.execute('INSERT INTO vendor_settlement_items(settlement_batch_id,order_item_id,gross_paisa,commission_paisa,refund_paisa,cod_collection_paisa) VALUES(?,?,?,?,0,0)',[result.insertId,row.order_item_id,Number(row.line_total_paisa),Number(lineDeduction(row))]);
     for(const adjustment of adjustmentRows)await tx.execute('UPDATE vendor_financial_adjustments SET settlement_batch_id=? WHERE id=? AND settlement_batch_id IS NULL',[result.insertId,adjustment.id]);
     await tx.execute('INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,after_json,ip_address,user_agent) VALUES(?,?,?,?,?,?,?,?)',['admin',actor.id||null,'settlement.prepared','vendor_settlement',String(result.insertId),JSON.stringify(evidence),String(actor.ip||'').slice(0,64),String(actor.userAgent||'').slice(0,255)]);
     return{id:Number(result.insertId),vendorId:id,grossPaisa:Number(gross),commissionPaisa:Number(commission),adjustmentsPaisa:Number(adjustments),refundsPaisa:Number(refunds),codCollectionPaisa:Number(cod),netPayablePaisa:Number(net),status:'prepared',evidence};

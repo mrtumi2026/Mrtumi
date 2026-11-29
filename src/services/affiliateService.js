@@ -3,11 +3,14 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { env } = require('../config/env');
+const { TEAM_ENABLED_KEY, TEAM_RATE_KEY, shareOf, retailPaisa } = require('./commissionRules');
 const { normalizeBdPhone } = require('../utils/validator');
 const { ValidationError, ConflictError } = require('../utils/errors');
 const { logger } = require('../utils/logger');
 const sqliteDb = require('../db/database');
 const { getPool, createQueryClient } = require('../db/mysqlPool');
+
+const DEFAULT_TEAM_RATE_BPS = 100;
 
 function isMysql() {
   return env.db.client === 'mysql';
@@ -258,108 +261,74 @@ function trackClick(rawAffCode) {
   });
 }
 
-/**
- * Record pending multi-tier commissions when an order is placed
- */
-async function recordOrderAffiliatePending({ orderId, orderTotalPaisa, affiliateCode, tx = null }) {
-  if (!affiliateCode || !orderId) return null;
-  const code = affiliateCode.trim().toUpperCase();
+// The 1% style team bonus is off unless the administrator switches it on; its rate is a setting
+// and the shop pays it.
+async function getTeamSettings(tx = null) {
   const client = getClient(tx);
-  const total = Number(orderTotalPaisa || 0);
-  if (total <= 0) return null;
+  // The local SQLite schema names the settings columns differently.
+  const rows = isMysql()
+    ? await client.queryAll('SELECT setting_key,setting_value FROM settings WHERE setting_key IN (?,?)', [TEAM_ENABLED_KEY, TEAM_RATE_KEY])
+    : client.all('SELECT key AS setting_key,value AS setting_value FROM settings WHERE key IN (?,?)', TEAM_ENABLED_KEY, TEAM_RATE_KEY);
+  const values = Object.fromEntries(rows.map((row) => [row.setting_key, row.setting_value]));
+  const rate = Number(values[TEAM_RATE_KEY] ?? DEFAULT_TEAM_RATE_BPS);
+  return {
+    enabled: values[TEAM_ENABLED_KEY] === 'on',
+    rateBps: Number.isSafeInteger(rate) && rate >= 0 && rate <= 10000 ? rate : DEFAULT_TEAM_RATE_BPS,
+  };
+}
 
-  let aff = null;
-  if (isMysql()) {
-    aff = await client.queryOne('SELECT * FROM affiliates WHERE affiliate_code = ? AND status = 1 LIMIT 1', [code]);
-  } else {
-    aff = client.get('SELECT * FROM affiliates WHERE affiliate_code = ? AND status = 1 LIMIT 1', code);
-  }
-  if (!aff) return null;
+// Looked up before the order lines are saved, because the vendor's share of each line depends on
+// whether an affiliate sent this order. Buying through your own link earns nothing.
+async function findAffiliateForOrder(affiliateCode, { buyerPhone = '', tx = null } = {}) {
+  const code = String(affiliateCode || '').trim().toUpperCase();
+  if (!code || code.length > 64) return null;
+  const client = getClient(tx);
+  const sql = 'SELECT id,affiliate_code,phone,parent_affiliate_id FROM affiliates WHERE affiliate_code = ? AND status = 1 LIMIT 1';
+  const row = isMysql() ? await client.queryOne(sql, [code]) : client.get(sql, code);
+  if (!row) return null;
+  if (buyerPhone && normalizeBdPhone(row.phone) === buyerPhone) return null;
+  return row;
+}
 
-  // Tier 1 Commission (Direct)
-  const tier1RateBps = Number(aff.commission_rate_bps || 500); // 5% default
-  const tier1CommPaisa = Math.round((total * tier1RateBps) / 10000);
+/**
+ * Record the pending commission of an order. `basePaisa` is the product value (after coupon) of the
+ * lines that offer a commission and `commissionPaisa` is the exact sum of the lines' commissions.
+ */
+async function recordOrderAffiliatePending({ orderId, affiliate, basePaisa = 0, commissionPaisa = 0, tx = null }) {
+  if (!affiliate || !orderId) return null;
+  const client = getClient(tx);
+  const base = Number(basePaisa || 0);
+  const amount = Number(commissionPaisa || 0);
+  const run = async (sql, params) => (isMysql() ? client.execute(sql, params) : client.run(sql, ...params));
 
-  // Link affiliate to order
-  try {
-    if (isMysql()) {
-      await client.execute('UPDATE orders SET affiliate_code = ? WHERE id = ?', [code, Number(orderId)]);
-      await client.execute(
-        `INSERT INTO affiliate_commissions 
-         (affiliate_id, order_id, tier, sale_amount_paisa, rate_bps, commission_paisa, status)
-         VALUES (?, ?, 1, ?, ?, ?, 'pending')`,
-        [aff.id, Number(orderId), total, tier1RateBps, tier1CommPaisa]
-      );
-      await client.execute(
-        'UPDATE affiliates SET pending_balance_paisa = pending_balance_paisa + ? WHERE id = ?',
-        [tier1CommPaisa, aff.id]
-      );
-      await client.execute(
-        'UPDATE affiliate_links SET conversions_count = conversions_count + 1 WHERE affiliate_id = ? LIMIT 1',
-        [aff.id]
-      );
-    } else {
-      try { client.run('UPDATE orders SET affiliate_code = ? WHERE id = ?', code, Number(orderId)); } catch (_e) {}
-      client.run(
-        `INSERT INTO affiliate_commissions 
-         (affiliate_id, order_id, tier, sale_amount_paisa, rate_bps, commission_paisa, status)
-         VALUES (?, ?, 1, ?, ?, ?, 'pending')`,
-        aff.id, Number(orderId), total, tier1RateBps, tier1CommPaisa
-      );
-      client.run(
-        'UPDATE affiliates SET pending_balance_paisa = pending_balance_paisa + ? WHERE id = ?',
-        tier1CommPaisa, aff.id
-      );
-      try { client.run('UPDATE affiliate_links SET conversions_count = conversions_count + 1 WHERE affiliate_id = ?', aff.id); } catch (_e) {}
-    }
-  } catch (err) {
-    logger.warn('Failed to record Tier 1 commission', { orderId, error: err.message });
-  }
+  await run('UPDATE orders SET affiliate_code = ? WHERE id = ?', [affiliate.affiliate_code, Number(orderId)]);
+  if (base <= 0 || amount <= 0) return { success: true, tier1CommissionPaisa: 0, tier2CommissionPaisa: 0 };
 
-  // Tier 2 Commission (Parent Affiliate Override if registered through sub-affiliate link)
-  if (aff.parent_affiliate_id) {
-    let parentAff = null;
-    if (isMysql()) {
-      parentAff = await client.queryOne('SELECT * FROM affiliates WHERE id = ? AND status = 1 LIMIT 1', [aff.parent_affiliate_id]);
-    } else {
-      parentAff = client.get('SELECT * FROM affiliates WHERE id = ? AND status = 1 LIMIT 1', aff.parent_affiliate_id);
-    }
+  const addPending = async (affiliateId, tier, rateBps, commission) => {
+    await run(
+      `INSERT INTO affiliate_commissions (affiliate_id, order_id, tier, sale_amount_paisa, rate_bps, commission_paisa, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+      [affiliateId, Number(orderId), tier, base, rateBps, commission]
+    );
+    await run('UPDATE affiliates SET pending_balance_paisa = pending_balance_paisa + ? WHERE id = ?', [commission, affiliateId]);
+  };
 
-    if (parentAff) {
-      const tier2RateBps = Number(parentAff.tier2_commission_rate_bps || 100); // 1% Tier-2 override
-      const tier2CommPaisa = Math.round((total * tier2RateBps) / 10000);
+  // Products can carry different rates, so the stored rate is the average for this order.
+  await addPending(Number(affiliate.id), 1, Math.round((amount * 10000) / base), amount);
+  await run('UPDATE affiliate_links SET conversions_count = conversions_count + 1 WHERE affiliate_id = ?' + (isMysql() ? ' LIMIT 1' : ''), [Number(affiliate.id)]);
 
-      try {
-        if (isMysql()) {
-          await client.execute(
-            `INSERT INTO affiliate_commissions 
-             (affiliate_id, order_id, tier, sale_amount_paisa, rate_bps, commission_paisa, status)
-             VALUES (?, ?, 2, ?, ?, ?, 'pending')`,
-            [parentAff.id, Number(orderId), total, tier2RateBps, tier2CommPaisa]
-          );
-          await client.execute(
-            'UPDATE affiliates SET pending_balance_paisa = pending_balance_paisa + ? WHERE id = ?',
-            [tier2CommPaisa, parentAff.id]
-          );
-        } else {
-          client.run(
-            `INSERT INTO affiliate_commissions 
-             (affiliate_id, order_id, tier, sale_amount_paisa, rate_bps, commission_paisa, status)
-             VALUES (?, ?, 2, ?, ?, ?, 'pending')`,
-            parentAff.id, Number(orderId), total, tier2RateBps, tier2CommPaisa
-          );
-          client.run(
-            'UPDATE affiliates SET pending_balance_paisa = pending_balance_paisa + ? WHERE id = ?',
-            tier2CommPaisa, parentAff.id
-          );
-        }
-      } catch (err) {
-        logger.warn('Failed to record Tier 2 commission', { orderId, error: err.message });
-      }
-    }
+  let teamCommission = 0;
+  const team = await getTeamSettings(tx);
+  if (team.enabled && affiliate.parent_affiliate_id) {
+    const sql = 'SELECT id FROM affiliates WHERE id = ? AND status = 1 LIMIT 1';
+    const parent = isMysql()
+      ? await client.queryOne(sql, [affiliate.parent_affiliate_id])
+      : client.get(sql, affiliate.parent_affiliate_id);
+    teamCommission = parent ? shareOf(base, team.rateBps) : 0;
+    if (teamCommission > 0) await addPending(Number(parent.id), 2, team.rateBps, teamCommission);
   }
 
-  return { success: true, tier1CommissionPaisa: tier1CommPaisa };
+  return { success: true, tier1CommissionPaisa: amount, tier2CommissionPaisa: teamCommission };
 }
 
 /**
@@ -510,6 +479,22 @@ async function requestWithdrawal(affiliateId, { amountPaisa, payoutMethod, payou
 /**
  * Complete affiliate dashboard analytics
  */
+// The products that currently pay an affiliate commission, each with this affiliate's own link.
+async function listCommissionProducts(origin, code) {
+  if (!isMysql()) return [];
+  const rows = await getClient().queryAll(`SELECT id,slug,name_bn,name_en,sale_price_paisa,regular_price_paisa,affiliate_rate_bps FROM products
+    WHERE status=1 AND is_archived=0 AND approval_status='approved' AND affiliate_rate_bps>0
+    ORDER BY affiliate_rate_bps DESC,id DESC LIMIT 100`);
+  return rows.map((row) => {
+    const pricePaisa = retailPaisa(row);
+    const rateBps = Number(row.affiliate_rate_bps);
+    return {
+      id: Number(row.id), nameBn: row.name_bn, nameEn: row.name_en, pricePaisa, rateBps, earningPaisa: shareOf(pricePaisa, rateBps),
+      link: `${origin}/product/${encodeURIComponent(row.slug)}?aff=${encodeURIComponent(code)}`,
+    };
+  });
+}
+
 async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
   const client = getClient();
   const idNum = Number(affiliateId);
@@ -545,9 +530,10 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
 
   const totalClicks = links.reduce((s, l) => s + Number(l.clicks_count || 0), 0);
   const totalConversions = commissions.filter((c) => c.status !== 'reversed').length;
-  const balanceBdt = Math.round(Number(aff.balance_paisa || 0) / 100);
-  const pendingBdt = Math.round(Number(aff.pending_balance_paisa || 0) / 100);
-  const lifetimeBdt = Math.round(Number(aff.lifetime_earnings_paisa || 0) / 100);
+  // Shown to the paisa: commission rates give amounts such as ৳42.50.
+  const balanceBdt = Number(aff.balance_paisa || 0) / 100;
+  const pendingBdt = Number(aff.pending_balance_paisa || 0) / 100;
+  const lifetimeBdt = Number(aff.lifetime_earnings_paisa || 0) / 100;
 
   const subInviteLink = `${origin}/affiliate/register?sub_of=${encodeURIComponent(aff.affiliate_code)}`;
 
@@ -557,8 +543,8 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
     balanceBdt,
     pendingBdt,
     lifetimeBdt,
-    commissionRatePercent: (Number(aff.commission_rate_bps || 500) / 100).toFixed(1),
-    tier2RatePercent: (Number(aff.tier2_commission_rate_bps || 100) / 100).toFixed(1),
+    team: await getTeamSettings(),
+    productRates: await listCommissionProducts(origin, aff.affiliate_code),
     totalClicks,
     totalConversions,
     subAffiliatesCount,
@@ -576,6 +562,8 @@ module.exports = {
   createAffiliateLink,
   trackClick,
   recordOrderAffiliatePending,
+  findAffiliateForOrder,
+  getTeamSettings,
   creditOrderAffiliateCommission,
   cancelOrderAffiliateCommission,
   requestWithdrawal,
