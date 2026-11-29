@@ -39,7 +39,6 @@ function normalizeLines(cart){
     map.set(k,{productId,variantId,qty:next});
   }
   const lines=[...map.values()].sort((a,b)=>a.productId-b.productId||(a.variantId||0)-(b.variantId||0));
-  if(new Set(lines.map(x=>x.productId)).size!==lines.length)throw new ConflictError('This checkout currently supports one variant per product; consolidate the cart before ordering.');
   return lines;
 }
 async function loadLines(tx,lines,locale='bn',lock=true){

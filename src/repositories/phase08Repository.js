@@ -108,7 +108,6 @@ async function reserveOrderInventoryTx(tx, orderId, actor = {}) {
   const items = await tx.queryAll('SELECT product_id, variant_id, SUM(qty) AS qty FROM order_items WHERE order_id=? GROUP BY product_id, variant_id ORDER BY product_id, variant_id', [orderId]);
   const lines = normalizeOrderLines(items);
   if (!lines.length) throw new ConflictError('Cannot confirm an order without order lines.');
-  if(new Set(lines.map(line=>line.productId)).size!==lines.length)throw new ConflictError('The current reservation schema allows one product line per order; consolidate variant quantities before confirmation.');
   const hash = crypto.createHash('sha256').update(JSON.stringify(lines)).digest('hex');
   const existing = await tx.queryAll('SELECT product_id, variant_id, qty, request_hash, status FROM stock_reservations WHERE reservation_key=? ORDER BY product_id, variant_id', [key]);
   if (existing.length) {
