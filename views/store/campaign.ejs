@@ -26,9 +26,9 @@
     </div>
     <div class="col-md-6">
       <div class="bg-white rounded-4 border p-4">
-        <h4 class="fw-bold mb-3 text-success"><%= L('🍒 Why choose our fresh fruit?', '🍒 কেন আমাদের বাগান তাজা ফল নিবেন?') %></h4>
+        <h4 class="fw-bold mb-3 text-success"><%= L('Why choose this product?', 'কেন এই পণ্যটি নেবেন?') %></h4>
         <ul class="list-unstyled mb-0">
-          <% (campaign.benefits || L('100% formalin free|Collected straight from the orchard|Cash on delivery available', '১০০% ফরমালিনমুক্ত|বাগান থেকে সরাসরি সংগ্রহ|ক্যাশ অন ডেলিভারি সুবিধা')).split('|').forEach(function(b) { %>
+          <% (campaign.benefits || L('Cash on delivery available|Delivery across Bangladesh', 'ক্যাশ অন ডেলিভারি সুবিধা|সারা বাংলাদেশে ডেলিভারি')).split('|').forEach(function(b) { %>
             <li class="py-2 border-bottom d-flex align-items-center gap-2 fw-semibold">
               <span class="badge bg-success rounded-circle p-2">✓</span> <%= b %>
             </li>
@@ -41,7 +41,7 @@
   <!-- Direct Single-Step Order Form -->
   <div id="campaignOrderBox" class="bg-white rounded-4 border border-2 border-success p-4 p-md-5 mx-auto shadow" style="max-width: 720px;">
     <h3 class="fw-bold text-center text-success mb-1"><%= L('Fill in the form below to confirm your order', 'অর্ডার কনফার্ম করতে নিচের ফর্মটি পূরণ করুন') %></h3>
-    <p class="text-center text-muted small mb-4"><%= L('No advance payment — pay the delivery person after you receive your order!', 'অগ্রিম কোনো টাকা দিতে হবে না — ফল হাতে পেয়ে ডেলিভারি ম্যানকে মূল্য পরিশোধ করুন!') %></p>
+    <p class="text-center text-muted small mb-4"><%= L('No advance payment — pay the delivery person after you receive your order!', 'অগ্রিম কোনো টাকা দিতে হবে না — পণ্য হাতে পেয়ে ডেলিভারি ম্যানকে মূল্য পরিশোধ করুন!') %></p>
 
     <% if (canonicalCampaignCheckout && !campaignCheckoutAvailable) { %>
       <div class="alert alert-warning" role="status"><%= L('Orders cannot be taken: no active delivery area or COD payment method is configured.', 'অর্ডার নেওয়া যাচ্ছে না: সক্রিয় ডেলিভারি এলাকা বা COD পেমেন্ট পদ্ধতি কনফিগার করা নেই।') %></div>
