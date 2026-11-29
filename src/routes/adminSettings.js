@@ -11,6 +11,7 @@ const { env } = require('../config/env');
 const settingsRepository = require('../repositories/settingsRepository');
 const smsService = require('../services/smsService');
 const mailService = require('../services/mailService');
+const { encryptProviderToken } = require('../utils/providerTokenSecurity');
 const bdCourierFraudService = require('../services/bdCourierFraudService');
 const adminFinanceReadRepository = require('../repositories/adminFinanceReadRepository');
 const adminPaymentGatewayRepository = require('../repositories/adminPaymentGatewayRepository');
@@ -214,9 +215,11 @@ router.post('/admin/settings/save', upload.single('logo_file'), requireCsrfAndCl
     changes.logo_light = uploadedPath;
   }
   // A blank password field keeps the stored SMTP password.
-  for (const secretKey of ['smtp_pass', 'bulksms_api_key', 'bdcourier_api_key', 'gemini_api_key', 'google_client_secret', 'facebook_app_secret', 'fb_page_access_token', 'fb_capi_token']) {
+  for (const secretKey of ['smtp_pass', 'brevo_api_key', 'bulksms_api_key', 'bdcourier_api_key', 'gemini_api_key', 'google_client_secret', 'facebook_app_secret', 'fb_page_access_token', 'fb_capi_token']) {
     if (Object.prototype.hasOwnProperty.call(changes, secretKey) && !String(changes[secretKey]).trim()) delete changes[secretKey];
   }
+  // The mail API key is stored encrypted.
+  if (changes.brevo_api_key) changes.brevo_api_key = encryptProviderToken(String(changes.brevo_api_key).trim().slice(0, 300));
   // The balance field is read-only information from the provider.
   delete changes.bulksms_balance;
   const deliveryChargeUpdates = env.db.client === 'mysql' ? getDeliveryLocationChargeUpdates(changes) : [];
@@ -249,8 +252,8 @@ router.post('/admin/smsgeteway/test', requireCsrf, asyncHandler(async (req, res)
 
 router.post('/admin/email-setting/test', requireCsrf, asyncHandler(async (req, res) => {
   try {
-    await mailService.sendMail({ to: req.body.test_email, subject: 'Mr. Tumi SMTP test', text: 'SMTP settings are working. / ইমেইল সেটিংস কাজ করছে।' });
-    req.flash('success', 'টেস্ট ইমেইল SMTP সার্ভার গ্রহণ করেছে। ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।');
+    await mailService.sendMail({ to: req.body.test_email, subject: 'Mr. Tumi email test', text: 'Email settings are working. / ইমেইল সেটিংস কাজ করছে।' });
+    req.flash('success', 'টেস্ট ইমেইল মেইল সার্ভিস গ্রহণ করেছে। ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।');
   } catch (error) {
     if (![400, 409].includes(error.statusCode)) throw error;
     req.flash('error', error.message);

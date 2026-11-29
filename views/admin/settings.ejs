@@ -287,6 +287,11 @@
             </div>
 
           <% } else if (section === 'email') { %>
+            <div class="col-12">
+              <label class="form-label small fw-semibold" for="brevo_api_key">Brevo API Key</label>
+              <input type="password" id="brevo_api_key" name="brevo_api_key" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.brevo_api_key ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : 'xkeysib-…' %>" />
+              <div class="form-text"><%= L('Recommended. With an API key, mail goes over HTTPS and only the sender email and name below are needed; the SMTP fields are ignored. Create it in Brevo: SMTP & API → API Keys. It is not the SMTP key.', 'এটা ব্যবহার করুন। API Key থাকলে মেইল HTTPS দিয়ে যায়; নিচের শুধু Sender Email ও Sender Name লাগে, SMTP ঘরগুলো ব্যবহার হয় না। Brevo-তে SMTP & API → API Keys থেকে বানান। এটা SMTP key নয়।') %></div>
+            </div>
             <div class="col-md-4">
               <label class="form-label small fw-semibold">SMTP Host</label>
               <input type="text" name="smtp_host" value="<%= siteSettings.smtp_host || '' %>" class="form-control" />
