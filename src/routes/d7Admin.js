@@ -6,15 +6,18 @@ const {AuthorizationError}=require('../utils/errors');
 const {requireCsrf}=require('../middleware/csrf');
 const {asyncHandler}=require('../utils/asyncHandler');
 const d7=require('../repositories/d7Repository');
+const logistics=require('../repositories/returnLogisticsRepository');
 const mysql=require('../db/mysqlPool');
 const router=express.Router();
 router.use('/admin/d7',requireAdmin);
 const actor=req=>({id:req.adminUser?.id||req.session?.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||''});
 const isEn=req=>req.locale==='en';
 function requireSettlementAccess(req,_res,next){const user=req.adminUser||req.session?.adminUser;if(hasPermission(user,'settlements.prepare')||hasPermission(user,'settlements.approve'))return next();return next(new AuthorizationError());}
-router.get('/admin/d7/returns',requirePermission('returns.review'),asyncHandler(async(req,res)=>{const rows=await d7.listReturns(String(req.query.status||''));for(const row of rows)row.items=await d7.listReturnItems(row.id);res.render('admin/d7-returns',{rows,status:String(req.query.status||''),isEn:isEn(req),csrfToken:req.csrfToken()});}));
-router.post('/admin/d7/returns/:id/decision',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await d7.decideReturn(req.params.id,req.body.status,req.body.note,actor(req));req.flash('success','Return decision recorded.');res.redirect('/admin/d7/returns');}));
+router.get('/admin/d7/returns',requirePermission('returns.review'),asyncHandler(async(req,res)=>{const rows=await d7.listReturns(String(req.query.status||''));for(const row of rows)row.items=await d7.listReturnItems(row.id);const attention=await logistics.adminAttentionCounts();res.render('admin/d7-returns',{attention,rows,status:String(req.query.status||''),isEn:isEn(req),csrfToken:req.csrfToken()});}));
+router.post('/admin/d7/returns/:id/decision',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await d7.decideReturn(req.params.id,req.body.status,req.body.note,actor(req),{pickupMethod:req.body.pickup_method,courier:req.body.pickup_courier,tracking:req.body.pickup_tracking,feePayer:req.body.fee_payer,costTaka:req.body.pickup_cost});req.flash('success','Return decision recorded.');res.redirect('/admin/d7/returns');}));
 router.post('/admin/d7/returns/:id/items/:itemId/inspect',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await d7.inspectReturnItem(req.params.id,req.params.itemId,req.body.disposition,actor(req),{keepPartnerMoney:req.body.keep_partner_money==='yes',keepReason:req.body.keep_reason});req.flash('success','Inspection and disposition recorded.');res.redirect('/admin/d7/returns');}));
+router.post('/admin/d7/returns/:id/pickup',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await logistics.updatePickup(req.params.id,{pickupMethod:req.body.pickup_method,courier:req.body.pickup_courier,tracking:req.body.pickup_tracking,feePayer:req.body.fee_payer,costTaka:req.body.pickup_cost},actor(req));req.flash('success','রিটার্ন সংগ্রহের তথ্য সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
+router.post('/admin/d7/returns/items/:itemId/handback',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await logistics.recordHandback(req.params.itemId,'collected',{by:'admin',actor:actor(req)});req.flash('success','ভেন্ডর পণ্য নিয়ে গেছেন বলে সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
 router.get('/admin/d7/settings',requirePermission('settings.manage'),asyncHandler(async(req,res)=>{
   const db=mysql.createQueryClient(mysql.getPool());const [settings,categories,vendors]=await Promise.all([d7.getSettings(),d7.listCategoryPolicies(),db.queryAll('SELECT id,shop_name,commission_rate_bps FROM vendors WHERE status=1 ORDER BY shop_name')]);
   res.render('admin/d7-settings',{settings,categories,vendors,isEn:isEn(req),csrfToken:req.csrfToken()});

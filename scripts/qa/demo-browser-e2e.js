@@ -82,7 +82,8 @@ async function main() {
     const r = await db.execute(`INSERT INTO products(sku,slug,name_bn,name_en,category_id,vendor_id,regular_price_paisa,sale_price_paisa,stock_on_hand,vendor_stock_on_hand,short_desc_bn,short_desc_en,image_url,approval_status,status)
       VALUES(?,?,?,?,?,?,?, ?,0,20,?,?,?,'approved',1)`, [`${demoTag}-${i+1}`, `${demoTag.toLowerCase()}-${i+1}`, bn, en, ids.category, ids.vendors[i % 2], price, price, descBn, descEn, '/uploads/product/lychee-box.jpg']);
     ids.products.push(Number(r.insertId));
-    await db.execute('UPDATE products SET test_data_group_id=? WHERE id=?',[ids.testDataGroupId,r.insertId]);
+    // The return journey below needs goods that may be sent back.
+    await db.execute('UPDATE products SET test_data_group_id=?, is_returnable=1 WHERE id=?',[ids.testDataGroupId,r.insertId]);
   }
   const loc = await db.execute("INSERT INTO delivery_locations(division,district,upazila,delivery_charge_paisa,status) VALUES('QA','QA','QA',0,1)");
   const codGateway = await db.queryOne('SELECT id FROM payment_gateways WHERE code=? AND status=1', ['cod']);

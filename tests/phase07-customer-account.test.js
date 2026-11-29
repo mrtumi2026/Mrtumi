@@ -74,7 +74,7 @@ test('customer order details return stable order-item IDs needed for exact retur
   const fs = require('node:fs');
   const path = require('node:path');
   const source = fs.readFileSync(path.join(__dirname, '../src/repositories/customerRepository.js'), 'utf8');
-  assert.match(source, /SELECT id, product_name, qty, unit_price_paisa, line_total_paisa, size_label, color_label\s+FROM order_items WHERE order_id = \? ORDER BY id/);
+  assert.match(source, /SELECT oi\.id, oi\.product_name, oi\.qty, oi\.unit_price_paisa, oi\.line_total_paisa, oi\.size_label, oi\.color_label,[\s\S]*?FROM order_items oi [\s\S]*?WHERE oi\.order_id = \? ORDER BY oi\.id/);
 });
 
 test('multipart return requests parse the CSRF field after upload and remove untrusted evidence on CSRF failure', () => {

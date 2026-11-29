@@ -1,0 +1,52 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/head', { title: pageTitle }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const reviewText = { approved: L('Published', 'প্রকাশিত'), pending: L('Waiting for approval', 'অনুমোদনের অপেক্ষায়'), rejected: L('Rejected', 'বাতিল'), hidden: L('Hidden', 'লুকানো') }; %>
+<% const reviewClass = { approved: 'bg-success', pending: 'bg-warning text-dark', rejected: 'bg-danger', hidden: 'bg-secondary' }; %>
+<div class="content-page"><div class="content"><div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="fw-bold mb-0"><%= pageTitle %> (<%= rows.length %>)</h4>
+    <a href="/admin/blog/create" class="btn btn-forest btn-sm">+ <%= L('New post', 'নতুন ব্লগ লিখুন') %></a>
+  </div>
+
+  <div class="tbl-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <strong><%= L('Approval for vendor posts', 'ভেন্ডর পোস্টের অনুমোদন') %>: <span class="badge <%= approvalRequired ? 'bg-success' : 'bg-secondary' %>"><%= approvalRequired ? L('On', 'চালু') : L('Off', 'বন্ধ') %></span></strong>
+      <div class="small text-muted"><%= approvalRequired ? L('A vendor post, new or edited, goes live only after you approve it.', 'ভেন্ডরের নতুন বা এডিট করা পোস্ট আপনি অনুমোদন দিলে প্রকাশ হবে।') : L('Vendor posts go live at once. Rejected or hidden posts still wait for you.', 'ভেন্ডরের পোস্ট সাথে সাথে প্রকাশ হবে। আপনার বাতিল করা বা লুকানো পোস্ট তবু অনুমোদনের অপেক্ষায় থাকবে।') %></div>
+    </div>
+    <form method="post" action="/admin/blog/vendor-approval">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="required" value="<%= approvalRequired ? 'off' : 'on' %>">
+      <button class="btn btn-sm <%= approvalRequired ? 'btn-outline-danger' : 'btn-success' %>"><%= approvalRequired ? L('Turn approval off', 'অনুমোদন বন্ধ করুন') : L('Turn approval on', 'অনুমোদন চালু করুন') %></button>
+    </form>
+  </div>
+
+  <% if (!rows.length) { %><div class="tbl-card p-4 text-muted"><%= L('No post yet.', 'এখনো কোনো ব্লগ নেই।') %></div><% } %>
+  <% rows.forEach(function (row) { const review = row.review_status || (Number(row.status) ? 'approved' : 'hidden'); %>
+    <div class="tbl-card p-3 mb-2">
+      <div class="d-flex flex-wrap gap-3 align-items-start">
+        <img src="<%= row.image %>" alt="" width="96" height="64" style="object-fit:cover" class="rounded border">
+        <div class="flex-grow-1" style="min-width:220px">
+          <div class="fw-bold"><%= row.title %> <span class="badge <%= reviewClass[review] %>"><%= reviewText[review] %></span></div>
+          <div class="small text-muted"><%= row.category %> · <%= row.shop_name ? L('Vendor', 'ভেন্ডর') + ': ' + row.shop_name : row.author %> · <%= fmt.date(row.created_at) %></div>
+          <% if (row.review_note) { %><div class="small text-danger"><%= row.review_note %></div><% } %>
+          <details class="small mt-1"><summary><%= L('Read the post', 'লেখাটি পড়ুন') %></summary><div style="white-space:pre-line" class="border rounded p-2 mt-1"><%= row.content %></div></details>
+          <% if (review === 'approved') { %><a class="small" href="/blog/<%= row.slug %>" target="_blank" rel="noopener"><%= L('Open on site', 'সাইটে দেখুন') %></a><% } %>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="/admin/blog/edit/<%= row.id %>" class="btn btn-sm btn-outline-primary"><%= L('Edit', 'এডিট') %></a>
+          <% if (review !== 'approved') { %>
+            <form method="post" action="/admin/blog/review/<%= row.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="approve"><button class="btn btn-sm btn-success"><%= review === 'pending' ? L('Approve', 'অনুমোদন') : L('Publish', 'প্রকাশ করুন') %></button></form>
+          <% } else { %>
+            <form method="post" action="/admin/blog/review/<%= row.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="hide"><button class="btn btn-sm btn-outline-secondary"><%= L('Hide', 'লুকান') %></button></form>
+          <% } %>
+          <% if (review === 'pending') { %>
+            <form method="post" action="/admin/blog/review/<%= row.id %>" class="d-flex gap-1"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="action" value="reject"><input class="form-control form-control-sm" name="note" minlength="3" maxlength="500" required placeholder="<%= L('Reason', 'বাতিলের কারণ') %>" aria-label="<%= L('Reason', 'বাতিলের কারণ') %>"><button class="btn btn-sm btn-outline-danger"><%= L('Reject', 'বাতিল') %></button></form>
+          <% } %>
+          <form method="post" action="/admin/blog/delete/<%= row.id %>" onsubmit="return confirm('<%= L('Delete this post for good?', 'পোস্টটি স্থায়ীভাবে মুছবেন?') %>')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-danger"><%= L('Delete', 'ডিলিট') %></button></form>
+        </div>
+      </div>
+    </div>
+  <% }) %>
+</div></div></div>
+<%- include('partials/footer') %>

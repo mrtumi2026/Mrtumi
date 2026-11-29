@@ -399,8 +399,11 @@ async function refundCancelledOrderToWalletTx(tx, orderId, actor = {}) {
 async function listWalletRefundDue(limit = 50, { resellerOrders = false } = {}) {
   assertMysql();
   const marks = RESERVED_REFUND_STATES.map(()=>'?').join(',');
+  // For a returned order the first delivery charge and the customer's return fee stay with the company.
+  const holdback = `CASE WHEN o.order_status='returned' AND EXISTS (SELECT 1 FROM customer_return_requests q WHERE q.order_id=o.id AND q.status<>'rejected')
+      THEN CAST(o.shipping_paisa AS SIGNED)+COALESCE((SELECT SUM(q.pickup_cost_paisa) FROM customer_return_requests q WHERE q.order_id=o.id AND q.status<>'rejected' AND q.fee_payer='customer' AND q.pickup_method IN ('courier','own_rider')),0) ELSE 0 END`;
   return client().queryAll(`SELECT o.id,o.invoice_no,o.customer_name,o.customer_phone,o.order_status,o.paid_paisa,o.shipping_paisa,
-      o.paid_paisa-COALESCE((SELECT SUM(r.amount_paisa) FROM refunds r WHERE r.order_id=o.id AND r.status IN (${marks})),0) AS due_paisa
+      CAST(o.paid_paisa AS SIGNED)-(${holdback})-COALESCE((SELECT SUM(r.amount_paisa) FROM refunds r WHERE r.order_id=o.id AND r.status IN (${marks})),0) AS due_paisa
     FROM orders o WHERE o.order_status IN ('returned','cancelled','failed') AND o.reseller_id IS ${resellerOrders ? 'NOT NULL' : 'NULL'} AND o.paid_paisa>0
     HAVING due_paisa>0 ORDER BY o.id DESC LIMIT ${Math.min(Number(limit)||50,200)}`, [...RESERVED_REFUND_STATES]);
 }
@@ -424,7 +427,7 @@ async function requestRefund(orderId, amountPaisa, reason, requestKey, actor = {
         if (Number(existing.order_id)!==id || Number(existing.amount_paisa)!==amount) throw new ConflictError('Refund idempotency key was already used with another request.');
         return { id:Number(existing.id), replayed:true, status:existing.status };
       }
-      const order = await tx.queryOne('SELECT id,invoice_no,paid_paisa,order_status FROM orders WHERE id=? FOR UPDATE', [id]);
+      const order = await tx.queryOne('SELECT id,invoice_no,paid_paisa,shipping_paisa,order_status FROM orders WHERE id=? FOR UPDATE', [id]);
       if (!order) throw new NotFoundError('Order not found.');
       existing = await tx.queryOne('SELECT id,order_id,amount_paisa,status FROM refunds WHERE request_key=? FOR UPDATE', [key]);
       if (existing) {
@@ -436,7 +439,10 @@ async function requestRefund(orderId, amountPaisa, reason, requestKey, actor = {
       const paid = Number(order.paid_paisa || 0);
       if (!Number.isSafeInteger(paid) || paid<0 || amount < 1) throw new ValidationError('Recorded paid balance is invalid.');
       const reserved=reservedRows.reduce((sum,row)=>sum+BigInt(row.amount_paisa),0n);
-      if(BigInt(amount)>BigInt(paid)-reserved)throw new ValidationError('Refund amount exceeds the remaining recorded paid balance.');
+      const holdback = await require('./returnLogisticsRepository').refundHoldbackTx(tx, order);
+      if(BigInt(amount)>BigInt(paid)-reserved-BigInt(holdback.totalPaisa))throw new ValidationError(holdback.totalPaisa
+        ? 'Refund amount exceeds what can be returned: the delivery charge and any return fee are not refunded.'
+        : 'Refund amount exceeds the remaining recorded paid balance.');
       const inserted = await tx.execute('INSERT INTO refunds (order_id,invoice_no,amount_paisa,reason,request_key,method,status,processed_by_user_id) VALUES (?,?,?,?,?,?,?,?)', [id,order.invoice_no,amount,note,key,'manual','requested',actor.id||null]);
       await tx.execute('INSERT INTO refund_status_history (refund_id,from_status,to_status,reason,request_key,actor_user_id) VALUES (?,\'\',\'requested\',?,?,?)', [inserted.insertId,note,`req:${crypto.createHash('sha256').update(key).digest('hex')}`,actor.id||null]);
       await insertAudit(tx, actor, 'refund.requested', 'refund', inserted.insertId, null, { orderId:id, amountPaisa:amount, status:'requested', requestKey:key });
@@ -473,7 +479,7 @@ async function transitionRefund(refundId, targetStatus, reason, actor = {}, requ
     }
     const candidate=await tx.queryOne('SELECT id,order_id FROM refunds WHERE id=?',[id]);
     if(!candidate)throw new NotFoundError('Refund request not found.');
-    const order=await tx.queryOne('SELECT id,invoice_no,paid_paisa,reseller_id,customer_id,customer_name,customer_phone FROM orders WHERE id=? FOR UPDATE',[candidate.order_id]);
+    const order=await tx.queryOne('SELECT id,invoice_no,paid_paisa,shipping_paisa,order_status,reseller_id,customer_id,customer_name,customer_phone FROM orders WHERE id=? FOR UPDATE',[candidate.order_id]);
     const refund = await tx.queryOne('SELECT id,order_id,amount_paisa,status FROM refunds WHERE id=? FOR UPDATE', [id]);
     if (!refund) throw new NotFoundError('Refund request not found.');
     const concurrentReplay=await tx.queryOne('SELECT refund_id,to_status FROM refund_status_history WHERE request_key=? FOR UPDATE',[key]);
@@ -486,7 +492,8 @@ async function transitionRefund(refundId, targetStatus, reason, actor = {}, requ
       if(approvalLimit>0&&Number(refund.amount_paisa)>approvalLimit&&!(Array.isArray(actor.permissions)&&actor.permissions.includes('refunds.approve_high'))&&!['super_admin','superadmin'].includes(actor.roleSlug))throw new ConflictError('Refund exceeds the configured standard approval limit; a separate refunds.approve_high grant is required.');
       const reservedRows=await tx.queryAll(`SELECT id,amount_paisa FROM refunds WHERE order_id=? AND status IN (${RESERVED_REFUND_STATES.map(()=>'?').join(',')}) ORDER BY id FOR UPDATE`,[refund.order_id,...RESERVED_REFUND_STATES]);
       const reserved=reservedRows.reduce((sum,row)=>sum+BigInt(row.amount_paisa),0n);
-      if(!order || reserved>BigInt(order.paid_paisa||0))throw new ConflictError('Approved refund requests exceed recorded payments.');
+      const holdback=order?await require('./returnLogisticsRepository').refundHoldbackTx(tx,order):{totalPaisa:0};
+      if(!order || reserved>BigInt(order.paid_paisa||0)-BigInt(holdback.totalPaisa))throw new ConflictError('Approved refund requests exceed recorded payments (the delivery charge and any return fee are not refunded).');
     }
     await tx.execute('UPDATE refunds SET status=?,processed_by_user_id=? WHERE id=?', [target,actor.id||null,id]);
     await tx.execute('INSERT INTO refund_status_history (refund_id,from_status,to_status,reason,request_key,actor_user_id) VALUES (?,?,?,?,?,?)', [id,refund.status,target,note,key,actor.id||null]);

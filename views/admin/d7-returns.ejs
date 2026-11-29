@@ -1,2 +1,91 @@
-<!doctype html><html lang="<%= isEn?'en':'bn' %>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D7 Returns</title><link rel="stylesheet" href="/shared/css/mrtumi-design-system.css?v=<%= locals.assetV || '' %>"><link rel="stylesheet" href="/shared/css/d7-workflows.css?v=<%= locals.assetV || '' %>"></head><body><main class="container py-4"><h1 class="h3"><%= isEn?'Returns review':'রিটার্ন পর্যালোচনা' %></h1><p><a href="/admin/d7/settings">D7 settings</a> · <a href="/admin/d7/settlements">Settlements</a></p><p class="small text-muted"><%= isEn?'When every item of a request is inspected, vendor and reseller earnings and affiliate and referral rewards on those units are taken back automatically.':'একটি অনুরোধের সব পণ্য যাচাই শেষ হলে ওই পণ্যের ভেন্ডর ও রিসেলারের আয় এবং অ্যাফিলিয়েট ও রেফারেল পুরস্কার নিজে থেকে কেটে নেওয়া হয়।' %> <a href="/admin/partner-dues"><%= isEn?'Amounts due':'বকেয়ার তালিকা' %></a></p><div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Request</th><th>Customer / order</th><th>Claim</th><th>Reason / evidence</th><th>Items and inspection</th><th>Review</th></tr></thead><tbody><% rows.forEach(row=>{ %><tr><td>#<%= row.id %><br><small><%= row.status %></small></td><td><%= row.customer_name %><br><%= row.invoice_no %></td><td><%= row.claim_type %><% if(row.hours_after_delivery!==null&&row.hours_after_delivery!==undefined){ %><br><span class="badge <%= Number(row.hours_after_delivery)>=24?'bg-warning text-dark':'bg-light text-dark border' %>"><%= isEn?`${row.hours_after_delivery} h after delivery`:`ডেলিভারির ${row.hours_after_delivery} ঘণ্টা পরে` %></span><% } %></td><td><%= row.reason %><% if(row.evidence_path){ %><br><a href="<%= row.evidence_path %>" target="_blank" rel="noopener">Evidence image</a><% } %></td><td><% row.items.forEach(item=>{ %><div class="border rounded p-2 mb-2"><%= item.product_name %> × <%= item.qty %> · <%= item.disposition %><% if(row.status==='approved'&&item.disposition==='pending_inspection'){ %><form method="post" action="/admin/d7/returns/<%= row.id %>/items/<%= item.id %>/inspect" class="d-flex gap-2 flex-wrap mt-2"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><select name="disposition" class="form-select form-select-sm" aria-label="Disposition"><option value="restock">Restock (inspected)</option><option value="damaged">Damaged</option><option value="expired">Expired</option><option value="disposal">Disposal</option></select><% if(item.vendor_id||row.reseller_id){ %><div class="w-100"><label class="form-check small"><input class="form-check-input" type="checkbox" name="keep_partner_money" value="yes"> <%= isEn?'Do not take back vendor/reseller money (for example courier damage)':'ভেন্ডর/রিসেলারের টাকা কাটবেন না (যেমন কুরিয়ারের দোষে নষ্ট)' %></label><input class="form-control form-control-sm" name="keep_reason" maxlength="300" placeholder="<%= isEn?'Reason (required if ticked)':'কারণ (টিক দিলে অবশ্যই লিখবেন)' %>" aria-label="<%= isEn?'Reason':'কারণ' %>"></div><% } %><button class="btn btn-sm btn-outline-primary">Record inspection</button></form><% } %></div><% }) %></td><td><% if(row.status==='requested'||row.status==='escalated'){ %><form method="post" action="/admin/d7/returns/<%= row.id %>/decision" class="d-flex flex-column gap-2"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input class="form-control form-control-sm" name="note" minlength="3" maxlength="500" placeholder="Decision note" required><div class="d-flex gap-1"><button class="btn btn-sm btn-success" name="status" value="approved">Approve</button><button class="btn btn-sm btn-danger" name="status" value="rejected">Reject</button><button class="btn btn-sm btn-warning" name="status" value="escalated">Escalate</button></div></form><% } %></td></tr><% }) %></tbody></table></div></main><script src="/js/admin-labels-bn.js?v=<%= locals.assetV || '' %>"></script>    <script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
-</body></html>
+<% const L = (en, bn) => (isEn ? en : bn);
+   const taka = (paisa) => '৳' + (Number(paisa || 0) / 100).toLocaleString('en-IN');
+   const claimText = { standard: L('Change of mind', 'মত বদল'), wrong: L('Wrong item', 'ভুল পণ্য'), damaged: L('Damaged', 'ক্ষতিগ্রস্ত'), expired: L('Expired', 'মেয়াদোত্তীর্ণ'), missing: L('Missing item', 'অনুপস্থিত পণ্য'), refusal: L('Delivery refusal', 'ডেলিভারি প্রত্যাখ্যান') };
+   const statusText = { requested: L('Waiting for decision', 'সিদ্ধান্তের অপেক্ষায়'), escalated: L('Escalated', 'উচ্চ পর্যায়ে পাঠানো'), approved: L('Approved: collect and inspect', 'অনুমোদিত: পণ্য এনে পরীক্ষা করুন'), rejected: L('Rejected', 'বাতিল'), inspected: L('Finished', 'সম্পন্ন'), completed: L('Finished', 'সম্পন্ন') };
+   const methodText = { courier: L('By courier (you book it)', 'কুরিয়ার দিয়ে (আপনি বুক করবেন)'), own_rider: L('Own delivery person', 'নিজের ডেলিভারি ম্যান'), customer_send: L('Customer sends it', 'গ্রাহক নিজে পাঠাবেন'), none: L('Nothing to collect', 'পণ্য আনার দরকার নেই') };
+   const payerText = { customer: L('Customer', 'গ্রাহক'), vendor: L('Vendor', 'ভেন্ডর'), company: L('Company (us)', 'আমরা') };
+   const dispositionText = { pending_inspection: L('Not inspected', 'পরীক্ষা বাকি'), restock: L('Good: back to stock', 'ভালো: স্টকে ফেরত'), damaged: L('Damaged', 'নষ্ট'), expired: L('Expired', 'মেয়াদোত্তীর্ণ'), disposal: L('Thrown away', 'ফেলে দেওয়া') };
+   const handbackText = { waiting: L('With us; vendor will collect', 'আমাদের কাছে আছে; ভেন্ডর নিয়ে যাবেন'), problem: L('Vendor reported a problem', 'ভেন্ডর সমস্যা জানিয়েছেন'), collected: L('Vendor has collected it', 'ভেন্ডর নিয়ে গেছেন') };
+%>
+<!doctype html>
+<html lang="<%= isEn ? 'en' : 'bn' %>">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= L('Returns', 'রিটার্ন') %></title>
+  <link rel="stylesheet" href="/shared/css/mrtumi-design-system.css?v=<%= locals.assetV || '' %>">
+  <link rel="stylesheet" href="/shared/css/d7-workflows.css?v=<%= locals.assetV || '' %>">
+</head>
+<body>
+<main class="container py-4">
+  <p><a href="/admin/dashboard">← <%= L('Dashboard', 'ড্যাশবোর্ড') %></a> · <a href="/admin/d7/settings"><%= L('Return settings', 'রিটার্ন সেটিংস') %></a> · <a href="/admin/d7/settlements"><%= L('Settlements', 'ভেন্ডর হিসাব') %></a> · <a href="/admin/partner-dues"><%= L('Amounts due', 'বকেয়ার তালিকা') %></a></p>
+  <h1 class="h3"><%= L('Returns review', 'রিটার্ন পর্যালোচনা') %></h1>
+  <% if (typeof attention !== 'undefined' && (attention.requests || attention.problems || attention.waiting)) { %>
+    <div class="alert alert-warning">🔔 <%= L('Waiting for decision', 'সিদ্ধান্ত বাকি') %>: <strong><%= attention.requests %></strong> · <%= L('Vendor problems', 'ভেন্ডরের সমস্যা') %>: <strong><%= attention.problems %></strong> · <%= L('Waiting for vendor to collect', 'ভেন্ডরের নেওয়া বাকি') %>: <strong><%= attention.waiting %></strong></div>
+  <% } %>
+  <p class="small text-muted"><%= L('Returned goods come to you first. When every item is inspected, partner earnings on those units are taken back and the return cost is charged to whoever you chose. A vendor collects goods later; their stock is added when they collect.', 'ফেরত পণ্য আগে আপনার কাছে আসবে। সব পণ্য পরীক্ষা শেষ হলে ওই পণ্যের ভেন্ডর, রিসেলার ও অ্যাফিলিয়েটের আয় কাটা হয় এবং আপনি যাকে বেছেছেন তার হিসাবে রিটার্নের খরচ যায়। ভেন্ডর পরে পণ্য নিয়ে যাবেন; নেওয়ার সময় তাঁর স্টক বাড়বে।') %></p>
+  <% if (!rows.length) { %><div class="card card-body"><%= L('No return request yet.', 'এখনো কোনো রিটার্ন অনুরোধ নেই।') %></div><% } %>
+  <% rows.forEach((row) => {
+       const vendorIds = Array.from(new Set(row.items.map((item) => (item.vendor_id == null ? null : Number(item.vendor_id)))));
+       const oneVendor = vendorIds.length === 1 && Boolean(vendorIds[0]);
+       const open = row.status === 'requested' || row.status === 'escalated';
+       const suggested = row.claim_type === 'standard' ? 'customer' : (oneVendor && ['wrong', 'damaged', 'expired', 'missing'].includes(row.claim_type) ? 'vendor' : 'company');
+       const payer = row.fee_payer || suggested;
+       const method = row.pickup_method || (row.claim_type === 'missing' ? 'none' : 'own_rider');
+       const payers = row.claim_type === 'standard' ? ['customer', 'company'] : (oneVendor ? ['vendor', 'company'] : ['company']);
+  %>
+  <article class="card card-body mb-3" id="return-<%= row.id %>">
+    <div class="d-flex flex-wrap gap-2 align-items-center"><h2 class="h5">#<%= row.id %> · <%= claimText[row.claim_type] || row.claim_type %></h2><span class="text-bg-light border"><%= statusText[row.status] || row.status %></span>
+      <% if (row.hours_after_delivery !== null && row.hours_after_delivery !== undefined) { %><span class="<%= Number(row.hours_after_delivery) >= 24 ? 'alert-warning' : 'text-bg-light border' %> small rounded"><%= L(`${row.hours_after_delivery} h after delivery`, `ডেলিভারির ${row.hours_after_delivery} ঘণ্টা পরে`) %></span><% } %></div>
+    <p class="mb-2"><%= row.customer_name %> · <%= row.customer_phone %> · <%= row.invoice_no %></p>
+    <p class="mb-2"><strong><%= L('Reason', 'কারণ') %>:</strong> <%= row.reason %><% if (row.evidence_path) { %> · <a href="<%= row.evidence_path %>" target="_blank" rel="noopener"><%= L('Evidence image', 'প্রমাণের ছবি') %></a><% } %></p>
+    <% if (row.decision_note) { %><p class="small text-muted mb-2"><%= L('Your note', 'আপনার নোট') %>: <%= row.decision_note %></p><% } %>
+    <% if (row.pickup_method && row.status !== 'rejected') { %><p class="small mb-2"><strong><%= L('Collection', 'সংগ্রহ') %>:</strong> <%= methodText[row.pickup_method] %><% if (row.pickup_courier) { %> · <%= row.pickup_courier %><% } %><% if (row.pickup_tracking) { %> · <%= row.pickup_tracking %><% } %> · <strong><%= L('Cost paid by', 'খরচ দেবেন') %>:</strong> <%= payerText[row.fee_payer] %> · <%= taka(row.pickup_cost_paisa) %><% if (row.cost_settled_at) { %> ✓<% } %></p><% } %>
+
+    <% row.items.forEach((item) => { %>
+      <div class="border rounded card-body mb-2">
+        <div><strong><%= item.product_name %></strong> × <%= item.qty %> · <%= dispositionText[item.disposition] || item.disposition %> · <%= item.vendor_id ? L('Vendor product', 'ভেন্ডরের পণ্য') : L('Our product', 'আমাদের পণ্য') %></div>
+        <% if (item.handback_status) { %>
+          <div class="small mt-2"><%= handbackText[item.handback_status] || item.handback_status %><% if (item.handback_note) { %> — <%= item.handback_note %><% } %></div>
+          <% if (item.handback_status === 'waiting' || item.handback_status === 'problem') { %>
+            <form method="post" action="/admin/d7/returns/items/<%= item.id %>/handback" class="mt-2"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary"><%= L('Mark: vendor collected it', 'ভেন্ডর পণ্য নিয়ে গেছেন') %></button></form>
+          <% } %>
+        <% } %>
+        <% if (row.status === 'approved' && item.disposition === 'pending_inspection') { %>
+          <form method="post" action="/admin/d7/returns/<%= row.id %>/items/<%= item.id %>/inspect" class="d-flex gap-2 flex-wrap mt-2">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <select name="disposition" class="form-select form-select-sm" aria-label="<%= L('Condition', 'পণ্যের অবস্থা') %>">
+              <% if (row.claim_type !== 'missing') { %><option value="restock"><%= dispositionText.restock %></option><% } %>
+              <option value="damaged"><%= dispositionText.damaged %></option><option value="expired"><%= dispositionText.expired %></option><option value="disposal"><%= row.claim_type === 'missing' ? L('Item never arrived', 'পণ্য পৌঁছায়নি') : dispositionText.disposal %></option>
+            </select>
+            <% if (item.vendor_id || row.reseller_id) { %><div><label class="form-check small"><input class="form-check-input" type="checkbox" name="keep_partner_money" value="yes"> <%= L('Do not take back vendor/reseller money (for example courier damage)', 'ভেন্ডর/রিসেলারের টাকা কাটবেন না (যেমন কুরিয়ারের দোষে নষ্ট)') %></label><input class="form-control form-control-sm" name="keep_reason" maxlength="300" placeholder="<%= L('Reason (required if ticked)', 'কারণ (টিক দিলে অবশ্যই লিখবেন)') %>" aria-label="<%= L('Reason', 'কারণ') %>"></div><% } %>
+            <button class="btn btn-sm btn-outline-primary"><%= L('Save inspection', 'পরীক্ষার ফল সংরক্ষণ') %></button>
+          </form>
+        <% } %>
+      </div>
+    <% }) %>
+
+    <% if (open || row.status === 'approved') { %>
+      <form method="post" action="/admin/d7/returns/<%= row.id %>/<%= open ? 'decision' : 'pickup' %>" class="mt-2">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <h3 class="h5"><%= open ? L('Decision and collection', 'সিদ্ধান্ত ও পণ্য সংগ্রহ') : L('Update collection details', 'সংগ্রহের তথ্য হালনাগাদ') %></h3>
+        <div class="d7-form-grid mb-3">
+          <label><%= L('How the product comes back', 'পণ্য কীভাবে আসবে') %><select class="form-select" name="pickup_method"><% Object.keys(methodText).forEach((key) => { %><option value="<%= key %>" <%= key === method ? 'selected' : '' %>><%= methodText[key] %></option><% }) %></select></label>
+          <label><%= L('Who pays the return cost', 'রিটার্নের খরচ কে দেবেন') %><select class="form-select" name="fee_payer"><% payers.forEach((key) => { %><option value="<%= key %>" <%= key === payer ? 'selected' : '' %>><%= payerText[key] %></option><% }) %></select></label>
+          <label><%= L('Return courier cost (taka)', 'রিটার্ন কুরিয়ার খরচ (টাকা)') %><input class="form-control" name="pickup_cost" inputmode="decimal" value="<%= Number(row.pickup_cost_paisa) ? Number(row.pickup_cost_paisa) / 100 : '' %>" placeholder="0"></label>
+          <label><%= L('Courier name', 'কুরিয়ারের নাম') %><input class="form-control" name="pickup_courier" maxlength="80" value="<%= row.pickup_courier || '' %>"></label>
+          <label><%= L('Tracking number', 'ট্র্যাকিং নম্বর') %><input class="form-control" name="pickup_tracking" maxlength="100" value="<%= row.pickup_tracking || '' %>"></label>
+          <% if (open) { %><label><%= L('Note to the customer', 'গ্রাহকের জন্য নোট') %><input class="form-control" name="note" minlength="3" maxlength="500" required></label><% } %>
+        </div>
+        <p class="small text-muted"><%= L('Book the return pickup yourself in the courier panel, then enter the name and tracking number here. The customer sees these details.', 'কুরিয়ারের প্যানেলে বা ফোনে রিটার্ন পিকআপ আপনি বুক করবেন, তারপর নাম ও ট্র্যাকিং এখানে লিখবেন। গ্রাহক এই তথ্য দেখবেন।') %></p>
+        <% if (open) { %>
+          <div class="d7-action-row"><button class="btn btn-success" name="status" value="approved"><%= L('Approve', 'অনুমোদন') %></button><button class="btn btn-danger" name="status" value="rejected"><%= L('Reject', 'বাতিল') %></button><button class="btn btn-warning" name="status" value="escalated"><%= L('Escalate', 'উচ্চ পর্যায়ে পাঠান') %></button></div>
+        <% } else { %><button class="btn btn-outline-primary"><%= L('Save', 'সংরক্ষণ') %></button><% } %>
+      </form>
+    <% } %>
+  </article>
+  <% }) %>
+</main>
+<script src="/js/admin-labels-bn.js?v=<%= locals.assetV || '' %>"></script>
+<script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
+</body>
+</html>

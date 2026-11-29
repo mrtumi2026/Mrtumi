@@ -27,8 +27,9 @@ test('customer and admin D7 mutations are ownership-, permission- and CSRF-prote
 test('returns never restock until approved inspection and vendor/product ownership match',()=>{
  const source=fs.readFileSync(require.resolve('../src/repositories/d7Repository'),'utf8');
  assert.match(source,/!\['approved','inspected'\]\.includes\(request\.status\)/);
- assert.match(source,/product\.vendor_id\|\|0\)!==Number\(line\.vendor_id\|\|0\)/);
- assert.match(source,/movement_type,qty_delta,balance_after/);
+ const logistics=fs.readFileSync(require.resolve('../src/repositories/returnLogisticsRepository'),'utf8');
+ assert.match(logistics,/product\.vendor_id \|\| 0\) !== Number\(line\.vendor_id \|\| 0\)/);
+ assert.match(logistics,/movement_type,qty_delta,balance_after/);
  assert.match(source,/disposition==='restock'/);
 });
 test('responsive CSS contracts contain admin tables, controls and layouts at narrow widths',()=>{

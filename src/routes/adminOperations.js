@@ -23,6 +23,7 @@ const partnerDuesRepository = require('../repositories/partnerDuesRepository');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { requireAdmin } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
+const upload = require('../middleware/upload');
 const { ConflictError, ValidationError } = require('../utils/errors');
 
 const router = express.Router();
@@ -45,68 +46,71 @@ function slugify(str) {
 }
 
 // ─── Blog Module ───
-async function renderBlogs(req, res, openModal = false) {
-  const rows = env.db.client === 'mysql'
-    ? await adminBlogRepository.listBlogs()
-    : db.all('SELECT * FROM blogs ORDER BY id DESC');
-  return res.render('admin/crud-module', {
-    pageTitle: 'Blog Management',
-    subtitle: 'ফল ও স্বাস্থ্য বিষয়ক ব্লগ আর্টিকেল প্রকাশ ও সম্পাদনা করুন',
-    createAction: '/admin/blog/create',
-    deletePrefix: '/admin/blog/delete',
-    autoOpenModal: openModal,
-    columns: [
-      { key: 'id', label: '#' },
-      { key: 'image', label: 'Image', type: 'image' },
-      { key: 'title', label: 'Blog Title' },
-      { key: 'category', label: 'Category' },
-      { key: 'author', label: 'Author' },
-      { key: 'status', label: 'Status', type: 'status' },
-      { key: 'created_at', label: 'Published' },
-    ],
-    fields: [
-      { name: 'title', label: 'Blog Title', type: 'text', required: true },
-      { name: 'category', label: 'Category', type: 'text', value: 'ফল ও স্বাস্থ্য' },
-      { name: 'image', label: 'Banner Image Path / URL', type: 'text', value: '/uploads/banner/banner-1.jpg' },
-      { name: 'excerpt', label: 'Short Summary', type: 'text' },
-      { name: 'content', label: 'Full Content', type: 'textarea', required: true },
-    ],
-    rows,
-  });
-}
+const blogUpload = [upload.single('image_file'), (req, res, next) => requireCsrf(req, res, (error) => {
+  if (error && req.file) upload.safeUnlink(req.file.path);
+  return next(error);
+}), upload.requireRealImage];
+const blogInput = (req) => ({ ...req.body, image: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image });
+const blogMysqlOnly = () => { if (env.db.client !== 'mysql') throw new ConflictError('Blog management requires MySQL.'); };
 
-router.get('/admin/blogs', asyncHandler((req, res) => renderBlogs(req, res, false)));
-router.get('/admin/blog/create', asyncHandler((req, res) => renderBlogs(req, res, true)));
-router.post('/admin/blog/create', asyncHandler(async (req, res) => {
-  const { title, category, image, excerpt, content } = req.body;
+async function renderBlogs(req, res) {
+  const mysqlMode = env.db.client === 'mysql';
+  const rows = mysqlMode ? await adminBlogRepository.listBlogs() : db.all('SELECT * FROM blogs ORDER BY id DESC');
+  const approvalRequired = mysqlMode ? await adminBlogRepository.vendorApprovalRequired() : true;
+  return res.render('admin/blogs', { pageTitle: 'ব্লগ ব্যবস্থাপনা', rows, approvalRequired, csrfToken: req.csrfToken() });
+}
+const emptyPost = { id: null, title: '', slug: '', category: '', image: '', excerpt: '', content: '' };
+
+router.get('/admin/blogs', asyncHandler(renderBlogs));
+router.get('/admin/blog/create', asyncHandler((req, res) => res.render('admin/blog-form', { pageTitle: 'নতুন ব্লগ', post: emptyPost, csrfToken: req.csrfToken() })));
+router.get('/admin/blog/edit/:id', asyncHandler(async (req, res) => {
+  blogMysqlOnly();
+  const post = await adminBlogRepository.getBlog(req.params.id);
+  return res.render('admin/blog-form', { pageTitle: 'ব্লগ এডিট', post, csrfToken: req.csrfToken() });
+}));
+router.post('/admin/blog/create', ...blogUpload, asyncHandler(async (req, res) => {
+  const input = blogInput(req);
   if (env.db.client === 'mysql') {
-    await adminBlogRepository.createBlog(req.body, {
-      id: req.adminUser?.id || null,
-      ip: req.ip || '',
-      userAgent: req.get('user-agent') || '',
-    });
+    try { await adminBlogRepository.createBlog(input, actor(req)); } catch (error) { if (req.file) upload.safeUnlink(req.file.path); throw error; }
     req.adminDomainAudit = true;
   } else {
     db.run(
       'INSERT INTO blogs (title, slug, category, image, excerpt, content) VALUES (?, ?, ?, ?, ?, ?)',
-      title,
-      `${slugify(title)}-${Date.now().toString().slice(-3)}`,
-      category || 'ফল ও স্বাস্থ্য',
-      image || '/uploads/banner/banner-1.jpg',
-      excerpt || '',
-      content || ''
+      input.title,
+      `${slugify(input.title)}-${Date.now().toString().slice(-3)}`,
+      input.category || 'কেনাকাটা ও টিপস',
+      input.image || '/uploads/banner/banner-1.jpg',
+      input.excerpt || '',
+      input.content || ''
     );
   }
-  req.flash('success', 'নতুন ব্লগ পোস্ট প্রকাশিত হয়েছে!');
+  req.flash('success', input.hidden === 'yes' ? 'ব্লগটি লুকানো অবস্থায় সংরক্ষণ হয়েছে।' : 'নতুন ব্লগ পোস্ট প্রকাশিত হয়েছে!');
+  res.redirect('/admin/blogs');
+}));
+router.post('/admin/blog/edit/:id', ...blogUpload, asyncHandler(async (req, res) => {
+  blogMysqlOnly();
+  try { await adminBlogRepository.updateBlog(req.params.id, blogInput(req), actor(req)); } catch (error) { if (req.file) upload.safeUnlink(req.file.path); throw error; }
+  req.adminDomainAudit = true;
+  req.flash('success', 'ব্লগ হালনাগাদ হয়েছে। লিংক আগের মতোই আছে।');
+  res.redirect('/admin/blogs');
+}));
+router.post('/admin/blog/review/:id', asyncHandler(async (req, res) => {
+  blogMysqlOnly();
+  await adminBlogRepository.reviewBlog(req.params.id, req.body.action, req.body.note, actor(req));
+  req.adminDomainAudit = true;
+  req.flash('success', 'সিদ্ধান্ত সংরক্ষণ হয়েছে।');
+  res.redirect('/admin/blogs');
+}));
+router.post('/admin/blog/vendor-approval', asyncHandler(async (req, res) => {
+  blogMysqlOnly();
+  const value = await adminBlogRepository.setVendorApproval(req.body.required === 'on', actor(req));
+  req.adminDomainAudit = true;
+  req.flash('success', value === 'on' ? 'অনুমোদন চালু: ভেন্ডরের পোস্ট আপনি অনুমোদন দিলে প্রকাশ হবে।' : 'অনুমোদন বন্ধ: ভেন্ডরের পোস্ট সাথে সাথে প্রকাশ হবে।');
   res.redirect('/admin/blogs');
 }));
 router.post('/admin/blog/delete/:id', asyncHandler(async (req, res) => {
   if (env.db.client === 'mysql') {
-    await adminBlogRepository.deleteBlog(req.params.id, {
-      id: req.adminUser?.id || null,
-      ip: req.ip || '',
-      userAgent: req.get('user-agent') || '',
-    });
+    await adminBlogRepository.deleteBlog(req.params.id, actor(req));
     req.adminDomainAudit = true;
   } else db.run('DELETE FROM blogs WHERE id = ?', req.params.id);
   req.flash('success', 'ব্লগ পোস্ট ডিলিট হয়েছে।');

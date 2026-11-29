@@ -1806,6 +1806,7 @@ router.get(
     const found = await storefrontRepo.getBlogBySlug(req.params.slug, { locale: req.locale });
     if (!found) return renderStoreNotFound(req, res);
 
+    if (found.blog.product) found.blog.productUrl = safeProductPath(found.blog.product);
     const baseUrl = buildBaseUrl(req);
     return res.render('store/page', {
       mode: 'blog_detail',

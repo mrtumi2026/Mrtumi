@@ -172,8 +172,9 @@ router.use('/vendor', requireVendor, async (req,res,next)=>{
   try{
     const vendor=await require('../db/mysqlPool').queryOne('SELECT status,lifecycle_status FROM vendors WHERE id=?',[req.session.vendorUser.id]);
     if(!vendor||Number(vendor.status)!==1){req.flash('error','Vendor account is unavailable.');return res.redirect('/vendor/login');}
+    if(req.method==='GET')res.locals.vendorReturnsWaiting=await require('../repositories/returnLogisticsRepository').vendorWaitingCount(req.session.vendorUser.id);
     if(vendor.lifecycle_status==='active')return next();
-    const viewOnlySuspended=['suspended','deactivated'].includes(vendor.lifecycle_status)&&req.method==='GET'&&(req.path.startsWith('/vendor/orders')||req.path.startsWith('/vendor/withdrawals')||/^\/vendor\/order-items\/\d+$/.test(req.path));
+    const viewOnlySuspended=['suspended','deactivated'].includes(vendor.lifecycle_status)&&req.method==='GET'&&(req.path.startsWith('/vendor/orders')||req.path.startsWith('/vendor/returns')||req.path.startsWith('/vendor/withdrawals')||/^\/vendor\/order-items\/\d+$/.test(req.path));
     if(viewOnlySuspended)return next();
     req.flash('error','This capability is locked until vendor onboarding and verification requirements are complete.');return res.redirect('/vendor/onboarding');
   }catch(error){return next(error);}
@@ -645,6 +646,60 @@ router.post('/vendor/subscription', requireCsrf, async (req, res, next) => {
   }
   return res.redirect('/vendor/subscription');
 });
+
+// ─── Blog posts about the vendor's own products and offers ───
+const blogs = require('../repositories/adminBlogRepository');
+const emptyVendorPost = { id: null, title: '', category: '', image: '', excerpt: '', content: '', product_id: null };
+async function renderVendorBlogForm(req, res, post) {
+  const [products, approvalRequired] = await Promise.all([blogs.listVendorPublicProducts(req.session.vendorUser.id), blogs.vendorApprovalRequired()]);
+  return res.render('vendor/blog-form', { post, products, approvalRequired });
+}
+router.get('/vendor/blogs', async (req, res, next) => {
+  try {
+    const [rows, approvalRequired] = mysqlActive() ? await Promise.all([blogs.listVendorBlogs(req.session.vendorUser.id), blogs.vendorApprovalRequired()]) : [[], true];
+    return res.render('vendor/blogs', { rows, approvalRequired });
+  } catch (error) { return next(error); }
+});
+router.get('/vendor/blogs/create', async (req, res, next) => {
+  try { return await renderVendorBlogForm(req, res, emptyVendorPost); } catch (error) { return next(error); }
+});
+router.get('/vendor/blogs/edit/:id', async (req, res, next) => {
+  try { return await renderVendorBlogForm(req, res, await blogs.getVendorBlog(req.session.vendorUser.id, req.params.id)); } catch (error) { return next(error); }
+});
+for (const path of ['/vendor/blogs/create', '/vendor/blogs/edit/:id']) {
+  router.post(path, upload.single('image_file'), requireCsrfAndCleanupUploadedFile, upload.requireRealImage, async (req, res, next) => {
+    try {
+      const saved = await blogs.saveVendorBlog(req.session.vendorUser.id, { ...req.body, uploaded_image: req.file ? `/uploads/custom/${req.file.filename}` : '' }, { id: req.params.id || null });
+      req.flash('success', saved.reviewRequired
+        ? (req.locale === 'en' ? 'Saved. The post goes live after the admin approves it.' : 'সংরক্ষণ হয়েছে। অ্যাডমিন অনুমোদন দিলে পোস্টটি প্রকাশ হবে।')
+        : (req.locale === 'en' ? 'Your post is live.' : 'আপনার পোস্ট প্রকাশ হয়েছে।'));
+      return res.redirect('/vendor/blogs');
+    } catch (error) {
+      if (req.file) upload.safeUnlink(req.file.path);
+      return next(error);
+    }
+  });
+}
+
+// ─── Returned goods: the vendor collects them from the company ───
+const returnLogistics = require('../repositories/returnLogisticsRepository');
+router.get('/vendor/returns', async (req, res, next) => {
+  try {
+    const rows = mysqlActive() ? await returnLogistics.listVendorReturns(req.session.vendorUser.id) : [];
+    return res.render('vendor/returns', { rows });
+  } catch (error) { return next(error); }
+});
+for (const action of ['collected', 'problem']) {
+  router.post(`/vendor/returns/:itemId/${action}`, requireCsrf, async (req, res, next) => {
+    try {
+      await returnLogistics.recordHandback(req.params.itemId, action, { by: 'vendor', vendorId: req.session.vendorUser.id, note: req.body.note });
+      req.flash('success', action === 'collected'
+        ? (req.locale === 'en' ? 'Saved: you have received the product.' : 'সংরক্ষণ হয়েছে: পণ্য আপনি পেয়েছেন।')
+        : (req.locale === 'en' ? 'Your problem was sent to the admin.' : 'আপনার সমস্যাটি অ্যাডমিনকে জানানো হয়েছে।'));
+      return res.redirect('/vendor/returns');
+    } catch (error) { return next(error); }
+  });
+}
 
 router.get('/vendor/withdrawals', async (req, res, next) => {
   if (mysqlActive()) {

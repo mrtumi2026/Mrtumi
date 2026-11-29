@@ -954,7 +954,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} ORDER BY p.\`id\` DESC LIMIT 12`
     ),
     getCatalogFacets({ locale }, poolOverride, config),
-    client.queryAll('SELECT * FROM `blogs` WHERE `status` = 1 ORDER BY `id` DESC LIMIT 3'),
+    client.queryAll(`SELECT * FROM \`blogs\` WHERE ${PUBLIC_BLOG} ORDER BY \`id\` DESC LIMIT 3`),
   ]);
 
   const [flashProducts, hotProducts, giftProducts, allProducts] = await Promise.all([
@@ -1139,6 +1139,22 @@ function normalizeBlogRow(row, locale = 'bn') {
   };
 }
 
+// A published post; a vendor's post is shown only while that vendor's shop is open.
+const PUBLIC_BLOG = "`status` = 1 AND (`vendor_id` IS NULL OR EXISTS (SELECT 1 FROM `vendors` bv WHERE bv.`id` = `blogs`.`vendor_id` AND bv.`status` = 1 AND bv.`lifecycle_status` = 'active'))";
+
+// The product and shop a vendor's post is about.
+async function blogLinks(client, row) {
+  const links = { productUrl: '', productName: '', storeUrl: '' };
+  if (!row.vendor_id) return links;
+  const vendor = await client.queryOne('SELECT slug FROM vendors WHERE id = ?', [row.vendor_id]);
+  if (vendor?.slug) links.storeUrl = `/${encodeURIComponent(vendor.slug)}`;
+  if (row.product_id) {
+    const product = await client.queryOne("SELECT id, slug, name_bn, name_en FROM products WHERE id = ? AND vendor_id = ? AND status = 1 AND approval_status = 'approved'", [row.product_id, row.vendor_id]);
+    if (product) { links.product = product; links.productName = product.name_bn || product.name_en; }
+  }
+  return links;
+}
+
 async function listBlogs(options = {}, poolOverride = null, config = env) {
   const locale = options.locale || 'bn';
   const category = String(options.category || '').trim();
@@ -1166,7 +1182,7 @@ async function listBlogs(options = {}, poolOverride = null, config = env) {
   }
 
   const client = getClient(poolOverride);
-  const whereSql = category ? '`status` = 1 AND `category` = ?' : '`status` = 1';
+  const whereSql = category ? `${PUBLIC_BLOG} AND \`category\` = ?` : PUBLIC_BLOG;
   const params = category ? [category] : [];
   const countRow = await client.queryOne(
     `SELECT COUNT(*) AS cnt FROM \`blogs\` WHERE ${whereSql}`,
@@ -1202,16 +1218,17 @@ async function getBlogBySlug(slug, options = {}, poolOverride = null, config = e
 
   const client = getClient(poolOverride);
   const row = await client.queryOne(
-    'SELECT * FROM `blogs` WHERE `slug` = ? AND `status` = 1 LIMIT 1',
+    `SELECT * FROM \`blogs\` WHERE \`slug\` = ? AND ${PUBLIC_BLOG} LIMIT 1`,
     [cleanSlug]
   );
   if (!row) return null;
   const rawRelated = await client.queryAll(
-    'SELECT * FROM `blogs` WHERE `status` = 1 AND `id` != ? ORDER BY `id` DESC LIMIT 3',
+    `SELECT * FROM \`blogs\` WHERE ${PUBLIC_BLOG} AND \`id\` != ? ORDER BY \`id\` DESC LIMIT 3`,
     [row.id]
   );
+  const links = await blogLinks(client, row);
   return {
-    blog: normalizeBlogRow(row, locale),
+    blog: { ...normalizeBlogRow(row, locale), ...links },
     relatedBlogs: rawRelated.map((r) => normalizeBlogRow(r, locale)),
   };
 }
@@ -1396,7 +1413,7 @@ async function getSitemapEntries(poolOverride = null, config = env) {
       client.queryAll(
         "SELECT p.`id`,p.`slug` FROM `products` p LEFT JOIN `vendors` v ON v.`id`=p.`vendor_id` WHERE p.`status` = 1 AND p.`is_archived` = 0 AND p.`approval_status` = 'approved' AND (p.`vendor_id` IS NULL OR (v.`status`=1 AND v.`lifecycle_status`='active')) ORDER BY p.`id` DESC"
       ),
-      client.queryAll('SELECT `slug` FROM `blogs` WHERE `status` = 1 ORDER BY `id` DESC'),
+      client.queryAll(`SELECT \`slug\` FROM \`blogs\` WHERE ${PUBLIC_BLOG} ORDER BY \`id\` DESC`),
       client.queryAll('SELECT `slug` FROM `cms_pages` WHERE `status` = 1 ORDER BY `id` ASC'),
       client.queryAll(
         "SELECT `slug` FROM `vendors` WHERE `status` = 1 AND `verified` = 1 AND (`lifecycle_status` = 'active' OR `lifecycle_status` IS NULL) AND (`store_status` = 1 OR `store_status` IS NULL) AND `slug` IS NOT NULL ORDER BY `id` ASC"

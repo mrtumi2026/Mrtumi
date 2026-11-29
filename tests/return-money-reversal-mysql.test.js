@@ -88,7 +88,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
     ids.buyer = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Buyer','01712345601','x',1)")).insertId;
     ids.referrer = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Referrer','01712345602','x',1)")).insertId;
     ids.affiliate = (await db.execute("INSERT INTO affiliates (affiliate_code,name,phone,password_hash) VALUES ('AFFRET','A','01711110003','x')")).insertId;
-    const product = async (sku, vendorId) => (await db.execute("INSERT INTO products (sku,slug,name_bn,name_en,category_id,vendor_id,regular_price_paisa,sale_price_paisa,stock_on_hand,approval_status,status) VALUES (?,?,'পণ্য','Product',?,?,50000,50000,50,'approved',1)", [sku, sku.toLowerCase(), category.insertId, vendorId])).insertId;
+    const product = async (sku, vendorId) => (await db.execute("INSERT INTO products (sku,slug,name_bn,name_en,category_id,vendor_id,regular_price_paisa,sale_price_paisa,stock_on_hand,approval_status,status,is_returnable) VALUES (?,?,'পণ্য','Product',?,?,50000,50000,50,'approved',1,1)", [sku, sku.toLowerCase(), category.insertId, vendorId])).insertId;
     ids.ownProduct = await product('RET-OWN', null);
     ids.vendorProduct = await product('RET-VEN', ids.vendor);
     await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('referral_min_order_paisa','80000') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");

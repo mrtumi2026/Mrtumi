@@ -274,8 +274,9 @@ async function getOrderDetails(customerId, orderId) {
   );
   if (!order) throw new NotFoundError('Order not found.');
   const items = await db.queryAll(
-    `SELECT id, product_name, qty, unit_price_paisa, line_total_paisa, size_label, color_label
-     FROM order_items WHERE order_id = ? ORDER BY id`,
+    `SELECT oi.id, oi.product_name, oi.qty, oi.unit_price_paisa, oi.line_total_paisa, oi.size_label, oi.color_label,
+            COALESCE(oi.is_returnable, p.is_returnable, 0) AS is_returnable
+     FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? ORDER BY oi.id`,
     [id]
   );
   const shipments = await db.queryAll(
@@ -384,7 +385,7 @@ async function getOrderSelfServiceDetails(customerId, orderId) {
     db.queryAll('SELECT h.to_status,h.created_at FROM order_status_history h JOIN orders o ON o.id=h.order_id WHERE h.order_id=? AND o.customer_id=? ORDER BY h.id ASC LIMIT 100', [id, owner]),
     db.queryAll('SELECT s.courier_code,s.consignment_id,s.tracking_code,s.courier_status,s.created_at,s.updated_at FROM courier_shipments s JOIN orders o ON o.id=s.order_id WHERE s.order_id=? AND o.customer_id=? AND s.is_active=1 ORDER BY s.updated_at DESC,s.id DESC LIMIT 5', [id, owner]),
     db.queryAll('SELECT id,status,reason,created_at FROM order_cancellation_requests WHERE order_id=? AND customer_id=? ORDER BY id DESC LIMIT 10', [id, owner]),
-    db.queryAll('SELECT id,claim_type,status,reason,decision_note,evidence_path,created_at,updated_at FROM customer_return_requests WHERE order_id=? AND customer_id=? ORDER BY id DESC LIMIT 20', [id, owner]),
+    db.queryAll('SELECT id,claim_type,status,reason,decision_note,evidence_path,pickup_method,pickup_courier,pickup_tracking,fee_payer,pickup_cost_paisa,created_at,updated_at FROM customer_return_requests WHERE order_id=? AND customer_id=? ORDER BY id DESC LIMIT 20', [id, owner]),
     db.queryAll('SELECT r.id,r.amount_paisa,r.reason,r.status,r.method,r.created_at FROM refunds r JOIN orders o ON o.id=r.order_id WHERE r.order_id=? AND o.customer_id=? ORDER BY r.id DESC LIMIT 20', [id, owner]),
   ]);
   const [returnEvents, refundEvents] = await Promise.all([

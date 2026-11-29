@@ -1,0 +1,16 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { title: post.id ? L('Edit post', 'পোস্ট এডিট') : L('New post', 'নতুন পোস্ট') }) %>
+<div style="max-width:900px">
+  <a href="/vendor/blogs">← <%= L('My posts', 'আমার পোস্ট') %></a>
+  <h1 class="h5 fw-bold my-2"><%= post.id ? L('Edit post', 'পোস্ট এডিট') : L('New post', 'নতুন পোস্ট') %></h1>
+  <% if (approvalRequired) { %><div class="alert alert-info small"><%= post.id ? L('After you save, the post is checked again and returns when the admin approves it. The link stays the same.', 'সেভ করলে পোস্টটি আবার যাচাই হবে; অ্যাডমিন অনুমোদন দিলে আবার দেখা যাবে। লিংক একই থাকবে।') : L('The post goes live after the admin approves it.', 'অ্যাডমিন অনুমোদন দিলে পোস্ট প্রকাশ হবে।') %></div><% } %>
+  <form method="post" enctype="multipart/form-data" action="<%= post.id ? '/vendor/blogs/edit/' + post.id : '/vendor/blogs/create' %>" class="tbl-card p-4">
+    <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+    <%- include('../partials/blog-fields', { post }) %>
+    <div class="mb-3"><label class="form-label fw-semibold" for="blogProduct"><%= L('Which product is it about? (optional)', 'কোন পণ্য নিয়ে? (ঐচ্ছিক)') %></label>
+      <select class="form-select" id="blogProduct" name="product_id"><option value=""><%= L('No particular product', 'নির্দিষ্ট পণ্য নেই') %></option><% products.forEach(function (p) { %><option value="<%= p.id %>" <%= Number(post.product_id) === Number(p.id) ? 'selected' : '' %>><%= p.name_bn || p.name_en %></option><% }) %></select>
+      <div class="small text-muted"><%= L('Only your approved products are listed. The post gets a button to the product.', 'শুধু আপনার অনুমোদিত পণ্য দেখাবে। পোস্টে পণ্যে যাওয়ার বোতাম থাকবে।') %></div></div>
+    <button class="btn btn-success"><%= L('Save', 'সেভ করুন') %></button>
+  </form>
+</div>
+<%- include('partials/layout-bottom') %>

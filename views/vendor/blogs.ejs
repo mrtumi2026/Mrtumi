@@ -1,0 +1,23 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { title: L('Blog & offer posts', 'ব্লগ ও অফার পোস্ট') }) %>
+<% const reviewText = { approved: L('Published', 'প্রকাশিত'), pending: L('Waiting for approval', 'অনুমোদনের অপেক্ষায়'), rejected: L('Rejected', 'বাতিল'), hidden: L('Hidden by admin', 'অ্যাডমিন লুকিয়েছেন') }; %>
+<% const reviewClass = { approved: 'bg-success', pending: 'bg-warning text-dark', rejected: 'bg-danger', hidden: 'bg-secondary' }; %>
+<div class="tbl-card p-4 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div><h1 class="h5 fw-bold mb-1"><%= L('Blog & offer posts', 'ব্লগ ও অফার পোস্ট') %></h1>
+    <p class="small text-muted mb-0"><%= L('Write about your own products and offers.', 'আপনার পণ্য ও অফার নিয়ে লিখুন।') %> <%= approvalRequired ? L('A post goes live after the admin approves it.', 'অ্যাডমিন অনুমোদন দিলে পোস্ট প্রকাশ হবে।') : L('A post goes live when you save it.', 'সেভ করলেই পোস্ট প্রকাশ হবে।') %></p></div>
+  <a href="/vendor/blogs/create" class="btn btn-success btn-sm">+ <%= L('New post', 'নতুন পোস্ট') %></a>
+</div>
+<% if (!rows.length) { %><div class="tbl-card p-4 text-muted"><%= L('You have no post yet.', 'এখনো কোনো পোস্ট নেই।') %></div><% } %>
+<% rows.forEach(function (row) { %>
+  <div class="tbl-card p-3 mb-2 d-flex flex-wrap gap-3 align-items-start">
+    <img src="<%= row.image %>" alt="" width="96" height="64" style="object-fit:cover" class="rounded border">
+    <div class="flex-grow-1" style="min-width:200px">
+      <div class="fw-bold"><%= row.title %> <span class="badge <%= reviewClass[row.review_status] %>"><%= reviewText[row.review_status] %></span></div>
+      <div class="small text-muted"><%= row.category %> · <%= fmt.date(row.created_at) %></div>
+      <% if (row.review_note) { %><div class="small text-danger"><%= L('Admin note', 'অ্যাডমিনের নোট') %>: <%= row.review_note %></div><% } %>
+      <% if (Number(row.status) === 1) { %><a class="small" href="/blog/<%= row.slug %>" target="_blank" rel="noopener"><%= L('Open on site', 'সাইটে দেখুন') %></a><% } %>
+    </div>
+    <a href="/vendor/blogs/edit/<%= row.id %>" class="btn btn-sm btn-outline-primary"><%= L('Edit', 'এডিট') %></a>
+  </div>
+<% }) %>
+<%- include('partials/layout-bottom') %>

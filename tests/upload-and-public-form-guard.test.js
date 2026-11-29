@@ -28,7 +28,7 @@ test('a real image and a request without a file pass', async () => {
 
 test('vendor image routes and the logo setting check file contents', () => {
   const vendor = fs.readFileSync(path.join(__dirname, '../src/routes/vendorPanel.js'), 'utf8');
-  assert.strictEqual(vendor.match(/requireCsrfAndCleanupUploadedFile, upload\.requireRealImage/g).length, 3);
+  assert.strictEqual(vendor.match(/requireCsrfAndCleanupUploadedFile, upload\.requireRealImage/g).length, 4);
   const settings = fs.readFileSync(path.join(__dirname, '../src/routes/adminSettings.js'), 'utf8');
   assert.match(settings, /upload\.single\('logo_file'\), requireCsrfAndCleanupBannerFile, upload\.requireRealImage/);
 });

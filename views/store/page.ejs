@@ -60,6 +60,12 @@
         <img src="<%= page.image %>" class="w-100 rounded-4 mb-4" style="max-height: 360px; object-fit: cover;" alt="<%= page.title %>" />
       <% } %>
       <div style="white-space: pre-line; line-height: 1.9; font-size: 16px;"><%= page.content || page.summary %></div>
+      <% if (page.productUrl || page.storeUrl) { %>
+        <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
+          <% if (page.productUrl) { %><a href="<%= page.productUrl %>" class="btn btn-success rounded-pill px-4"><%= locale === 'en' ? 'View the product' : 'পণ্যটি দেখুন' %>: <%= page.productName %></a><% } %>
+          <% if (page.storeUrl) { %><a href="<%= page.storeUrl %>" class="btn btn-outline-success rounded-pill px-4"><%= locale === 'en' ? 'Visit the shop' : 'দোকানটি দেখুন' %></a><% } %>
+        </div>
+      <% } %>
     </article>
 
     <% if (typeof relatedBlogs !== 'undefined' && relatedBlogs && relatedBlogs.length) { %>

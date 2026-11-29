@@ -1,0 +1,43 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<% const taka = (paisa) => '৳' + (Number(paisa || 0) / 100).toLocaleString('en-IN'); %>
+<% const claimText = { standard: L('Change of mind', 'মত বদল'), wrong: L('Wrong item', 'ভুল পণ্য'), damaged: L('Damaged', 'ক্ষতিগ্রস্ত'), expired: L('Expired', 'মেয়াদোত্তীর্ণ'), missing: L('Missing item', 'অনুপস্থিত পণ্য'), refusal: L('Delivery refusal', 'ডেলিভারি প্রত্যাখ্যান') }; %>
+<%- include('partials/layout-top', { title: L('Returned products', 'ফেরত আসা পণ্য') }) %>
+
+<div class="tbl-card p-4 mb-3">
+  <h1 class="h5 fw-bold"><%= L('Returned products', 'ফেরত আসা পণ্য') %></h1>
+  <p class="small text-muted mb-0"><%= L('A returned product comes to the Mr. Tumi office first. After inspection, collect it when it suits you, then press "I have received it". Your stock is added then.', 'ফেরত পণ্য আগে Mr. Tumi অফিসে আসে। পরীক্ষার পর আপনার সুবিধামতো সময়ে নিয়ে যান, তারপর "পণ্য পেয়েছি" চাপুন। তখন আপনার স্টক বাড়বে।') %></p>
+</div>
+
+<% if (!rows.length) { %><div class="tbl-card p-4 text-muted"><%= L('No returned product.', 'কোনো ফেরত পণ্য নেই।') %></div><% } %>
+<% rows.forEach(function (row) { %>
+  <div class="tbl-card p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <div><strong><%= row.product_name %></strong> × <%= row.qty %><% if (row.size_label) { %> · <%= row.size_label %><% } %><% if (row.color_label) { %> · <%= row.color_label %><% } %></div>
+      <span class="badge <%= row.handback_status === 'waiting' ? 'bg-warning text-dark' : row.handback_status === 'problem' ? 'bg-danger' : row.handback_status === 'collected' ? 'bg-success' : 'bg-secondary' %>">
+        <%= row.handback_status === 'waiting' ? L('Ready: please collect', 'অফিসে আছে: নিয়ে যান') : row.handback_status === 'problem' ? L('Problem reported', 'সমস্যা জানানো হয়েছে') : row.handback_status === 'collected' ? L('Collected', 'বুঝে পেয়েছেন') : row.status === 'approved' ? L('On the way / being checked', 'আসছে / পরীক্ষা হচ্ছে') : L('Nothing to collect', 'নেওয়ার কিছু নেই') %>
+      </span>
+    </div>
+    <div class="small mt-1">#<%= row.return_request_id %> · <%= row.invoice_no %> · <%= claimText[row.claim_type] || row.claim_type %> · <%= fmt.date(row.created_at) %></div>
+    <div class="small text-muted"><%= L('Customer reason', 'গ্রাহকের কারণ') %>: <%= row.reason %></div>
+    <% if (row.fee_payer === 'vendor' && Number(row.pickup_cost_paisa) > 0) { %>
+      <div class="small text-danger"><%= row.cost_settled_at ? L('Return cost taken from your balance', 'রিটার্ন খরচ আপনার ব্যালেন্স থেকে কাটা হয়েছে') : L('Return cost to be taken from your balance', 'রিটার্ন খরচ আপনার ব্যালেন্স থেকে কাটা হবে') %>: <strong><%= taka(row.pickup_cost_paisa) %></strong></div>
+    <% } %>
+    <% if (row.handback_note) { %><div class="small mt-1"><%= L('Your note', 'আপনার নোট') %>: <%= row.handback_note %></div><% } %>
+    <% if (row.handback_status === 'waiting' || row.handback_status === 'problem') { %>
+      <div class="d-flex flex-wrap gap-2 mt-2 align-items-start">
+        <form method="post" action="/vendor/returns/<%= row.id %>/collected" onsubmit="return confirm('<%= L('Have you really received this product?', 'পণ্যটি কি সত্যিই হাতে পেয়েছেন?') %>')">
+          <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><button class="btn btn-success btn-sm"><%= L('I have received it', 'পণ্য পেয়েছি') %></button>
+        </form>
+        <% if (row.handback_status === 'waiting') { %>
+          <form method="post" action="/vendor/returns/<%= row.id %>/problem" class="d-flex gap-2 flex-wrap">
+            <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+            <input class="form-control form-control-sm" style="min-width:220px" name="note" minlength="5" maxlength="500" required placeholder="<%= L('Describe the problem', 'সমস্যাটি লিখুন') %>" aria-label="<%= L('Problem', 'সমস্যা') %>">
+            <button class="btn btn-outline-danger btn-sm"><%= L('Report a problem', 'সমস্যা জানান') %></button>
+          </form>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+<% }) %>
+
+<%- include('partials/layout-bottom') %>

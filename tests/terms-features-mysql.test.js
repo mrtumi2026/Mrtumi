@@ -56,8 +56,10 @@ describe('Terms features — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: My
     assert.equal(no.snapshot, 0);
     // Switching the product on later does not change what the buyer was shown.
     await db.execute('UPDATE products SET is_returnable=1 WHERE id=?', [final]);
-    await assert.rejects(() => ask(no, 'standard'), /not returnable/);
-    await ask(no, 'damaged');
+    // Goods without a return are checked at delivery, whatever the complaint.
+    await assert.rejects(() => ask(no, 'standard'), /রিটার্ন নেই/);
+    await assert.rejects(() => ask(no, 'damaged'), /রিটার্ন নেই/);
+    await assert.rejects(() => ask(no, 'refusal'), /প্রত্যাখ্যান করা যায় না/);
     await db.execute('UPDATE products SET is_returnable=0 WHERE id=?', [final]);
 
     const yes = await delivered(kept);

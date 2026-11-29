@@ -17,6 +17,18 @@
         </span>
       </div>
 
+      <% if (typeof returnAttention !== 'undefined' && returnAttention && (returnAttention.requests > 0 || returnAttention.problems > 0)) { %>
+        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+          <strong>🔔 <%= L(`Returns: ${returnAttention.requests} request(s) waiting, ${returnAttention.problems} vendor problem(s)`, `রিটার্ন: ${fmt.number(returnAttention.requests)}টি অনুরোধ অপেক্ষায়, ভেন্ডরের ${fmt.number(returnAttention.problems)}টি সমস্যা`) %></strong>
+          <a class="btn btn-sm btn-dark" href="/admin/d7/returns"><%= L('Review now', 'যাচাই করুন') %></a>
+        </div>
+      <% } %>
+      <% if (typeof pendingBlogs !== 'undefined' && pendingBlogs > 0) { %>
+        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+          <strong>🔔 <%= L(`${pendingBlogs} vendor blog post(s) waiting for approval`, `${fmt.number(pendingBlogs)}টি ভেন্ডর ব্লগ পোস্ট অনুমোদনের অপেক্ষায়`) %></strong>
+          <a class="btn btn-sm btn-dark" href="/admin/blogs"><%= L('Review now', 'যাচাই করুন') %></a>
+        </div>
+      <% } %>
       <% if (typeof pendingTrustRequests !== 'undefined' && pendingTrustRequests > 0) { %>
         <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
           <strong>🔔 <%= L(`${pendingTrustRequests} Trusted subscription payment(s) waiting for approval`, `${fmt.number(pendingTrustRequests)}টি Trusted সাবস্ক্রিপশন পেমেন্ট অনুমোদনের অপেক্ষায়`) %></strong>
