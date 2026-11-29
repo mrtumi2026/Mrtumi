@@ -132,9 +132,10 @@
       var form = btn.closest('form');
       if (!form) return;
       var titleTxt = document.body.getAttribute('data-confirm-title') || 'আপনি কি নিশ্চিত?';
-      var bodyTxt = document.body.getAttribute('data-confirm-text') || 'এই ডাটা স্থায়ীভাবে মুছে ফেলা হবে!';
-      var yesTxt = document.body.getAttribute('data-confirm-yes') || 'হ্যাঁ, মুছে ফেলুন';
-      var cancelTxt = document.body.getAttribute('data-confirm-cancel') || 'বাতিল';
+      var own = btn.getAttribute('data-confirm'); // records that are cancelled, not erased
+      var bodyTxt = own || document.body.getAttribute('data-confirm-text') || 'এই ডাটা স্থায়ীভাবে মুছে ফেলা হবে!';
+      var yesTxt = own ? (document.documentElement.lang === 'en' ? 'Yes, cancel it' : 'হ্যাঁ, বাতিল করুন') : (document.body.getAttribute('data-confirm-yes') || 'হ্যাঁ, মুছে ফেলুন');
+      var cancelTxt = own ? (document.documentElement.lang === 'en' ? 'No' : 'না, থাক') : (document.body.getAttribute('data-confirm-cancel') || 'বাতিল');
       if (typeof Swal !== 'undefined') {
         Swal.fire({
           title: titleTxt,

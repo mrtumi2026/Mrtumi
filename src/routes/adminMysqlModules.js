@@ -108,7 +108,7 @@ action('/admin/leaves/delete/:id', '/admin/leaves', 'মুছে ফেলা �
 
 const salaryPage = (title) => async () => ({
   pageTitle: title, subtitle: 'মাসিক বেতন শিট ও পরিশোধের বিবরণী',
-  createAction: '/admin/salaries/create', deletePrefix: '/admin/salaries/delete',
+  createAction: '/admin/salaries/create', deletePrefix: '/admin/salaries/delete', deleteIsCancel: true,
   columns: [col('id', '#'), col('employee_name', 'Employee'), col('month', 'Month'), col('basic_amount', 'Basic', 'currency'), col('bonus', 'Bonus', 'currency'), col('deduction', 'Deduction', 'currency'), col('net_salary', 'Net Paid', 'currency'), col('status', 'Status', 'badge')],
   fields: [select('employee_id', 'Employee', await options('SELECT id,name,base_salary_paisa FROM employees ORDER BY id', (e) => `${e.name} (৳${Number(e.base_salary_paisa) / 100})`)),
     field('month', 'Salary Month', 'text', { value: input.today().slice(0, 7), required: true }), field('basic_amount', 'Basic Salary (৳)', 'number', { required: true }),
@@ -134,7 +134,7 @@ action('/admin/salaries/delete/:id', '/admin/salaries', 'বেতন রেক�
 
 page('/admin/bonuses', async () => ({
   pageTitle: 'Festival & Performance Bonuses', subtitle: 'কর্মচারীদের উৎসব ও পারফরম্যান্স বোনাস তালিকা',
-  createAction: '/admin/bonuses/create', deletePrefix: '/admin/bonuses/delete',
+  createAction: '/admin/bonuses/create', deletePrefix: '/admin/bonuses/delete', deleteIsCancel: true,
   columns: [col('id', '#'), col('employee_name', 'Employee'), col('title', 'Bonus Title'), col('amount', 'Amount', 'currency'), col('bonus_date', 'Date')],
   fields: [select('employee_id', 'Employee', await employeeOptions()), field('title', 'Bonus Title', 'text', { required: true }), field('amount', 'Amount (৳)', 'number', { required: true })],
   rows: await mysql.queryAll(`SELECT b.id,e.name AS employee_name,b.title,b.amount_paisa/100 AS amount,DATE_FORMAT(b.bonus_date,'%Y-%m-%d') AS bonus_date
@@ -142,9 +142,13 @@ page('/admin/bonuses', async () => ({
 }));
 action('/admin/bonuses/create', '/admin/bonuses', 'বোনাস যুক্ত হয়েছে।', async (tx, req) => {
   await tx.execute('INSERT INTO bonuses(employee_id,title,amount_paisa,bonus_date) VALUES(?,?,?,?)',
-    [await employeeId(tx, req.body.employee_id), input.required(req.body.title, 191, 'Title'), input.positiveTaka(req.body.amount), input.today()]);
+    [await employeeId(tx, req.body.employee_id), input.required(req.body.title, 180, 'Title'), input.positiveTaka(req.body.amount), input.today()]);
 });
-action('/admin/bonuses/delete/:id', '/admin/bonuses', 'মুছে ফেলা হয়েছে।', removeById('bonuses'));
+// A bonus stays on record. The title mark takes it out of the cash book and the profit report.
+action('/admin/bonuses/delete/:id', '/admin/bonuses', 'বোনাসটি বাতিল করা হয়েছে; রেকর্ড থেকে গেছে।', async (tx, req) => {
+  const done = await tx.execute("UPDATE bonuses SET title=LEFT(CONCAT('[বাতিল] ',title),191) WHERE id=? AND title NOT LIKE '[বাতিল] %'", [input.id(req.params.id)]);
+  if (done.affectedRows !== 1) throw new ConflictError('রেকর্ডটি পাওয়া যায়নি বা আগেই বাতিল হয়েছে।');
+});
 
 // ─── Newsletter ───
 page('/admin/newsletter-subscribers', async () => ({

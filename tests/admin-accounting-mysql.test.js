@@ -73,6 +73,8 @@ describe('Admin accounting — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: 
     const employee = await db.execute("INSERT INTO employees(name,designation,phone,join_date) VALUES('Staff','Helper','01711120009','2026-01-01')");
     await db.execute("INSERT INTO salaries(employee_id,salary_month,basic_paisa,net_salary_paisa,status,paid_date) VALUES(?,'2026-11',20000,20000,'paid',?)", [employee.insertId, today]);
     await db.execute("INSERT INTO bonuses(employee_id,title,amount_paisa,bonus_date) VALUES(?,'Eid',5000,?)", [employee.insertId, today]);
+    // A cancelled bonus stays in the table but is not an expense.
+    await db.execute("INSERT INTO bonuses(employee_id,title,amount_paisa,bonus_date) VALUES(?,'[বাতিল] Eid twice',5000,?)", [employee.insertId, today]);
     await db.execute("INSERT INTO vendor_withdrawals(vendor_id,amount_paisa,method,account_number,status) VALUES(?,30000,'bkash','01711120001','paid')", [ids.vendor]);
     const supplier = await db.execute("INSERT INTO suppliers(name,phone) VALUES('Supplier','01711120008')");
     await db.execute("INSERT INTO purchases(reference_no,supplier_id,total_cost_paisa,paid_amount_paisa,purchase_date) VALUES('ACC-PO',?,200000,150000,?)", [supplier.insertId, today]);

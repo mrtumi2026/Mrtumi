@@ -105,7 +105,7 @@ const CASH_QUERIES = [
   ['salary', 'out', `SELECT ${plainDay('COALESCE(s.paid_date,DATE(s.created_at))')} AS day, s.net_salary_paisa AS amount,
       CONCAT(COALESCE(e.name,''),' · ',s.salary_month) AS ref FROM salaries s LEFT JOIN employees e ON e.id=s.employee_id WHERE s.status='paid'`],
   ['bonus', 'out', `SELECT ${plainDay('b.bonus_date')} AS day, b.amount_paisa AS amount, CONCAT(COALESCE(e.name,''),' · ',b.title) AS ref
-    FROM bonuses b LEFT JOIN employees e ON e.id=b.employee_id`],
+    FROM bonuses b LEFT JOIN employees e ON e.id=b.employee_id WHERE b.title NOT LIKE '[বাতিল] %'`],
 ];
 
 async function listCashEntries(client) {
@@ -285,7 +285,7 @@ async function getProfitAndLoss(input = {}, { pool = null } = {}) {
     WHERE tx_type IN ('admin_offer','admin_bonus','admin_compensation') AND amount_paisa>0`);
   const expenses = await dated(`SELECT ${plainDay('expense_date')} AS day, amount_paisa AS amount FROM expenses`);
   const salaries = await dated(`SELECT ${plainDay('COALESCE(paid_date,DATE(created_at))')} AS day, net_salary_paisa AS amount FROM salaries WHERE status='paid'`);
-  const bonuses = await dated(`SELECT ${plainDay('bonus_date')} AS day, amount_paisa AS amount FROM bonuses`);
+  const bonuses = await dated(`SELECT ${plainDay('bonus_date')} AS day, amount_paisa AS amount FROM bonuses WHERE title NOT LIKE '[বাতিল] %'`);
   const purchases = await dated(`SELECT ${plainDay('purchase_date')} AS day, total_cost_paisa AS amount FROM purchases`);
   const stock = await client.queryOne(`SELECT COALESCE(SUM(stock_on_hand*cost_price_paisa),0) AS cost, COALESCE(SUM(stock_on_hand*sale_price_paisa),0) AS retail
     FROM products WHERE is_archived=0 AND vendor_id IS NULL`);
