@@ -65,6 +65,20 @@ async function consumeParentStockTx(tx, orderId, userId) {
   if (Number(held?.n || 0) > 0) await require('./phase08Repository').consumeOrderInventoryTx(tx, Number(orderId), { id: userId || null });
 }
 
+// True when the courier booking made from the order page is still the one saved on the order.
+async function isOwnParcelBookedTx(tx, orderId) {
+  const order = await tx.queryOne('SELECT courier_tracking_id FROM orders WHERE id=?', [orderId]);
+  const tracking = String(order?.courier_tracking_id || '');
+  if (!tracking) return false;
+  const rows = await tx.queryAll("SELECT after_json FROM audit_logs WHERE entity_type='order' AND entity_id=? AND action='courier.own_order.booked'", [String(orderId)]);
+  return rows.some((row) => {
+    try {
+      const data = typeof row.after_json === 'string' ? JSON.parse(row.after_json) : row.after_json;
+      return String(data?.tracking || '') === tracking;
+    } catch (_error) { return false; }
+  });
+}
+
 async function syncParentStatus(tx, orderId, priorStatus, userId) {
   const rows = await tx.queryAll('SELECT id,status FROM vendor_sub_orders WHERE order_id=? ORDER BY id FOR UPDATE', [orderId]);
   const applicableRows=rows.filter((row)=>row.status!=='cancelled');
@@ -73,9 +87,9 @@ async function syncParentStatus(tx, orderId, priorStatus, userId) {
   // Our own products travel separately, so vendor parcels alone cannot ship or deliver the order.
   const ownItem=await tx.queryOne(`SELECT oi.id FROM order_items oi WHERE oi.order_id=?
     AND NOT EXISTS (SELECT 1 FROM vendor_sub_order_items si WHERE si.order_item_id=oi.id) LIMIT 1`,[orderId]);
-  if(ownItem)return priorStatus;
+  if(ownItem&&!(await isOwnParcelBookedTx(tx,orderId)))return priorStatus;
   let target=null;
-  if(applicableRows.every((row)=>row.status==='delivered'))target='delivered';
+  if(!ownItem&&applicableRows.every((row)=>row.status==='delivered'))target='delivered';
   else if(applicableRows.every((row)=>['in_transit','delivered'].includes(row.status)))target='shipped';
   if (!target) return priorStatus;
   const rank = { pending:0, confirmed:1, processing:2, shipped:3, delivered:4 };

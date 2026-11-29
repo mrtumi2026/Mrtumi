@@ -609,7 +609,7 @@ router.post('/admin/order/:id/book-courier', requirePermission('orders.manage'),
       ? `${result.courierName}-এ বুকিং হয়েছে। ট্র্যাকিং আইডি: ${result.trackingId} (COD ৳${result.codTaka})`
       : `Booked with ${result.courierName}. Tracking ID: ${result.trackingId} (COD ৳${result.codTaka})`;
     if (inline) return res.json({ success: true, message, ...result });
-    req.flash('success', message);
+    req.flash(result.statusFailed ? 'error' : 'success', [message, result.statusNote].filter(Boolean).join(' '));
   } catch (err) {
     if (!(err instanceof AppError) || err.statusCode >= 500) throw err;
     if (inline) return res.status(err.statusCode || 400).json({ success: false, message: err.message });

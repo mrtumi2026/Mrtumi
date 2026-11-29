@@ -24,6 +24,7 @@
     var result = cell.querySelector('.js-book-result');
     var id = button.getAttribute('data-id');
     var courierId = select.value;
+    button.row = button.closest('tr');
     button.disabled = true;
     result.className = 'small js-book-result text-muted';
     result.textContent = en ? 'Booking…' : 'বুকিং হচ্ছে…';
@@ -39,6 +40,19 @@
         button.remove();
         result.className = 'small js-book-result text-success fw-semibold';
         result.textContent = '✓ ' + d.courierName + ' · ' + d.trackingId + ' · COD ৳' + d.codTaka;
+        if (d.statusNote) {
+          var note = document.createElement('div');
+          note.className = d.statusFailed ? 'text-danger' : 'text-muted fw-normal';
+          note.textContent = d.statusNote;
+          result.appendChild(note);
+        }
+        // The row's status menu was built for the old status.
+        var menu = button.row && button.row.querySelector('select[name="status"]');
+        if (menu && d.statusChanged) {
+          menu.disabled = true;
+          if (menu.options.length) menu.options[0].text = en ? 'Status changed. Reload the page.' : 'অবস্থা বদলেছে, পেজ রিলোড করুন';
+          menu.selectedIndex = 0;
+        }
         return true;
       }
       button.disabled = false;

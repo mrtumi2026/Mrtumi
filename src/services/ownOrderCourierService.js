@@ -6,15 +6,26 @@
  * A booking is never repeated blindly: a "started" audit row is committed before the
  * courier is called. If no result follows (timeout, crash), the next attempt is refused
  * until the admin confirms that the courier panel shows no parcel for this invoice.
+ *
+ * A successful booking moves the order forward by itself. Stock is held before the courier is
+ * called, and the tracking ID is saved before the status steps, so it is never lost.
  */
+const crypto = require('crypto');
 const mysql = require('../db/mysqlPool');
 const CourierProviderFactory = require('./courier/CourierProviderFactory');
 const CourierBaseAdapter = require('./courier/CourierBaseAdapter');
 const { env } = require('../config/env');
+const phase08 = require('../repositories/phase08Repository');
+const { localizeError } = require('../utils/bnErrors');
+const { logger } = require('../utils/logger');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 
 const SUPPORTED_ADAPTERS = ['SteadfastAdapter', 'PathaoAdapter', 'RedxAdapter', 'MockCourierAdapter'];
-const CLOSED_STATUSES = ['delivered', 'completed', 'cancelled', 'returned', 'refunded'];
+const CLOSED_STATUSES = ['delivered', 'completed', 'cancelled', 'failed', 'return_requested', 'returned', 'refunded'];
+const STATUS_PATH = ['pending', 'confirmed', 'processing', 'shipped'];
+const STATUS_BN = { confirmed: 'নিশ্চিত', processing: 'প্রস্তুত করা হচ্ছে', shipped: 'কুরিয়ারে হস্তান্তরিত' };
+// Vendor parcels that have not left the vendor yet.
+const VENDOR_WAITING = ['order_placed', 'vendor_accepted', 'processing', 'packed', 'ready_for_pickup'];
 const ACTIONS = { started: 'courier.own_order.started', booked: 'courier.own_order.booked', failed: 'courier.own_order.failed', unknown: 'courier.own_order.unknown' };
 // A request that is still running is not something the admin can override.
 const IN_FLIGHT_SECONDS = 90;
@@ -117,6 +128,62 @@ function isListBookable(row) {
     && (!String(row.courier_tracking_id || '') || Number(row.tracking_is_vendor || 0) === 1);
 }
 
+/** No parcel may be created for goods that cannot be taken out of stock afterwards. */
+async function holdStockTx(tx, order, actor, locale) {
+  const status = String(order.order_status);
+  try {
+    if (status === 'pending' || status === 'confirmed') {
+      await phase08.reserveOrderInventoryTx(tx, Number(order.id), actor);
+    } else if (status === 'processing') {
+      const held = await tx.queryOne("SELECT COUNT(*) AS n FROM stock_reservations WHERE reservation_key=? AND status='active'", [`order:${Number(order.id)}`]);
+      if (!Number(held?.n || 0)) throw new ConflictError('Order has no active inventory reservation; stock was not decremented.');
+    }
+  } catch (error) {
+    if (!(error instanceof ConflictError || error instanceof ValidationError)) throw error;
+    const reason = localizeError(error.message, locale);
+    throw new ConflictError(pick(locale, `No courier parcel was created. ${reason}`, `কুরিয়ারে পার্সেল তৈরি হয়নি। ${reason}`));
+  }
+}
+
+/**
+ * Moves a booked order forward one allowed step at a time, so each step does its usual work
+ * (stock, history, audit). While a vendor parcel is still with its vendor the order stops at
+ * "processing"; the vendor handover then completes it (vendorOrderRepository.syncParentStatus).
+ */
+async function advanceAfterBookingTx(tx, orderId, { courierName, tracking, actor }) {
+  const order = await tx.queryOne('SELECT id,order_status FROM orders WHERE id=? FOR UPDATE', [orderId]);
+  const from = String(order.order_status);
+  const waiting = await tx.queryOne(
+    `SELECT
+       (SELECT COUNT(*) FROM vendor_sub_orders WHERE order_id=? AND status IN (${VENDOR_WAITING.map(() => '?').join(',')}))
+       + (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id=? AND oi.vendor_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM vendor_sub_order_items si WHERE si.order_item_id=oi.id)) AS n`,
+    [orderId, ...VENDOR_WAITING, orderId]);
+  const vendorWaiting = Number(waiting?.n || 0) > 0;
+  const goal = STATUS_PATH.indexOf(vendorWaiting ? 'processing' : 'shipped');
+  const start = STATUS_PATH.indexOf(from);
+  let to = from;
+  if (start >= 0) {
+    const digest = crypto.createHash('sha256').update(String(tracking)).digest('hex').slice(0, 24);
+    const note = `Courier booked: ${courierName} ${tracking}`.slice(0, 255);
+    for (const step of STATUS_PATH.slice(start + 1, goal + 1)) {
+      await phase08.transitionOrderTx(tx, orderId, step, note, { ...actor, type: 'admin' }, `courier:${orderId}:${digest}:${step}`);
+      to = step;
+    }
+  }
+  return { from, to, vendorWaiting };
+}
+
+function statusNote(status, locale) {
+  const parts = [];
+  if (status.from !== status.to) parts.push(pick(locale, `Order status is now "${status.to}".`, `অর্ডারের অবস্থা এখন "${STATUS_BN[status.to] || status.to}"।`));
+  if (status.vendorWaiting) {
+    parts.push(pick(locale, 'A vendor parcel is not handed over yet; the order moves to "shipped" when it is.',
+      'ভেন্ডরের পার্সেল এখনো হস্তান্তর হয়নি; হস্তান্তর হলে অর্ডার নিজে "কুরিয়ারে হস্তান্তরিত" হবে।'));
+  }
+  return parts.join(' ');
+}
+
 async function bookOwnOrder({ orderId: orderIdInput, courierId, areaId, areaName, note, confirmedNoParcel, actor = {}, locale = 'en' }) {
   const orderId = Number(orderIdInput);
   if (!Number.isSafeInteger(orderId) || orderId < 1) throw new ValidationError('Invalid order.');
@@ -147,6 +214,7 @@ async function bookOwnOrder({ orderId: orderIdInput, courierId, areaId, areaName
     if (last && [ACTIONS.started, ACTIONS.unknown].includes(last.action) && !String(parcel.order.courier_tracking_id || '') && !confirmedNoParcel) {
       throw new ConflictError(pick(locale, 'The result of the last booking is unknown. Check the courier panel for this invoice, then tick the confirmation box before booking again.', 'আগের বুকিংয়ের ফল জানা যায়নি। কুরিয়ার প্যানেলে এই ইনভয়েস খুঁজে দেখুন, তারপর নিশ্চিতকরণ বক্সে টিক দিয়ে আবার বুক করুন।'));
     }
+    await holdStockTx(tx, parcel.order, actor, locale);
     await writeAudit(tx, actor, ACTIONS.started, orderId, { courier: row.code });
     return { parcel, row };
   });
@@ -200,7 +268,19 @@ async function bookOwnOrder({ orderId: orderIdInput, courierId, areaId, areaName
       response: CourierBaseAdapter.sanitize(result.rawResponse || {})
     });
   });
-  return { courierName: String(row.name), trackingId: tracking, reference, codTaka: parcel.codPaisa / 100 };
+  const booked = { courierName: String(row.name), trackingId: tracking, reference, codTaka: parcel.codPaisa / 100 };
+  try {
+    const status = await mysql.withTransaction((tx) => advanceAfterBookingTx(tx, orderId, { courierName: booked.courierName, tracking, actor }));
+    return { ...booked, orderStatus: status.to, statusChanged: status.from !== status.to, statusNote: statusNote(status, locale), statusFailed: false };
+  } catch (error) {
+    // The parcel exists, so the booking stays a success and the admin is told to change the status.
+    logger.error('Order status was not updated after courier booking', { orderId, error: error.message });
+    return {
+      ...booked, orderStatus: null, statusChanged: false, statusFailed: true,
+      statusNote: pick(locale, `The parcel is booked, but the order status was not changed: ${error.message} Open the order and change it by hand.`,
+        `পার্সেল বুক হয়েছে, কিন্তু অর্ডারের অবস্থা নিজে বদলায়নি: ${localizeError(error.message, locale)} অর্ডার খুলে হাতে বদলান।`)
+    };
+  }
 }
 
 /** Asks the courier for the current status. It only reports; the admin changes the order status. */

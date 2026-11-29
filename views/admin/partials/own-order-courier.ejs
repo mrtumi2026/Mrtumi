@@ -47,7 +47,9 @@
           </div>
         <% } %>
         <button type="submit" class="btn btn-sm btn-forest"><%= L('Book parcel', 'পার্সেল বুক করুন') %></button>
-        <div class="small text-muted mt-1"><%= L('Booking does not change the order status. Change it when the courier takes the parcel.', 'বুকিং করলে অর্ডারের অবস্থা বদলায় না। কুরিয়ার পার্সেল নিলে অবস্থা বদলান।') %></div>
+        <div class="small text-muted mt-1"><%= courierPanel.hasVendorItems
+          ? L('After booking, the order moves to "processing". It becomes "shipped" by itself once every vendor parcel is handed over.', 'বুকিং করলে অর্ডার "প্রস্তুত করা হচ্ছে" হবে। সব ভেন্ডর পার্সেল হস্তান্তর হলে অর্ডার নিজে "কুরিয়ারে হস্তান্তরিত" হবে।')
+          : L('After booking, the order becomes "shipped" by itself and stock is reduced. A shipped order cannot be cancelled; use the return process.', 'বুকিং করলে অর্ডার নিজে "কুরিয়ারে হস্তান্তরিত" হবে এবং স্টক কমবে। এই অবস্থার অর্ডার আর "বাতিল" করা যায় না, রিটার্ন প্রক্রিয়া ব্যবহার করতে হয়।') %></div>
       </form>
       <script>
         (function () {
