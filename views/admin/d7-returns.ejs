@@ -51,7 +51,7 @@
           <% } %>
         <% } %>
         <% if (row.status === 'approved' && item.disposition === 'pending_inspection') { %>
-          <form method="post" action="/admin/d7/returns/<%= row.id %>/items/<%= item.id %>/inspect" class="d-flex gap-2 flex-wrap mt-2">
+          <form method="post" action="/admin/d7/returns/<%= row.id %>/items/<%= item.id %>/inspect" class="d-flex gap-2 flex-wrap mt-2 d7-inspect align-items-center">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <select name="disposition" class="form-select form-select-sm" aria-label="<%= L('Condition', 'পণ্যের অবস্থা') %>">
               <% if (row.claim_type !== 'missing') { %><option value="restock"><%= dispositionText.restock %></option><% } %>

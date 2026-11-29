@@ -17,7 +17,7 @@ function boundedText(raw, field, max, { required = false } = {}) {
   return value;
 }
 function makeSlug(title) {
-  const base = title.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}-]+/gu, '').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'post';
+  const base = title.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{M}\p{N}-]+/gu, '').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'post';
   return `${base.slice(0, 170)}-${crypto.randomBytes(5).toString('hex')}`;
 }
 async function insertAudit(tx, actor, action, id, beforeState, afterState) {

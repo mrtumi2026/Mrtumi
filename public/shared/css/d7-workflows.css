@@ -6,6 +6,9 @@
 .d7-table-wrap table{min-width:720px}
 .d7-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;align-items:end}
 .d7-form-grid label{min-width:0}
-.d7-form-grid input,.d7-form-grid select,.d7-form-grid textarea{width:100%;min-width:0}
+.d7-form-grid input,.d7-form-grid select,.d7-form-grid textarea{width:100%;min-width:0;box-sizing:border-box}
+.d7-inspect input.form-control,.d7-inspect select{box-sizing:border-box}
+.d7-inspect>select{flex:1 1 14rem;width:auto}
+.d7-inspect>div{flex:2 1 18rem;display:grid;gap:.35rem}
 .d7-action-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 @media(max-width:767.98px){.d7-shell{padding:1rem .75rem}.d7-action-row>*{flex:1 1 100%}.d7-form-grid{grid-template-columns:minmax(0,1fr)}.d7-table-wrap table{min-width:680px}}

@@ -11,8 +11,14 @@ const NAV = [
 function howToBuy(en, f) {
   return en ? {
     title: 'How to Buy', lead: 'Order in a few steps. No advance payment is needed with Cash on Delivery.',
+    highlights: [
+      ['good', 'fa-hand-holding-dollar', 'Cash on Delivery', 'No advance payment needed.'],
+      ['good', 'fa-box-open', 'Check, then pay', 'Look at the product in front of the delivery person.'],
+      ['good', 'fa-truck-fast', 'Delivery', '24–72 hours in Dhaka, 48–96 hours outside.'],
+      ['good', 'fa-headset', 'Help', `Call or WhatsApp ${f.phone}.`],
+    ],
     sections: [
-      { id: 'steps', title: 'Place your order', steps: [
+      { id: 'steps', icon: 'fa-bag-shopping', title: 'Place your order', steps: [
         ['fa-magnifying-glass', 'Find the product', 'Use the search box or open a category from the menu.'],
         ['fa-list-check', 'Choose size and quantity', 'Open the product, pick the size or colour and the quantity. You can order two sizes of the same product together.'],
         ['fa-cart-plus', 'Add to cart', 'Add it to the cart and keep shopping, or order straight away with the quick order button.'],
@@ -20,16 +26,22 @@ function howToBuy(en, f) {
         ['fa-user-lock', 'Your account', 'Your first order creates an account with your mobile number. If the number already has an account, enter its password.'],
         ['fa-wallet', 'Choose payment', 'Pay with Cash on Delivery. When bKash, Nagad or Rocket is shown at checkout, send the money to the number shown and enter the transaction ID. We confirm it after checking.'],
         ['fa-circle-check', 'Confirm', 'Press confirm and keep your invoice number.'],
-        ['fa-box-open', 'Receive and check', 'Check the product in front of the delivery person. With Cash on Delivery, check first and then pay. If something is wrong, hand it back right away.'],
+        ['fa-box-open', 'Receive and check', 'Check the product in front of the delivery person. With Cash on Delivery, check first and then pay. If something is wrong, hand it back right away. A no-return product cannot be complained about after you accept it.'],
       ] },
-      { id: 'delivery', title: 'Delivery charge and time', table: { head: ['Area', 'Charge', 'Expected time'], rows: [['Inside Dhaka', f.inside, '24–72 hours'], ['Outside Dhaka', f.outside, '48–96 hours']] }, note: 'The charge shown at checkout applies. A campaign may offer free delivery. Weather, strikes or the courier can cause delay.' },
-      { id: 'track', title: 'Track or cancel', list: ['Sign in and open your account to see the order status.', 'You can cancel from your account before the product is sent.', 'After it is sent, call the hotline.'] },
-      { id: 'safe', title: 'Stay safe', list: ['We never ask for your PIN, password or OTP.', 'Send money only to a number shown on the checkout page.'] },
+      { id: 'delivery', icon: 'fa-truck', title: 'Delivery charge and time', table: { head: ['Area', 'Charge', 'Expected time'], rows: [['Inside Dhaka', f.inside, '24–72 hours'], ['Outside Dhaka', f.outside, '48–96 hours']] }, note: 'The charge shown at checkout applies. A campaign may offer free delivery. Weather, strikes or the courier can cause delay.' },
+      { id: 'track', icon: 'fa-location-crosshairs', title: 'Track or cancel', list: ['Sign in and open your account to see the order status.', 'You can cancel from your account before the product is sent.', 'After it is sent, call the hotline.'] },
+      { id: 'safe', icon: 'fa-shield-halved', title: 'Stay safe', list: ['We never ask for your PIN, password or OTP.', 'Send money only to a number shown on the checkout page.'] },
     ],
   } : {
     title: 'কীভাবে কিনবেন', lead: 'কয়েকটি ধাপে অর্ডার করুন। ক্যাশ অন ডেলিভারিতে অগ্রিম টাকা লাগে না।',
+    highlights: [
+      ['good', 'fa-hand-holding-dollar', 'ক্যাশ অন ডেলিভারি', 'অগ্রিম টাকা লাগে না।'],
+      ['good', 'fa-box-open', 'দেখে তারপর টাকা', 'ডেলিভারি ম্যানের সামনে পণ্য দেখে নিন।'],
+      ['good', 'fa-truck-fast', 'ডেলিভারি', 'ঢাকায় ২৪–৭২ ঘণ্টা, বাইরে ৪৮–৯৬ ঘণ্টা।'],
+      ['good', 'fa-headset', 'সাহায্য', `${f.phone} নম্বরে কল বা WhatsApp করুন।`],
+    ],
     sections: [
-      { id: 'steps', title: 'অর্ডার করার ধাপ', steps: [
+      { id: 'steps', icon: 'fa-bag-shopping', title: 'অর্ডার করার ধাপ', steps: [
         ['fa-magnifying-glass', 'পণ্য খুঁজুন', 'সার্চ বক্সে লিখুন অথবা মেনু থেকে ক্যাটাগরি খুলুন।'],
         ['fa-list-check', 'সাইজ ও পরিমাণ বাছুন', 'পণ্যের পেজে সাইজ বা রং এবং পরিমাণ ঠিক করুন। একই পণ্যের দুই সাইজ একসাথে নেওয়া যায়।'],
         ['fa-cart-plus', 'কার্টে যোগ করুন', 'কার্টে রেখে আরও কেনাকাটা করুন, অথবা দ্রুত অর্ডার বোতামে সরাসরি অর্ডার দিন।'],
@@ -37,65 +49,87 @@ function howToBuy(en, f) {
         ['fa-user-lock', 'আপনার অ্যাকাউন্ট', 'প্রথম অর্ডারে আপনার মোবাইল নম্বর দিয়ে অ্যাকাউন্ট তৈরি হয়। নম্বরটিতে আগে থেকে অ্যাকাউন্ট থাকলে পাসওয়ার্ড দিন।'],
         ['fa-wallet', 'পেমেন্ট বাছুন', 'ক্যাশ অন ডেলিভারিতে টাকা দিন। চেকআউটে বিকাশ, নগদ বা রকেট থাকলে দেখানো নম্বরে টাকা পাঠিয়ে ট্রানজেকশন আইডি লিখুন। আমরা যাচাই করে নিশ্চিত করব।'],
         ['fa-circle-check', 'অর্ডার নিশ্চিত করুন', 'নিশ্চিত বোতাম চাপুন এবং ইনভয়েস নম্বরটি রেখে দিন।'],
-        ['fa-box-open', 'পণ্য দেখে নিন', 'ডেলিভারি ম্যানের সামনেই পণ্য দেখে মিলিয়ে নিন। ক্যাশ অন ডেলিভারিতে আগে দেখুন, তারপর টাকা দিন। সমস্যা থাকলে তখনই ফিরিয়ে দিন।'],
+        ['fa-box-open', 'পণ্য দেখে নিন', 'ডেলিভারি ম্যানের সামনেই পণ্য দেখে মিলিয়ে নিন। ক্যাশ অন ডেলিভারিতে আগে দেখুন, তারপর টাকা দিন। সমস্যা থাকলে তখনই ফিরিয়ে দিন। রিটার্ন নেই এমন পণ্য নেওয়ার পর অভিযোগ নেওয়া হয় না।'],
       ] },
-      { id: 'delivery', title: 'ডেলিভারি চার্জ ও সময়', table: { head: ['এলাকা', 'চার্জ', 'সম্ভাব্য সময়'], rows: [['ঢাকার ভিতরে', f.inside, '২৪–৭২ ঘণ্টা'], ['ঢাকার বাইরে', f.outside, '৪৮–৯৬ ঘণ্টা']] }, note: 'চেকআউটে দেখানো চার্জই প্রযোজ্য। কোনো ক্যাম্পেইনে ডেলিভারি ফ্রি থাকতে পারে। আবহাওয়া, হরতাল বা কুরিয়ারের কারণে দেরি হতে পারে।' },
-      { id: 'track', title: 'অর্ডার দেখা ও বাতিল', list: ['লগইন করে আপনার অ্যাকাউন্টে অর্ডারের অবস্থা দেখুন।', 'পণ্য পাঠানোর আগে অ্যাকাউন্ট থেকেই অর্ডার বাতিল করা যায়।', 'পাঠানোর পর হটলাইনে কল করুন।'] },
-      { id: 'safe', title: 'নিরাপদ থাকুন', list: ['আমরা কখনো আপনার PIN, পাসওয়ার্ড বা OTP চাই না।', 'শুধু চেকআউট পেজে দেখানো নম্বরেই টাকা পাঠান।'] },
+      { id: 'delivery', icon: 'fa-truck', title: 'ডেলিভারি চার্জ ও সময়', table: { head: ['এলাকা', 'চার্জ', 'সম্ভাব্য সময়'], rows: [['ঢাকার ভিতরে', f.inside, '২৪–৭২ ঘণ্টা'], ['ঢাকার বাইরে', f.outside, '৪৮–৯৬ ঘণ্টা']] }, note: 'চেকআউটে দেখানো চার্জই প্রযোজ্য। কোনো ক্যাম্পেইনে ডেলিভারি ফ্রি থাকতে পারে। আবহাওয়া, হরতাল বা কুরিয়ারের কারণে দেরি হতে পারে।' },
+      { id: 'track', icon: 'fa-location-crosshairs', title: 'অর্ডার দেখা ও বাতিল', list: ['লগইন করে আপনার অ্যাকাউন্টে অর্ডারের অবস্থা দেখুন।', 'পণ্য পাঠানোর আগে অ্যাকাউন্ট থেকেই অর্ডার বাতিল করা যায়।', 'পাঠানোর পর হটলাইনে কল করুন।'] },
+      { id: 'safe', icon: 'fa-shield-halved', title: 'নিরাপদ থাকুন', list: ['আমরা কখনো আপনার PIN, পাসওয়ার্ড বা OTP চাই না।', 'শুধু চেকআউট পেজে দেখানো নম্বরেই টাকা পাঠান।'] },
     ],
   };
 }
 
 function returns(en, f) {
   return en ? {
-    title: 'Returns & Refunds', lead: 'Returns are completely free. You pay no return charge.',
-    badge: 'Free return',
-    tabs: [['how', 'fa-box', 'How to return'], ['policy', 'fa-circle-info', 'Return policy'], ['refund', 'fa-money-bill-transfer', 'Refund policy']],
+    title: 'Returns & Refunds', lead: 'If something is wrong with the product, a justified return costs you nothing. If you only changed your mind, you pay the return fee.',
+    badge: 'Easy returns',
+    tabs: [['how', 'fa-box', 'How to return'], ['cost', 'fa-scale-balanced', 'Who pays'], ['policy', 'fa-circle-info', 'Return policy'], ['refund', 'fa-money-bill-transfer', 'Refund policy']],
+    highlights: [
+      ['good', 'fa-clock', '24 hours', 'Send your request within 24 hours of receiving the product.'],
+      ['good', 'fa-shield-halved', 'Faulty product', 'When our check confirms the problem, you pay no return cost.'],
+      ['warn', 'fa-truck', 'Changed your mind', 'The customer pays the return fee.'],
+      ['warn', 'fa-magnifying-glass', 'No-return product', 'Check it well in front of the delivery person.'],
+    ],
     sections: [
-      { id: 'how', title: 'How to return a product', steps: [
+      { id: 'how', icon: 'fa-box', title: 'How to return a product', steps: [
         ['fa-right-to-bracket', 'Sign in', 'Open your account and open the order.'],
         ['fa-rotate-left', 'Send a return request', 'In the return form choose the product, quantity and reason.'],
         ['fa-camera', 'Add proof', 'Attach a clear photo. For a video, send it on WhatsApp.'],
         ['fa-user-check', 'We review it', 'We approve the request, or reject it and tell you why. You can follow the status in your account.'],
-        ['fa-truck-ramp-box', 'Free collection', 'After approval we arrange to collect the product and contact you. Pack it with everything that came with it. Do not pay any courier charge.'],
+        ['fa-truck-ramp-box', 'Collection', 'After approval we tell you how the product comes back: by courier, by our rider, or sent by you. Your account shows the cost and tracking. Pack everything that came with it.'],
         ['fa-clipboard-check', 'Check and refund', 'We check the returned product and then refund you.'],
       ], note: `Need help? Call or WhatsApp ${f.phone}.` },
-      { id: 'policy', title: 'Return policy', list: [
+      { id: 'cost', icon: 'fa-scale-balanced', title: 'Who pays for the return', compare: [
+        { tone: 'good', icon: 'fa-shield-halved', title: 'Problem with the product', points: ['Wrong, damaged, broken, expired or missing items, confirmed by our check.', 'You do not pay the return courier cost.', 'If we ask you to send it yourself, the approved courier cost is added to your wallet after the check.'] },
+        { tone: 'warn', icon: 'fa-arrows-rotate', title: 'Change of mind', points: ['The product is fine but you no longer want it.', 'You pay the return fee. A fee we collect is shown when we approve, and is taken from your refund.', 'If you send it yourself, you pay your courier.'] },
+      ] },
+      { id: 'policy', icon: 'fa-circle-info', title: 'Return policy', list: [
         'Check the product at delivery. With Cash on Delivery, check first and then pay. If there is a problem, hand it back to the delivery person right away.',
-        'Wrong, damaged, broken, expired or missing items, or any other problem: complain within 24 hours of receiving the product, with a photo or video. We tell you the refund decision after checking.',
         'The seller or Mr. Tumi decides whether each product can be returned. It is shown on the product page.',
-        'A product that cannot be returned is not taken back for a change of mind. A wrong, damaged, expired or missing item can still be reported within 24 hours.',
-        'A returnable product can be requested back within 24 hours of delivery, unused, undamaged and with its original packet.',
-      ], subTitle: 'Not accepted for return', subList: ['Damage caused by the customer.', 'Opened or used food and personal-use products, unless wrong, damaged or expired.', 'Requests made after the time limit.'] },
-      { id: 'refund', title: 'Refund policy', list: [
-        'No return charge is taken from you.',
+        'A returnable product that is wrong, damaged, broken, expired or incomplete: complain within 24 hours of receiving it, with a photo or video. We tell you the refund decision after checking.',
+        'A returnable product can also be requested back within 24 hours of delivery, unused, undamaged and with its original packet.',
+        'A product with no return must be checked in front of the delivery person. After you accept it, the website does not take a return or complaint for it.',
+      ], subTitle: 'Not accepted for return', subList: ['Damage caused by the customer.', 'Opened or used food and personal-use products, unless wrong, damaged or expired.', 'Requests made after the time limit.', 'A no-return product after you have accepted delivery.'] },
+      { id: 'refund', icon: 'fa-money-bill-transfer', title: 'Refund policy', list: [
+        'When a delivered order is returned, the first delivery charge is not refunded.',
+        'For a change of mind, any return fee shown at approval is taken from the refund.',
         'After approval and checking, the money is returned within 3–7 working days.',
         'You get it by bKash, Nagad or Rocket, or in your Mr. Tumi wallet.',
         'If a paid order is cancelled, the money goes to your Mr. Tumi wallet.',
       ] },
     ],
   } : {
-    title: 'রিটার্ন ও রিফান্ড', lead: 'পণ্য ফেরত সম্পূর্ণ ফ্রি। ফেরতের জন্য আপনাকে কোনো চার্জ দিতে হবে না।',
-    badge: 'ফ্রি রিটার্ন',
-    tabs: [['how', 'fa-box', 'কীভাবে ফেরত দেবেন'], ['policy', 'fa-circle-info', 'রিটার্ন পলিসি'], ['refund', 'fa-money-bill-transfer', 'রিফান্ড পলিসি']],
+    title: 'রিটার্ন ও রিফান্ড', lead: 'পণ্যে সমস্যা থাকলে যৌক্তিক রিটার্নে আপনার কোনো খরচ নেই। শুধু মত বদল করলে রিটার্ন ফি আপনাকে দিতে হবে।',
+    badge: 'সহজ রিটার্ন',
+    tabs: [['how', 'fa-box', 'কীভাবে ফেরত দেবেন'], ['cost', 'fa-scale-balanced', 'খরচ কে দেবে'], ['policy', 'fa-circle-info', 'রিটার্ন পলিসি'], ['refund', 'fa-money-bill-transfer', 'রিফান্ড পলিসি']],
+    highlights: [
+      ['good', 'fa-clock', '২৪ ঘণ্টা', 'পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে আবেদন করুন।'],
+      ['good', 'fa-shield-halved', 'পণ্যে সমস্যা', 'যাচাইয়ে সমস্যা ঠিক হলে রিটার্নের খরচ আপনার নয়।'],
+      ['warn', 'fa-truck', 'মত বদল', 'রিটার্ন ফি গ্রাহক দেবেন।'],
+      ['warn', 'fa-magnifying-glass', 'রিটার্ন নেই এমন পণ্য', 'ডেলিভারি ম্যানের সামনেই ভালো করে দেখে নিন।'],
+    ],
     sections: [
-      { id: 'how', title: 'পণ্য ফেরত দেওয়ার ধাপ', steps: [
+      { id: 'how', icon: 'fa-box', title: 'পণ্য ফেরত দেওয়ার ধাপ', steps: [
         ['fa-right-to-bracket', 'লগইন করুন', 'আপনার অ্যাকাউন্টে ঢুকে অর্ডারটি খুলুন।'],
         ['fa-rotate-left', 'ফেরতের আবেদন করুন', 'রিটার্ন ফর্মে পণ্য, পরিমাণ ও কারণ বেছে লিখুন।'],
         ['fa-camera', 'প্রমাণ দিন', 'পরিষ্কার ছবি যোগ করুন। ভিডিও থাকলে WhatsApp-এ পাঠান।'],
         ['fa-user-check', 'আমরা যাচাই করব', 'আবেদন অনুমোদন করব, অথবা কারণসহ বাতিল করব। অ্যাকাউন্টে অবস্থা দেখতে পারবেন।'],
-        ['fa-truck-ramp-box', 'ফ্রি সংগ্রহ', 'অনুমোদনের পর আমরা পণ্য সংগ্রহের ব্যবস্থা করে আপনার সাথে যোগাযোগ করব। পণ্যের সাথে পাওয়া সবকিছু প্যাক করে রাখুন। কোনো কুরিয়ার চার্জ দেবেন না।'],
+        ['fa-truck-ramp-box', 'পণ্য সংগ্রহ', 'অনুমোদনের পর পণ্য কীভাবে আসবে জানাব: কুরিয়ার, আমাদের রাইডার, অথবা আপনি নিজে পাঠাবেন। অ্যাকাউন্টে খরচ ও ট্র্যাকিং দেখতে পাবেন। পণ্যের সাথে পাওয়া সবকিছু প্যাক করে রাখুন।'],
         ['fa-clipboard-check', 'পরীক্ষা ও টাকা ফেরত', 'ফেরত আসা পণ্য পরীক্ষা করে আপনার টাকা ফেরত দেব।'],
       ], note: `সাহায্য লাগলে ${f.phone} নম্বরে কল বা WhatsApp করুন।` },
-      { id: 'policy', title: 'রিটার্ন পলিসি', list: [
+      { id: 'cost', icon: 'fa-scale-balanced', title: 'রিটার্নের খরচ কে দেবে', compare: [
+        { tone: 'good', icon: 'fa-shield-halved', title: 'পণ্যে সমস্যা থাকলে', points: ['ভুল, নষ্ট, ভাঙা, মেয়াদোত্তীর্ণ বা কম পণ্য, যা আমাদের যাচাইয়ে ঠিক প্রমাণিত হয়।', 'রিটার্নের কুরিয়ার খরচ আপনাকে দিতে হবে না।', 'আমরা নিজে পাঠাতে বললে অনুমোদিত কুরিয়ার খরচ যাচাইয়ের পর আপনার ওয়ালেটে যোগ হবে।'] },
+        { tone: 'warn', icon: 'fa-arrows-rotate', title: 'মত বদল করলে', points: ['পণ্য ঠিক আছে, কিন্তু আপনি আর রাখতে চান না।', 'রিটার্ন ফি আপনার। আমরা সংগ্রহ করলে ফি অনুমোদনের সময় দেখানো হয় এবং রিফান্ড থেকে কাটা হয়।', 'নিজে পাঠালে কুরিয়ার খরচ আপনি দেবেন।'] },
+      ] },
+      { id: 'policy', icon: 'fa-circle-info', title: 'রিটার্ন পলিসি', list: [
         'ডেলিভারির সময় পণ্য দেখে নিন। ক্যাশ অন ডেলিভারিতে আগে দেখুন, তারপর টাকা দিন। সমস্যা থাকলে তখনই ডেলিভারি ম্যানের কাছে ফিরিয়ে দিন।',
-        'ভুল, নষ্ট, ভাঙা, মেয়াদোত্তীর্ণ বা কম পণ্য পেলে, অথবা অন্য সমস্যা থাকলে, পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে ছবি বা ভিডিওসহ অভিযোগ করুন। যাচাইয়ের পর রিফান্ডের সিদ্ধান্ত জানানো হবে।',
         'কোন পণ্যে রিটার্ন আছে তা বিক্রেতা বা Mr. Tumi ঠিক করে। পণ্যের পেজে তা লেখা থাকে।',
-        'যে পণ্যে রিটার্ন নেই, সেটি মত বদলের কারণে ফেরত নেওয়া হয় না। তবে ভুল, নষ্ট, মেয়াদোত্তীর্ণ বা কম পণ্যের অভিযোগ ২৪ ঘণ্টার মধ্যে করা যায়।',
-        'যে পণ্যে রিটার্ন আছে, সেটি ডেলিভারির ২৪ ঘণ্টার মধ্যে অব্যবহৃত, অক্ষত ও আসল প্যাকেটসহ ফেরত দেওয়ার আবেদন করা যায়।',
-      ], subTitle: 'যেসব ক্ষেত্রে রিটার্ন হবে না', subList: ['গ্রাহকের কারণে নষ্ট হওয়া পণ্য।', 'খোলা বা ব্যবহার করা খাদ্য ও ব্যক্তিগত ব্যবহারের পণ্য (নষ্ট, ভুল বা মেয়াদোত্তীর্ণ না হলে)।', 'নির্ধারিত সময় পার হওয়া আবেদন।'] },
-      { id: 'refund', title: 'রিফান্ড পলিসি', list: [
-        'ফেরতের জন্য আপনার কাছ থেকে কোনো চার্জ কাটা হয় না।',
+        'রিটার্ন আছে এমন পণ্য ভুল, নষ্ট, ভাঙা, মেয়াদোত্তীর্ণ বা কম পেলে, পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে ছবি বা ভিডিওসহ অভিযোগ করুন। যাচাইয়ের পর রিফান্ডের সিদ্ধান্ত জানানো হবে।',
+        'রিটার্ন আছে এমন পণ্য ডেলিভারির ২৪ ঘণ্টার মধ্যে অব্যবহৃত, অক্ষত ও আসল প্যাকেটসহ ফেরত দেওয়ার আবেদনও করা যায়।',
+        'যে পণ্যে রিটার্ন নেই, সেটি ডেলিভারি ম্যানের সামনেই দেখে নিতে হবে। ডেলিভারি নেওয়ার পর সেই পণ্যের রিটার্ন বা অভিযোগ ওয়েবসাইটে নেওয়া হয় না।',
+      ], subTitle: 'যেসব ক্ষেত্রে রিটার্ন হবে না', subList: ['গ্রাহকের কারণে নষ্ট হওয়া পণ্য।', 'খোলা বা ব্যবহার করা খাদ্য ও ব্যক্তিগত ব্যবহারের পণ্য (নষ্ট, ভুল বা মেয়াদোত্তীর্ণ না হলে)।', 'নির্ধারিত সময় পার হওয়া আবেদন।', 'রিটার্ন নেই এমন পণ্য, ডেলিভারি নেওয়ার পর।'] },
+      { id: 'refund', icon: 'fa-money-bill-transfer', title: 'রিফান্ড পলিসি', list: [
+        'ডেলিভারি হওয়া অর্ডার ফেরত দিলে প্রথম ডেলিভারি চার্জ ফেরত দেওয়া হয় না।',
+        'মত বদলের রিটার্নে অনুমোদনের সময় দেখানো রিটার্ন ফি থাকলে তা রিফান্ড থেকে কাটা হয়।',
         'অনুমোদন ও যাচাইয়ের পর ৩–৭ কার্যদিবসে টাকা ফেরত দেওয়া হয়।',
         'বিকাশ, নগদ, রকেট অথবা আপনার Mr. Tumi ওয়ালেটে টাকা পাবেন।',
         'টাকা দেওয়া অর্ডার বাতিল হলে টাকা আপনার Mr. Tumi ওয়ালেটে যায়।',
@@ -105,7 +139,8 @@ function returns(en, f) {
 }
 
 function terms(en, f) {
-  const s = (id, title, paragraphs) => ({ id, title, paragraphs });
+  const icons = { intro: 'fa-store', accept: 'fa-handshake', account: 'fa-user-lock', info: 'fa-address-card', product: 'fa-tags', payment: 'fa-wallet', delivery: 'fa-truck', cancel: 'fa-ban', offers: 'fa-gift', partners: 'fa-people-group', banned: 'fa-triangle-exclamation', changes: 'fa-comments' };
+  const s = (id, title, paragraphs) => ({ id, icon: icons[id], title, paragraphs });
   return en ? {
     title: 'Terms & Conditions', lead: 'These terms apply when you use this site or place an order.', toc: true,
     sections: [
@@ -142,6 +177,9 @@ function terms(en, f) {
 }
 
 const PAGES = { 'how-to-buy': howToBuy, returns, terms };
-function buildHelpPage(key, isEn, facts) { return { key, ...PAGES[key](isEn, facts) }; }
+function buildHelpPage(key, isEn, facts) {
+  const icon = (NAV.find((item) => item.key === key) || {}).icon || 'fa-circle-info';
+  return { key, icon, ...PAGES[key](isEn, facts) };
+}
 
 module.exports = { NAV, buildHelpPage };

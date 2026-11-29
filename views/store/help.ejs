@@ -4,10 +4,24 @@
   <%- include('partials/help-nav', { helpKey: help.key }) %>
 
   <header class="mt-help-hero">
-    <% if (help.badge) { %><span class="badge bg-warning text-dark mb-2"><%= help.badge %></span><% } %>
-    <h1 class="fw-bold fs-3 mb-1"><%= help.title %></h1>
-    <p class="mb-0"><%= help.lead %></p>
+    <span class="mt-help-hero-icon" aria-hidden="true"><i class="fas <%= help.icon %>"></i></span>
+    <div>
+      <% if (help.badge) { %><span class="mt-help-badge"><%= help.badge %></span><% } %>
+      <h1><%= help.title %></h1>
+      <p><%= help.lead %></p>
+    </div>
   </header>
+
+  <% if (help.highlights) { %>
+    <ul class="mt-help-facts">
+      <% help.highlights.forEach(function(item) { %>
+        <li class="is-<%= item[0] %>">
+          <span class="mt-help-fact-icon" aria-hidden="true"><i class="fas <%= item[1] %>"></i></span>
+          <div><strong><%= item[2] %></strong><span><%= item[3] %></span></div>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
 
   <% if (help.tabs) { %>
     <div class="mt-help-tabs">
@@ -31,7 +45,7 @@
     <div class="<%= help.toc ? 'col-lg-9' : 'col-12' %>">
       <% help.sections.forEach(function(sec) { %>
         <section id="<%= sec.id %>" class="bg-white rounded-4 border p-3 p-md-4 mb-3 mt-help-section">
-          <h2 class="h5 fw-bold mb-3"><%= sec.title %></h2>
+          <h2 class="mt-help-heading"><span aria-hidden="true"><i class="fas <%= sec.icon || 'fa-circle-info' %>"></i></span><%= sec.title %></h2>
           <% (sec.paragraphs || []).forEach(function(text) { %><p class="mb-0" style="line-height: 1.85;"><%= text %></p><% }) %>
           <% if (sec.steps) { %>
             <ol class="mt-help-steps">
@@ -43,6 +57,16 @@
               <% }) %>
             </ol>
           <% } %>
+          <% if (sec.compare) { %>
+            <div class="mt-help-compare">
+              <% sec.compare.forEach(function(box) { %>
+                <div class="is-<%= box.tone %>">
+                  <h3><i class="fas <%= box.icon %>" aria-hidden="true"></i> <%= box.title %></h3>
+                  <ul><% box.points.forEach(function(point) { %><li><%= point %></li><% }) %></ul>
+                </div>
+              <% }) %>
+            </div>
+          <% } %>
           <% if (sec.table) { %>
             <div class="table-responsive"><table class="table table-bordered mb-2">
               <thead class="table-light"><tr><% sec.table.head.forEach(function(h) { %><th scope="col"><%= h %></th><% }) %></tr></thead>
@@ -50,16 +74,16 @@
             </table></div>
           <% } %>
           <% if (sec.list) { %><ul class="mt-help-list"><% sec.list.forEach(function(item) { %><li><%= item %></li><% }) %></ul><% } %>
-          <% if (sec.subTitle) { %><h3 class="h6 fw-bold mt-3"><%= sec.subTitle %></h3><ul class="mt-help-list"><% sec.subList.forEach(function(item) { %><li><%= item %></li><% }) %></ul><% } %>
+          <% if (sec.subTitle) { %><h3 class="h6 fw-bold mt-3"><%= sec.subTitle %></h3><ul class="mt-help-list is-no"><% sec.subList.forEach(function(item) { %><li><%= item %></li><% }) %></ul><% } %>
           <% if (sec.note) { %><p class="small text-muted mt-3 mb-0"><%= sec.note %></p><% } %>
         </section>
       <% }) %>
 
-      <div class="bg-light rounded-4 border p-3 p-md-4 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+      <div class="mt-help-cta">
         <div class="fw-bold"><%= locale === 'en' ? 'Still need help?' : 'আরও সাহায্য লাগবে?' %></div>
         <div class="d-flex flex-wrap gap-2">
-          <a href="/customer/account" class="btn btn-outline-success rounded-pill px-3"><%= locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট' %></a>
-          <a href="/contact" class="btn btn-success rounded-pill px-3"><%= locale === 'en' ? 'Contact us' : 'যোগাযোগ করুন' %></a>
+          <a href="/customer/account" class="btn btn-outline-light rounded-pill px-3"><%= locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট' %></a>
+          <a href="/contact" class="btn btn-warning rounded-pill px-3 fw-bold"><%= locale === 'en' ? 'Contact us' : 'যোগাযোগ করুন' %></a>
         </div>
       </div>
     </div>

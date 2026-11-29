@@ -14,8 +14,9 @@ test('help pages have matching Bangla and English structure', () => {
     const bn = buildHelpPage(key, false, facts);
     const en = buildHelpPage(key, true, facts);
     assert.deepEqual(bn.sections.map((s) => s.id), en.sections.map((s) => s.id), key);
+    assert.equal((bn.highlights || []).length, (en.highlights || []).length, `${key} highlights`);
     bn.sections.forEach((section, i) => {
-      for (const field of ['steps', 'list', 'subList', 'paragraphs']) {
+      for (const field of ['steps', 'list', 'subList', 'paragraphs', 'compare']) {
         assert.equal((section[field] || []).length, (en.sections[i][field] || []).length, `${key} ${section.id} ${field}`);
       }
     });
@@ -25,9 +26,17 @@ test('help pages have matching Bangla and English structure', () => {
   assert.equal(NAV.length, 4);
 });
 
-test('returns page states that a return is free', () => {
-  assert.match(buildHelpPage('returns', false, facts).lead, /ফ্রি/);
-  assert.match(buildHelpPage('returns', true, facts).lead, /free/i);
+test('returns page states who pays and what is not refunded', () => {
+  const en = JSON.stringify(buildHelpPage('returns', true, facts));
+  assert.match(en, /justified return costs you nothing/);
+  assert.match(en, /customer pays the return fee/);
+  assert.match(en, /first delivery charge is not refunded/);
+  assert.match(en, /does not take a return or complaint/);
+  assert.doesNotMatch(en, /completely free/i);
+  const bn = JSON.stringify(buildHelpPage('returns', false, facts));
+  assert.match(bn, /রিটার্ন ফি গ্রাহক দেবেন/);
+  assert.match(bn, /প্রথম ডেলিভারি চার্জ ফেরত দেওয়া হয় না/);
+  assert.doesNotMatch(bn, /সম্পূর্ণ ফ্রি/);
 });
 
 test('help template renders and escapes values', async () => {

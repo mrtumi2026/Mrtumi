@@ -124,7 +124,7 @@
             <span>&bull; <%= t('store.unitLabel') %>: <strong class="text-dark"><%= product.unit %></strong></span>
           <% } %>
           <% if (product.is_returnable !== null && product.is_returnable !== undefined) { %>
-            <span>&bull; <span class="badge <%= product.is_returnable ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border' %>"><%= product.is_returnable ? (locale === 'bn' ? '↩ ফেরতযোগ্য' : '↩ Returnable') : (locale === 'bn' ? 'ফেরতযোগ্য নয়' : 'Not returnable') %></span></span>
+            <span>&bull; <span class="badge <%= product.is_returnable ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border' %>"><%= product.is_returnable ? (locale === 'bn' ? '↩ ফেরতযোগ্য' : '↩ Returnable') : (locale === 'bn' ? 'রিটার্ন নেই, ডেলিভারির সময় দেখে নিন' : 'No return: check at delivery') %></span></span>
           <% } %>
           <span>
             &bull;
