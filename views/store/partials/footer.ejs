@@ -453,5 +453,6 @@
       <button type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCartDrawer" aria-controls="miniCartDrawer"><i class="fas fa-basket-shopping" aria-hidden="true"></i><span><%= locale === 'en' ? 'Cart' : 'কার্ট' %></span><b class="js-cart-count"><%= cartCount || 0 %></b></button>
       <a href="/customer/account" class="<%= currentPath === '/customer/account' ? 'is-active' : '' %>"><i class="fas fa-box" aria-hidden="true"></i><span><%= locale === 'en' ? 'Account / Track' : 'অ্যাকাউন্ট / ট্র্যাক' %></span></a>
     </nav>
-  </body>
+      <script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
+</body>
 </html>
