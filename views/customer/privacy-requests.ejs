@@ -1,4 +1,4 @@
-<%- include('../store/partials/header', { title: isEn ? 'Privacy and data rights' : 'গোপনীয়তা ও তথ্য অধিকার' }) %>
+<%- include('../store/partials/header', { title: 'Privacy & Data Rights Center' }) %>
 <link rel="stylesheet" href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>">
 <% const t2 = (en, bn) => isEn ? en : bn; %>
 <% const typeNames = { access: t2('Data review', 'তথ্য দেখার অনুরোধ'), correction: t2('Correction', 'তথ্য সংশোধন'), deletion: t2('Account deletion', 'অ্যাকাউন্ট মুছে ফেলা'), consent_withdrawal: t2('Consent withdrawal', 'সম্মতি প্রত্যাহার') }; %>
@@ -11,22 +11,23 @@
     <div class="mtp-hero-top">
       <span class="mtp-avatar"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
       <div>
-        <h1><%= t2('Privacy and data', 'গোপনীয়তা ও আমার তথ্য') %></h1>
-        <p><%= t2('See your data, choose permissions, or send us a request.', 'নিজের তথ্য দেখুন, অনুমতি ঠিক করুন, অথবা আমাদের কাছে অনুরোধ পাঠান।') %></p>
+        <h1>Privacy &amp; Data Rights Center</h1>
+        <p><%= t2('How we use your data, what your rights are, and how to send a request.', 'আপনার তথ্য কীভাবে ব্যবহার হয়, আপনার কী অধিকার আছে, আর কীভাবে অনুরোধ করবেন।') %></p>
       </div>
     </div>
   </section>
 
-  <h2 class="mtp-title"><%= t2('My data', 'আমার তথ্য') %></h2>
+  <nav class="mtp-parts" aria-label="<%= t2('Parts of this page', 'এই পাতার অংশ') %>">
+    <a href="#privacy-policy-part"><i class="fas fa-file-lines" aria-hidden="true"></i><span>Privacy Policy</span></a>
+    <a href="#data-rights"><i class="fas fa-user-shield" aria-hidden="true"></i><span><%= t2('Your data rights', 'আপনার অধিকার') %></span></a>
+    <a href="#request-center"><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Request Center</span></a>
+  </nav>
+
+  <h2 class="mtp-title" id="privacy-policy-part">Privacy Policy <small><%= t2('How we use your data', 'আমরা আপনার তথ্য কীভাবে ব্যবহার করি') %></small></h2>
   <div class="mtp-group">
-    <a class="mtp-option" href="/customer/account/privacy/data">
-      <i class="fas fa-file-arrow-down" aria-hidden="true"></i>
-      <span><b><%= t2('Download my account data', 'আমার তথ্য ডাউনলোড করুন') %></b><small><%= t2('Profile, addresses, orders and permissions (JSON file)', 'প্রোফাইল, ঠিকানা, অর্ডার ও অনুমতি (JSON ফাইল)') %></small></span>
-      <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
-    </a>
     <a class="mtp-option" href="/privacy-policy">
       <i class="fas fa-file-lines" aria-hidden="true"></i>
-      <span><b><%= t2('Privacy policy', 'গোপনীয়তা নীতি') %></b><small><%= t2('Version', 'সংস্করণ') %> <%= policy.version %><% if (acceptedNow) { %> · <%= t2('you have acknowledged it', 'আপনি স্বীকৃতি দিয়েছেন') %><% } %></small></span>
+      <span><b><%= t2('Read the full Privacy Policy', 'পুরো Privacy Policy পড়ুন') %></b><small><%= t2('Version', 'সংস্করণ') %> <%= policy.version %><% if (acceptedNow) { %> · <%= t2('you have acknowledged it', 'আপনি স্বীকৃতি দিয়েছেন') %><% } %></small></span>
       <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
     </a>
     <% if (!acceptedNow) { %>
@@ -40,8 +41,27 @@
   </div>
   <p class="mtp-note"><%= t2('Legal review of the published policy is outstanding.', 'প্রকাশিত নীতির আইনি পর্যালোচনা বাকি।') %></p>
 
+  <h2 class="mtp-title" id="data-rights">Your Data Rights <small><%= t2('What you can do', 'আপনার কী কী অধিকার রয়েছে') %></small></h2>
+  <div class="mtp-group">
+    <a class="mtp-option" href="/customer/account/privacy/data">
+      <i class="fas fa-file-arrow-down" aria-hidden="true"></i>
+      <span><b><%= t2('See and download my data', 'নিজের তথ্য দেখা ও ডাউনলোড করা') %></b><small><%= t2('Profile, addresses, orders and permissions (JSON file)', 'প্রোফাইল, ঠিকানা, অর্ডার ও অনুমতি (JSON ফাইল)') %></small></span>
+      <i class="fas fa-download mtp-go" aria-hidden="true"></i>
+    </a>
+    <a class="mtp-option" href="#request-center" data-pick="correction">
+      <i class="fas fa-pen" aria-hidden="true"></i>
+      <span><b><%= t2('Ask us to correct wrong information', 'ভুল তথ্য ঠিক করতে বলা') %></b><small><%= t2('Name, email or phone', 'নাম, ইমেইল বা ফোন নম্বর') %></small></span>
+      <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
+    </a>
+    <a class="mtp-option" href="#request-center" data-pick="deletion">
+      <i class="fas fa-user-xmark" aria-hidden="true"></i>
+      <span><b><%= t2('Ask us to delete my account', 'অ্যাকাউন্ট মুছতে অনুরোধ করা') %></b><small><%= t2('We check every request by hand', 'প্রতিটি অনুরোধ আমরা নিজে যাচাই করি') %></small></span>
+      <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
+    </a>
+  </div>
+
   <% if (options.length) { %>
-  <h2 class="mtp-title"><%= t2('Optional permissions', 'ঐচ্ছিক অনুমতি') %></h2>
+  <h3 class="mtp-subtitle"><%= t2('Choose your optional permissions', 'ঐচ্ছিক অনুমতি নিজে ঠিক করুন') %></h3>
   <div class="mtp-group">
     <% options.forEach((option) => { const on = isGranted(option.key); %>
     <form method="post" action="/customer/account/privacy/consents" class="mtp-option">
@@ -56,14 +76,55 @@
   <p class="mtp-note"><%= t2('Orders, delivery, payment and support work whether these are on or off.', 'এগুলো চালু বা বন্ধ যা-ই থাকুক, অর্ডার, ডেলিভারি, পেমেন্ট ও সহায়তা আগের মতোই চলবে।') %></p>
   <% } %>
 
+  <h2 class="mtp-title" id="request-center">Privacy Request Center <small><%= t2('How to send a request about your data', 'নিজের তথ্য নিয়ে কীভাবে অনুরোধ করবেন') %></small></h2>
+  <div class="mtp-center">
+    <fieldset class="mtp-types">
+      <legend><%= t2('First choose the request type', 'প্রথমে অনুরোধের ধরন বাছুন') %></legend>
+      <label><input type="radio" name="pick_type" value="correction"><span><i class="fas fa-pen" aria-hidden="true"></i><%= typeNames.correction %></span></label>
+      <label><input type="radio" name="pick_type" value="access"><span><i class="fas fa-magnifying-glass" aria-hidden="true"></i><%= typeNames.access %></span></label>
+      <% if (options.length) { %><label><input type="radio" name="pick_type" value="consent_withdrawal"><span><i class="fas fa-hand" aria-hidden="true"></i><%= typeNames.consent_withdrawal %></span></label><% } %>
+      <label class="is-danger"><input type="radio" name="pick_type" value="deletion"><span><i class="fas fa-user-xmark" aria-hidden="true"></i><%= typeNames.deletion %></span></label>
+    </fieldset>
+
+    <form method="post" action="/customer/account/privacy-requests" class="mtp-ask" data-type="correction">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="correction">
+      <label><%= t2('Correct name (optional)', 'সঠিক নাম (ঐচ্ছিক)') %><input class="form-control" name="correct_name" maxlength="191" autocomplete="name"></label>
+      <label><%= t2('Correct email (optional)', 'সঠিক ইমেইল (ঐচ্ছিক)') %><input class="form-control" name="correct_email" type="email" maxlength="191" autocomplete="email"></label>
+      <label><%= t2('Correct phone (optional, we verify it by hand)', 'সঠিক ফোন নম্বর (ঐচ্ছিক, আমরা নিজে যাচাই করব)') %><input class="form-control" name="correct_phone" type="tel" maxlength="32" autocomplete="tel"></label>
+      <label><%= t2('What is wrong?', 'কী ভুল আছে লিখুন') %><textarea class="form-control" name="customer_message" maxlength="1000" rows="3"></textarea></label>
+      <button class="btn btn-success"><%= t2('Send correction request', 'সংশোধনের অনুরোধ পাঠান') %></button>
+    </form>
+    <form method="post" action="/customer/account/privacy-requests" class="mtp-ask" data-type="access">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="access">
+      <p><%= t2('Use this when the downloaded file does not answer your question.', 'ডাউনলোড করা ফাইলে আপনার প্রশ্নের উত্তর না পেলে এই অনুরোধ পাঠান।') %></p>
+      <button class="btn btn-success"><%= t2('Send data review request', 'তথ্য দেখার অনুরোধ পাঠান') %></button>
+    </form>
+    <% if (options.length) { %>
+    <form method="post" action="/customer/account/privacy-requests" class="mtp-ask" data-type="consent_withdrawal">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="consent_withdrawal">
+      <label><%= t2('Which permission?', 'কোন সম্মতি?') %><select class="form-select" name="consent_key" required><% options.forEach((option) => { %><option value="<%= option.key %>"><%= option.label %></option><% }) %></select></label>
+      <p><%= t2('Your orders keep working as before.', 'আপনার অর্ডার আগের মতোই চলবে।') %></p>
+      <button class="btn btn-success"><%= t2('Send withdrawal request', 'প্রত্যাহারের অনুরোধ পাঠান') %></button>
+    </form>
+    <% } %>
+    <form method="post" action="/customer/account/privacy-requests" class="mtp-ask is-danger" data-type="deletion">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="deletion">
+      <p><%= t2('Sending this does not delete the account right away. A person reviews it first. Orders, invoices, financial records and audit evidence are not automatically deleted.', 'অনুরোধ পাঠালেই অ্যাকাউন্ট মুছে যাবে না, আগে আমরা যাচাই করব। অর্ডার, ইনভয়েস, আর্থিক রেকর্ড ও অডিট প্রমাণ স্বয়ংক্রিয়ভাবে মুছে যায় না।') %></p>
+      <label><%= t2('Reason (optional)', 'কারণ (ঐচ্ছিক)') %><textarea class="form-control" name="customer_message" maxlength="1000" rows="3"></textarea></label>
+      <button class="btn btn-outline-danger"><%= t2('Send deletion request', 'মুছে ফেলার অনুরোধ পাঠান') %></button>
+    </form>
+    <noscript><style>.mtp-center .mtp-ask { display:flex !important; } .mtp-types { display:none; }</style></noscript>
+  </div>
+
   <% if (requests.length) { %>
-  <h2 class="mtp-title"><%= t2('My requests', 'আমার পাঠানো অনুরোধ') %></h2>
+  <h3 class="mtp-subtitle"><%= t2('My requests', 'আমার পাঠানো অনুরোধ') %></h3>
   <ul class="mtp-group mtp-requests">
     <% requests.forEach((r) => { const state = statusNames[r.status] || [r.status, '']; const note = r.decision_reason === 'Cancelled by customer' ? t2('Cancelled by you', 'আপনি বাতিল করেছেন') : (r.decision_reason || r.customer_message); %>
     <li class="mtp-option">
       <span>
         <b><%= typeNames[r.request_type] || r.request_type %> <span class="mtp-pill <%= state[1] %>"><%= state[0] %></span></b>
-        <small>#<%= r.id %> · <%= fmt.dateTime(r.created_at) %></small>
+        <small>Request ID: <strong class="mtp-ref"><%= r.reference %></strong></small>
+        <small><%= fmt.dateTime(r.created_at) %></small>
         <% if (note) { %><small class="mtp-reply"><%= note %></small><% } %>
       </span>
       <% if (r.status === 'pending') { %>
@@ -73,47 +134,6 @@
     <% }) %>
   </ul>
   <% } %>
-
-  <h2 class="mtp-title"><%= t2('Send a request', 'অনুরোধ পাঠান') %></h2>
-  <div class="mtp-group">
-    <details class="mtp-ask">
-      <summary><i class="fas fa-pen" aria-hidden="true"></i><span><b><%= t2('Correct my information', 'আমার তথ্য ভুল আছে, ঠিক করুন') %></b><small><%= t2('Name, email or phone', 'নাম, ইমেইল বা ফোন নম্বর') %></small></span></summary>
-      <form method="post" action="/customer/account/privacy-requests">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="correction">
-        <label><%= t2('Correct name (optional)', 'সঠিক নাম (ঐচ্ছিক)') %><input class="form-control" name="correct_name" maxlength="191" autocomplete="name"></label>
-        <label><%= t2('Correct email (optional)', 'সঠিক ইমেইল (ঐচ্ছিক)') %><input class="form-control" name="correct_email" type="email" maxlength="191" autocomplete="email"></label>
-        <label><%= t2('Correct phone (optional, we verify it by hand)', 'সঠিক ফোন নম্বর (ঐচ্ছিক, আমরা নিজে যাচাই করব)') %><input class="form-control" name="correct_phone" type="tel" maxlength="32" autocomplete="tel"></label>
-        <label><%= t2('What is wrong?', 'কী ভুল আছে লিখুন') %><textarea class="form-control" name="customer_message" maxlength="1000" rows="3"></textarea></label>
-        <button class="btn btn-success"><%= t2('Send correction request', 'সংশোধনের অনুরোধ পাঠান') %></button>
-      </form>
-    </details>
-    <details class="mtp-ask">
-      <summary><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span><b><%= t2('Ask for a data review', 'আমার তথ্য নিয়ে আরও জানতে চাই') %></b><small><%= t2('When the downloaded file is not enough', 'ডাউনলোড করা ফাইলে সব না পেলে') %></small></span></summary>
-      <form method="post" action="/customer/account/privacy-requests">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="access">
-        <button class="btn btn-success"><%= t2('Send data review request', 'তথ্য দেখার অনুরোধ পাঠান') %></button>
-      </form>
-    </details>
-    <% if (options.length) { %>
-    <details class="mtp-ask">
-      <summary><i class="fas fa-hand" aria-hidden="true"></i><span><b><%= t2('Ask us to withdraw a permission', 'কোনো সম্মতি তুলে নেওয়ার অনুরোধ') %></b><small><%= t2('Your orders keep working', 'অর্ডার আগের মতোই চলবে') %></small></span></summary>
-      <form method="post" action="/customer/account/privacy-requests">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="consent_withdrawal">
-        <label><%= t2('Which permission?', 'কোন সম্মতি?') %><select class="form-select" name="consent_key" required><% options.forEach((option) => { %><option value="<%= option.key %>"><%= option.label %></option><% }) %></select></label>
-        <button class="btn btn-success"><%= t2('Send withdrawal request', 'প্রত্যাহারের অনুরোধ পাঠান') %></button>
-      </form>
-    </details>
-    <% } %>
-    <details class="mtp-ask is-danger">
-      <summary><i class="fas fa-user-xmark" aria-hidden="true"></i><span><b><%= t2('Ask to delete my account', 'আমার অ্যাকাউন্ট মুছতে চাই') %></b><small><%= t2('We check every request by hand', 'প্রতিটি অনুরোধ আমরা নিজে যাচাই করি') %></small></span></summary>
-      <form method="post" action="/customer/account/privacy-requests">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="deletion">
-        <p><%= t2('Sending this does not delete the account right away. A person reviews it first. Orders, invoices, financial records and audit evidence are not automatically deleted.', 'অনুরোধ পাঠালেই অ্যাকাউন্ট মুছে যাবে না, আগে আমরা যাচাই করব। অর্ডার, ইনভয়েস, আর্থিক রেকর্ড ও অডিট প্রমাণ স্বয়ংক্রিয়ভাবে মুছে যায় না।') %></p>
-        <label><%= t2('Reason (optional)', 'কারণ (ঐচ্ছিক)') %><textarea class="form-control" name="customer_message" maxlength="1000" rows="3"></textarea></label>
-        <button class="btn btn-outline-danger"><%= t2('Send deletion request', 'মুছে ফেলার অনুরোধ পাঠান') %></button>
-      </form>
-    </details>
-  </div>
 
   <% if (history.length || acceptances.length) { %>
   <details class="mtp-card">
@@ -133,4 +153,16 @@
     <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
   </a>
 </main>
+<script>
+  (function () {
+    var forms = document.querySelectorAll('.mtp-center .mtp-ask');
+    var radios = document.querySelectorAll('input[name="pick_type"]');
+    function show(type) {
+      forms.forEach(function (form) { form.classList.toggle('is-open', form.dataset.type === type); });
+      radios.forEach(function (radio) { radio.checked = radio.value === type; });
+    }
+    radios.forEach(function (radio) { radio.addEventListener('change', function () { show(radio.value); }); });
+    document.querySelectorAll('[data-pick]').forEach(function (link) { link.addEventListener('click', function () { show(link.dataset.pick); }); });
+  })();
+</script>
 <%- include('../store/partials/footer') %>

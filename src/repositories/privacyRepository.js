@@ -6,6 +6,7 @@ const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 const { requirePositiveInt } = require('../utils/validator');
 
+const { privacyRequestReference } = require('../utils/privacyReference');
 const CONSENT_KEYS = new Set(['marketing', 'analytics']);
 const REQUEST_TYPES = new Set(['access', 'correction', 'deletion', 'consent_withdrawal']);
 const REQUEST_STATUSES = new Set(['pending', 'in_review', 'approved', 'rejected', 'cancelled', 'completed']);
@@ -220,10 +221,12 @@ async function createPrivacyRequest(customerId, input, actorContext = {}, pool) 
     return result.insertId;
   }, { pool });
 }
+const withReference = (row) => ({ ...row, reference: privacyRequestReference(row.id, row.created_at) });
 async function listCustomerRequests(customerId, pool) {
   assertMysql();
   const owner = requirePositiveInt(customerId, 'Customer ID');
-  return client(pool).queryAll('SELECT id,request_type,status,customer_message,decision_reason,reviewed_at,completed_at,created_at,updated_at FROM customer_privacy_requests WHERE customer_id=? ORDER BY id DESC', [owner]);
+  const rows = await client(pool).queryAll('SELECT id,request_type,status,customer_message,decision_reason,reviewed_at,completed_at,created_at,updated_at FROM customer_privacy_requests WHERE customer_id=? ORDER BY id DESC', [owner]);
+  return rows.map(withReference);
 }
 async function getCustomerRequest(customerId, requestId, pool) {
   assertMysql();
@@ -257,14 +260,15 @@ async function listAdminRequests({ status = '', type = '', pool } = {}) {
   if (cleanStatusValue) { where.push('r.status=?'); args.push(cleanStatusValue); }
   if (cleanType) { where.push('r.request_type=?'); args.push(cleanType); }
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  return client(pool).queryAll(`SELECT r.id,r.customer_id,r.request_type,r.status,r.customer_message,r.decision_reason,r.reviewed_at,r.completed_at,r.created_at FROM customer_privacy_requests r ${clause} ORDER BY r.id DESC LIMIT 250`, args);
+  const rows = await client(pool).queryAll(`SELECT r.id,r.customer_id,r.request_type,r.status,r.customer_message,r.decision_reason,r.reviewed_at,r.completed_at,r.created_at FROM customer_privacy_requests r ${clause} ORDER BY r.id DESC LIMIT 250`, args);
+  return rows.map(withReference);
 }
 async function getAdminRequest(requestId, pool) {
   assertMysql();
   const id = requirePositiveInt(requestId, 'Privacy request ID');
   const row = await client(pool).queryOne('SELECT r.*,c.name AS customer_name,c.phone AS customer_phone,c.email AS customer_email FROM customer_privacy_requests r JOIN customers c ON c.id=r.customer_id WHERE r.id=?', [id]);
   if (!row) throw new NotFoundError('Privacy request not found.');
-  return { ...row, requested_data: row.requested_data_json ? JSON.parse(row.requested_data_json) : null };
+  return { ...withReference(row), requested_data: row.requested_data_json ? JSON.parse(row.requested_data_json) : null };
 }
 async function reviewPrivacyRequest(requestId, decision, reason, actor, pool) {
   assertMysql();

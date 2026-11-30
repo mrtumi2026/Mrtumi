@@ -20,6 +20,7 @@ const customerReturnEvidence = require('../middleware/customerReturnEvidence');
 const fs = require('node:fs');
 const path = require('node:path');
 const phase08 = require('../repositories/phase08Repository');
+const { privacyRequestReference } = require('../utils/privacyReference');
 const router = express.Router();
 const customerLoginLimiters = createLoginRateLimiters({ keyPrefix: 'customer-login', identifierFields: ['phone'], windowMs: 15 * 60 * 1000, maxPerIp: 2000, maxPerIpAccount: 10 });
 const registerLimiter = createRateLimiter({ keyPrefix: 'customer-register', windowMs: 60 * 60 * 1000, max: 5 });
@@ -190,8 +191,10 @@ router.get('/customer/account/privacy-requests', requireCustomer, asyncHandler(a
 
 router.post('/customer/account/privacy-requests', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {
   const requestedData = Object.fromEntries(Object.entries({ name: req.body.correct_name, email: req.body.correct_email, phone: req.body.correct_phone }).filter(([, value]) => typeof value === 'string' && value.trim()));
-  await privacy.createPrivacyRequest(req.session.customerUser.id, { request_type: req.body.request_type, customer_message: req.body.customer_message, consent_key: req.body.consent_key, requested_data: requestedData }, { ip: req.ip || '', userAgent: req.get('user-agent') || '' });
-  return res.redirect('/customer/account/privacy-requests');
+  const requestId = await privacy.createPrivacyRequest(req.session.customerUser.id, { request_type: req.body.request_type, customer_message: req.body.customer_message, consent_key: req.body.consent_key, requested_data: requestedData }, { ip: req.ip || '', userAgent: req.get('user-agent') || '' });
+  const reference = privacyRequestReference(requestId);
+  req.flash('success', isEn(req) ? `Request received. Your Request ID is ${reference}.` : `অনুরোধ জমা হয়েছে। আপনার Request ID: ${reference}`);
+  return res.redirect('/customer/account/privacy-requests#request-center');
 }));
 
 router.post('/customer/account/privacy-requests/:id/cancel', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

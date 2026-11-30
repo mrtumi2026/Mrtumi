@@ -6,6 +6,7 @@ const { requirePermission } = require('../middleware/rbac');
 const { requireCsrf } = require('../middleware/csrf');
 const { asyncHandler } = require('../utils/asyncHandler');
 const privacy = require('../repositories/privacyRepository');
+const { privacyRequestIdFrom } = require('../utils/privacyReference');
 const router = express.Router();
 router.use('/admin/privacy', requireAdmin);
 const actor = (req) => ({ id: req.adminUser?.id, type: 'admin', ip: req.ip || '', userAgent: req.get('user-agent') || '' });
@@ -44,6 +45,11 @@ router.post('/admin/privacy/retention/:category', requirePermission('privacy.man
 }));
 
 router.get('/admin/privacy/requests', requirePermission('privacy.review'), asyncHandler(async(req,res)=>{
+  if(req.query.ref){
+    const id=privacyRequestIdFrom(req.query.ref);
+    if(id)return res.redirect(`/admin/privacy/requests/${id}`);
+    req.flash('error','Type a Request ID such as PR-2026-000012.');return res.redirect('/admin/privacy/requests');
+  }
   const requests=await privacy.listAdminRequests({status:req.query.status||'',type:req.query.type||''});
   return res.render('admin/privacy/requests',{requests,status:req.query.status||'',type:req.query.type||'',isEn:locale(req)});
 }));
