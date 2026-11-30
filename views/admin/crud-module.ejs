@@ -50,7 +50,7 @@
                 %>
                   <td data-label="<%= AT(col.label) %>">
                     <% if (col.type === 'image') { %>
-                      <img src="<%= val || '/uploads/product/lychee-fresh.jpg' %>" class="p-thumb" alt="" />
+                      <img src="<%= val || '/uploads/brand/no-photo.svg' %>" class="p-thumb" alt="" />
                     <% } else if (col.type === 'currency') { %>
                       <strong class="text-dark">৳<%= Number(val || 0).toLocaleString('en-IN') %></strong>
                     <% } else if (col.type === 'color') { %>

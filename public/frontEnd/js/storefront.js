@@ -88,7 +88,7 @@
             return (
               '<div class="d-flex align-items-center justify-content-between border-bottom gap-2" style="padding:10px 0;">' +
               '  <div class="d-flex align-items-center gap-2">' +
-              '    <img src="' + escapeHtml(it.image) + '" style="width:50px;height:50px;border-radius:10px;object-fit:cover;" alt="" />' +
+              '    <img src="' + escapeHtml(it.image || '/uploads/brand/no-photo.svg') + '" style="width:50px;height:50px;border-radius:10px;object-fit:cover;" alt="" />' +
               '    <div>' +
               '      <a href="' + escapeHtml(navUrl(productPath(it))) + '" class="fw-bold small text-dark text-decoration-none d-block" style="max-width:170px;">' + escapeHtml(it.name) + '</a>' +
               '      <div class="text-muted" style="font-size:11.5px;">' + escapeHtml(it.size) + (it.color ? ' • ' + escapeHtml(it.color) : '') + ' • ৳' + Number(it.price).toLocaleString('en-IN') + '</div>' +
@@ -468,7 +468,7 @@
         link.setAttribute('aria-selected', 'false');
         link.href = navUrl(productPath(item));
         var image = document.createElement('img');
-        image.src = item.image || '/uploads/product/lychee-fresh.jpg';
+        image.src = item.image || '/uploads/brand/no-photo.svg';
         image.alt = '';
         image.loading = 'lazy';
         var title = document.createElement('span');

@@ -343,7 +343,7 @@ router.post('/vendor/products/create', upload.single('image'), requireCsrfAndCle
   if (mysqlActive()) { try { await vendorPortal.saveProduct(req.session.vendorUser.id, { ...req.body, slug: require('../utils/slug').seoSlugFromEnglishName(req.body.name_en), image_url: req.file ? `/uploads/custom/${req.file.filename}` : req.body.image_url }); req.flash('success', 'Product submitted for review.'); return res.redirect('/vendor/products'); } catch (error) { return rejectedProductForm(req, res, next, error); } }
   const vendor = db.get('SELECT * FROM vendors WHERE id = ?', req.session.vendorUser.id);
   const b = req.body;
-  const imgPath = req.file ? `/uploads/custom/${req.file.filename}` : '/uploads/product/lychee-fresh.jpg';
+  const imgPath = req.file ? `/uploads/custom/${req.file.filename}` : '/uploads/brand/no-photo.svg';
   const code = `VP${Math.floor(1000 + Math.random() * 9000)}`;
   const approval = vendor && vendor.verified ? 'approved' : 'pending';
 

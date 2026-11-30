@@ -44,7 +44,7 @@ describe('Phase 06 — Product, Inventory Ledger, Supplier & Purchase Receiving'
       unit_label: '1 pc', opening_stock: '8', low_stock_threshold: '3'
     }, { id: 7 });
     assert.ok(created.id > 0);
-    assert.equal(db.get('SELECT image FROM products WHERE id=?', created.id).image, '/uploads/product/lychee-fresh.jpg');
+    assert.equal(db.get('SELECT image FROM products WHERE id=?', created.id).image, '/uploads/brand/no-photo.svg');
     assert.equal(db.get('SELECT stock FROM products WHERE id=?', created.id).stock, 8);
     assert.equal(db.get("SELECT COUNT(*) AS n FROM stock_ledger WHERE product_id=? AND movement_type='opening'", created.id).n, 1);
     const summary=await repo.getInventorySummary();

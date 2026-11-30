@@ -2139,7 +2139,7 @@ router.get('/api/recent-verified-order', asyncHandler(async (req, res) => {
     customer: ord.customer_name,
     location: ord.address,
     product: ord.product_name,
-    image: ord.product_image || '/uploads/product/lychee-fresh.jpg',
+    image: ord.product_image || '/uploads/brand/no-photo.svg',
     url: safeProductPath(ord),
   });
 }));

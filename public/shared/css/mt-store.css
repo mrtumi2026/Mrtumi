@@ -1,0 +1,44 @@
+/* Shop pages: product facts, buying buttons and the list toolbar. */
+.store-prod-status { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; }
+.store-prod-status .badge { font-size:.82rem; padding:6px 11px; border-radius:999px; }
+.store-prod-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; margin:0 0 10px; background:#e3ede5; border:1px solid #e3ede5; border-radius:14px; overflow:hidden; }
+.store-prod-facts > div { background:#fff; padding:8px 12px; min-width:0; }
+/* An odd last fact fills its row. */
+.store-prod-facts > div:last-child:nth-child(odd) { grid-column:1/-1; }
+.store-prod-facts dt { font-size:.75rem; font-weight:500; color:#5b6f62; }
+.store-prod-facts dd { margin:0; font-size:.93rem; font-weight:700; color:#10241a; overflow-wrap:anywhere; }
+.store-prod-return { display:flex; align-items:center; gap:8px; font-size:.88rem; color:#6b4a00; background:#fff6da; border-radius:10px; padding:8px 12px; margin-bottom:16px; }
+.store-prod-return.is-yes { color:#0d5c2e; background:#e6f5ea; }
+.store-prod-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; max-width:520px; }
+.store-prod-actions .btn { min-height:50px; padding-left:8px!important; padding-right:8px!important; font-size:.94rem; }
+.store-prod-actions .js-quick-order { grid-column:1/-1; background:#f4b400; border-color:#f4b400; color:#14210f; }
+@media (max-width:359.98px) { .store-prod-actions { grid-template-columns:1fr; } }
+
+/* Product lists on phones: the header already explains and searches, so the toolbar stays short. */
+@media (max-width:767.98px) {
+  .mt-filter-bar { padding:12px!important; margin-bottom:12px!important; gap:8px!important; }
+  .mt-filter-bar p { display:none; }
+  .mt-filter-bar form { width:100%; }
+  .mt-filter-bar > form input[type="search"] { order:1; flex:1 1 60%; width:60%!important; }
+  .mt-filter-bar > form button { order:2; flex:0 0 auto; }
+  .mt-filter-bar > form select { order:3; }
+}
+
+/* The shop is green: replace the framework's blue on the controls shoppers use. */
+.form-check-input:checked { background-color:#15803d; border-color:#15803d; }
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color:#15803d; box-shadow:0 0 0 .2rem rgba(21,128,61,.18); }
+.accordion { --bs-accordion-active-bg:#e6f5ea; --bs-accordion-active-color:#0d3b26; --bs-accordion-btn-focus-box-shadow:0 0 0 .2rem rgba(21,128,61,.2); }
+main#mainContent { --bs-link-color-rgb:13,110,62; --bs-link-hover-color-rgb:13,59,38; }
+
+/* A shorter footer on phones: two link columns, less air. */
+@media (max-width:767.98px) {
+  .pb-footer { padding-top:28px!important; }
+  .pb-footer .row { --bs-gutter-y:1rem; }
+  .pb-footer img[data-brand-asset-status] { height:48px; width:auto; }
+  .pb-footer h6 { margin-bottom:8px!important; }
+  .pb-footer ul { margin-bottom:0; }
+  .pb-footer li { margin-bottom:2px!important; }
+  .pb-footer li a { display:inline-block; padding:5px 0; }
+  .pb-footer .col-6:nth-of-type(4) { width:100%; }
+  .pb-footer .col-6:nth-of-type(4) ul { display:flex; flex-wrap:wrap; column-gap:18px; }
+}

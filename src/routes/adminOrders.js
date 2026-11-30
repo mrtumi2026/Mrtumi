@@ -463,7 +463,7 @@ router.post('/admin/order/create', asyncHandler(async (req, res) => {
         orderId,
         it.id || null,
         it.name,
-        it.image || '/uploads/product/lychee-fresh.jpg',
+        it.image || '/uploads/brand/no-photo.svg',
         Number(it.price || 0),
         qty,
         it.size || '১ কেজি'

@@ -782,7 +782,7 @@ async function createProduct(input, actor = {}) {
     wholesale: toPaisa(input.wholesale_price_bdt ?? '0', 'Wholesale price'),
     minQty: positiveInteger(input.wholesale_min_qty ?? 0, 'Wholesale minimum quantity', true),
     threshold: positiveInteger(input.low_stock_threshold ?? 0, 'Low-stock threshold', true),
-    image: cleanText(input.image_url || '/uploads/product/lychee-fresh.jpg', 500, 'Image URL'),
+    image: cleanText(input.image_url || '/uploads/brand/no-photo.svg', 500, 'Image URL'),
     shortBn: cleanText(input.short_desc_bn || input.short_desc, 2000, 'Short description'),
     shortEn: cleanText(input.short_desc_en, 2000, 'English short description'),
     descriptionBn: cleanText(input.description_bn || input.description, 20000, 'Description'),

@@ -83,7 +83,7 @@ function pickLocalizedText(locale, bnVal, enVal, fallback = '') {
   return bn || en || fallback;
 }
 
-function sanitizeImagePath(rawPath, fallback = '/uploads/product/lychee-fresh.jpg') {
+function sanitizeImagePath(rawPath, fallback = '/uploads/brand/no-photo.svg') {
   const clean = String(rawPath || '').trim();
   if (!clean) return fallback;
   if (clean.startsWith('/') && !clean.startsWith('//') && !clean.includes('..')) {
@@ -120,7 +120,7 @@ function parseGalleryImages(primaryImage, rawGalleryJson) {
   }
 
   if (list.length === 0) {
-    list.push('/uploads/product/lychee-fresh.jpg');
+    list.push('/uploads/brand/no-photo.svg');
   }
   return list;
 }
@@ -512,7 +512,7 @@ async function getCatalogFacets(options = {}, poolOverride = null, config = env)
       slug: String(c.slug || ''),
       name: pickLocalizedText(locale, c.name, c.name_en, ''),
       icon: String(c.icon || '🛒'),
-      image: sanitizeImagePath(c.image, '/uploads/product/lychee-fresh.jpg'),
+      image: sanitizeImagePath(c.image, '/uploads/brand/no-photo.svg'),
       front_view: Boolean(Number(c.front_view ?? 1)),
       product_count: Number(c.product_count || 0),
       subcategories: subByCat.get(Number(c.id)) || [],
@@ -584,7 +584,7 @@ async function getCatalogFacets(options = {}, poolOverride = null, config = env)
     slug: String(c.slug || ''),
     name: pickLocalizedText(locale, c.name_bn, c.name_en, ''),
     icon: String(c.icon || '🛒'),
-    image: sanitizeImagePath(c.image_url, '/uploads/product/lychee-fresh.jpg'),
+    image: sanitizeImagePath(c.image_url, '/uploads/brand/no-photo.svg'),
     front_view: Boolean(Number(c.front_view ?? 1)),
     product_count: Number(c.product_count || 0),
     subcategories: subByCat.get(Number(c.id)) || [],

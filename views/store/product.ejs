@@ -100,52 +100,53 @@
           <p class="text-muted small mb-3"><%= product.short_desc %></p>
         <% } %>
 
-        <div class="d-flex flex-wrap align-items-center gap-3 small text-muted mb-3 pb-3 border-bottom">
-          <span>
-            ⭐ <strong><%= stats.count > 0 ? fmt.number(stats.averageRating) : '—' %></strong>
-            (<%= fmt.number(stats.count) %> <%= locale === 'bn' ? 'রিভিউ' : 'reviews' %>)
-          </span>
-          <span>
-            &bull; <%= t('store.brandLabel') %>:
-            <% if (product.brand_slug) { %>
-              <a href="/brand/<%= product.brand_slug %>" class="fw-semibold text-dark text-decoration-none"><%= product.brand_name || brand.defaultProductBrand %></a>
+        <div class="store-prod-status">
+          <span id="prodStockBadge" class="badge <%= inStock ? (product.is_low_stock ? 'bg-warning text-dark' : 'bg-success') : 'bg-danger' %>">
+            <% if (!inStock) { %>
+              <%= t('common.outOfStock') %>
+            <% } else if (product.is_low_stock) { %>
+              <%= t('store.lowStockBadge', { count: fmt.number(availStock) }) %>
             <% } else { %>
-              <strong class="text-dark"><%= product.brand_name || brand.defaultProductBrand %></strong>
+              <%= t('store.stockAvailableCount', { count: fmt.number(availStock) }) %>
             <% } %>
           </span>
-          <span>
-            &bull; <%= locale === 'bn' ? 'বিক্রেতা' : 'Sold by' %>:
-            <% if (product.vendor_id && product.vendor_store_slug) { %>
-              <a href="/<%= product.vendor_store_slug %>" class="fw-semibold text-success text-decoration-none d-inline-flex align-items-center gap-1">
-                <i class="fas fa-store fa-xs"></i> <%= product.vendor_shop_name %>
-                <% if (product.vendor_verified) { %><i class="fas fa-check-circle text-primary" style="font-size:11px;" title="Verified Store"></i><% } %>
-              </a>
-            <% } else { %>
-              <span class="badge bg-light text-secondary border fw-semibold">Mr. Tumi Select</span>
-            <% } %>
-          </span>
-          <% if (product.sku || product.code) { %>
-            <span>&bull; <%= t('store.skuLabel') %>: <strong class="text-dark" id="prodSkuText"><%= product.sku || product.code %></strong></span>
-          <% } %>
-          <% if (product.unit) { %>
-            <span>&bull; <%= t('store.unitLabel') %>: <strong class="text-dark"><%= product.unit %></strong></span>
-          <% } %>
-          <% if (product.is_returnable !== null && product.is_returnable !== undefined) { %>
-            <span>&bull; <span class="badge <%= product.is_returnable ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border' %>"><%= product.is_returnable ? (locale === 'bn' ? '↩ ফেরতযোগ্য' : '↩ Returnable') : (locale === 'bn' ? 'রিটার্ন নেই, ডেলিভারির সময় দেখে নিন' : 'No return: check at delivery') %></span></span>
-          <% } %>
-          <span>
-            &bull;
-            <span id="prodStockBadge" class="badge <%= inStock ? (product.is_low_stock ? 'bg-warning text-dark' : 'bg-success') : 'bg-danger' %>">
-              <% if (!inStock) { %>
-                <%= t('common.outOfStock') %>
-              <% } else if (product.is_low_stock) { %>
-                <%= t('store.lowStockBadge', { count: fmt.number(availStock) }) %>
-              <% } else { %>
-                <%= t('store.stockAvailableCount', { count: fmt.number(availStock) }) %>
-              <% } %>
-            </span>
-          </span>
+          <span class="text-muted small">⭐ <strong><%= stats.count > 0 ? fmt.number(stats.averageRating) : '—' %></strong> (<%= fmt.number(stats.count) %> <%= locale === 'bn' ? 'রিভিউ' : 'reviews' %>)</span>
         </div>
+
+        <dl class="store-prod-facts">
+          <div>
+            <dt><%= t('store.brandLabel') %></dt>
+            <dd>
+              <% if (product.brand_slug) { %>
+                <a href="/brand/<%= product.brand_slug %>" class="text-dark text-decoration-none"><%= product.brand_name || brand.defaultProductBrand %></a>
+              <% } else { %>
+                <%= product.brand_name || brand.defaultProductBrand %>
+              <% } %>
+            </dd>
+          </div>
+          <div>
+            <dt><%= locale === 'bn' ? 'বিক্রেতা' : 'Sold by' %></dt>
+            <dd>
+              <% if (product.vendor_id && product.vendor_store_slug) { %>
+                <a href="/<%= product.vendor_store_slug %>" class="text-success text-decoration-none">
+                  <i class="fas fa-store fa-xs" aria-hidden="true"></i> <%= product.vendor_shop_name %>
+                  <% if (product.vendor_verified) { %><i class="fas fa-check-circle text-primary" style="font-size:11px;" title="Verified Store"></i><% } %>
+                </a>
+              <% } else { %>
+                Mr. Tumi Select
+              <% } %>
+            </dd>
+          </div>
+          <% if (product.unit) { %>
+            <div><dt><%= t('store.unitLabel') %></dt><dd><%= product.unit %></dd></div>
+          <% } %>
+          <% if (product.sku || product.code) { %>
+            <div><dt><%= t('store.skuLabel') %></dt><dd id="prodSkuText"><%= product.sku || product.code %></dd></div>
+          <% } %>
+        </dl>
+        <% if (product.is_returnable !== null && product.is_returnable !== undefined) { %>
+          <p class="store-prod-return <%= product.is_returnable ? 'is-yes' : '' %>"><i class="fas <%= product.is_returnable ? 'fa-rotate-left' : 'fa-circle-info' %>" aria-hidden="true"></i> <%= product.is_returnable ? (locale === 'bn' ? 'ফেরতযোগ্য' : 'Returnable') : (locale === 'bn' ? 'রিটার্ন নেই, ডেলিভারির সময় দেখে নিন' : 'No return: check at delivery') %></p>
+        <% } %>
 
         <!-- Price Block -->
         <div class="mb-3 d-flex align-items-baseline flex-wrap gap-2">
@@ -276,7 +277,7 @@
             </div>
           </div>
 
-          <div class="d-flex flex-wrap gap-2 mb-4">
+          <div class="store-prod-actions">
             <button
               type="submit"
               id="prodAddCartBtn"

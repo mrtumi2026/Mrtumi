@@ -146,7 +146,7 @@ router.post('/admin/products/create', parseAndValidateProductImage, (req, res, n
     return res.redirect('/admin/phase06#products');
   }
   const b = req.body;
-  const img = req.validatedProductImagePath || b.image_url || '/uploads/product/lychee-fresh.jpg';
+  const img = req.validatedProductImagePath || b.image_url || '/uploads/brand/no-photo.svg';
   const code = b.code || `P0${Math.floor(250 + Math.random() * 700)}`;
   const slug = generateSafeProductSlug(b.slug || b.name, b.name_en, code);
 

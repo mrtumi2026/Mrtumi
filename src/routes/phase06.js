@@ -38,7 +38,7 @@ function parsePhase06ProductMultipart(req,res,next){
 function resolvePhase06ProductImage(req,creating){
   if(req.file)return upload.validateUploadedImageFile(req.file);
   const supplied=String(req.body?.image_url||'').trim();
-  return supplied || (creating?'/uploads/product/lychee-fresh.jpg':'');
+  return supplied || (creating?'/uploads/brand/no-photo.svg':'');
 }
 function parseGalleryMultipart(req,res,next){
   upload.array('gallery_images',6)(req,res,(err)=>{
