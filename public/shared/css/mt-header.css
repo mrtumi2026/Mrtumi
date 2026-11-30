@@ -1,5 +1,5 @@
 /* Storefront header: a help strip, one row for logo, search, account and cart, one row of sections.
-   Each destination appears once. The striped edge is a shop awning. */
+   Each destination appears once. */
 .store-utility-bar { background:#0d3b26; font-size:13px; }
 .store-utility-bar, .store-utility-bar .container { min-height:38px; }
 .store-utility-hotline strong { font-size:14px; letter-spacing:.02em; }
@@ -9,7 +9,7 @@
 /* The strip sits above the sticky header, so its open menu must too. */
 .store-utility-bar .dropdown-menu { z-index:1045; }
 
-.pb-header { border-bottom:0; box-shadow:0 6px 18px rgba(13,59,38,.07); }
+.pb-header { border-bottom:1px solid #e3ede5; box-shadow:0 6px 18px rgba(13,59,38,.07); }
 .pb-header > .container { padding-top:12px!important; padding-bottom:12px!important; }
 .pb-header .mt-brand-name { color:#0d3b26; }
 
@@ -39,11 +39,6 @@
 .pb-header .store-nav-flame { color:#e8590c; }
 .pb-header .pb-cat-link.store-nav-earn { margin-left:auto; background:#fff6da; color:#6b4a00; }
 
-.store-awning { position:absolute; left:0; right:0; top:100%; height:11px; pointer-events:none;
-  background:
-    radial-gradient(circle at 12px 0, #15803d 11px, transparent 11.6px) 0 0 / 48px 11px repeat-x,
-    radial-gradient(circle at 12px 0, #f4b400 11px, transparent 11.6px) 24px 0 / 48px 11px repeat-x; }
-.pb-header + * { scroll-margin-top:140px; }
 
 /* The header cart is always in reach, so the side cart shows only where it cannot cover the page. */
 @media (max-width:1399.98px) { .pb-floating-cart { display:none; } }
@@ -66,3 +61,32 @@
 }
 @media (max-width:359.98px) { .store-utility-label { display:none; } .store-cart-button .store-cart-total { display:none; } }
 @media (min-width:992px) { .pb-header .store-search-category { flex:0 0 140px; width:140px; max-width:140px; font-size:13px; } }
+
+/* The signed-in customer's own pages: a way back to the shop, then the account menu. */
+.store-shop-slot { display:flex; justify-content:center; }
+.store-shop-button { display:flex; align-items:center; gap:14px; width:100%; max-width:430px; min-height:52px; padding:7px 22px; border-radius:999px; background:linear-gradient(100deg,#0d3b26,#178a43); color:#fff; text-decoration:none; box-shadow:0 6px 16px rgba(13,59,38,.25); }
+.store-shop-button:hover, .store-shop-button:focus-visible { color:#fff; box-shadow:0 9px 22px rgba(13,59,38,.36); }
+.store-shop-button > i:first-child { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; border-radius:50%; background:#f4b400; color:#14210f; font-size:17px; }
+.store-shop-button span { display:flex; flex-direction:column; line-height:1.25; min-width:0; }
+.store-shop-button b { font-size:17px; }
+.store-shop-button small { font-size:12px; color:#d9f2e0; }
+.store-shop-button > i:last-child { margin-left:auto; transition:transform .15s; }
+.store-shop-button:hover > i:last-child { transform:translateX(4px); }
+.store-account-nav { background:#fff; border-top:1px solid #edf3ee; }
+.store-account-nav .container { position:relative; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; padding-top:6px; padding-bottom:6px; }
+.store-account-nav .container::-webkit-scrollbar { display:none; }
+.store-account-nav a { flex:0 0 auto; display:flex; align-items:center; gap:7px; min-height:40px; padding:8px 13px; border-radius:999px; color:#10241a; font-size:14px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.store-account-nav a i { color:#15803d; }
+.store-account-nav a:hover { background:#eef8f0; }
+.store-account-nav a.is-active { background:#0d3b26; color:#fff; }
+.store-account-nav a.is-active i { color:#f4b400; }
+@media (max-width:767.98px) {
+  .store-shop-slot { order:3; width:100%; flex-basis:100%; margin:6px 0 0!important; }
+  .store-shop-button { max-width:none; min-height:46px; padding:5px 16px 5px 7px; gap:11px; }
+  .store-shop-button > i:first-child { width:34px; height:34px; flex-basis:34px; font-size:15px; }
+  .store-shop-button b { font-size:15px; }
+  .store-shop-button small { font-size:11px; }
+  .store-account-nav .container { gap:2px; padding:5px 6px; }
+  .store-account-nav a { flex-direction:column; gap:3px; min-width:72px; min-height:52px; padding:6px 8px; border-radius:12px; font-size:12px; font-weight:600; }
+  .store-account-nav a i { font-size:17px; }
+}

@@ -128,13 +128,17 @@
       </div>
     <% } %>
 
+    <% const headerPath = typeof currentPath === 'string' ? currentPath : ''; %>
+    <% const accountArea = Boolean(typeof customerUser !== 'undefined' && customerUser) && (headerPath === '/customer/account' || headerPath.indexOf('/customer/account/') === 0 || headerPath === '/track-order'); %>
     <!-- Compact utility strip: help line, order tracking, help, partner panels, language -->
     <div class="store-utility-bar">
       <div class="container d-flex align-items-center justify-content-between gap-2">
         <% if (siteSettings.site_phone) { %><a class="store-utility-hotline" href="tel:<%= siteSettings.site_phone %>"><i class="fas fa-phone" aria-hidden="true"></i> <span class="store-utility-label"><%= locale === 'en' ? 'Customer care' : 'কাস্টমার কেয়ার' %></span> <strong><%= siteSettings.site_phone %></strong></a><% } else { %><span></span><% } %>
         <div class="d-flex align-items-center gap-3">
+          <% if (!accountArea) { %>
           <a class="store-utility-link" href="/track-order"><i class="fas fa-truck-fast" aria-hidden="true"></i> <%= t('common.trackOrder') %></a>
           <a class="store-utility-link" href="/contact"><i class="fas fa-headset" aria-hidden="true"></i> <%= t('store.contactNav') %></a>
+          <% } %>
           <div class="dropdown store-utility-link">
             <button class="store-utility-portals dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
               <i class="fas fa-store" aria-hidden="true"></i> <%= locale === 'bn' ? 'সেলার প্যানেল' : 'Seller panels' %>
@@ -151,7 +155,7 @@
     </div>
 
     <!-- Sticky Main Header -->
-    <header class="pb-header" role="banner">
+    <header class="pb-header<%= accountArea ? ' is-account' : '' %>" role="banner">
       <div class="container py-2">
         <div class="d-flex align-items-center justify-content-between gap-2 gap-md-3 flex-wrap">
           <div class="d-flex align-items-center gap-2">
@@ -180,6 +184,16 @@
             </a>
           </div>
 
+          <% if (accountArea) { %>
+          <!-- In the customer's own pages one clear way back to the shop replaces the search box. -->
+          <div class="store-shop-slot order-3 order-lg-2 flex-grow-1 mx-lg-3">
+            <a class="store-shop-button" href="/all-products">
+              <i class="fas fa-bag-shopping" aria-hidden="true"></i>
+              <span><b><%= locale === 'en' ? 'Start shopping' : 'শপ করুন' %></b><small><%= locale === 'en' ? 'All products and offers' : 'সব পণ্য ও অফার দেখুন' %></small></span>
+              <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+          </div>
+          <% } else { %>
           <!-- Search Box -->
           <form action="/all-products" method="GET" class="pb-search-box order-3 order-lg-2 flex-grow-1 mx-lg-3" role="search">
             <label for="storeMainSearch" class="visually-hidden"><%= t('a11y.searchProducts') %></label>
@@ -197,6 +211,8 @@
             />
             <button type="submit" aria-label="<%= t('common.search') %>"><i class="fas fa-search" aria-hidden="true"></i></button>
           </form>
+
+          <% } %>
 
           <!-- Account and cart. Checkout is one tap further, inside the cart drawer. -->
           <div class="store-header-actions order-2 order-lg-3">
@@ -222,6 +238,29 @@
         </div>
       </div>
 
+      <% if (accountArea) { %>
+      <% const accountEn = locale === 'en'; %>
+      <nav class="store-account-nav" aria-label="<%= accountEn ? 'Customer account' : 'কাস্টমার অ্যাকাউন্ট' %>">
+        <div class="container">
+          <% [
+            ['/customer/account', 'fa-circle-user', 'My account', 'অ্যাকাউন্ট'],
+            ['/customer/account/orders', 'fa-box', 'My orders', 'আমার অর্ডার'],
+            ['/track-order', 'fa-truck', 'Track order', 'অর্ডার ট্র্যাক'],
+            ['/customer/account/returns', 'fa-rotate-left', 'Returns', 'রিটার্ন'],
+            ['/customer/account/referrals', 'fa-wallet', 'Wallet', 'ওয়ালেট'],
+            ['/customer/account/blog', 'fa-newspaper', 'Blog', 'ব্লগ'],
+            ['/customer/account#address-title', 'fa-location-dot', 'Addresses', 'ঠিকানা'],
+            ['/customer/account/privacy-requests', 'fa-shield-halved', 'Privacy', 'গোপনীয়তা'],
+            ['/contact', 'fa-headset', 'Help', 'সহায়তা']
+          ].forEach(function (item) { const on = item[0] === '/customer/account' ? headerPath === item[0] : headerPath === item[0] || headerPath.indexOf(item[0] + '/') === 0; %>
+            <a href="<%= item[0] %>" class="<%= on ? 'is-active' : '' %>" <% if (on) { %>aria-current="page"<% } %>><i class="fas <%= item[1] %>" aria-hidden="true"></i><span><%= accountEn ? item[2] : item[3] %></span></a>
+          <% }) %>
+        </div>
+      </nav>
+      <script>
+        (function () { var on = document.querySelector('.store-account-nav .is-active'); if (on) { var box = on.parentNode; box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; } })();
+      </script>
+      <% } else { %>
       <!-- Category & Storefront Navigation Strip -->
       <nav class="pb-cat-nav" aria-label="<%= t('a11y.categoryNavigation') %>">
         <div class="container d-flex align-items-center store-nav-inner">
@@ -233,7 +272,7 @@
           <a href="/earn" class="pb-cat-link store-nav-earn <%= currentPath === '/earn' ? 'active' : '' %>"><%= locale === 'en' ? 'Earn with us' : 'আয় করুন' %></a>
         </div>
       </nav>
-      <div class="store-awning" aria-hidden="true"></div>
+      <% } %>
     </header>
 
     <%- include('category-sheet') %>

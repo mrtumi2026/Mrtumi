@@ -20,21 +20,6 @@
     </div>
   </section>
 
-  <nav class="mtp-tiles mtp-tiles-top" aria-label="<%= isEn ? 'Customer account' : 'কাস্টমার অ্যাকাউন্ট' %>">
-    <a class="mtp-tile" href="/customer/account/orders"><span class="mtp-icon" aria-hidden="true"><i class="fas fa-box"></i></span><%= isEn ? 'My orders' : 'আমার অর্ডার' %></a>
-    <a class="mtp-tile" href="/track-order"><span class="mtp-icon is-blue" aria-hidden="true"><i class="fas fa-truck"></i></span><%= isEn ? 'Track order' : 'অর্ডার ট্র্যাক' %></a>
-    <a class="mtp-tile" href="/customer/account/returns"><span class="mtp-icon is-rose" aria-hidden="true"><i class="fas fa-rotate-left"></i></span><%= isEn ? 'Returns' : 'রিটার্ন' %></a>
-    <a class="mtp-tile" href="/customer/account/referrals"><span class="mtp-icon is-amber" aria-hidden="true"><i class="fas fa-wallet"></i></span><%= isEn ? 'Wallet' : 'ওয়ালেট' %></a>
-    <% if (typeof blogMember !== 'undefined' && blogMember && blogMember.subscribed) { %>
-    <a class="mtp-tile" href="/customer/account/blog" id="accountBlog"><span class="mtp-icon is-violet" aria-hidden="true"><i class="fas fa-newspaper"></i></span><%= isEn ? 'Blog' : 'ব্লগ' %></a>
-    <% } else if (typeof blogMember !== 'undefined' && blogMember) { %>
-    <button type="button" id="accountBlog" class="mtp-tile is-locked" disabled aria-describedby="blogLockedNote"><span class="mtp-icon" aria-hidden="true"><i class="fas fa-lock"></i></span><%= isEn ? 'Blog' : 'ব্লগ' %></button>
-    <% } %>
-    <a class="mtp-tile" href="#address-title"><span class="mtp-icon" aria-hidden="true"><i class="fas fa-location-dot"></i></span><%= isEn ? 'Addresses' : 'ঠিকানা' %></a>
-    <a class="mtp-tile" href="/customer/account/privacy-requests"><span class="mtp-icon is-blue" aria-hidden="true"><i class="fas fa-shield-halved"></i></span><%= isEn ? 'Privacy' : 'গোপনীয়তা' %></a>
-    <a class="mtp-tile" href="/contact"><span class="mtp-icon is-violet" aria-hidden="true"><i class="fas fa-headset"></i></span><%= isEn ? 'Help' : 'সহায়তা' %></a>
-  </nav>
-
   <% if (typeof blogMember !== 'undefined' && blogMember && !blogMember.subscribed && blogMember.phone) { %>
     <form method="post" action="/customer/account/blog/subscribe" class="account-blog-unlock">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
