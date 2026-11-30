@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { findContactInfo } = require('../src/utils/contactGuard');
+const { findContactInfo, findContactMatch, ContactBlockedError } = require('../src/utils/contactGuard');
 
 test('phone numbers are caught however they are written', () => {
   for (const text of ['01712345678', 'আমার ০১৭১২৩৪৫৬৭৮', '+880 1712-345678', '0 1 7 1 2 3 4 5 6 7 8', '017.12.34.56.78', '০১৭১২ ৩৪৫ ৬৭৮',
@@ -26,4 +26,15 @@ test('ordinary shopping text is allowed', () => {
     'ভালো মোবাইল ফোন কভার', 'ইমোশনাল গল্প', 'One of the best products, two sizes.', 'ব্যাটারি 5000 mAh, 6.5 inch, 8/128 GB', 'খুব ভালো লেগেছে। ধন্যবাদ!', 'Open at 10.30 am. Use it daily.', 'তিন চার বার ধুলেও রং যায় না']) {
     assert.equal(findContactInfo(text), '', text);
   }
+});
+
+test('article wording that only looks like contact text is allowed, and a refusal names the words', () => {
+  for (const text of ['সকল দিন সমান বিক্রি হয় না।', 'নকল দেন না এমন দোকানে ক্রেতা ফেরেন।', 'People leave the cart. Online stores lose sales.',
+    'Fix the checkout. Shop owners should test it. Page speed matters too.', 'অনেকে cart-এ পণ্য রেখে চলে যান. Store বদলান না।']) {
+    assert.equal(findContactInfo(text), '', text);
+  }
+  for (const [text, reason] of [['myshop . com এ আসুন', 'link'], ['myshop. com', 'link'], ['আমাকে কল দিন', 'contact'], ['(ফোন করুন)', 'contact']]) assert.equal(findContactInfo(text), reason, text);
+  const match = findContactMatch('ভালো লেখা। আরও জানতে আমাদের সাথে যোগাযোগ করুন আজই।');
+  assert.equal(match.reason, 'contact');
+  assert.match(new ContactBlockedError(match.reason, match).message, /সমস্যার শব্দ: “যোগাযোগ করুন”/);
 });

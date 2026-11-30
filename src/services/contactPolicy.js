@@ -2,7 +2,7 @@
 
 /** Applies the contact filter to a form and keeps a record of blocked attempts. */
 const { env } = require('../config/env');
-const { findContactInfo, ContactBlockedError } = require('../utils/contactGuard');
+const { findContactMatch, ContactBlockedError } = require('../utils/contactGuard');
 const logger = require('../utils/logger');
 
 // The blocked text itself is not stored, only who tried, where and which kind.
@@ -16,10 +16,10 @@ async function record({ actorType, actorId, surface }, reason) {
 
 async function assertNoContact(values, who) {
   for (const value of values) {
-    const reason = findContactInfo(Array.isArray(value) ? value.join(' ') : value);
-    if (reason) {
-      await record(who, reason);
-      throw new ContactBlockedError(reason);
+    const match = findContactMatch(Array.isArray(value) ? value.join(' ') : value);
+    if (match) {
+      await record(who, match.reason);
+      throw new ContactBlockedError(match.reason, match);
     }
   }
 }

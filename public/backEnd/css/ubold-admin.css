@@ -387,10 +387,10 @@ body.sidebar-collapsed .content-page {
   }
   .left-side-menu {
     transform: translateX(-100%);
-    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.15);
   }
   body.sidebar-mobile-open .left-side-menu {
     transform: translateX(0);
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.15);
   }
   .content-page {
     margin-left: 0;

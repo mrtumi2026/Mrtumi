@@ -193,7 +193,7 @@ async function getOrderParcels(orderIdInput, { locale = 'bn', vendorId = null } 
     }
     events.push(...reports);
     parcels.push(finish({
-      kind: 'vendor', subOrderId: Number(sub.id), shopName: String(sub.shop_name || ''),
+      kind: 'vendor', status: String(sub.status || ''), subOrderId: Number(sub.id), shopName: String(sub.shop_name || ''),
       courierName: names.get(String(sub.courier_code || '')) || String(sub.courier_code || ''),
       trackingId: String(sub.tracking_id || ''),
       stage: SUB_ORDER_STAGES[sub.status]?.[language === 'en' ? 0 : 1] || String(sub.status || ''),

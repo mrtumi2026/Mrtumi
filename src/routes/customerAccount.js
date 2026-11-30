@@ -56,7 +56,11 @@ router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsr
   req.session.cart = await customers.listCart(account.id, req.locale);
   return res.redirect('/customer/account');
 }));
-router.get('/customer/login', (req, res) => formPage(req, res, isEn(req) ? 'Customer login' : 'কাস্টমার লগইন'));
+router.get('/customer/login', (req, res) => {
+  // A signed-in customer is never asked to sign in again.
+  if (req.session?.customerUser?.id) return res.redirect('/customer/account');
+  return formPage(req, res, isEn(req) ? 'Customer login' : 'কাস্টমার লগইন');
+});
 router.post('/customer/login', ...customerLoginLimiters, requireCsrf, asyncHandler(async (req, res) => {
   let customer = null;
   try { customer = await customers.authenticateCustomer(req.body.phone, req.body.password); } catch (err) { if (err.code !== 'VALIDATION_ERROR') throw err; }
@@ -122,7 +126,11 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
   const walletBalancePaisa = mysqlMode ? await require('../services/customerWalletService').getBalancePaisa(id) : 0;
   const walletDuePaisa = mysqlMode ? await require('../repositories/partnerDuesRepository').getDuePaisa('customer', id) : 0;
   const blogMember = mysqlMode ? await require('../repositories/blogCommunityRepository').membership(id) : null;
-  return res.render('customer/account', { blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
+  // A tracking problem must never break the account page.
+  const latestOrder = mysqlMode
+    ? (await require('../services/customerOrderTracking').listTrackedOrders(id, { locale: req.locale, limit: 1 }).catch(() => []))[0] || null
+    : null;
+  return res.render('customer/account', { latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
 }));
 
 router.post('/customer/account/set-password', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

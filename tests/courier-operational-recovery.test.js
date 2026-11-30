@@ -51,7 +51,8 @@ test('Admin Courier Management & Operations Security: RBAC, CSRF, and Customer P
 
   // D. Storefront tracking route is scoped to authenticated customer
   const storefrontRoutes = fsMod.readFileSync(pathMod.join(root, 'src/routes/storefront.js'), 'utf8');
-  assert.ok(storefrontRoutes.includes('customer_id = ?'));
+  assert.ok(storefrontRoutes.includes('listTrackedOrders(req.session.customerUser.id'));
+  assert.ok(fsMod.readFileSync(pathMod.join(root, 'src/services/customerOrderTracking.js'), 'utf8').includes('o.customer_id = ?'));
 
   // E. Analytics endpoints protection
   assert.ok(adminOrders.includes("router.get('/admin/fulfillment/analytics', requirePermission('orders.manage')"));

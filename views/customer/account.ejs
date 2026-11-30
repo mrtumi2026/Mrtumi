@@ -1,28 +1,38 @@
 <%- include('../store/partials/header', { title: isEn ? 'My account' : 'আমার অ্যাকাউন্ট' }) %>
-<main id="mainContent" class="container py-4 py-md-5 account-page">
-  <section class="account-hero" aria-label="<%= isEn ? 'Account summary' : 'অ্যাকাউন্টের সারাংশ' %>">
-    <div class="account-avatar" aria-hidden="true"><%= Array.from(String(profile.name || 'A').trim())[0] || 'A' %></div>
-    <div class="account-who">
-      <h1 class="h5 mb-0"><%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %></h1>
-      <div class="account-name"><%= profile.name %></div>
-      <div class="account-phone"><%= profile.phone %></div>
+<% const bnNum = (v) => fmt.bdt(Number(v || 0)); %>
+<link href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+<main id="mainContent" class="mtp account-page">
+  <section class="mtp-hero" aria-label="<%= isEn ? 'Account summary' : 'অ্যাকাউন্টের সারাংশ' %>">
+    <div class="mtp-hero-top">
+      <span class="mtp-avatar is-person" aria-hidden="true"><%= Array.from(String(profile.name || 'A').trim())[0] || 'A' %></span>
+      <div>
+        <h1><span class="visually-hidden"><%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %>: </span><%= profile.name %></h1>
+        <span class="mtp-hero-phone"><%= profile.phone %></span>
+      </div>
     </div>
-    <a class="account-wallet" href="/customer/account/referrals">
-      <span id="walletBalance"><%= isEn ? 'Wallet balance' : 'ওয়ালেট ব্যালেন্স' %>: ৳<%= (walletBalancePaisa / 100).toFixed(2) %></span><% if (typeof walletDuePaisa !== 'undefined' && walletDuePaisa > 0) { %> <span class="badge bg-danger" id="walletDue"><%= isEn ? 'Due' : 'বকেয়া' %>: ৳<%= (walletDuePaisa / 100).toFixed(2) %></span><% } %>
-      <small><%= isEn ? 'Refer friends and earn' : 'বন্ধুকে রেফার করে আয় করুন' %> →</small>
-    </a>
+    <div class="mtp-money">
+      <div>
+        <small><%= isEn ? 'My wallet' : 'আমার ওয়ালেট' %></small>
+        <strong id="walletBalance"><%= bnNum(walletBalancePaisa / 100) %></strong>
+        <% if (typeof walletDuePaisa !== 'undefined' && walletDuePaisa > 0) { %><span class="badge bg-danger" id="walletDue"><%= isEn ? 'Due' : 'বকেয়া' %>: <%= bnNum(walletDuePaisa / 100) %></span><% } else { %><span class="mtp-sub"><%= isEn ? 'Usable on your next order' : 'পরের অর্ডারে ব্যবহার করতে পারবেন' %></span><% } %>
+      </div>
+      <a class="mtp-btn-light" href="/customer/account/referrals"><i class="fas fa-gift me-1" aria-hidden="true"></i><%= isEn ? 'Refer & earn' : 'রেফার করে আয়' %></a>
+    </div>
   </section>
 
-  <nav class="account-tiles" aria-label="<%= isEn ? 'Customer account' : 'কাস্টমার অ্যাকাউন্ট' %>">
-    <a href="/customer/account/orders"><i class="fas fa-box" aria-hidden="true"></i><span><%= isEn ? 'Order history' : 'অর্ডারের ইতিহাস' %></span></a>
-    <a href="/customer/account/returns"><i class="fas fa-rotate-left" aria-hidden="true"></i><span><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></span></a>
-    <a href="/customer/account/referrals"><i class="fas fa-gift" aria-hidden="true"></i><span><%= isEn ? 'Refer & Earn' : 'রেফার ও ইনকাম' %></span></a>
+  <nav class="mtp-tiles mtp-tiles-top" aria-label="<%= isEn ? 'Customer account' : 'কাস্টমার অ্যাকাউন্ট' %>">
+    <a class="mtp-tile" href="/customer/account/orders"><span class="mtp-icon" aria-hidden="true"><i class="fas fa-box"></i></span><%= isEn ? 'My orders' : 'আমার অর্ডার' %></a>
+    <a class="mtp-tile" href="/track-order"><span class="mtp-icon is-blue" aria-hidden="true"><i class="fas fa-truck"></i></span><%= isEn ? 'Track order' : 'অর্ডার ট্র্যাক' %></a>
+    <a class="mtp-tile" href="/customer/account/returns"><span class="mtp-icon is-rose" aria-hidden="true"><i class="fas fa-rotate-left"></i></span><%= isEn ? 'Returns' : 'রিটার্ন' %></a>
+    <a class="mtp-tile" href="/customer/account/referrals"><span class="mtp-icon is-amber" aria-hidden="true"><i class="fas fa-wallet"></i></span><%= isEn ? 'Wallet' : 'ওয়ালেট' %></a>
     <% if (typeof blogMember !== 'undefined' && blogMember && blogMember.subscribed) { %>
-    <a href="/customer/account/blog" id="accountBlog"><i class="fas fa-newspaper" aria-hidden="true"></i><span><%= isEn ? 'Blog' : 'ব্লগ' %></span></a>
+    <a class="mtp-tile" href="/customer/account/blog" id="accountBlog"><span class="mtp-icon is-violet" aria-hidden="true"><i class="fas fa-newspaper"></i></span><%= isEn ? 'Blog' : 'ব্লগ' %></a>
     <% } else if (typeof blogMember !== 'undefined' && blogMember) { %>
-    <button type="button" id="accountBlog" class="account-tile-locked" disabled aria-describedby="blogLockedNote"><i class="fas fa-lock" aria-hidden="true"></i><span><%= isEn ? 'Blog' : 'ব্লগ' %></span></button>
+    <button type="button" id="accountBlog" class="mtp-tile is-locked" disabled aria-describedby="blogLockedNote"><span class="mtp-icon" aria-hidden="true"><i class="fas fa-lock"></i></span><%= isEn ? 'Blog' : 'ব্লগ' %></button>
     <% } %>
-    <a href="/contact"><i class="fas fa-headset" aria-hidden="true"></i><span><%= isEn ? 'Help & complaints' : 'সহায়তা ও অভিযোগ' %></span></a>
+    <a class="mtp-tile" href="#address-title"><span class="mtp-icon" aria-hidden="true"><i class="fas fa-location-dot"></i></span><%= isEn ? 'Addresses' : 'ঠিকানা' %></a>
+    <a class="mtp-tile" href="/customer/account/privacy-requests"><span class="mtp-icon is-blue" aria-hidden="true"><i class="fas fa-shield-halved"></i></span><%= isEn ? 'Privacy' : 'গোপনীয়তা' %></a>
+    <a class="mtp-tile" href="/contact"><span class="mtp-icon is-violet" aria-hidden="true"><i class="fas fa-headset"></i></span><%= isEn ? 'Help' : 'সহায়তা' %></a>
   </nav>
 
   <% if (typeof blogMember !== 'undefined' && blogMember && !blogMember.subscribed && blogMember.phone) { %>
@@ -31,6 +41,14 @@
       <span id="blogLockedNote"><i class="fas fa-lock" aria-hidden="true"></i> <%= isEn ? 'Subscribe with your own number to open Blog.' : 'ব্লগ চালু করতে নিজের নম্বরে Subscribe করুন।' %></span>
       <button class="btn btn-success btn-sm"><%= isEn ? 'Subscribe' : 'Subscribe করুন' %></button>
     </form>
+  <% } %>
+
+  <% if (typeof latestOrder !== 'undefined' && latestOrder && !welcome) { %>
+    <h2 class="mtp-title"><%= isEn ? 'Latest order' : 'সর্বশেষ অর্ডার' %></h2>
+    <article class="mtp-card mtp-order mt-0" id="latestOrder">
+      <%- include('../partials/order-progress', { order: latestOrder }) %>
+      <a class="btn btn-outline-success w-100" href="/customer/account/orders/<%= latestOrder.id %>"><%= isEn ? 'See details' : 'বিস্তারিত দেখুন' %></a>
+    </article>
   <% } %>
 
   <% if (welcome) { %>
@@ -85,7 +103,7 @@
 
   <% if (!needsPassword) { %>
   <section class="mt-4" aria-labelledby="settings-title">
-    <h2 id="settings-title" class="h6 text-muted mb-2"><%= isEn ? 'Account settings' : 'অ্যাকাউন্ট সেটিংস' %></h2>
+    <h2 id="settings-title" class="mtp-title"><%= isEn ? 'Account settings' : 'অ্যাকাউন্ট সেটিংস' %></h2>
     <details class="account-panel" id="edit-profile">
       <summary><span class="account-panel-icon" aria-hidden="true"><i class="fas fa-user-pen"></i></span><span class="account-panel-text"><strong><%= isEn ? 'Edit profile' : 'প্রোফাইল পরিবর্তন' %></strong><small><%= isEn ? 'Name and email' : 'নাম ও ইমেইল' %></small></span><i class="fas fa-chevron-down account-panel-caret" aria-hidden="true"></i></summary>
       <div class="account-panel-body">
@@ -115,7 +133,7 @@
   <% } %>
 
   <section class="mt-4" aria-labelledby="address-title">
-    <h2 id="address-title" class="h6 text-muted mb-2"><%= isEn ? 'Saved addresses' : 'সংরক্ষিত ঠিকানা' %></h2>
+    <h2 id="address-title" class="mtp-title"><%= isEn ? 'Saved addresses' : 'সংরক্ষিত ঠিকানা' %></h2>
     <% if (!addresses.length) { %><div class="alert alert-light border"><%= isEn ? 'No saved address yet. You can also type it at checkout.' : 'এখনও কোনো ঠিকানা নেই। চেকআউটেও ঠিকানা লিখতে পারবেন।' %></div><% } %>
     <div class="row g-3">
       <% addresses.forEach((a) => { %>

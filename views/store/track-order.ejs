@@ -1,98 +1,53 @@
 <%- include('partials/header', { title: t('common.trackOrder') }) %>
+<% const tr = (en, bn) => (locale === 'en' ? en : bn);
+   const signedIn = typeof customerUser !== 'undefined' && Boolean(customerUser); %>
+<link href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
 
-<main id="mainContent" class="container py-5">
-  <div class="bg-white rounded-4 border p-4 p-md-5 mx-auto shadow-sm" style="max-width: 760px;">
-    <div class="text-center mb-4">
-      <h1 class="fw-bold fs-4 mb-1">📦 <%= t('store.trackHeading') %></h1>
-      <p class="text-muted small"><%= t('store.trackSub') %></p>
-    </div>
+<main id="mainContent" class="mtp">
+  <h1 class="mtp-page-title">📦 <%= t('store.trackHeading') %></h1>
 
-    <% if (typeof customerUser !== 'undefined' && customerUser) { %>
-      <div class="text-center"><a class="mt-btn mt-btn-primary" href="/customer/account"><%= locale === 'en' ? 'View my orders' : 'আমার অর্ডার দেখুন' %></a></div>
-    <% } else { %>
-      <div class="alert alert-info mb-4 mx-auto" style="max-width: 620px;">
-        <%= locale === 'en' ? 'For your privacy, order details are available only after signing in to the customer account that placed the order.' : 'আপনার গোপনীয়তার জন্য, অর্ডারকারী কাস্টমার অ্যাকাউন্টে সাইন ইন করার পরেই অর্ডারের তথ্য দেখা যাবে।' %>
+  <% if (!signedIn) { %>
+    <section class="mtp-card text-center">
+      <span class="mtp-icon mx-auto mb-2" aria-hidden="true"><i class="fas fa-lock"></i></span>
+      <p class="mb-3"><%= tr('For your privacy, order details are available only after signing in with the mobile number used for the order.', 'আপনার গোপনীয়তার জন্য, যে মোবাইল নম্বরে অর্ডার করেছেন সেটি দিয়ে সাইন ইন করলে অর্ডারের অবস্থা দেখা যাবে।') %></p>
+      <a class="btn btn-success w-100 mb-2" href="/customer/login"><%= tr('Sign in', 'সাইন ইন করুন') %></a>
+      <a class="small" href="/customer/recovery"><%= tr('Forgot the password, or never set one?', 'পাসওয়ার্ড ভুলে গেছেন, বা দেওয়া হয়নি?') %></a>
+    </section>
+  <% } else { %>
+    <form class="mtp-search" method="get" action="/track-order" role="search">
+      <label class="visually-hidden" for="trackQuery"><%= tr('Invoice or tracking number', 'ইনভয়েস বা ট্র্যাকিং নম্বর') %></label>
+      <input id="trackQuery" name="q" class="form-control" value="<%= query %>" maxlength="80" placeholder="<%= tr('Invoice or tracking number', 'ইনভয়েস বা ট্র্যাকিং নম্বর') %>">
+      <button class="btn btn-success" type="submit"><i class="fas fa-search me-1" aria-hidden="true"></i><%= tr('Find', 'খুঁজুন') %></button>
+    </form>
+
+    <% if (!orders.length) { %>
+      <div class="mtp-card text-center">
+        <p class="mb-2"><%= query ? tr('No order of yours matches this number.', 'এই নম্বরে আপনার কোনো অর্ডার পাওয়া যায়নি।') : tr('You have no order in this account yet.', 'এই অ্যাকাউন্টে এখনও কোনো অর্ডার নেই।') %></p>
+        <% if (query) { %><a href="/track-order"><%= tr('See my recent orders', 'আমার সাম্প্রতিক অর্ডার দেখুন') %></a><% } else { %><a class="btn btn-success" href="/all-products"><%= tr('Shop now', 'কেনাকাটা করুন') %></a><% } %>
       </div>
-      <div class="text-center"><a class="mt-btn mt-btn-primary" href="/customer/login"><%= locale === 'en' ? 'Sign in to your account' : 'আপনার অ্যাকাউন্টে সাইন ইন করুন' %></a></div>
     <% } %>
 
-    <% if (query && (!orders || !orders.length)) { %>
-      <%- include('../partials/alert-banner', { type: 'warning', message: t('store.trackNotFound') }) %>
-    <% } %>
+    <% orders.forEach(function (order, position) { %>
+      <article class="mtp-card mtp-order">
+        <%- include('../partials/order-progress', { order: order }) %>
 
-    <% if (orders && orders.length) { %>
-      <% const steps = locale === 'en'
-        ? [
-            { key: 'pending', label: 'Pending' },
-            { key: 'processing', label: 'Processing' },
-            { key: 'in-courier', label: 'In Courier' },
-            { key: 'on-the-way', label: 'On The Way' },
-            { key: 'completed', label: 'Delivered' }
-          ]
-        : [
-            { key: 'pending', label: 'পেন্ডিং' },
-            { key: 'processing', label: 'প্রসেসিং' },
-            { key: 'in-courier', label: 'কুরিয়ারে প্রেরিত' },
-            { key: 'on-the-way', label: 'পথে আছে' },
-            { key: 'completed', label: 'ডেলিভারি সম্পন্ন' }
-          ];
-      %>
+        <% order.parcels.forEach(function (parcel, index) { %>
+          <details class="mtp-parcel" <%= position === 0 ? 'open' : '' %>>
+            <summary><i class="fas fa-truck me-2" aria-hidden="true"></i><%= order.parcels.length > 1 ? tr('Parcel ' + (index + 1), 'পার্সেল ' + fmt.number(index + 1)) : tr('Delivery news', 'ডেলিভারির খবর') %><% if (parcel.stage) { %> · <%= parcel.stage %><% } %></summary>
+            <% if (parcel.trackingId) { %><p class="small mb-2"><%= parcel.courierName %> · <code><%= parcel.trackingId %></code></p><% } %>
+            <%- include('../partials/courier-timeline', { parcel: parcel, showReason: false }) %>
+          </details>
+        <% }) %>
 
-      <% orders.forEach(function(ord) { %>
-        <% const curIdx = steps.findIndex(s => s.key === ord.status); %>
-        <div class="border rounded-4 p-4 mb-3 bg-light bg-opacity-50">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div>
-              <h2 class="h5 fw-bold mb-0">#<%= ord.invoice_id %></h2>
-              <small class="text-muted"><%= fmt.dateTime(ord.created_at) %> &bull; <%= ord.customer_name %></small>
-            </div>
-            <span class="badge px-3 py-2 rounded-pill" style="background:<%= ord.status_color %>;"><%= ord.status_label %></span>
-          </div>
+        <ul class="mtp-items">
+          <% order.items.forEach(function (item) { %><li><%= item.product_name %> <span>× <%= fmt.number(item.qty) %></span></li><% }) %>
+        </ul>
+        <a class="btn btn-outline-success w-100" href="/customer/account/orders/<%= order.id %>"><%= tr('Order details and invoice', 'অর্ডারের বিস্তারিত ও ইনভয়েস') %></a>
+      </article>
+    <% }) %>
 
-          <% if (ord.status !== 'cancelled') { %>
-            <div class="d-flex justify-content-between text-center my-4 position-relative">
-              <% steps.forEach(function(st, i) { %>
-                <% const done = curIdx >= i || ord.status === 'completed'; %>
-                <div class="flex-fill">
-                  <div
-                    class="mx-auto rounded-circle d-flex align-items-center justify-content-center fw-bold mb-1"
-                    style="width:34px;height:34px;background:<%= done ? '#15803d' : '#e2e8f0' %>;color:<%= done ? '#fff' : '#475569' %>;"
-                  >
-                    <%= done ? '✓' : fmt.number(i + 1) %>
-                  </div>
-                  <div style="font-size: 11.5px;" class="<%= done ? 'fw-bold text-success' : 'text-muted' %>"><%= st.label %></div>
-                </div>
-              <% }) %>
-            </div>
-          <% } else { %>
-            <%- include('../partials/alert-banner', { type: 'error', message: locale === 'en' ? 'This order has been cancelled.' : 'এই অর্ডারটি বাতিল করা হয়েছে।' }) %>
-          <% } %>
-
-          <% if (ord.courier_name || ord.courier_tracking_id) { %>
-            <div class="rounded-3 bg-white border small mb-3" style="padding:10px 14px;">
-              🚚 <strong>Courier:</strong> <%= ord.courier_name || 'Steadfast Courier' %>
-              <% if (ord.courier_tracking_id) { %>
-                &bull; <strong>Tracking:</strong> <span class="text-primary fw-bold"><%= ord.courier_tracking_id %></span>
-              <% } %>
-            </div>
-          <% } %>
-
-          <div class="small">
-            <% (ord.items || []).forEach(function(it) { %>
-              <div class="d-flex justify-content-between py-1 border-bottom">
-                <span><%= it.product_name %> (<%= it.size %> × <%= fmt.number(it.qty) %>)</span>
-                <strong><%= fmt.bdt(it.price * it.qty) %></strong>
-              </div>
-            <% }) %>
-            <div class="d-flex justify-content-between pt-2 fw-bold text-success fs-6">
-              <span><%= t('common.grandTotal') %> (<%= ord.payment_method %>):</span>
-              <span><%= fmt.bdt(ord.amount) %></span>
-            </div>
-          </div>
-        </div>
-      <% }) %>
-    <% } %>
-  </div>
+    <% if (orders.length && !query) { %><p class="text-center mt-3"><a href="/customer/account/orders"><%= tr('See all my orders', 'আমার সব অর্ডার দেখুন') %> →</a></p><% } %>
+  <% } %>
 </main>
 
 <%- include('partials/footer') %>

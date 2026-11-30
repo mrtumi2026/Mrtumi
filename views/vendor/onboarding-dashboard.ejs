@@ -1,46 +1,134 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
-<%- include('partials/layout-top', { title: L('Vendor onboarding | Mrtumi','ভেন্ডর অ্যাকাউন্ট | Mrtumi') }) %>
-<main class="container py-4"><h1 class="h3"><%= L('Vendor workspace', 'ভেন্ডর প্যানেল') %> · <%= vendor.shop_name || vendor.owner_name || 'Application' %></h1>
-<% const state=vendor.lifecycle_status||'pending'; const stateLabel={pending:L('Pending','অপেক্ষমাণ'),under_review:L('Under review','পর্যালোচনা চলছে'),action_required:L('Information requested','আরও তথ্য দরকার'),approved:L('Approved','অনুমোদিত'),active:L('Active','সক্রিয়'),rejected:L('Rejected','বাতিল'),suspended:L('Suspended','স্থগিত'),deactivated:L('Deactivated','নিষ্ক্রিয়')}[state]||state; %>
-<div class="alert <%= state==='active'?'alert-success':(['rejected','suspended','deactivated'].includes(state)?'alert-danger':'alert-warning') %>"><strong><%= L('Status:', 'অবস্থা:') %> <%= stateLabel %></strong><% if(state!=='active'){ %><p class="mb-0"><%= L('Only active vendors can publish products, manage inventory, or request withdrawals. Approval requires verified identity, completed onboarding, assigned commission and verified payout setup.', 'শুধু সক্রিয় ভেন্ডর পণ্য প্রকাশ, স্টক ব্যবস্থাপনা ও টাকা তোলার অনুরোধ করতে পারেন। অনুমোদনের জন্য পরিচয় যাচাই, তথ্য পূরণ, কমিশন নির্ধারণ ও টাকা পাওয়ার অ্যাকাউন্ট যাচাই দরকার।') %></p><% } %></div>
-<% if (application && application.resubmission_count) { %><p><%= L('Resubmissions:', 'আবার জমা:') %> <%= application.resubmission_count %></p><% } %>
-<% if (['action_required','rejected'].includes(state)) { %><div class="mb-3"><a class="btn btn-outline-primary" href="/vendor/onboarding/resubmit"><%= L('Update and resubmit application', 'তথ্য ঠিক করে আবার আবেদন করুন') %></a></div><% } %>
-<div class="row g-3 mb-4"><div class="col-md-3"><div class="card p-3"><strong><%= L('Phone', 'ফোন') %></strong><span><%= vendor.phone_verified_at?L('Verified','যাচাই হয়েছে'):L('Not verified','যাচাই হয়নি') %></span><% if(!vendor.phone_verified_at){ %><a href="/vendor/verify-phone"><%= L('Verify phone', 'ফোন যাচাই করুন') %></a><% } %></div></div><div class="col-md-3"><div class="card p-3"><strong><%= L('Identity', 'পরিচয়') %></strong><span><%= vendor.identity_verified_at?L('Verified by review','যাচাই হয়েছে'):L('Awaiting review','যাচাইয়ের অপেক্ষায়') %></span></div></div><div class="col-md-3"><div class="card p-3"><strong><%= L('Commission', 'কমিশন') %></strong><span><%= vendor.commission_configured_at?Number(vendor.commission_rate||0).toFixed(2)+'%':L('Not assigned','নির্ধারণ হয়নি') %></span></div></div><div class="col-md-3"><div class="card p-3"><strong><%= L('Payout', 'টাকা পাওয়ার অ্যাকাউন্ট') %></strong><span><%= vendor.payout_verified_at?L('Verified','যাচাই হয়েছে'):L('Not verified','যাচাই হয়নি') %></span></div></div></div>
-<% if (state==='active') { %>
-<nav class="row g-2 mb-3" aria-label="<%= L('Vendor menu', 'ভেন্ডর মেনু') %>">
-<% [['/vendor/returns',L('↩️ Returns','↩️ ফেরত পণ্য')],['/vendor/blogs',L('📝 Blog & offers','📝 ব্লগ ও অফার')],['/vendor/products',L('📦 My products','📦 আমার পণ্য')],['/vendor/products/create',L('➕ New product','➕ নতুন পণ্য')],['/vendor/orders',L('🧾 Orders','🧾 অর্ডার')],['/vendor/withdrawals',L('💰 Wallet & withdrawals','💰 ওয়ালেট ও টাকা তোলা')],['/vendor/profile',L('⚙️ Shop profile','⚙️ দোকানের প্রোফাইল')]].forEach(function(l){ %>
-<div class="col-6 col-md"><a class="btn btn-outline-success w-100 py-3" href="<%= l[0] %>"><%= l[1] %></a></div>
-<% }) %>
-</nav>
-<% const s = typeof sales !== 'undefined' ? sales : {}; const money = v => '৳' + Number(v||0).toLocaleString('en-IN'); %>
-<section class="row g-2 mb-3" aria-label="<%= L('Sales summary', 'বিক্রির হিসাব') %>">
-<% [[L('Total orders (without cancelled)', 'মোট অর্ডার (বাতিল বাদে)'), Number((typeof orders !== 'undefined' && orders.totalOrders) || 0)],[L('Open orders', 'চলমান অর্ডার'), s.openOrders||0],[L('Delivered', 'ডেলিভারি সম্পন্ন'), s.deliveredOrders||0],[L('Total product sales (taka)', 'মোট পণ্য বিক্রি (টাকা)'), money(typeof orders !== 'undefined' ? orders.grossSales : 0)],[L('Your earnings from deliveries', 'ডেলিভারি থেকে আপনার আয়'), money(s.deliveredEarnings)],[L('Earnings from deliveries, last 30 days', 'গত ৩০ দিনের ডেলিভারি থেকে আয়'), money(s.recentEarnings)],[L('Pending balance', 'অপেক্ষমাণ ব্যালেন্স'), money(s.pendingBalance)],[L('Withdrawable balance', 'তোলার মতো ব্যালেন্স'), money(s.availableBalance)]].forEach(function(c){ %>
-<div class="col-6 col-md-3"><div class="card p-3 h-100"><span class="small text-muted"><%= c[0] %></span><strong class="h5 mb-0"><%= c[1] %></strong></div></div>
-<% }) %>
-</section>
-<% if (typeof counts !== 'undefined') { %><p class="mb-2"><%= L('Products: total', 'পণ্য: মোট') %> <%= counts.totalProducts %> · <%= L('approved', 'অনুমোদিত') %> <%= counts.approvedProducts %> · <%= L('pending', 'অপেক্ষমাণ') %> <%= counts.pendingProducts %></p><% } %>
-<% if (vendor.slug) { %><p class="mb-3"><%= L('Your shop link:', 'আপনার দোকানের লিংক:') %> <a href="/<%= vendor.slug %>">/<%= vendor.slug %></a> <% if (state === 'active') { %> · <a href="/vendor/profile"><%= L('Change link', 'লিংক বদলান') %></a><% } %></p><% } %>
-<% } %>
-<div class="row g-3"><% if (state!=='active') { %><section class="col-lg-6"><div class="card p-3 h-100">
-<% if (vendor.onboarding_completed_at) { %>
-<h2 class="h5 text-success">✅ <%= L('Your information is submitted', 'আপনার তথ্য জমা হয়েছে') %></h2>
-<p class="mb-2"><%= L('You do not need to submit it again. The account switches on after every step below is done.', 'আবার জমা দিতে হবে না। নিচের সব ধাপ শেষ হলে অ্যাকাউন্ট চালু হবে।') %></p>
+<%- include('partials/layout-top', { title: L('Vendor home | Mrtumi','ভেন্ডর হোম | Mrtumi') }) %>
+<%
+  const state = vendor.lifecycle_status || 'pending';
+  const stateNames = { pending: L('Pending','অপেক্ষমাণ'), under_review: L('Under review','পর্যালোচনা চলছে'), action_required: L('Information requested','আরও তথ্য দরকার'), approved: L('Approved','অনুমোদিত'), active: L('Active','সক্রিয়'), rejected: L('Rejected','বাতিল'), suspended: L('Suspended','স্থগিত'), deactivated: L('Deactivated','নিষ্ক্রিয়') };
+  const stateLabel = stateNames[state] || state;
+  const isActive = state === 'active';
+  const pillClass = isActive ? '' : (['rejected','suspended','deactivated'].includes(state) ? 'is-stop' : 'is-wait');
+  const s = typeof sales !== 'undefined' ? sales : {};
+  const taka = v => fmt.bdt(Number(v || 0));
+  const num = v => (typeof locale !== 'undefined' && locale === 'en') ? String(Number(v || 0)) : String(Number(v || 0)).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+  const totals = typeof orders !== 'undefined' && orders ? orders : { totalOrders: 0, grossSales: 0 };
+  const productCounts = typeof counts !== 'undefined' && counts ? counts : { totalProducts: 0, approvedProducts: 0, pendingProducts: 0 };
+  const returnsWaiting = typeof vendorReturnsWaiting !== 'undefined' ? Number(vendorReturnsWaiting) : 0;
+  const newOrders = Number(s.newOrders || 0);
+  const openOrders = Number(s.openOrders || 0);
+  const savedPayout = Boolean(payouts && payouts.length);
+  const allVerified = Boolean(vendor.phone_verified_at && vendor.identity_verified_at && vendor.commission_configured_at && vendor.payout_verified_at);
+  const checks = [
+    [Boolean(vendor.phone_verified_at), L('Phone', 'ফোন')],
+    [Boolean(vendor.identity_verified_at), L('Identity', 'পরিচয়')],
+    [Boolean(vendor.commission_configured_at), L('Commission', 'কমিশন') + (vendor.commission_configured_at ? ' ' + Number(vendor.commission_rate || 0).toFixed(2) + '%' : '')],
+    [Boolean(vendor.payout_verified_at), L('Money account', 'টাকার অ্যাকাউন্ট')],
+  ];
+  const steps = [
+    [Boolean(vendor.onboarding_completed_at), L('Accept the vendor terms', 'ভেন্ডরের শর্ত মেনে নেওয়া'), L('You', 'আপনি')],
+    [savedPayout, L('Add the account where you receive money', 'টাকা পাওয়ার অ্যাকাউন্ট যোগ করা'), L('You', 'আপনি')],
+    [Boolean(vendor.phone_verified_at), L('Phone verification', 'মোবাইল নম্বর যাচাই'), L('Mr. Tumi team', 'মি. তুমি টিম')],
+    [Boolean(vendor.identity_verified_at), L('Identity check', 'পরিচয় যাচাই'), L('Mr. Tumi team', 'মি. তুমি টিম')],
+    [Boolean(vendor.commission_configured_at), L('Commission setup', 'কমিশন নির্ধারণ'), L('Mr. Tumi team', 'মি. তুমি টিম')],
+    [Boolean(vendor.payout_verified_at), L('Money account check', 'টাকা পাওয়ার অ্যাকাউন্ট যাচাই'), L('Mr. Tumi team', 'মি. তুমি টিম')],
+    [false, L('Final approval and activation', 'চূড়ান্ত অনুমোদন ও চালু করা'), L('Mr. Tumi team', 'মি. তুমি টিম')],
+  ];
+  const doneSteps = steps.filter(x => x[0]).length;
+  const methodNames = { bank: L('Bank', 'ব্যাংক'), bkash: 'bKash', nagad: 'Nagad' };
+  const payoutStatusNames = { verified: L('verified', 'যাচাই হয়েছে'), pending: L('waiting for check', 'যাচাইয়ের অপেক্ষায়'), rejected: L('rejected', 'বাতিল') };
+%>
+<link href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+<div class="mtp">
+
+  <section class="mtp-hero">
+    <div class="mtp-hero-top">
+      <span class="mtp-avatar" aria-hidden="true"><i class="fas fa-store"></i></span>
+      <div>
+        <h1><%= vendor.shop_name || vendor.owner_name || L('Your shop', 'আপনার দোকান') %></h1>
+        <span class="mtp-pill <%= pillClass %>"><%= isActive ? '✓ ' : '' %><%= stateLabel %></span>
+      </div>
+      <% if (isActive && vendor.slug) { %><a class="mtp-shop-link" href="/<%= vendor.slug %>" target="_blank" rel="noopener"><i class="fas fa-eye me-1" aria-hidden="true"></i><%= L('My shop', 'দোকান দেখুন') %></a><% } %>
+    </div>
+    <% if (isActive) { %>
+    <div class="mtp-money">
+      <div>
+        <small><%= L('Money you can withdraw', 'এখন তুলতে পারবেন') %></small>
+        <strong><%= taka(s.availableBalance) %></strong>
+        <span class="mtp-sub"><i class="far fa-clock me-1" aria-hidden="true"></i><%= L('Pending', 'অপেক্ষমাণ') %> <%= taka(s.pendingBalance) %></span>
+      </div>
+      <a class="mtp-btn-light" href="/vendor/withdrawals"><%= L('Withdraw', 'টাকা তুলুন') %></a>
+    </div>
+    <details class="mtp-hero-account" id="payoutBox">
+      <summary>
+        <i class="fas fa-university" aria-hidden="true"></i>
+        <% if (savedPayout) { %><span><b><%= methodNames[payouts[0].method] || payouts[0].method %> <%= payouts[0].masked_account %></b><small><%= payoutStatusNames[payouts[0].verification_status] || payouts[0].verification_status %></small></span><em><%= L('Change', 'বদলান') %></em><% } else { %><span><b><%= L('Where should your money go?', 'টাকা কোথায় নেবেন?') %></b><small><%= L('No account added yet', 'এখনও অ্যাকাউন্ট যোগ করা হয়নি') %></small></span><em><%= L('Add', 'যোগ করুন') %></em><% } %>
+      </summary>
+      <div class="mtp-hero-account-body">
+        <%- include('partials/payout-form', { payouts: payouts || [], methodNames: methodNames, payoutStatusNames: payoutStatusNames }) %>
+      </div>
+    </details>
+    <% } %>
+  </section>
+
+<% if (isActive) { %>
+  <a class="mtp-products" href="/vendor/products" aria-label="<%= L('My products', 'আমার পণ্য') %>">
+    <span><small><%= L('All products', 'মোট পণ্য') %></small><b><%= num(productCounts.totalProducts) %></b></span>
+    <span><small><%= L('Approved', 'অনুমোদিত') %></small><b class="text-success"><%= num(productCounts.approvedProducts) %></b></span>
+    <span class="<%= Number(productCounts.pendingProducts) > 0 ? 'is-waiting' : '' %>"><small><%= L('Waiting for approval', 'অনুমোদনের অপেক্ষায়') %></small><b><%= num(productCounts.pendingProducts) %></b></span>
+  </a>
+  <% if (newOrders > 0) { %><a class="mtp-todo" href="/vendor/orders"><i class="fas fa-bell" aria-hidden="true"></i><div><b><%= L(newOrders + ' new order(s)', num(newOrders) + 'টি নতুন অর্ডার এসেছে') %></b><span><%= L('Accept them to start packing.', 'গ্রহণ করে প্যাক করা শুরু করুন।') %></span></div><i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i></a><% } %>
+  <% if (openOrders > newOrders) { %><a class="mtp-todo" href="/vendor/orders"><i class="fas fa-box-open" aria-hidden="true"></i><div><b><%= L((openOrders - newOrders) + ' order(s) in progress', num(openOrders - newOrders) + 'টি অর্ডারের কাজ চলছে') %></b><span><%= L('Finish packing and delivery.', 'প্যাকিং ও ডেলিভারি শেষ করুন।') %></span></div><i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i></a><% } %>
+  <% if (returnsWaiting > 0) { %><a class="mtp-todo" href="/vendor/returns"><i class="fas fa-undo-alt" aria-hidden="true"></i><div><b><%= L(returnsWaiting + ' return(s) waiting', num(returnsWaiting) + 'টি ফেরত পণ্য অপেক্ষায়') %></b><span><%= L('Check and respond.', 'দেখে ব্যবস্থা নিন।') %></span></div><i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i></a><% } %>
+  <% if (openOrders === 0 && newOrders === 0 && returnsWaiting === 0) { %><p class="mtp-calm mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i><%= L('Nothing is waiting for you right now.', 'এই মুহূর্তে আপনার কোনো কাজ বাকি নেই।') %></p><% } %>
+
+  <a class="mtp-primary" href="/vendor/products/create"><i class="fas fa-plus" aria-hidden="true"></i><%= L('Add a new product', 'নতুন পণ্য যোগ করুন') %></a>
+
+
+  <h2 class="mtp-title"><%= L('Your sales', 'আপনার বিক্রি') %></h2>
+  <section class="mtp-stats" aria-label="<%= L('Sales summary', 'বিক্রির হিসাব') %>">
+    <div class="mtp-stat"><span><%= L('Orders', 'মোট অর্ডার') %></span><strong><%= num(totals.totalOrders) %></strong><small><%= L('Delivered', 'ডেলিভারি সম্পন্ন') %> <%= num(s.deliveredOrders) %></small></div>
+    <div class="mtp-stat"><span><%= L('Product sales', 'মোট পণ্য বিক্রি') %></span><strong><%= taka(totals.grossSales) %></strong><small><%= L('Cancelled orders not counted', 'বাতিল অর্ডার বাদে') %></small></div>
+    <div class="mtp-stat"><span><%= L('Your earnings', 'আপনার মোট আয়') %></span><strong><%= taka(s.deliveredEarnings) %></strong><small><%= L('From delivered orders', 'ডেলিভারি হওয়া অর্ডার থেকে') %></small></div>
+    <div class="mtp-stat"><span><%= L('Last 30 days', 'গত ৩০ দিনের আয়') %></span><strong><%= taka(s.recentEarnings) %></strong><small><%= L('From delivered orders', 'ডেলিভারি হওয়া অর্ডার থেকে') %></small></div>
+  </section>
+
+
+  <% if (!allVerified) { %>
+  <div class="mtp-card"><b><%= L('Verification', 'যাচাইয়ের অবস্থা') %></b><div class="mtp-chips"><% checks.forEach(function (c) { %><span class="mtp-chip"><%= c[0] ? '✅' : '⬜' %> <%= c[1] %></span><% }) %></div></div>
+  <% } %>
 <% } else { %>
-<h2 class="h5"><%= L('Complete onboarding', 'অ্যাকাউন্টের তথ্য সম্পূর্ণ করুন') %></h2><p><%= L('Review the vendor terms. Submitting does not switch the account on by itself.', 'ভেন্ডরের শর্ত পড়ুন। জমা দিলেই অ্যাকাউন্ট নিজে নিজে চালু হয় না।') %> <a href="/terms-and-conditions" target="_blank" rel="noopener"><%= L('Read the terms', 'শর্তাবলি পড়ুন') %></a></p><form method="post" action="/vendor/onboarding/complete"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="onboard-terms" name="terms_accepted" value="1" required><label class="form-check-label" for="onboard-terms"><%= L('I have read and accept the vendor requirements.', 'আমি ভেন্ডরের শর্তগুলো পড়েছি এবং মেনে নিচ্ছি।') %></label></div><button class="btn btn-primary" type="submit"><%= L('Save onboarding completion', 'সংরক্ষণ করুন') %></button></form>
+  <% if (application && application.resubmission_count) { %><p class="mt-2 mb-0 small"><%= L('Resubmissions:', 'আবার জমা:') %> <%= application.resubmission_count %></p><% } %>
+  <% if (['action_required','rejected'].includes(state)) { %><a class="mtp-primary" href="/vendor/onboarding/resubmit"><%= L('Update and resubmit application', 'তথ্য ঠিক করে আবার আবেদন করুন') %></a><% } %>
+
+  <section class="mtp-card">
+    <% if (vendor.onboarding_completed_at) { %>
+    <h2 class="h5 text-success">✅ <%= L('Your information is submitted', 'আপনার তথ্য জমা হয়েছে') %></h2>
+    <p class="mb-1"><%= L('You do not need to submit it again. The account switches on after every step below is done.', 'আবার জমা দিতে হবে না। নিচের সব ধাপ শেষ হলে অ্যাকাউন্ট চালু হবে।') %></p>
+    <% } else { %>
+    <h2 class="h5"><%= L('Complete onboarding', 'অ্যাকাউন্টের তথ্য সম্পূর্ণ করুন') %></h2>
+    <p><%= L('Review the vendor terms. Submitting does not switch the account on by itself.', 'ভেন্ডরের শর্ত পড়ুন। জমা দিলেই অ্যাকাউন্ট নিজে নিজে চালু হয় না।') %> <a href="/terms-and-conditions" target="_blank" rel="noopener"><%= L('Read the terms', 'শর্তাবলি পড়ুন') %></a></p>
+    <form method="post" action="/vendor/onboarding/complete"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="onboard-terms" name="terms_accepted" value="1" required><label class="form-check-label" for="onboard-terms"><%= L('I have read and accept the vendor requirements.', 'আমি ভেন্ডরের শর্তগুলো পড়েছি এবং মেনে নিচ্ছি।') %></label></div><button class="btn btn-success w-100" type="submit"><%= L('Save onboarding completion', 'সংরক্ষণ করুন') %></button></form>
+    <% } %>
+    <div class="mtp-progress" role="progressbar" aria-valuemin="0" aria-valuemax="<%= steps.length %>" aria-valuenow="<%= doneSteps %>"><i style="width:<%= Math.round(doneSteps / steps.length * 100) %>%"></i></div>
+    <small class="text-muted"><%= L(doneSteps + ' of ' + steps.length + ' steps done', num(steps.length) + 'টির মধ্যে ' + num(doneSteps) + 'টি ধাপ হয়েছে') %></small>
+    <ul class="mtp-steps"><% steps.forEach(function (step) { %><li><span><%= step[0] ? '✅' : '⬜' %> <%= step[1] %></span><small><%= step[0] ? L('Done', 'হয়েছে') : step[2] %></small></li><% }) %></ul>
+    <% if (!vendor.phone_verified_at) { %><a class="btn btn-outline-success w-100 mt-2" href="/vendor/verify-phone"><%= L('Verify phone', 'ফোন যাচাই করুন') %></a><% } %>
+    <p class="small text-muted mt-2 mb-0"><%= L('Only active vendors can publish products, manage inventory, or request withdrawals.', 'শুধু সক্রিয় ভেন্ডর পণ্য প্রকাশ, স্টক ব্যবস্থাপনা ও টাকা তোলার অনুরোধ করতে পারেন।') %></p>
+  </section>
 <% } %>
-<% const savedPayout = Boolean(payouts && payouts.length);
-   const steps = [
-     [Boolean(vendor.onboarding_completed_at), L('Accept the vendor terms', 'ভেন্ডরের শর্ত মেনে নেওয়া'), L('You', 'আপনি')],
-     [savedPayout, L('Add the account where you receive money', 'টাকা পাওয়ার অ্যাকাউন্ট যোগ করা'), L('You', 'আপনি')],
-     [Boolean(vendor.phone_verified_at), L('Phone verification', 'মোবাইল নম্বর যাচাই'), L('Mr. Tumi team', 'মি. তুমি টিম')],
-     [Boolean(vendor.identity_verified_at), L('Identity check', 'পরিচয় যাচাই'), L('Mr. Tumi team', 'মি. তুমি টিম')],
-     [Boolean(vendor.commission_configured_at), L('Commission setup', 'কমিশন নির্ধারণ'), L('Mr. Tumi team', 'মি. তুমি টিম')],
-     [Boolean(vendor.payout_verified_at), L('Money account check', 'টাকা পাওয়ার অ্যাকাউন্ট যাচাই'), L('Mr. Tumi team', 'মি. তুমি টিম')],
-     [false, L('Final approval and activation', 'চূড়ান্ত অনুমোদন ও চালু করা'), L('Mr. Tumi team', 'মি. তুমি টিম')],
-   ]; %>
-<ul class="list-unstyled mb-0 mt-3"><% steps.forEach(function(step) { %><li class="d-flex justify-content-between gap-2 border-top py-2"><span><%= step[0] ? '✅' : '⬜' %> <%= step[1] %></span><small class="text-muted text-nowrap"><%= step[0] ? L('Done', 'হয়েছে') : step[2] %></small></li><% }) %></ul>
-</div></section><% } %>
-<section class="col-lg-6"><div class="card p-3 h-100"><h2 class="h5"><%= L('Payout setup', 'টাকা পাওয়ার অ্যাকাউন্ট') %></h2><p><%= L('Account details are encrypted and seen only by authorised reviewers. No money is sent from here.', 'অ্যাকাউন্টের তথ্য এনক্রিপ্ট করা থাকে, শুধু অনুমোদিত যাচাইকারী দেখতে পান। এখান থেকে কোনো টাকা পাঠানো হয় না।') %></p><form method="post" action="/vendor/onboarding/payout"><input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><div class="mb-2"><label for="method" class="form-label"><%= L('Method', 'মাধ্যম') %></label><select id="method" name="method" class="form-select" required><option value=""><%= L('Select', 'বেছে নিন') %></option><option value="bank"><%= L('Bank', 'ব্যাংক') %></option><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></div><div class="mb-2"><label for="holder_name" class="form-label"><%= L('Account holder', 'অ্যাকাউন্টধারীর নাম') %></label><input id="holder_name" name="holder_name" class="form-control" maxlength="191" required></div><div class="mb-2"><label for="account_number" class="form-label"><%= L('Account / mobile number', 'অ্যাকাউন্ট / মোবাইল নম্বর') %></label><input id="account_number" name="account_number" class="form-control" maxlength="64" autocomplete="off" required></div><div id="bank-fields" hidden><div class="mb-2"><label for="bank_name" class="form-label"><%= L('Bank name', 'ব্যাংকের নাম') %></label><input id="bank_name" name="bank_name" class="form-control" maxlength="191"></div><div class="mb-2"><label for="branch" class="form-label"><%= L('Branch', 'শাখা') %></label><input id="branch" name="branch" class="form-control" maxlength="191"></div><div class="mb-2"><label for="routing_number" class="form-label"><%= L('Routing number (optional)', 'রাউটিং নম্বর (ঐচ্ছিক)') %></label><input id="routing_number" name="routing_number" class="form-control" maxlength="32"></div></div><button class="btn btn-outline-primary" type="submit"><%= L('Submit for verification', 'যাচাইয়ের জন্য জমা দিন') %></button></form>
-<% if (payouts && payouts.length) { %><hr><h3 class="h6"><%= L('Saved accounts', 'সংরক্ষিত অ্যাকাউন্ট') %></h3><ul><% payouts.forEach(function(p){ %><li><%= p.method %> · <%= p.masked_account %> · <%= p.verification_status %></li><% }) %></ul><% } %></div></section></div>
-<section class="card p-3 mt-3"><h2 class="h5"><%= L('Status history', 'অবস্থার ইতিহাস') %></h2><div class="table-responsive"><table class="table"><thead><tr><th><%= L('From', 'আগে') %></th><th><%= L('To', 'পরে') %></th><th><%= L('Reason', 'কারণ') %></th><th><%= L('Date', 'তারিখ') %></th></tr></thead><tbody><% (history||[]).forEach(function(h){ %><tr><td><%= h.from_status||'—' %></td><td><%= h.to_status %></td><td><%= h.reason %></td><td><%= fmt.dateTime(h.created_at) %></td></tr><% }) %></tbody></table></div></section>
-</main><script>document.getElementById('method').addEventListener('change',e=>{document.getElementById('bank-fields').hidden=e.target.value!=='bank'});</script><%- include('partials/layout-bottom') %>
+
+  <% if (!isActive) { %>
+  <details class="mtp-card" <%= savedPayout ? '' : 'open' %>>
+    <summary><span class="mtp-icon is-amber" aria-hidden="true"><i class="fas fa-university"></i></span><span><%= L('Money account', 'টাকা পাওয়ার অ্যাকাউন্ট') %><% if (savedPayout) { %><br><small><%= methodNames[payouts[0].method] || payouts[0].method %> <%= payouts[0].masked_account %> · <%= payoutStatusNames[payouts[0].verification_status] || payouts[0].verification_status %></small><% } %></span></summary>
+    <div class="mtp-body">
+      <%- include('partials/payout-form', { payouts: payouts || [], methodNames: methodNames, payoutStatusNames: payoutStatusNames }) %>
+    </div>
+  </details>
+  <% } %>
+
+  <% if (!isActive) { %>
+  <details class="mtp-card">
+    <summary><span class="mtp-icon is-blue" aria-hidden="true"><i class="fas fa-history"></i></span><%= L('Account history', 'অ্যাকাউন্টের ইতিহাস') %></summary>
+    <div class="mtp-body"><ul class="mtp-history"><% (history || []).forEach(function (h) { %><li><b><%= stateNames[h.to_status] || h.to_status %></b> <%= h.reason %><small><%= fmt.dateTime(h.created_at) %></small></li><% }) %></ul></div>
+  </details>
+  <% } %>
+</div>
+<%- include('partials/layout-bottom') %>

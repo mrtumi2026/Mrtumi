@@ -1,0 +1,18 @@
+<%# One order's number, state and the five-step progress line. %>
+<% const tr = (en, bn) => (locale === 'en' ? en : bn); %>
+<% const stepNames = [
+     ['fa-receipt', tr('Received', 'অর্ডার জমা')], ['fa-check', tr('Confirmed', 'নিশ্চিত')], ['fa-box-open', tr('Preparing', 'প্রস্তুত হচ্ছে')],
+     ['fa-truck', tr('On the way', 'পথে আছে')], ['fa-house-chimney', tr('Delivered', 'পৌঁছেছে')],
+   ]; %>
+<div class="mtp-row align-items-start">
+  <div><h2 class="mtp-invoice">#<%= order.invoiceNo %></h2><small class="text-muted"><%= fmt.dateTime(order.createdAt) %> · <%= fmt.bdt(order.total) %></small></div>
+  <span class="mtp-pill <%= order.stopped ? 'is-stop' : (order.step === 4 ? '' : 'is-wait') %>"><%= order.statusLabel %></span>
+</div>
+
+<% if (!order.stopped) { %>
+  <ol class="mtp-track">
+    <% stepNames.forEach(function (name, index) { %>
+      <li class="<%= index <= order.step ? 'is-done' : '' %> <%= index === order.step ? 'is-now' : '' %>" <% if (index === order.step) { %>aria-current="step"<% } %>><span aria-hidden="true"><i class="fas <%= name[0] %>"></i></span><b><%= name[1] %></b></li>
+    <% }) %>
+  </ol>
+<% } %>

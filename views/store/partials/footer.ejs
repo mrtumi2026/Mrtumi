@@ -1,38 +1,4 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
-    <!-- Trust Feature Strip -->
-    <section class="container my-5" aria-label="Store Highlights">
-      <div class="mt-trust-strip">
-        <div class="mt-trust-card">
-          <div class="mt-trust-card__icon" aria-hidden="true"><i class="fas fa-certificate"></i></div>
-          <div>
-            <h6 class="fw-bold mb-0" style="font-size: 14.5px;"><%= t('store.trustGenuineTitle') %></h6>
-            <p class="text-muted small mb-0"><%= t('store.trustGenuineSub') %></p>
-          </div>
-        </div>
-        <div class="mt-trust-card">
-          <div class="mt-trust-card__icon" aria-hidden="true"><i class="fas fa-truck-fast"></i></div>
-          <div>
-            <h6 class="fw-bold mb-0" style="font-size: 14.5px;"><%= t('store.trustDeliveryTitle') %></h6>
-            <p class="text-muted small mb-0"><%= t('store.trustDeliverySub') %></p>
-          </div>
-        </div>
-        <div class="mt-trust-card">
-          <div class="mt-trust-card__icon" aria-hidden="true" style="background:#fef3c7;color:#92400e;"><i class="fas fa-gift"></i></div>
-          <div>
-            <h6 class="fw-bold mb-0" style="font-size: 14.5px;"><%= t('store.trustGiftTitle') %></h6>
-            <p class="text-muted small mb-0"><%= t('store.trustGiftSub') %></p>
-          </div>
-        </div>
-        <div class="mt-trust-card">
-          <div class="mt-trust-card__icon" aria-hidden="true"><i class="fas fa-shield-halved"></i></div>
-          <div>
-            <h6 class="fw-bold mb-0" style="font-size: 14.5px;"><%= t('store.trustPaymentTitle') %></h6>
-            <p class="text-muted small mb-0"><%= t('store.trustPaymentSub') %></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <% if (typeof analyticsAttributionEnabled !== 'undefined' && analyticsAttributionEnabled) { %>
       <section class="container my-3" aria-labelledby="analyticsPreferenceTitle">
         <div class="border rounded-3 p-3 bg-light">

@@ -54,14 +54,15 @@ function hasPhoneNumber(text) {
 
 const EMAIL = /[a-z0-9._%+-]+\s*(?:@|\(\s*at\s*\)|\[\s*at\s*\])\s*[a-z0-9-]+\s*(?:\.|\(\s*dot\s*\)|\[\s*dot\s*\]|\sdot\s)\s*[a-z]{2,}/u;
 const HANDLE = /(?:^|[\s(:])@[a-z0-9_.]{3,}/u;
-const LINK = /https?\s*:|www\s*\.|\b[a-z0-9-]{2,}\s?\.\s?(?:com|net|org|info|xyz|shop|store|online|site|link|app|page)\b|\b[a-z0-9-]{2,}\.(?:bd|me|io|co|ly|gl)\b|\bt\.me\b|\b[a-z0-9-]{2,}\s+(?:dot|\[\.\])\s*com\b|ডট\s*কম/u;
+const LINK = /https?\s*:|www\s*\.|\b[a-z0-9-]{2,}(?:\.|\s\.\s?)(?:com|net|org|info|xyz|shop|store|online|site|link|app|page)\b|\b[a-z0-9-]{2,}\.\s(?:com|xyz)\b|\b[a-z0-9-]{2,}\.(?:bd|me|io|co|ly|gl)\b|\bt\.me\b|\b[a-z0-9-]{2,}\s+(?:dot|\[\.\])\s*com\b|ডট\s*কম/u;
 
 const edge = (words) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${words})(?![\\p{L}\\p{M}\\p{N}])`, 'u');
 const CONTACT_WORDS = [
   // Names of messaging services, wherever they appear.
   /whats\s*app|watsapp|telegram|messenger|facebook|instagram|viber|হোয়াটস\s*অ্যাপ|হোয়াটস\s*এপ|হোয়াটসঅ্যাপ|ওয়াটস\s*অ্যাপ|টেলিগ্রাম|মেসেঞ্জার|ফেসবুক|ইনস্টাগ্রাম|ভাইবার|ইনবক্স/u,
   edge('imo|ইমো|fb|এফবি|inbox|dm me|call me|text me|knock me|my number|phone number|mobile number|contact me|contact us|jogajog'),
-  /(?:ফোন|কল)\s*(?:করুন|করবেন|করো|দিন|দিবেন|দেন|দাও)|যোগাযোগ\s*(?:করুন|করবেন|করো)|(?:আমার|আমাদের)\s*(?:ফোন\s*|মোবাইল\s*)?(?:নম্বর|নাম্বার)|(?:নম্বর|নাম্বার)\s*(?:দিন|দেন|দাও|নিন)|নক\s*(?:করুন|দিন)/u,
+  // Whole words at the start, so "সকল দিন" (all days) is not read as "কল দিন" (give a call).
+  /(?<![\p{L}\p{M}])(?:(?:ফোন|কল)\s*(?:করুন|করবেন|করো|দিন|দিবেন|দেন|দাও)|যোগাযোগ\s*(?:করুন|করবেন|করো)|(?:আমার|আমাদের)\s*(?:ফোন\s*|মোবাইল\s*)?(?:নম্বর|নাম্বার)|(?:নম্বর|নাম্বার)\s*(?:দিন|দেন|দাও|নিন)|নক\s*(?:করুন|দিন))/u,
 ].map((pattern) => new RegExp(pattern.source.normalize('NFKC'), pattern.flags));
 
 const REASONS = Object.freeze({
@@ -71,24 +72,35 @@ const REASONS = Object.freeze({
   contact: { bn: 'সরাসরি যোগাযোগের কথা', en: 'a request to make direct contact' },
 });
 
+/** What is not allowed and the words that caused it, or null. */
+function findContactMatch(value) {
+  const text = normalize(value);
+  if (!text) return null;
+  // A little of the surrounding text, so the writer can find the place in a long article.
+  const around = (hit) => text.slice(Math.max(0, hit.index - 20), hit.index + hit[0].length + 20).replace(/\s+/g, ' ').trim();
+  const first = (patterns) => { for (const pattern of patterns) { const hit = pattern.exec(text); if (hit) return hit; } return null; };
+  if (hasPhoneNumber(text)) return { reason: 'phone', words: '', near: '' };
+  for (const [reason, patterns] of [['email', [EMAIL, HANDLE]], ['link', [LINK]], ['contact', CONTACT_WORDS]]) {
+    const hit = first(patterns);
+    if (hit) return { reason, words: hit[0].replace(/\s+/g, ' ').trim(), near: around(hit) };
+  }
+  return null;
+}
+
 /** The reason the text is not allowed, or an empty string. */
 function findContactInfo(value) {
-  const text = normalize(value);
-  if (!text) return '';
-  if (hasPhoneNumber(text)) return 'phone';
-  if (EMAIL.test(text) || HANDLE.test(text)) return 'email';
-  if (LINK.test(text)) return 'link';
-  if (CONTACT_WORDS.some((pattern) => pattern.test(text))) return 'contact';
-  return '';
+  return findContactMatch(value)?.reason || '';
 }
 
 class ContactBlockedError extends ValidationError {
-  constructor(reason) {
+  constructor(reason, match = null) {
     const label = REASONS[reason];
-    super(`${label.bn} লেখা যাবে না। ক্রেতা ও বিক্রেতার সরাসরি যোগাযোগের কোনো তথ্য দেওয়া নিষেধ। অংশটি বাদ দিয়ে আবার চেষ্টা করুন।`);
+    const bnWhere = match?.words ? ` সমস্যার শব্দ: “${match.words}” (এই অংশে: …${match.near}…)।` : '';
+    const enWhere = match?.words ? ` The words: "${match.words}" (here: ...${match.near}...).` : '';
+    super(`${label.bn} লেখা যাবে না।${bnWhere} ক্রেতা ও বিক্রেতার সরাসরি যোগাযোগের কোনো তথ্য দেওয়া নিষেধ। অংশটি বাদ দিয়ে আবার চেষ্টা করুন।`);
     this.contactReason = reason;
-    this.messageEn = `You cannot write ${label.en}. Sharing anything that lets buyers and sellers contact each other directly is not allowed. Remove it and try again.`;
+    this.messageEn = `You cannot write ${label.en}.${enWhere} Sharing anything that lets buyers and sellers contact each other directly is not allowed. Remove it and try again.`;
   }
 }
 
-module.exports = { findContactInfo, ContactBlockedError, REASONS, normalize };
+module.exports = { findContactInfo, findContactMatch, ContactBlockedError, REASONS, normalize };

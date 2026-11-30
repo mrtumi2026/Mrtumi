@@ -11,22 +11,24 @@
   const orderGroups = Array.from(groupMap.values());
 %>
 
-<div class="mb-3">
-  <h4 class="fw-bold mb-0">🛒 <%= t('vendorFulfillment.subOrder') %> (<%= orderGroups.length %>)</h4>
-  <p class="text-muted small mb-0"><%= t('vendorFulfillment.pageIntro') %></p>
+<link href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+<div class="mtp mtp-orders">
+<h1 class="mtp-page-title">🛒 <%= L('My orders', 'আমার অর্ডার') %></h1>
+<% if (orderGroups.length) { %>
+<div class="mtp-filters">
+  <input type="search" id="orderSearch" class="form-control form-control-sm" placeholder="<%= L('Search invoice or product', 'ইনভয়েস বা পণ্য দিয়ে খুঁজুন') %>" aria-label="<%= L('Search invoice or product', 'ইনভয়েস বা পণ্য দিয়ে খুঁজুন') %>">
+  <div class="mtp-filter-chips" role="group" aria-label="<%= L('Show orders', 'অর্ডার বাছাই') %>">
+    <% [['all', L('All', 'সব')], ['todo', L('To do', 'কাজ বাকি')], ['moving', L('In progress', 'চলমান')], ['done', L('Finished', 'শেষ')]].forEach(function (chip, index) { %>
+    <button type="button" data-filter="<%= chip[0] %>" aria-pressed="<%= index === 0 ? 'true' : 'false' %>"><%= chip[1] %> <span></span></button>
+    <% }) %>
+  </div>
 </div>
+<% } %>
+<p class="small text-muted"><i class="fas fa-lock me-1" aria-hidden="true"></i><%= t('vendorFulfillment.customerPrivacy') %></p>
 
-<div class="tbl-card">
-  <div class="tbl-card-body">
-    <div class="table-responsive">
-      <table class="table clean mb-0 align-middle">
-        <thead><tr>
-          <th><%= t('vendorFulfillment.invoice') %></th><th><%= t('vendorFulfillment.customerAddress') %></th><th><%= t('vendorFulfillment.productPack') %></th><th><%= t('vendorFulfillment.salePrice') %></th>
-          <th><%= t('vendorFulfillment.netIncome') %></th><th><%= t('vendorFulfillment.parentOrder') %></th>
-          <th><%= t('vendorFulfillment.subOrder') %></th><th class="text-end"><%= L('Action', 'অ্যাকশন') %></th>
-        </tr></thead>
-        <tbody>
-          <% if (!orderLines.length) { %><tr><td colspan="8" class="text-center py-4 text-muted"><%= t('vendorFulfillment.noOrders') %></td></tr><% } %>
+<div class="mtp-list" id="orderList">
+  <% if (!orderLines.length) { %><p class="text-center py-4 text-muted mb-0"><%= t('vendorFulfillment.noOrders') %></p><% } %>
+  <p class="text-center py-4 text-muted mb-0" id="orderNoMatch" hidden><%= L('No order matches.', 'এমন কোনো অর্ডার নেই।') %></p>
           <% orderGroups.forEach(function(lines) {
                const ol=lines[0];
                const total=function(fn){ return lines.reduce(function(sum, line){ return sum + fn(line); }, 0); };
@@ -43,15 +45,26 @@
                const legacyKey=String(ol.fulfillment_status||'');
                const legacyLabels={pending:t('vendorFulfillment.legacyPending'),processing:t('vendorFulfillment.legacyProcessing'),ready:t('vendorFulfillment.legacyReady'),dispatched:t('vendorFulfillment.legacyDispatched')};
           %>
-            <tr>
-              <td><div class="fw-bold">#<%= ol.invoice_id %></div><small class="text-muted"><%= (isNaN(new Date(ol.created_at)) ? '' : new Date(ol.created_at).toLocaleDateString(typeof locale !== 'undefined' && locale === 'en' ? 'en-GB' : 'bn-BD', { timeZone: 'Asia/Dhaka' })) %></small></td>
-              <td><div class="small text-muted"><%= t('vendorFulfillment.customerPrivacy') %></div></td>
-              <td><% lines.forEach(function(line) { %><div class="mb-1"><%= line.product_name %> <span class="badge bg-light text-dark border"><%= line.size %> × <%= line.qty %></span></div><% }); %></td>
-              <td>৳<%= gross.toLocaleString('en-IN') %></td><td class="fw-bold text-success">৳<%= net.toLocaleString('en-IN') %><% if (affiliateCut > 0) { %><div class="small text-muted fw-normal"><%= L('Affiliate commission deducted: ৳', 'অ্যাফিলিয়েট কমিশন বাদ: ৳') %><%= affiliateCut.toLocaleString('en-IN') %></div><% } %><% if (isReseller) { %><div class="small text-muted fw-normal"><%= L('Reseller order', 'রিসেলার অর্ডার') %></div><% } %></td>
-              <td><span class="sb <%= ['delivered','completed'].includes(ol.order_status)?'sb-6':'sb-1' %>"><%= parentLabel %></span></td>
-              <td>
+            <% const waiting = Boolean(ol.vendor_sub_order_id && (nextActions.length || (subKey==='ready_for_pickup' && !ol.picked_up_at && (!ol.courier_request_status || ['failed','rejected'].includes(ol.courier_request_status)) && ol.delivery_mode!=='platform_managed' && ol.booking_status!=='succeeded')));
+               const finished = ['delivered','cancelled','returned'].includes(subKey) || (!ol.vendor_sub_order_id && ['delivered','completed','cancelled'].includes(ol.order_status));
+               const bucket = finished ? 'done' : (waiting ? 'todo' : 'moving');
+               const money = function (value) { return fmt.bdt(value); };
+               const names = lines.map(function (line) { return line.product_name; }).join(', ');
+               const when = isNaN(new Date(ol.created_at)) ? '' : new Date(ol.created_at).toLocaleDateString(typeof locale !== 'undefined' && locale === 'en' ? 'en-GB' : 'bn-BD', { day: 'numeric', month: 'short', timeZone: 'Asia/Dhaka' }); %>
+            <details class="mtp-line is-<%= bucket %>" data-bucket="<%= bucket %>" data-search="<%= (String(ol.invoice_id) + ' ' + names).toLowerCase() %>">
+              <summary>
+                <span class="mtp-line-top"><b class="mtp-line-title"><%= names %></b><span class="sb <%= subKey==='delivered'?'sb-6':subKey==='cancelled'?'sb-7':'sb-1' %>"><%= ol.vendor_sub_order_id ? subLabel : parentLabel %></span></span>
+                <span class="mtp-line-sub"><span class="mtp-line-meta"><%= when %> · <span class="mtp-inv">#<%= ol.invoice_id %></span></span><b><%= money(net) %></b></span>
+              </summary>
+              <div class="mtp-line-body">
+                <div class="small text-muted text-break"><%= t('vendorFulfillment.invoice') %>: <%= ol.invoice_id %></div>
+                <% lines.forEach(function(line) { %><div class="mtp-row border-bottom py-1"><span><%= line.product_name %></span><span class="badge bg-light text-dark border"><%= line.size %> × <%= line.qty %></span></div><% }); %>
+                <div class="mtp-row pt-2"><span><%= t('vendorFulfillment.salePrice') %></span><span><%= money(gross) %></span></div>
+                <div class="mtp-row"><span><%= t('vendorFulfillment.netIncome') %></span><b class="text-success"><%= money(net) %></b></div>
+                <% if (affiliateCut > 0) { %><div class="small text-muted"><%= L('Affiliate commission deducted: ', 'অ্যাফিলিয়েট কমিশন বাদ: ') %><%= money(affiliateCut) %></div><% } %><% if (isReseller) { %><div class="small text-muted"><%= L('Reseller order', 'রিসেলার অর্ডার') %></div><% } %>
+                <div class="mtp-row mt-2"><span><%= t('vendorFulfillment.parentOrder') %></span><span class="sb <%= ['delivered','completed'].includes(ol.order_status)?'sb-6':'sb-1' %>"><%= parentLabel %></span></div>
+                <div class="mtp-line-delivery">
                 <% if (ol.vendor_sub_order_id) { %>
-                  <span class="sb <%= subKey==='delivered'?'sb-6':subKey==='cancelled'?'sb-7':'sb-1' %>"><%= subLabel %></span>
                   <% if (ol.delivery_mode) { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.'+ol.delivery_mode,{},t('vendorFulfillment.unknownStatus')) %></div><% } else if (!ol.booking_status) { %><div class="small text-warning mt-1"><%= t('vendorFulfillment.deliveryModeUnknown') %></div><% } %>
                   <% if (ol.booking_status) { %><div class="small mt-1"><%= t('vendorFulfillment.booking') %>: <%= t('vendorFulfillment.booking_'+ol.booking_status,{},t('vendorFulfillment.unknownStatus')) %></div><% if(ol.shipment_carrier){ %><div class="small"><%= t('vendorFulfillment.courier') %>: <%= ol.shipment_carrier %></div><% } %><% if(ol.tracking_code){ %><div class="small"><%= t('vendorFulfillment.trackingLabel') %>: <%= ol.tracking_code %></div><% } %><% } else if (subKey==='ready_for_pickup') { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.notBooked') %></div><% } %>
                   <% if (ol.picked_up_at) { %><span class="badge bg-success mt-1"><%= t('vendorFulfillment.handoverRecorded') %></span><% } else if (subKey==='ready_for_pickup') { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.notHandedOver') %></div><% } %>
@@ -66,9 +79,8 @@
                     <%- include('../partials/courier-timeline', { parcel: parcel, showReason: true }) %>
                   </details>
                 <% } %>
-              </td>
-              <td class="text-end">
-                <div class="d-flex flex-column align-items-end gap-2">
+                </div>
+                <div class="d-flex flex-column align-items-stretch gap-2 mt-2">
                   <% if (ol.vendor_sub_order_id && nextActions.length) { nextActions.forEach(function(target) { %>
                     <form action="/vendor/sub-orders/<%= ol.vendor_sub_order_id %>/status" method="POST" class="d-inline">
                       <input type="hidden" name="_csrf" value="<%= typeof csrfToken!=='undefined'?csrfToken:'' %>" />
@@ -128,14 +140,45 @@
                     <% } %>
                   <% } %>
                 </div>
-              </td>
-            </tr>
+              </div>
+            </details>
           <% }) %>
-        </tbody>
-      </table>
-    </div>
-  </div>
 </div>
+</div>
+<script>
+(function () {
+  var list = document.getElementById('orderList');
+  var search = document.getElementById('orderSearch');
+  if (!list || !search) return;
+  var rows = Array.prototype.slice.call(list.querySelectorAll('.mtp-line'));
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.mtp-filter-chips button'));
+  var filter = 'all';
+  var english = document.documentElement.lang === 'en';
+  chips.forEach(function (chip) {
+    var key = chip.getAttribute('data-filter');
+    var count = String(rows.filter(function (row) { return key === 'all' || row.getAttribute('data-bucket') === key; }).length);
+    chip.querySelector('span').textContent = english ? count : count.replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'.charAt(Number(d)); });
+  });
+  function apply() {
+    var words = search.value.trim().toLowerCase().replace(/^#/, '');
+    var shown = 0;
+    rows.forEach(function (row) {
+      var visible = (filter === 'all' || row.getAttribute('data-bucket') === filter) && row.getAttribute('data-search').indexOf(words) !== -1;
+      row.hidden = !visible;
+      if (visible) shown += 1;
+    });
+    document.getElementById('orderNoMatch').hidden = shown > 0;
+  }
+  search.addEventListener('input', apply);
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      filter = chip.getAttribute('data-filter');
+      chips.forEach(function (other) { other.setAttribute('aria-pressed', String(other === chip)); });
+      apply();
+    });
+  });
+})();
+</script>
 
 <!-- Multi-Courier Quote Comparison & Booking Request Modal -->
 <div class="modal fade" id="courierCompareModal" tabindex="-1" aria-labelledby="courierCompareModalLabel" aria-hidden="true">
