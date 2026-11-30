@@ -352,6 +352,14 @@ router.get(
 );
 
 // ─── Shared Catalogue Listing Renderer ───
+function dealWindow(res, dealType) {
+  if (dealType !== 'flash' && dealType !== 'hot') return null;
+  const settings = res.locals.siteSettings || {};
+  return dealType === 'flash'
+    ? storefrontRepo.parsePromoWindow(settings.flash_sale_enabled, settings.flash_sale_end)
+    : storefrontRepo.parsePromoWindow(settings.hot_deal_enabled, settings.hot_deal_end);
+}
+
 async function renderCatalogueListing(req, res, preset = {}) {
   const t = res.locals.t;
   const baseUrl = buildBaseUrl(req);
@@ -372,10 +380,14 @@ async function renderCatalogueListing(req, res, preset = {}) {
     perPage: req.query.per_page || 12,
   };
 
-  const [listing, facets] = await Promise.all([
+  const [found, facets] = await Promise.all([
     storefrontRepo.listStorefrontProducts(queryFilters),
     storefrontRepo.getCatalogFacets({ locale: req.locale }),
   ]);
+  // A Flash Sale or Hot Deal that is switched off or over lists nothing.
+  const offer = dealWindow(res, queryFilters.dealType);
+  const offerClosed = Boolean(offer && !offer.active);
+  const listing = offerClosed ? { ...found, items: [], total: 0, totalPages: 0 } : found;
 
   const activeCategory = queryFilters.categorySlug
     ? facets.categories.find((c) => c.slug === queryFilters.categorySlug) || null
@@ -426,6 +438,10 @@ async function renderCatalogueListing(req, res, preset = {}) {
     pageTitle = t('store.searchResultsTitle', { query: queryFilters.q });
   }
 
+  if (offerClosed) {
+    subtitle = req.locale === 'en' ? 'This offer is not running right now. A new one will appear here.' : 'এই অফারটি এখন চলছে না। নতুন অফার এলে এখানে দেখাবে।';
+  }
+
   const actionPath = preset.actionPath || req.path;
   const paginationBaseUrl = buildPaginationBaseUrl(actionPath, req.query);
 
@@ -446,7 +462,7 @@ async function renderCatalogueListing(req, res, preset = {}) {
     activeSubcategory,
     activeChildcategory,
     activeBrand,
-    promoCountdownIso: preset.promoCountdownIso || null,
+    promoCountdownIso: offer && offer.active ? offer.countdownIso : null,
     filterState: {
       q: queryFilters.q,
       category: queryFilters.categorySlug,
@@ -476,38 +492,26 @@ router.get(
 
 router.get(
   '/flash-sales',
-  asyncHandler(async (req, res) => {
-    const t = res.locals.t;
-    const flashWin = storefrontRepo.parsePromoWindow(
-      res.locals.siteSettings.flash_sale_enabled,
-      res.locals.siteSettings.flash_sale_end
-    );
-    return renderCatalogueListing(req, res, {
+  asyncHandler(async (req, res) =>
+    renderCatalogueListing(req, res, {
       dealType: 'flash',
       actionPath: '/flash-sales',
-      pageTitle: `⚡ ${t('store.flashSaleTitle')}`,
-      subtitle: t('store.flashSaleSub'),
-      promoCountdownIso: flashWin.active ? flashWin.countdownIso : null,
-    });
-  })
+      pageTitle: `⚡ ${res.locals.t('store.flashSaleTitle')}`,
+      subtitle: res.locals.t('store.flashSaleSub'),
+    })
+  )
 );
 
 router.get(
   '/hot-deals',
-  asyncHandler(async (req, res) => {
-    const t = res.locals.t;
-    const hotWin = storefrontRepo.parsePromoWindow(
-      res.locals.siteSettings.hot_deal_enabled,
-      res.locals.siteSettings.hot_deal_end
-    );
-    return renderCatalogueListing(req, res, {
+  asyncHandler(async (req, res) =>
+    renderCatalogueListing(req, res, {
       dealType: 'hot',
       actionPath: '/hot-deals',
-      pageTitle: `🔥 ${t('store.hotDealTitle')}`,
-      subtitle: t('store.hotDealBadge'),
-      promoCountdownIso: hotWin.active ? hotWin.countdownIso : null,
-    });
-  })
+      pageTitle: `🔥 ${res.locals.t('store.hotDealTitle')}`,
+      subtitle: res.locals.t('store.hotDealBadge'),
+    })
+  )
 );
 
 router.get(
@@ -575,6 +579,11 @@ router.get(
 
     const baseUrl = buildBaseUrl(req);
     const { product, reviews, reviewStats, relatedProducts } = detail;
+    const flashOffer = product.is_flash_sale ? dealWindow(res, 'flash') : null;
+    const hotOffer = product.is_hot_deal ? dealWindow(res, 'hot') : null;
+    product.is_flash_sale = Boolean(flashOffer && flashOffer.active);
+    product.is_hot_deal = Boolean(hotOffer && hotOffer.active);
+    const productCountdownIso = (flashOffer && flashOffer.active && flashOffer.countdownIso) || null;
 
     const jsonLd = {
       '@context': 'https://schema.org',
@@ -612,6 +621,7 @@ router.get(
 
     return res.render('store/product', {
       vendorTrusted,
+      productCountdownIso,
       product,
       reviews,
       reviewStats,
@@ -2134,7 +2144,7 @@ router.get('/api/recent-verified-order', asyncHandler(async (req, res) => {
     const minutes = notice.minutesAgo;
     const [amount, unit] = minutes < 60 ? [Math.max(1, minutes), en ? 'minutes' : 'মিনিট'] : minutes < 1440 ? [Math.floor(minutes / 60), en ? 'hours' : 'ঘণ্টা'] : [Math.floor(minutes / 1440), en ? 'days' : 'দিন'];
     const number = en ? String(amount) : String(amount).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
-    return res.json({ enabled: true, customer: en ? `Ordered ${number} ${unit} ago` : `${number} ${unit} আগে অর্ডার হয়েছে`, product: notice.name, image: notice.image, url: `/product/${notice.slug}` });
+    return res.json({ enabled: true, customer: en ? `Ordered ${number} ${amount === 1 ? unit.slice(0, -1) : unit} ago` : `${number} ${unit} আগে অর্ডার হয়েছে`, product: notice.name, image: notice.image, url: `/product/${notice.slug}` });
   }
   const s = db.getSettings();
   if (s.sale_notification_enabled === '0') {

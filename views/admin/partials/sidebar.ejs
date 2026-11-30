@@ -90,6 +90,7 @@
                     <li><a href="/admin/products/manage"><i data-feather="shopping-bag"></i> <%= locale === 'bn' ? 'ভেন্ডর পণ্য তালিকা' : 'All Vendor Products' %></a></li>
                     <li><a href="/admin/products/pending"><i data-feather="clock"></i> <%= t('admin.menu.vendorProducts') %><% if (typeof pendingVendorProductsCount !== 'undefined' && pendingVendorProductsCount > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(pendingVendorProductsCount) %></span><% } %></a></li>
                     <li><a href="/admin/products/wholesale"><i data-feather="layers"></i> <%= locale === 'bn' ? 'পাইকারি পণ্য' : 'Wholesale Products' %></a></li>
+                    <li><a href="/admin/deals"><i data-feather="zap"></i> <%= locale === 'bn' ? 'ফ্ল্যাশ সেল ও হট ডিল' : 'Flash Sale & Hot Deal' %></a></li>
                     <li><a href="/admin/products/create"><i data-feather="plus-circle"></i> <%= t('admin.menu.productCreate') %></a></li>
                     <li><a href="/admin/phase06"><i data-feather="layers"></i> <%= locale === 'bn' ? 'ইনভেন্টরি ও পারচেজ' : 'Inventory & Purchasing' %></a></li>
                     <li><hr class="dropdown-divider my-1" /></li>

@@ -275,7 +275,7 @@ module.exports = {
     netIncome: 'Your net income', noOrders: 'No orders were found.', customerPrivacy: 'Customer contact details are restricted to protect privacy.',
     parentOrder: 'Parent order status',
     subOrder: 'Your sub-order status',
-    order_placed: 'Order received',
+    order_placed: 'New order — waiting for you to accept',
     vendor_accepted: 'Order accepted',
     processing: 'Packing in progress',
     packed: 'Packing completed',

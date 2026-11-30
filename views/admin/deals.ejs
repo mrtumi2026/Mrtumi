@@ -1,0 +1,80 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/head', { title: pageTitle }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<div class="content-page">
+  <div class="content container-fluid py-3">
+    <h4 class="fw-bold mb-1">⚡ <%= L('Flash Sale & Hot Deal', 'ফ্ল্যাশ সেল ও হট ডিল') %></h4>
+    <p class="text-muted mb-3"><%= L('Switch an offer on, set when it ends, tick the products, then save. The offer disappears from the shop by itself when the time is over. It does not change any price: set the lower selling price on the product itself.', 'অফার চালু করুন, শেষ সময় দিন, পণ্যে টিক দিন, তারপর সেভ করুন। সময় শেষ হলে অফারটি দোকান থেকে নিজে নিজে সরে যাবে। এখানে দাম বদলায় না: কম বিক্রয়মূল্য পণ্যের ভেতরে ঠিক করুন।') %></p>
+
+    <% if (!supported) { %>
+      <div class="alert alert-warning"><%= L('This page needs the MySQL database.', 'এই পাতার জন্য MySQL ডাটাবেজ লাগবে।') %></div>
+    <% } else { %>
+    <form method="POST" action="/admin/deals">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="shown_ids" value="<%= products.map(function(p) { return p.id; }).join(',') %>">
+
+      <div class="row g-3 mb-3">
+        <% [['flash', '⚡ ' + L('Flash Sale', 'ফ্ল্যাশ সেল'), '/flash-sales'], ['hot', '🔥 ' + L('Hot Deal', 'হট ডিল'), '/hot-deals']].forEach(function(d) { const state = deals[d[0]]; %>
+          <div class="col-md-6">
+            <div class="card h-100 mb-0"><div class="card-body">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <h5 class="fw-bold mb-0"><%= d[1] %></h5>
+                <span class="badge bg-<%= state.active ? 'success' : 'secondary' %>"><%= state.active ? L('Running', 'চলছে') : (state.enabled ? L('Time is over', 'সময় শেষ') : L('Off', 'বন্ধ')) %></span>
+              </div>
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="<%= d[0] %>-on" name="<%= d[0] %>_enabled" value="1" <%= state.enabled ? 'checked' : '' %>>
+                <label class="form-check-label fw-semibold" for="<%= d[0] %>-on"><%= L('Switched on', 'চালু রাখুন') %></label>
+              </div>
+              <label class="form-label small fw-semibold" for="<%= d[0] %>-end"><%= L('Ends at (Bangladesh time)', 'শেষ সময় (বাংলাদেশ সময়)') %></label>
+              <input type="datetime-local" class="form-control" id="<%= d[0] %>-end" name="<%= d[0] %>_end" value="<%= state.endInput %>">
+              <div class="form-text"><%= L('The countdown timer counts down to this time.', 'Countdown timer এই সময় পর্যন্ত উল্টো গুনবে।') %></div>
+              <a class="small" href="<%= d[2] %>" target="_blank" rel="noopener"><%= L('See it in the shop', 'দোকানে দেখুন') %></a>
+            </div></div>
+          </div>
+        <% }) %>
+      </div>
+
+      <div class="card"><div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <h5 class="fw-bold mb-0"><%= L('Choose products', 'পণ্য বাছাই করুন') %></h5>
+          <input type="search" id="dealSearch" class="form-control" style="max-width:260px" placeholder="<%= L('Search by name or code', 'নাম বা কোড দিয়ে খুঁজুন') %>" aria-label="<%= L('Search products', 'পণ্য খুঁজুন') %>">
+        </div>
+        <% if (!products.length) { %>
+          <p class="text-muted mb-0"><%= L('No approved, active product yet.', 'এখনও কোনো অনুমোদিত চালু পণ্য নেই।') %></p>
+        <% } %>
+        <% products.forEach(function(p) { const name = (typeof locale !== 'undefined' && locale === 'en' ? p.name_en || p.name_bn : p.name_bn || p.name_en); %>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top py-2 deal-row" data-search="<%= (String(p.name_bn || '') + ' ' + String(p.name_en || '') + ' ' + p.sku).toLowerCase() %>">
+            <div>
+              <div class="fw-semibold"><%= name %></div>
+              <div class="small text-muted"><%= p.sku %> · ৳<%= (Number(p.sale_price_paisa || p.regular_price_paisa) / 100).toLocaleString('en-IN') %><% if (p.shop_name) { %> · <%= p.shop_name %><% } %></div>
+            </div>
+            <div class="d-flex gap-3">
+              <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="flash_ids" value="<%= p.id %>" <%= Number(p.is_flash_sale) ? 'checked' : '' %>> <span class="form-check-label">⚡ <%= L('Flash', 'ফ্ল্যাশ') %></span></label>
+              <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="hot_ids" value="<%= p.id %>" <%= Number(p.is_hot_deal) ? 'checked' : '' %>> <span class="form-check-label">🔥 <%= L('Hot', 'হট') %></span></label>
+            </div>
+          </div>
+        <% }) %>
+        <% if (products.length >= limit) { %><p class="small text-muted mt-2 mb-0"><%= L('Showing the first ' + limit + ' products.', 'প্রথম ' + limit + 'টি পণ্য দেখানো হচ্ছে।') %></p><% } %>
+      </div></div>
+
+      <button type="submit" class="btn btn-success fw-bold px-4 mb-5"><%= L('Save offers', 'অফার সেভ করুন') %></button>
+    </form>
+    <% } %>
+  </div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('dealSearch');
+  if (!box) return;
+  box.addEventListener('input', function () {
+    var q = box.value.trim().toLowerCase();
+    document.querySelectorAll('.deal-row').forEach(function (row) {
+      row.classList.toggle('d-none', q !== '' && row.getAttribute('data-search').indexOf(q) === -1);
+    });
+  });
+  // Enter in the search box must not save the whole form.
+  box.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+})();
+</script>
+<%- include('partials/footer') %>

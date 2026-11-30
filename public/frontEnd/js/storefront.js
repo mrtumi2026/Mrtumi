@@ -406,8 +406,16 @@
     document.querySelectorAll('[data-countdown]').forEach(function (el) {
       var target = new Date(el.getAttribute('data-countdown')).getTime();
       if (!Number.isFinite(target)) return;
+      // Reload once when a running offer ends, so ended offers leave the page.
+      var wasRunning = target > Date.now();
+      var timer = null;
       function tick() {
         var diff = Math.max(0, target - Date.now());
+        if (diff === 0 && wasRunning) {
+          wasRunning = false;
+          if (timer) clearInterval(timer);
+          window.setTimeout(function () { window.location.reload(); }, 1500);
+        }
         var d = Math.floor(diff / 86400000);
         var h = Math.floor((diff % 86400000) / 3600000);
         var m = Math.floor((diff % 3600000) / 60000);
@@ -422,7 +430,7 @@
         if (sEl) sEl.textContent = String(s).padStart(2, '0');
       }
       tick();
-      setInterval(tick, 1000);
+      timer = setInterval(tick, 1000);
     });
   }
 

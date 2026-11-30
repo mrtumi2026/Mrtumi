@@ -357,8 +357,8 @@ describe('Phase 09 — full-stack MySQL 8.0 dashboard, admin access, RBAC & audi
       await db.execute('DELETE FROM order_items WHERE id=?',[item]);await db.execute('DELETE FROM orders WHERE id=?',[order]);
       await db.execute('DELETE FROM products WHERE id=?',[product]);await db.execute('DELETE FROM vendors WHERE id IN (?,?)',[owner,other]);
     });
-    const bn=await request('/vendor/orders?lang=bn',{cookie:vendorCookie,accept:'text/html'});assert.equal(bn.status,200);assert.match(bn.text,/অর্ডার গ্রহণ করা হয়েছে/);assert.match(bn.text,/মূল অর্ডারের অবস্থা/);
-    const en=await request('/vendor/orders?lang=en',{cookie:vendorCookie,accept:'text/html'});assert.equal(en.status,200);assert.match(en.text,/Order received/);assert.match(en.text,/Parent order status/);
+    const bn=await request('/vendor/orders?lang=bn',{cookie:vendorCookie,accept:'text/html'});assert.equal(bn.status,200);assert.match(bn.text,/নতুন অর্ডার — আপনার গ্রহণের অপেক্ষায়/);assert.match(bn.text,/মূল অর্ডারের অবস্থা/);
+    const en=await request('/vendor/orders?lang=en',{cookie:vendorCookie,accept:'text/html'});assert.equal(en.status,200);assert.match(en.text,/New order — waiting for you to accept/);assert.match(en.text,/Parent order status/);
     assert.equal((await request(`/vendor/sub-orders/${subOrder}/status`,{method:'POST',cookie:vendorCookie,token:'',body:{to_status:'vendor_accepted'}})).status,403,'vendor status changes require CSRF');
     assert.equal((await request(`/vendor/sub-orders/${subOrder}/status`,{method:'POST',cookie:vendorCookie,token:vendorToken,body:{to_status:'processing'}})).status,409,'out-of-order states are rejected');
     assert.equal((await request(`/vendor/sub-orders/${subOrder}/status`,{method:'POST',cookie:vendorCookie,token:vendorToken,body:{to_status:'vendor_accepted'}})).status,302);

@@ -94,11 +94,11 @@ router.get('/vendor/onboarding',requireVendor,asyncHandler(async(req,res,next)=>
   try{const dashboard=await onboarding.getPortalDashboard(req.session.vendorUser.id);let application=null;try{application=await onboarding.getVendorApplication(req.session.vendorUser.id);}catch(error){if(error.code!=='NOT_FOUND')throw error;}return res.render('vendor/onboarding-dashboard',{...dashboard,application,history:await onboarding.getStatusHistory(req.session.vendorUser.id),payouts:dashboard.payouts||[]});}catch(error){if(error.code==='NOT_FOUND')return res.render('vendor/onboarding-dashboard',{vendor:{id:req.session.vendorUser.id,lifecycle_status:'pending'},application:null,history:[],counts:{totalProducts:0,approvedProducts:0,pendingProducts:0},orders:{totalOrders:0,grossSales:0},payouts:[]});return next(error);}
 }));
 router.post('/vendor/onboarding/complete',requireVendor,requireCsrf,asyncHandler(async(req,res)=>{
-  try{await onboarding.completeOnboarding(req.session.vendorUser.id,req.body.terms_accepted==='1',{type:'vendor',id:req.session.vendorUser.id,ip:req.ip,userAgent:req.get('user-agent')});req.flash('success','Onboarding information saved. Activation remains subject to admin approval and all verification checks.');}catch(error){return flashAndRedirect(req,res,error);}
+  try{await onboarding.completeOnboarding(req.session.vendorUser.id,req.body.terms_accepted==='1',{type:'vendor',id:req.session.vendorUser.id,ip:req.ip,userAgent:req.get('user-agent')});req.flash('success','আপনার তথ্য জমা হয়েছে। আমাদের যাচাই ও অনুমোদনের পর অ্যাকাউন্ট চালু হবে।');}catch(error){return flashAndRedirect(req,res,error);}
   return res.redirect('/vendor/onboarding');
 }));
 router.post('/vendor/onboarding/payout',requireVendor,requireCsrf,asyncHandler(async(req,res)=>{
-  try{await onboarding.savePayoutAccount(req.session.vendorUser.id,req.body,{type:'vendor',id:req.session.vendorUser.id,ip:req.ip,userAgent:req.get('user-agent')});req.flash('success','Payout details submitted for verification. No payout was initiated.');}catch(error){return flashAndRedirect(req,res,error);}
+  try{await onboarding.savePayoutAccount(req.session.vendorUser.id,req.body,{type:'vendor',id:req.session.vendorUser.id,ip:req.ip,userAgent:req.get('user-agent')});req.flash('success','টাকা পাওয়ার অ্যাকাউন্ট যাচাইয়ের জন্য জমা হয়েছে। এখান থেকে কোনো টাকা পাঠানো হয়নি।');}catch(error){return flashAndRedirect(req,res,error);}
   return res.redirect('/vendor/onboarding');
 }));
 

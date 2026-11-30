@@ -60,7 +60,9 @@ router.post('/admin/reseller-commerce/resellers/:id/branding', ...write(async (r
 router.post('/admin/reseller-commerce/settlements/release-matured', ...write(async (req, res) => {
   const settings = await repo.getCommerceSettings();
   const result = await settlementRepo.processMaturedSettlements({ returnWindowDays: Number(settings.return_window_days), actor: actor(req) });
-  req.session.flash = { type: 'success', message: `Released ${result.releasedCount} matured sub-orders (${result.maturedCount} eligible) and ${result.ownOrderReleasedCount} own-product reseller earnings.` };
+  req.session.flash = { type: 'success', message: req.locale === 'en'
+    ? `Released ${result.releasedCount} matured sub-orders (${result.maturedCount} eligible) and ${result.ownOrderReleasedCount} own-product reseller earnings.`
+    : `টাকা ছাড় হয়েছে: ভেন্ডর সাব-অর্ডার ${result.releasedCount}টি (যোগ্য ছিল ${result.maturedCount}টি), রিসেলারের নিজস্ব পণ্যের আয় ${result.ownOrderReleasedCount}টি।` };
   res.redirect('/admin/reseller-commerce#wallets');
 }));
 router.post('/admin/reseller-commerce/reseller-orders/:id/confirm-payment', ...write(async (req, res) => {

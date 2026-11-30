@@ -7,6 +7,7 @@ const { env } = require('../config/env');
 const catalogRepo = require('../repositories/adminCatalogRepository');
 const phase06Repo = require('../repositories/phase06Repository');
 const couponRepo = require('../repositories/adminCouponRepository');
+const dealsRepo = require('../repositories/adminDealsRepository');
 const { offerFormValues } = require('../services/commissionRules');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { ConflictError } = require('../utils/errors');
@@ -47,6 +48,25 @@ function parseAndValidateProductImage(req,res,next) {
 
 // The product pages show the saved affiliate and reseller offer.
 router.use('/admin/products', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
+
+// ─── Flash Sale & Hot Deal ───
+router.get('/admin/deals', asyncHandler(async (req, res) => {
+  const supported = mysqlMode();
+  const data = supported ? await dealsRepo.getDealsPage() : { deals: {}, products: [], limit: 0 };
+  res.render('admin/deals', { ...data, supported, pageTitle: req.locale === 'en' ? 'Flash Sale & Hot Deal' : 'ফ্ল্যাশ সেল ও হট ডিল', csrfToken: req.csrfToken() });
+}));
+
+router.post('/admin/deals', requireCsrf, asyncHandler(async (req, res) => {
+  if (!mysqlMode()) return res.redirect('/admin/deals');
+  try {
+    const saved = await dealsRepo.saveDeals(req.body, actor(req));
+    req.flash('success', `অফার সেভ হয়েছে। ফ্ল্যাশ সেলে ${saved.flash}টি, হট ডিলে ${saved.hot}টি পণ্য।`);
+  } catch (error) {
+    if (error.statusCode !== 400) throw error;
+    req.flash('error', error.message);
+  }
+  return res.redirect('/admin/deals');
+}));
 
 // ─── Product Lists ───
 async function renderProductList(req, res, mode, pageTitle) {
