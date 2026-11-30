@@ -115,6 +115,7 @@
               <button type="submit" class="btn btn-warning btn-sm fw-bold px-3"><%= t('store.subscribe') %></button>
             </form>
 
+            <% if (!(typeof customerUser !== 'undefined' && customerUser)) { %>
             <div class="pt-2 border-top border-secondary border-opacity-25 small">
               <div class="fw-semibold text-white mb-2"><%= t('store.footerPortals') %></div>
               <div class="d-flex flex-wrap gap-2">
@@ -122,6 +123,7 @@
                 <a href="/reseller/dashboard" class="badge bg-dark border text-light text-decoration-none py-1.5 px-2">🤝 <%= t('reseller.portalName') %></a>
               </div>
             </div>
+            <% } %>
           </div>
         </div>
 

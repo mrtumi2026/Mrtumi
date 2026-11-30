@@ -2,7 +2,7 @@
 <%- include('partials/layout-top', { title: 'Store Profile & Branding' }) %>
 
 <div class="row g-4">
-  <div class="col-lg-8">
+  <div class="col-lg-9 mx-auto">
     <div class="tbl-card p-4">
       <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
         <h5 class="fw-bold mb-0"><%= L('🏪 Shop profile and store branding', '🏪 শপ প্রোফাইল ও স্টোর ব্র্যান্ডিং') %></h5>
@@ -121,39 +121,6 @@
           </button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <div class="col-lg-4">
-    <!-- Store Status & Preview Card -->
-    <div class="tbl-card p-3 mb-3">
-      <h6 class="fw-bold mb-2"><%= L('🏪 Your public store', '🏪 আপনার পাবলিক স্টোর') %></h6>
-      <div class="text-center p-3 bg-light rounded-3 mb-3">
-        <img
-          src="<%= vendor.logo_url || '/uploads/default/store-logo.svg' %>"
-          alt="<%= vendor.shop_name %>"
-          class="rounded-circle border p-1 bg-white shadow-sm mb-2"
-          style="width: 64px; height: 64px; object-fit: cover;"
-        />
-        <h6 class="fw-bold mb-0 text-truncate"><%= vendor.shop_name %></h6>
-        <% if (vendor.tagline) { %>
-          <div class="small text-muted fst-italic mb-1"><%= vendor.tagline %></div>
-        <% } %>
-        <span class="badge <%= (vendor.lifecycle_status === 'active' || vendor.verified) ? 'bg-success' : 'bg-warning text-dark' %> mb-2">
-          <%= (vendor.lifecycle_status === 'active' || vendor.verified) ? L('✓ Verified merchant', '✓ ভেরিফায়েড মার্চেন্ট') : L('Verification pending', 'পেন্ডিং ভেরিফিকেশন') %>
-        </span>
-        <div class="small text-muted mb-2">
-          📍 <%= vendor.upazila ? vendor.upazila + ', ' : '' %><%= vendor.district || L('Bangladesh', 'বাংলাদেশ') %>
-        </div>
-        <a href="/<%= vendor.slug || ('store-' + vendor.id) %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success w-100">
-          <%= L('View store preview →', 'স্টোর প্রিভিউ দেখুন →') %>
-        </a>
-      </div>
-      <ul class="list-unstyled small text-muted mb-0">
-        <li class="mb-1"><%= L('✔ The store slug is the address of your own brand page.', '✔ স্টোর স্লাগ আপনার নিজস্ব ব্র্যান্ড পেজের অ্যাড্রেস।') %></li>
-        <li class="mb-1"><%= L('✔ All your approved products are shown together in this store.', '✔ আপনার সকল অনুমোদিত পণ্য এই স্টোরে একসঙ্গে প্রদর্শিত হবে।') %></li>
-        <li><%= L('✔ On product detail pages customers will see "Sold by', '✔ পণ্যের ডিটেইল পেজে কাস্টমাররা "Sold by') %> <%= vendor.shop_name %><%= L('"', '" দেখতে পাবেন।') %></li>
-      </ul>
     </div>
   </div>
 </div>
