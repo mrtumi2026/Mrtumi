@@ -1,7 +1,136 @@
 <%- include('../store/partials/header', { title: isEn ? 'Privacy and data rights' : 'গোপনীয়তা ও তথ্য অধিকার' }) %>
-<main id="mainContent" class="container py-5" style="max-width:980px"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h1 class="h3"><%= isEn?'Privacy and data rights':'গোপনীয়তা ও তথ্য অধিকার' %></h1><a href="/customer/account"><%= isEn?'Back to account':'অ্যাকাউন্টে ফিরুন' %></a></div>
-<div class="alert alert-warning mt-3"><%= isEn?'Deletion is a manual-review request. Orders, invoices, financial records and audit evidence are not automatically deleted. Optional consent does not control essential order processing. Legal review of the published policy is outstanding.':'অ্যাকাউন্ট মুছে ফেলার অনুরোধে হাতে পর্যালোচনা হবে। অর্ডার, ইনভয়েস, আর্থিক রেকর্ড বা অডিট প্রমাণ স্বয়ংক্রিয়ভাবে মুছে যায় না। ঐচ্ছিক সম্মতি অর্ডার প্রক্রিয়াকে বন্ধ করে না। প্রকাশিত নীতির আইনি পর্যালোচনা বাকি।' %> · <a href="/privacy-policy"><%= isEn?'Policy':'নীতি' %> <%= policy.version %></a></div>
-<section class="card card-body mt-3"><h2 class="h5"><%= isEn?'My data and policy history':'আমার তথ্য ও নীতি ইতিহাস' %></h2><p><a href="/customer/account/privacy/data"><%= isEn?'View/download my account data (JSON)':'আমার অ্যাকাউন্টের তথ্য দেখুন/ডাউনলোড করুন (JSON)' %></a></p><h3 class="h6"><%= isEn?'Policy versions acknowledged':'গৃহীত নীতি সংস্করণ' %></h3><ul><% acceptances.forEach(a=>{ %><li><%= a.policy_version %> · <%= fmt.dateTime(a.accepted_at) %></li><% }) %></ul><% if(!acceptances.some(a=>a.policy_version===policy.version)){ %><form method="post" action="/customer/account/privacy/accept-policy" class="my-2"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="policy_version" value="<%= policy.version %>"><label><input type="checkbox" name="acknowledged" value="yes" required> <%= isEn?'I have reviewed this published policy version':'আমি প্রকাশিত নীতির এই সংস্করণটি পর্যালোচনা করেছি' %></label><button class="btn btn-sm btn-outline-primary ms-2"><%= isEn?'Record policy acknowledgement':'নীতি স্বীকৃতি নথিভুক্ত করুন' %></button></form><% } %><h3 class="h6 mt-2"><%= isEn?'Optional consent status':'ঐচ্ছিক সম্মতির অবস্থা' %></h3><% options.forEach(option=>{const current=consents.find(c=>c.consent_key===option.key);%><div class="border rounded p-3 mb-2"><strong><%= option.label %></strong><p class="mb-2"><%= option.description %> · <%= current&&Number(current.granted)?(isEn?'Granted':'সম্মত'):(isEn?'Not granted':'সম্মতি নেই') %></p><form method="post" action="/customer/account/privacy/consents"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="consent_key" value="<%= option.key %>"><input type="hidden" name="action" value="<%= current&&Number(current.granted)?'withdraw':'grant' %>"><button class="btn btn-sm <%= current&&Number(current.granted)?'btn-outline-danger':'btn-outline-success' %>"><%= current&&Number(current.granted)?(isEn?'Withdraw optional consent':'ঐচ্ছিক সম্মতি প্রত্যাহার'):(isEn?'Grant optional consent':'ঐচ্ছিক সম্মতি দিন') %></button></form></div><% }) %><p class="small text-muted"><%= isEn?'Essential order, delivery, payment and support processing remains separate.':'অর্ডার, ডেলিভারি, পেমেন্ট ও সহায়তার অপরিহার্য প্রক্রিয়াকরণ আলাদা।' %></p><h3 class="h6 mt-3"><%= isEn?'Consent evidence history':'সম্মতির ইতিহাস' %></h3><ul><% history.forEach(event=>{ %><li><%= event.consent_key %> · <%= event.action %> · <%= event.policy_version %> · <%= fmt.dateTime(event.created_at) %></li><% }) %></ul></section>
-<div class="row g-3 mt-1"><div class="col-lg-6"><form class="card card-body gap-2" method="post" action="/customer/account/privacy-requests"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="correction"><h2 class="h5"><%= isEn?'Request a correction':'তথ্য সংশোধনের অনুরোধ' %></h2><input class="form-control" name="correct_name" maxlength="191" placeholder="<%= isEn?'Correct name (optional)':'সঠিক নাম (ঐচ্ছিক)' %>"><input class="form-control" name="correct_email" type="email" maxlength="191" placeholder="<%= isEn?'Correct email (optional)':'সঠিক ইমেইল (ঐচ্ছিক)' %>"><input class="form-control" name="correct_phone" maxlength="32" placeholder="<%= isEn?'Correct phone (optional; manually verified)':'সঠিক ফোন (ঐচ্ছিক; হাতে যাচাই হবে)' %>"><textarea class="form-control" name="customer_message" maxlength="1000" placeholder="<%= isEn?'Explain your request':'অনুরোধের ব্যাখ্যা' %>"></textarea><button class="btn btn-outline-primary"><%= isEn?'Submit correction request':'সংশোধন অনুরোধ জমা দিন' %></button></form></div><div class="col-lg-6"><form class="card card-body gap-2" method="post" action="/customer/account/privacy-requests"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="deletion"><h2 class="h5"><%= isEn?'Request account deletion':'অ্যাকাউন্ট মুছে ফেলার অনুরোধ' %></h2><p class="small"><%= isEn?'This requests review; it does not delete the account. Approved anonymization is a separate, explicit reviewer action.':'এটি পর্যালোচনার অনুরোধ; এতে অ্যাকাউন্ট মুছে যাবে না। অনুমোদিত বেনামীকরণ আলাদা, স্পষ্ট reviewer action।' %></p><textarea class="form-control" name="customer_message" maxlength="1000" placeholder="<%= isEn?'Reason (optional)':'কারণ (ঐচ্ছিক)' %>"></textarea><button class="btn btn-outline-danger"><%= isEn?'Submit deletion request':'মুছে ফেলার অনুরোধ জমা দিন' %></button></form></div><div class="col-lg-6"><form class="card card-body gap-2" method="post" action="/customer/account/privacy-requests"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="access"><h2 class="h5"><%= isEn?'Request a data-access review':'তথ্য দেখার পর্যালোচনা' %></h2><p><%= isEn?'Your available account export is linked above; submit this request if you need additional review.':'আপনার অ্যাকাউন্ট ডেটা উপরে দেখুন; অতিরিক্ত পর্যালোচনার জন্য এই অনুরোধ দিন।' %></p><button class="btn btn-outline-secondary"><%= isEn?'Submit access request':'তথ্য-প্রবেশ অনুরোধ' %></button></form></div><div class="col-lg-6"><form class="card card-body gap-2" method="post" action="/customer/account/privacy-requests"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="consent_withdrawal"><h2 class="h5"><%= isEn?'Request consent withdrawal':'সম্মতি প্রত্যাহারের অনুরোধ' %></h2><select class="form-select" name="consent_key" required><% options.forEach(option=>{ %><option value="<%= option.key %>"><%= option.label %></option><% }) %></select><p class="small"><%= isEn?'Order processing remains available.':'অর্ডার প্রক্রিয়াকরণ চালু থাকবে।' %></p><button class="btn btn-outline-warning"><%= isEn?'Submit withdrawal request':'প্রত্যাহার অনুরোধ জমা দিন' %></button></form></div></div>
-<section class="card card-body mt-4"><h2 class="h5"><%= isEn?'My privacy requests':'আমার গোপনীয়তা অনুরোধ' %></h2><div class="table-responsive"><table class="table"><thead><tr><th>ID</th><th><%= isEn?'Request':'অনুরোধ' %></th><th><%= isEn?'Status':'অবস্থা' %></th><th><%= isEn?'Reason/response':'কারণ/উত্তর' %></th><th><%= isEn?'Created':'তৈরি' %></th><th></th></tr></thead><tbody><% requests.forEach(r=>{ %><tr><td>#<%= r.id %></td><td><%= r.request_type %></td><td><%= r.status %></td><td><%= r.decision_reason||r.customer_message %></td><td><%= fmt.dateTime(r.created_at) %></td><td><% if(r.status==='pending'){ %><form method="post" action="/customer/account/privacy-requests/<%= r.id %>/cancel"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-secondary"><%= isEn?'Cancel':'বাতিল' %></button></form><% } %></td></tr><% }) %></tbody></table></div></section></main>
+<link rel="stylesheet" href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>">
+<% const t2 = (en, bn) => isEn ? en : bn; %>
+<% const typeNames = { access: t2('Data review', 'তথ্য দেখার অনুরোধ'), correction: t2('Correction', 'তথ্য সংশোধন'), deletion: t2('Account deletion', 'অ্যাকাউন্ট মুছে ফেলা'), consent_withdrawal: t2('Consent withdrawal', 'সম্মতি প্রত্যাহার') }; %>
+<% const statusNames = { pending: [t2('Waiting', 'অপেক্ষায়'), 'is-wait'], in_review: [t2('In review', 'যাচাই চলছে'), 'is-wait'], approved: [t2('Approved', 'অনুমোদিত'), ''], completed: [t2('Done', 'সম্পন্ন'), ''], rejected: [t2('Not approved', 'অনুমোদন হয়নি'), 'is-stop'], cancelled: [t2('Cancelled', 'বাতিল'), 'is-stop'] }; %>
+<% const consentName = (key) => { const found = options.find((o) => o.key === key); return found ? found.label : key; }; %>
+<% const isGranted = (key) => consents.some((c) => c.consent_key === key && Number(c.granted) === 1); %>
+<% const acceptedNow = acceptances.some((a) => a.policy_version === policy.version); %>
+<main id="mainContent" class="mtp mtp-order-page mtp-privacy">
+  <section class="mtp-hero mtp-privacy-hero">
+    <div class="mtp-hero-top">
+      <span class="mtp-avatar"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
+      <div>
+        <h1><%= t2('Privacy and data', 'গোপনীয়তা ও আমার তথ্য') %></h1>
+        <p><%= t2('See your data, choose permissions, or send us a request.', 'নিজের তথ্য দেখুন, অনুমতি ঠিক করুন, অথবা আমাদের কাছে অনুরোধ পাঠান।') %></p>
+      </div>
+    </div>
+  </section>
+
+  <h2 class="mtp-title"><%= t2('My data', 'আমার তথ্য') %></h2>
+  <div class="mtp-group">
+    <a class="mtp-option" href="/customer/account/privacy/data">
+      <i class="fas fa-file-arrow-down" aria-hidden="true"></i>
+      <span><b><%= t2('Download my account data', 'আমার তথ্য ডাউনলোড করুন') %></b><small><%= t2('Profile, addresses, orders and permissions (JSON file)', 'প্রোফাইল, ঠিকানা, অর্ডার ও অনুমতি (JSON ফাইল)') %></small></span>
+      <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
+    </a>
+    <a class="mtp-option" href="/privacy-policy">
+      <i class="fas fa-file-lines" aria-hidden="true"></i>
+      <span><b><%= t2('Privacy policy', 'গোপনীয়তা নীতি') %></b><small><%= t2('Version', 'সংস্করণ') %> <%= policy.version %><% if (acceptedNow) { %> · <%= t2('you have acknowledged it', 'আপনি স্বীকৃতি দিয়েছেন') %><% } %></small></span>
+      <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
+    </a>
+    <% if (!acceptedNow) { %>
+    <form method="post" action="/customer/account/privacy/accept-policy" class="mtp-accept">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="policy_version" value="<%= policy.version %>">
+      <label><input type="checkbox" name="acknowledged" value="yes" required> <span><%= t2('I have reviewed this version of the policy', 'আমি নীতির এই সংস্করণটি পড়ে দেখেছি') %></span></label>
+      <button class="btn btn-success btn-sm"><%= t2('Confirm', 'নিশ্চিত করুন') %></button>
+    </form>
+    <% } %>
+  </div>
+  <p class="mtp-note"><%= t2('Legal review of the published policy is outstanding.', 'প্রকাশিত নীতির আইনি পর্যালোচনা বাকি।') %></p>
+
+  <% if (options.length) { %>
+  <h2 class="mtp-title"><%= t2('Optional permissions', 'ঐচ্ছিক অনুমতি') %></h2>
+  <div class="mtp-group">
+    <% options.forEach((option) => { const on = isGranted(option.key); %>
+    <form method="post" action="/customer/account/privacy/consents" class="mtp-option">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="consent_key" value="<%= option.key %>">
+      <input type="hidden" name="action" value="<%= on ? 'withdraw' : 'grant' %>">
+      <span><b><%= option.label %></b><small><%= option.description %></small><small class="mtp-state<%= on ? ' is-on' : '' %>"><%= on ? t2('On', 'চালু আছে') : t2('Off', 'বন্ধ আছে') %></small></span>
+      <button class="mtp-switch" role="switch" aria-checked="<%= on ? 'true' : 'false' %>" aria-label="<%= option.label %>: <%= on ? t2('turn off', 'বন্ধ করুন') : t2('turn on', 'চালু করুন') %>"><span aria-hidden="true"></span></button>
+    </form>
+    <% }) %>
+  </div>
+  <p class="mtp-note"><%= t2('Orders, delivery, payment and support work whether these are on or off.', 'এগুলো চালু বা বন্ধ যা-ই থাকুক, অর্ডার, ডেলিভারি, পেমেন্ট ও সহায়তা আগের মতোই চলবে।') %></p>
+  <% } %>
+
+  <% if (requests.length) { %>
+  <h2 class="mtp-title"><%= t2('My requests', 'আমার পাঠানো অনুরোধ') %></h2>
+  <ul class="mtp-group mtp-requests">
+    <% requests.forEach((r) => { const state = statusNames[r.status] || [r.status, '']; const note = r.decision_reason === 'Cancelled by customer' ? t2('Cancelled by you', 'আপনি বাতিল করেছেন') : (r.decision_reason || r.customer_message); %>
+    <li class="mtp-option">
+      <span>
+        <b><%= typeNames[r.request_type] || r.request_type %> <span class="mtp-pill <%= state[1] %>"><%= state[0] %></span></b>
+        <small>#<%= r.id %> · <%= fmt.dateTime(r.created_at) %></small>
+        <% if (note) { %><small class="mtp-reply"><%= note %></small><% } %>
+      </span>
+      <% if (r.status === 'pending') { %>
+      <form method="post" action="/customer/account/privacy-requests/<%= r.id %>/cancel"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-secondary"><%= t2('Cancel', 'বাতিল') %></button></form>
+      <% } %>
+    </li>
+    <% }) %>
+  </ul>
+  <% } %>
+
+  <h2 class="mtp-title"><%= t2('Send a request', 'অনুরোধ পাঠান') %></h2>
+  <div class="mtp-group">
+    <details class="mtp-ask">
+      <summary><i class="fas fa-pen" aria-hidden="true"></i><span><b><%= t2('Correct my information', 'আমার তথ্য ভুল আছে, ঠিক করুন') %></b><small><%= t2('Name, email or phone', 'নাম, ইমেইল বা ফোন নম্বর') %></small></span></summary>
+      <form method="post" action="/customer/account/privacy-requests">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="correction">
+        <label><%= t2('Correct name (optional)', 'সঠিক নাম (ঐচ্ছিক)') %><input class="form-control" name="correct_name" maxlength="191" autocomplete="name"></label>
+        <label><%= t2('Correct email (optional)', 'সঠিক ইমেইল (ঐচ্ছিক)') %><input class="form-control" name="correct_email" type="email" maxlength="191" autocomplete="email"></label>
+        <label><%= t2('Correct phone (optional, we verify it by hand)', 'সঠিক ফোন নম্বর (ঐচ্ছিক, আমরা নিজে যাচাই করব)') %><input class="form-control" name="correct_phone" type="tel" maxlength="32" autocomplete="tel"></label>
+        <label><%= t2('What is wrong?', 'কী ভুল আছে লিখুন') %><textarea class="form-control" name="customer_message" maxlength="1000" rows="3"></textarea></label>
+        <button class="btn btn-success"><%= t2('Send correction request', 'সংশোধনের অনুরোধ পাঠান') %></button>
+      </form>
+    </details>
+    <details class="mtp-ask">
+      <summary><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span><b><%= t2('Ask for a data review', 'আমার তথ্য নিয়ে আরও জানতে চাই') %></b><small><%= t2('When the downloaded file is not enough', 'ডাউনলোড করা ফাইলে সব না পেলে') %></small></span></summary>
+      <form method="post" action="/customer/account/privacy-requests">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="access">
+        <button class="btn btn-success"><%= t2('Send data review request', 'তথ্য দেখার অনুরোধ পাঠান') %></button>
+      </form>
+    </details>
+    <% if (options.length) { %>
+    <details class="mtp-ask">
+      <summary><i class="fas fa-hand" aria-hidden="true"></i><span><b><%= t2('Ask us to withdraw a permission', 'কোনো সম্মতি তুলে নেওয়ার অনুরোধ') %></b><small><%= t2('Your orders keep working', 'অর্ডার আগের মতোই চলবে') %></small></span></summary>
+      <form method="post" action="/customer/account/privacy-requests">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="consent_withdrawal">
+        <label><%= t2('Which permission?', 'কোন সম্মতি?') %><select class="form-select" name="consent_key" required><% options.forEach((option) => { %><option value="<%= option.key %>"><%= option.label %></option><% }) %></select></label>
+        <button class="btn btn-success"><%= t2('Send withdrawal request', 'প্রত্যাহারের অনুরোধ পাঠান') %></button>
+      </form>
+    </details>
+    <% } %>
+    <details class="mtp-ask is-danger">
+      <summary><i class="fas fa-user-xmark" aria-hidden="true"></i><span><b><%= t2('Ask to delete my account', 'আমার অ্যাকাউন্ট মুছতে চাই') %></b><small><%= t2('We check every request by hand', 'প্রতিটি অনুরোধ আমরা নিজে যাচাই করি') %></small></span></summary>
+      <form method="post" action="/customer/account/privacy-requests">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_type" value="deletion">
+        <p><%= t2('Sending this does not delete the account right away. A person reviews it first. Orders, invoices, financial records and audit evidence are not automatically deleted.', 'অনুরোধ পাঠালেই অ্যাকাউন্ট মুছে যাবে না, আগে আমরা যাচাই করব। অর্ডার, ইনভয়েস, আর্থিক রেকর্ড ও অডিট প্রমাণ স্বয়ংক্রিয়ভাবে মুছে যায় না।') %></p>
+        <label><%= t2('Reason (optional)', 'কারণ (ঐচ্ছিক)') %><textarea class="form-control" name="customer_message" maxlength="1000" rows="3"></textarea></label>
+        <button class="btn btn-outline-danger"><%= t2('Send deletion request', 'মুছে ফেলার অনুরোধ পাঠান') %></button>
+      </form>
+    </details>
+  </div>
+
+  <% if (history.length || acceptances.length) { %>
+  <details class="mtp-card">
+    <summary><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> <%= t2('History', 'আগের ইতিহাস') %></summary>
+    <div class="mtp-body">
+      <ul class="mtp-lines">
+        <% acceptances.forEach((a) => { %><li><span><%= t2('Policy acknowledged', 'নীতিতে স্বীকৃতি') %><small><%= t2('Version', 'সংস্করণ') %> <%= a.policy_version %> · <%= fmt.dateTime(a.accepted_at) %></small></span></li><% }) %>
+        <% history.forEach((event) => { %><li><span><%= consentName(event.consent_key) %>: <%= event.action === 'granted' ? t2('turned on', 'চালু করা হয়েছে') : t2('turned off', 'বন্ধ করা হয়েছে') %><small><%= t2('Version', 'সংস্করণ') %> <%= event.policy_version %> · <%= fmt.dateTime(event.created_at) %></small></span></li><% }) %>
+      </ul>
+    </div>
+  </details>
+  <% } %>
+
+  <a class="mtp-option mtp-help" href="/contact">
+    <i class="fas fa-headset" aria-hidden="true"></i>
+    <span><b><%= t2('Need help?', 'সাহায্য দরকার?') %></b><small><%= t2('Talk to our support team', 'আমাদের সহায়তা টিমের সাথে কথা বলুন') %></small></span>
+    <i class="fas fa-chevron-right mtp-go" aria-hidden="true"></i>
+  </a>
+</main>
 <%- include('../store/partials/footer') %>
