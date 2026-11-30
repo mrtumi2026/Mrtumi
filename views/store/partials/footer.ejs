@@ -96,6 +96,7 @@
               <li class="mb-2"><a href="/about" style="color: #cbd5e1;" class="text-decoration-none"><%= t('store.aboutNav') %></a></li>
               <li class="mb-2"><a href="/blogs" style="color: #cbd5e1;" class="text-decoration-none"><%= t('common.blogs') %></a></li>
               <li class="mb-2"><a href="/privacy-policy" style="color: #cbd5e1;" class="text-decoration-none"><%= typeof locale !== 'undefined' && locale === 'en' ? 'Privacy Policy' : 'গোপনীয়তা নীতি' %></a></li>
+              <li class="mb-2"><a href="/customer/account/privacy-requests" style="color: #cbd5e1;" class="text-decoration-none">Privacy &amp; Data Rights Center</a></li>
               <% footerPages.forEach(function(fp) { %>
                 <% if (!['about-us', 'privacy-policy', 'terms', 'terms-and-conditions', 'returns-refunds', 'how-to-buy'].includes(fp.slug)) { %>
                   <li class="mb-2"><a href="/page/<%= fp.slug %>" style="color: #cbd5e1;" class="text-decoration-none"><%= fp.title %></a></li>

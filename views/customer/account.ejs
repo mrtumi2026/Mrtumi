@@ -16,7 +16,6 @@
         <strong id="walletBalance"><%= bnNum(walletBalancePaisa / 100) %></strong>
         <% if (typeof walletDuePaisa !== 'undefined' && walletDuePaisa > 0) { %><span class="badge bg-danger" id="walletDue"><%= isEn ? 'Due' : 'বকেয়া' %>: <%= bnNum(walletDuePaisa / 100) %></span><% } else { %><span class="mtp-sub"><%= isEn ? 'Usable on your next order' : 'পরের অর্ডারে ব্যবহার করতে পারবেন' %></span><% } %>
       </div>
-      <a class="mtp-btn-light" href="/customer/account/referrals"><i class="fas fa-gift me-1" aria-hidden="true"></i><%= isEn ? 'Refer & earn' : 'রেফার করে আয়' %></a>
     </div>
   </section>
 
@@ -167,10 +166,6 @@
     </div>
   </section>
 
-  <section class="account-footer-links">
-    <a href="/customer/account/privacy-requests"><%= isEn ? 'Privacy & data rights' : 'গোপনীয়তা ও তথ্য অধিকার' %></a>
-    <a href="/customer/account/privacy/data"><%= isEn ? 'View my data' : 'আমার তথ্য দেখুন' %></a>
-  </section>
   <form class="account-logout" method="post" action="/customer/logout"<% if (needsPassword) { %> onsubmit="return confirm(<%= JSON.stringify(isEn ? 'You have not set a password. After logging out you cannot sign in again without help from customer care. Log out anyway?' : 'আপনি এখনও পাসওয়ার্ড দেননি। লগআউট করলে কাস্টমার কেয়ারের সাহায্য ছাড়া আর ঢুকতে পারবেন না। তবুও লগআউট করবেন?') %>)"<% } %>><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-danger w-100 rounded-pill" type="submit"><i class="fas fa-right-from-bracket me-1" aria-hidden="true"></i> <%= isEn ? 'Log out' : 'লগআউট' %></button></form>
   <script>
   // A link such as /customer/account#change-password opens that panel.

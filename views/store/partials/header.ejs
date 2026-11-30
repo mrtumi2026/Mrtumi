@@ -245,12 +245,11 @@
           <% [
             ['/customer/account', 'fa-circle-user', 'My account', 'অ্যাকাউন্ট'],
             ['/customer/account/orders', 'fa-box', 'My orders', 'আমার অর্ডার'],
+            ['/customer/account/referrals', 'fa-gift', 'Refer & earn', 'রেফার ইনকাম'],
             ['/track-order', 'fa-truck', 'Track order', 'অর্ডার ট্র্যাক'],
             ['/customer/account/returns', 'fa-rotate-left', 'Returns', 'রিটার্ন'],
-            ['/customer/account/referrals', 'fa-wallet', 'Wallet', 'ওয়ালেট'],
             ['/customer/account/blog', 'fa-newspaper', 'Blog', 'ব্লগ'],
             ['/customer/account#address-title', 'fa-location-dot', 'Addresses', 'ঠিকানা'],
-            ['/customer/account/privacy-requests', 'fa-shield-halved', 'Privacy', 'গোপনীয়তা'],
             ['/contact', 'fa-headset', 'Help', 'সহায়তা']
           ].forEach(function (item) { const on = item[0] === '/customer/account' ? headerPath === item[0] : headerPath === item[0] || headerPath.indexOf(item[0] + '/') === 0; %>
             <a href="<%= item[0] %>" class="<%= on ? 'is-active' : '' %>" <% if (on) { %>aria-current="page"<% } %>><i class="fas <%= item[1] %>" aria-hidden="true"></i><span><%= accountEn ? item[2] : item[3] %></span></a>
