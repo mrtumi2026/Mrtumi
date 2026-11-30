@@ -50,6 +50,7 @@
           <img
             id="mainProdImg"
             src="<%= galleryList[0] %>"
+            data-original="<%= galleryList[0] %>"
             alt="<%= product.name %>"
             class="w-100"
             style="aspect-ratio: 1/1; object-fit: cover;"
@@ -214,10 +215,12 @@
                     data-stock-text="<%= !vr.is_in_stock ? t('common.outOfStock') : t(vrLow ? 'store.lowStockBadge' : 'store.stockAvailableCount', { count: fmt.number(vr.available_stock) }) %>"
                     data-size="<%= vr.size_label %>"
                     data-color="<%= vr.color_label %>"
+                    data-image="<%= vr.image || '' %>"
                     <%= idx === firstBuyable ? 'checked' : '' %>
                     required
                   />
                   <label class="btn btn-outline-success btn-sm px-3 <%= !vr.is_in_stock ? 'opacity-50' : '' %>" for="vr_<%= vr.id %>">
+                    <% if (vr.image) { %><img src="<%= vr.image %>" alt="" width="28" height="28" class="rounded-1 me-1" style="object-fit:cover;"><% } %>
                     <%= vrLabel %>
                     <% if (vr.price > 0 && vr.price !== product.new_price) { %>
                       (<%= fmt.bdt(vr.price) %>)

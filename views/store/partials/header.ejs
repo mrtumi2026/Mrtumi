@@ -330,13 +330,7 @@
             <a href="/faq"><%= t('store.faqNav') %></a>
             <a href="/about"><%= t('store.aboutNav') %></a>
           </p>
-          <div class="store-drawer-portals">
-            <% if (!memberMenu) { %>
-            <a href="/vendor/dashboard"><i class="fas fa-store" aria-hidden="true"></i><%= menuEn ? 'Vendor panel' : 'ভেন্ডর প্যানেল' %></a>
-            <a href="/reseller/dashboard"><i class="fas fa-handshake" aria-hidden="true"></i><%= menuEn ? 'Reseller panel' : 'রিসেলার প্যানেল' %></a>
-            <% } %>
-            <% if (typeof adminUser !== 'undefined' && adminUser) { %><a href="/admin/dashboard"><i class="fas fa-user-shield" aria-hidden="true"></i><%= t('admin.controlPanel') %></a><% } %>
-          </div>
+          <% if (typeof adminUser !== 'undefined' && adminUser) { %><div class="store-drawer-portals"><a href="/admin/dashboard"><i class="fas fa-user-shield" aria-hidden="true"></i><%= t('admin.controlPanel') %></a></div><% } %>
         </div>
       </div>
     </div>

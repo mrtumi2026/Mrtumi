@@ -172,5 +172,7 @@ upload.validateUploadedImageFile = validateUploadedImageFile;
 upload.resolveUploadBase = resolveUploadBase;
 upload.hasValidRasterMagicBytes = hasValidRasterMagicBytes;
 upload.safeUnlink = safeUnlink;
+upload.storage = storage;
+upload.fileFilter = imageFileFilter;
 
 module.exports = upload;

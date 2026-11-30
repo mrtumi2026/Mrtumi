@@ -49,7 +49,7 @@ async function loadLines(tx,lines,locale='bn',lock=true){
   const vendors=vendorIds.length?await tx.queryAll(`SELECT id,lifecycle_status,status,commission_rate_bps FROM vendors WHERE id IN (${vendorIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,vendorIds):[];
   const vendorMap=new Map(vendors.map(v=>[Number(v.id),v]));
   const variantIds=lines.filter(x=>x.variantId).map(x=>x.variantId);
-  const variants=variantIds.length?await tx.queryAll(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status FROM product_variants WHERE id IN (${variantIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,variantIds):[];
+  const variants=variantIds.length?await tx.queryAll(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url FROM product_variants WHERE id IN (${variantIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,variantIds):[];
   const variantMap=new Map(variants.map(v=>[Number(v.id),v]));
   const result=[];
   for(const line of lines){
@@ -63,7 +63,7 @@ async function loadLines(tx,lines,locale='bn',lock=true){
     const held=Number(v?v.stock_reserved:p[pool==='vendor'?'vendor_stock_reserved':'stock_reserved']);
     if(!Number.isSafeInteger(hand)||!Number.isSafeInteger(held)||hand-held<line.qty)throw new ConflictError(`Insufficient available stock for product ${line.productId}.`);
     const lineTotalPaisa=price*line.qty;if(!Number.isSafeInteger(lineTotalPaisa))throw new ValidationError('Order line total exceeds the safe calculation range.');
-    result.push({...line,product:p,variant:v,vendorCommissionRateBps:Number(vendorMap.get(Number(p.vendor_id))?.commission_rate_bps||0),unitPricePaisa:price,lineTotalPaisa,name:localizedText(locale,p.name_bn,p.name_en,p.sku),image:String(p.image_url||''),size:String(v?.size_label||''),color:String(v?.color_label||'')});
+    result.push({...line,product:p,variant:v,vendorCommissionRateBps:Number(vendorMap.get(Number(p.vendor_id))?.commission_rate_bps||0),unitPricePaisa:price,lineTotalPaisa,name:localizedText(locale,p.name_bn,p.name_en,p.sku),image:String(v?.image_url||p.image_url||''),size:String(v?.size_label||''),color:String(v?.color_label||'')});
   }
   return result;
 }

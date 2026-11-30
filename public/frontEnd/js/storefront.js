@@ -546,6 +546,16 @@
           badge.textContent = radio.getAttribute('data-stock-text');
           badge.className = 'badge ' + radio.getAttribute('data-stock-class');
         }
+        // A colour with its own photo shows it; any other option goes back to the main photo.
+        var mainImg = document.getElementById('mainProdImg');
+        var photo = radio.getAttribute('data-image') || (mainImg && mainImg.getAttribute('data-original'));
+        if (mainImg && photo && mainImg.getAttribute('src') !== photo) {
+          mainImg.setAttribute('src', photo);
+          document.querySelectorAll('.js-gallery-thumb').forEach(function (b) {
+            b.classList.toggle('border-success', b.getAttribute('data-src') === photo);
+            b.classList.toggle('border-2', b.getAttribute('data-src') === photo);
+          });
+        }
         var priceText = radio.getAttribute('data-price-formatted');
         var sku = radio.getAttribute('data-sku');
         var stock = Number(radio.getAttribute('data-stock') || 0);

@@ -62,8 +62,8 @@
                             <% if (!changes.length) { %><li><%= L('Same as the approved version.', 'আগের অনুমোদিত তথ্যের সাথে কোনো পার্থক্য নেই।') %></li><% } %>
                             <% changes.forEach(function(change) { %>
                               <li><strong><%= L(change.en, change.bn) %>:</strong>
-                                <% if (change.key === 'image_url') { %>
-                                  <% if (change.from) { %><img src="<%= change.from %>" alt="<%= L('Old photo', 'আগের ছবি') %>" class="p-thumb" /><% } else { %>—<% } %> → <img src="<%= change.to %>" alt="<%= L('New photo', 'নতুন ছবি') %>" class="p-thumb" />
+                                <% if (change.key === 'image_url' || change.key === 'variant_photo') { %>
+                                  <% if (change.from) { %><img src="<%= change.from %>" alt="<%= L('Old photo', 'আগের ছবি') %>" class="p-thumb" /><% } else { %>—<% } %> → <% if (change.to) { %><img src="<%= change.to %>" alt="<%= L('New photo', 'নতুন ছবি') %>" class="p-thumb" /><% } else { %><%= L('Photo removed', 'ছবি সরানো হয়েছে') %><% } %>
                                 <% } else { %>
                                   <% if (change.from) { %><del class="text-muted"><%= change.from %></del> → <% } %><%= change.to || '—' %>
                                 <% } %>

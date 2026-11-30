@@ -13,6 +13,8 @@
   </div>
   <div class="sell-options"<%= soOpen ? '' : ' hidden' %>>
     <p class="sell-help"><%= soL('Put the lowest price in "Sale price". Leave a row price empty to use it. SKUs are made automatically.', 'সবচেয়ে কম দামটি উপরের “বিক্রয় মূল্য”-এ লিখুন। কোনো সারিতে দাম ফাঁকা রাখলে ওই দামই ধরা হবে। SKU নিজে থেকেই তৈরি হবে।') %></p>
+    <p class="sell-help"><%= soL('Each colour can have its own photo. One photo per colour is enough: its other sizes use it too. A colour without a photo shows the main photo.', 'প্রতিটি রঙের আলাদা ছবি দিতে পারেন। এক রঙের একটি ছবিই যথেষ্ট, ওই রঙের সব সাইজে সেটিই দেখাবে। ছবি না দিলে মূল ছবি দেখাবে।') %></p>
+    <% if (soOpen) { %><p class="sell-help sell-warn"><%= soL('Please choose the option photos again before saving.', 'সংরক্ষণের আগে রঙের ছবিগুলো আবার বেছে নিন।') %></p><% } %>
     <div class="sell-rows">
       <% for (let i = 0; i < soCount; i += 1) { %>
       <div class="sell-row">
@@ -20,6 +22,10 @@
         <label><span><%= soL('Colour / type', 'রং / ধরন') %></span><input class="form-control" name="variant_color" maxlength="80" value="<%= soList(so.variant_color)[i] || '' %>" placeholder="<%= soL('Red (optional)', 'লাল (ঐচ্ছিক)') %>"></label>
         <label><span><%= soL('Price (৳)', 'দাম (৳)') %></span><input class="form-control" name="variant_price" inputmode="decimal" value="<%= soList(so.variant_price)[i] || '' %>" placeholder="<%= soL('Same', 'একই') %>"></label>
         <label><span><%= soL('Stock', 'স্টক') %></span><input class="form-control" name="variant_stock" type="number" min="0" step="1" value="<%= soList(so.variant_stock)[i] || '' %>" placeholder="0"></label>
+        <div class="sell-photo">
+          <label><span><%= soL('Photo of this colour (optional)', 'এই রঙের ছবি (ঐচ্ছিক)') %></span><input class="form-control form-control-sm" type="file" name="variant_photo_<%= i %>" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+          <img alt="" hidden>
+        </div>
         <button type="button" class="sell-remove" aria-label="<%= soL('Remove this row', 'এই সারি বাদ দিন') %>">✕</button>
       </div>
       <% } %>
@@ -34,25 +40,48 @@
     var rows = box.querySelector('.sell-rows');
     var stock = document.querySelector(box.dataset.stock);
     var stockRequired = stock ? stock.required : false;
+    // A photo belongs to the row it sits in, so its field name follows the row's place.
+    function number() {
+      Array.prototype.forEach.call(rows.children, function (row, index) { row.querySelector('input[type="file"]').name = 'variant_photo_' + index; });
+    }
+    function preview(row) {
+      var input = row.querySelector('input[type="file"]');
+      var image = row.querySelector('.sell-photo img');
+      if (image.src) URL.revokeObjectURL(image.src);
+      var file = input.files && input.files[0];
+      image.hidden = !file;
+      if (file) image.src = URL.createObjectURL(file); else image.removeAttribute('src');
+    }
+    function clear(row) {
+      row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      preview(row);
+    }
     function sync() {
       var several = box.querySelector('input[name="sell_mode"]:checked').value === 'options';
       area.hidden = !several;
+      // Photos chosen for options are not sent when the product comes in one kind only.
+      area.querySelectorAll('input[type="file"]').forEach(function (input) { input.disabled = !several; });
       // With several kinds the stock is counted row by row, so the single stock box steps aside.
       if (stock) { stock.disabled = several; stock.required = !several && stockRequired; stock.closest('[class*="col-"]').hidden = several; }
     }
-    box.addEventListener('change', function (event) { if (event.target.name === 'sell_mode') sync(); });
+    box.addEventListener('change', function (event) {
+      if (event.target.name === 'sell_mode') sync();
+      else if (event.target.type === 'file') preview(event.target.closest('.sell-row'));
+    });
     box.querySelector('.sell-add').addEventListener('click', function () {
       if (rows.children.length >= 30) return;
       var row = rows.firstElementChild.cloneNode(true);
-      row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      row.querySelector('.sell-photo img').removeAttribute('src');
       rows.appendChild(row);
+      clear(row);
+      number();
       row.querySelector('input').focus();
     });
     rows.addEventListener('click', function (event) {
       var button = event.target.closest('.sell-remove');
       if (!button) return;
-      if (rows.children.length > 1) button.parentNode.remove();
-      else button.parentNode.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      if (rows.children.length > 1) { button.parentNode.remove(); number(); }
+      else clear(button.parentNode);
     });
     sync();
   })();

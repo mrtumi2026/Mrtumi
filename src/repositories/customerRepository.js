@@ -434,14 +434,14 @@ async function mergeCart(customerId, sessionCart) {
   });
 }
 async function listCart(customerId, locale = 'bn') {
-  const rows = await mysqlClient().queryAll('SELECT c.product_id, c.variant_id, c.quantity, p.sku, p.slug, p.name_bn, p.name_en, p.image_url, p.regular_price_paisa, p.sale_price_paisa, p.wholesale_price_paisa, p.wholesale_min_qty, p.is_wholesale, p.approval_status, v.variant_sku, v.size_label, v.color_label, v.price_paisa FROM customer_cart_items c JOIN products p ON p.id=c.product_id LEFT JOIN product_variants v ON v.id=c.variant_id WHERE c.customer_id=? ORDER BY c.id', [customerId]);
+  const rows = await mysqlClient().queryAll('SELECT c.product_id, c.variant_id, c.quantity, p.sku, p.slug, p.name_bn, p.name_en, p.image_url, p.regular_price_paisa, p.sale_price_paisa, p.wholesale_price_paisa, p.wholesale_min_qty, p.is_wholesale, p.approval_status, v.variant_sku, v.size_label, v.color_label, v.price_paisa, v.image_url AS variant_image FROM customer_cart_items c JOIN products p ON p.id=c.product_id LEFT JOIN product_variants v ON v.id=c.variant_id WHERE c.customer_id=? ORDER BY c.id', [customerId]);
   return rows.map((row) => {
     const qty = Number(row.quantity);
     const retailPaisa = Number(row.sale_price_paisa) > 0 ? Number(row.sale_price_paisa) : Number(row.regular_price_paisa);
     const wholesalePaisa = Number(row.wholesale_price_paisa || 0);
     const eligibleWholesale = Number(row.is_wholesale) === 1 && row.approval_status === 'approved' && Number(row.wholesale_min_qty) >= 2 && qty >= Number(row.wholesale_min_qty) && wholesalePaisa > 0 && wholesalePaisa < retailPaisa;
     const unitPaisa = eligibleWholesale ? wholesalePaisa : Number(row.price_paisa) > 0 ? Number(row.price_paisa) : retailPaisa;
-    return { key: `saved-${row.product_id}-${row.variant_id || 0}`, product_id: Number(row.product_id), variant_id: row.variant_id == null ? null : Number(row.variant_id), sku: row.variant_sku || row.sku, name: locale === 'en' ? row.name_en || row.name_bn : row.name_bn || row.name_en, slug: row.slug, image: row.image_url, regular_price: retailPaisa / 100, wholesale_price: wholesalePaisa / 100, wholesale_min_qty: Number(row.wholesale_min_qty || 0), price: unitPaisa / 100, qty, size: row.size_label || '', color: row.color_label || '' };
+    return { key: `saved-${row.product_id}-${row.variant_id || 0}`, product_id: Number(row.product_id), variant_id: row.variant_id == null ? null : Number(row.variant_id), sku: row.variant_sku || row.sku, name: locale === 'en' ? row.name_en || row.name_bn : row.name_bn || row.name_en, slug: row.slug, image: row.variant_image || row.image_url, regular_price: retailPaisa / 100, wholesale_price: wholesalePaisa / 100, wholesale_min_qty: Number(row.wholesale_min_qty || 0), price: unitPaisa / 100, qty, size: row.size_label || '', color: row.color_label || '' };
   });
 }
 async function addCartLine(customerId, line, maxQuantity = 99) {

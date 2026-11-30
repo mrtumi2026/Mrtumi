@@ -748,7 +748,7 @@ router.post(
         sku: matchedVariant ? matchedVariant.variant_sku : prod.sku,
         name: prod.name,
         slug: prod.slug,
-        image: prod.image,
+        image: (matchedVariant && matchedVariant.image) || prod.image,
         regular_price: Number(baseRetail),
         wholesale_price: Number(prod.wholesale_price || 0),
         wholesale_min_qty: Number(prod.wholesale_min_qty || 0),

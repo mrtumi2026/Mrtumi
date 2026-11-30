@@ -51,10 +51,10 @@ function sameContent(a, b) {
 async function takeSnapshot(tx, productId) {
   const product = await tx.queryOne(`SELECT ${PRODUCT_COLUMNS} FROM products p
     LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.id=?`, [productId]);
-  const variants = await tx.queryAll('SELECT id,variant_sku,size_label,color_label,price_paisa FROM product_variants WHERE product_id=? ORDER BY id', [productId]);
+  const variants = await tx.queryAll('SELECT id,variant_sku,size_label,color_label,price_paisa,image_url FROM product_variants WHERE product_id=? ORDER BY id', [productId]);
   return {
     ...product,
-    variants: variants.map((v) => ({ id: Number(v.id), variant_sku: v.variant_sku, size_label: v.size_label, color_label: v.color_label, price_paisa: Number(v.price_paisa) })),
+    variants: variants.map((v) => ({ id: Number(v.id), variant_sku: v.variant_sku, size_label: v.size_label, color_label: v.color_label, price_paisa: Number(v.price_paisa), image_url: String(v.image_url || '') })),
   };
 }
 
@@ -95,6 +95,10 @@ function describeChanges(before, after) {
     const previous = old.get(Number(variant.id));
     if (!previous) changes.push({ key: 'variant', bn: 'নতুন ভ্যারিয়েন্ট', en: 'New variant', from: '', to: variantText(variant) });
     else if (variantText(previous) !== variantText(variant)) changes.push({ key: 'variant', bn: 'ভ্যারিয়েন্ট', en: 'Variant', from: variantText(previous), to: variantText(variant) });
+    // A version saved before options had photos has nothing to compare them with.
+    if (previous && previous.image_url !== undefined && previous.image_url !== variant.image_url) {
+      changes.push({ key: 'variant_photo', bn: `ভ্যারিয়েন্টের ছবি (${variant.variant_sku})`, en: `Option photo (${variant.variant_sku})`, from: previous.image_url, to: variant.image_url });
+    }
   }
   return changes;
 }

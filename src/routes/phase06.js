@@ -7,6 +7,7 @@ const { requireCsrf } = require('../middleware/csrf');
 const repo = require('../repositories/phase06Repository');
 const { offerFormValues } = require('../services/commissionRules');
 const upload = require('../middleware/upload');
+const { productPhotos, discardUploads } = require('../middleware/productPhotos');
 const csvRepo = require('../repositories/phase06ProductCsvRepository');
 const { recordAuditLog } = require('../repositories/auditLogRepository');
 const { ConflictError, ValidationError } = require('../utils/errors');
@@ -34,6 +35,17 @@ function parsePhase06ProductMultipart(req,res,next){
       return next(csrfError);
     });
   });
+}
+// New products and size / colour options may bring a photo per option.
+function withProductPhotos(mainField){
+  return [productPhotos(mainField),(req,res,next)=>requireCsrf(req,res,(err)=>{
+    if(err)discardUploads(req);
+    return next(err);
+  })];
+}
+async function saveVariantWithPhoto(req,save){
+  try{return await save({photo:req.file?`/uploads/custom/${req.file.filename}`:''});}
+  catch(err){discardUploads(req);throw err;}
 }
 function resolvePhase06ProductImage(req,creating){
   if(req.file)return upload.validateUploadedImageFile(req.file);
@@ -173,29 +185,29 @@ router.post('/admin/phase06/products/:id/gallery/upload',parseGalleryMultipart,v
   return res.redirect(`/admin/phase06/products/${gallery.productId}/edit#gallery`);
 }));
 
-router.post('/admin/phase06/products/:id/variants', requireCsrf, asyncRoute(async (req,res) => {
-  const variant = await repo.createProductVariant(req.params.id, req.body, actor(req));
+router.post('/admin/phase06/products/:id/variants', withProductPhotos('variant_photo'), asyncRoute(async (req,res) => {
+  const variant = await saveVariantWithPhoto(req, (files) => repo.createProductVariant(req.params.id, req.body, actor(req), files));
   if (wantsJson(req)) return res.status(201).json({ success:true, variant });
   req.flash('success', req.locale === 'en' ? `Variant ${variant.variantSku} created with zero stock.` : `ভ্যারিয়েন্ট ${variant.variantSku} তৈরি হয়েছে; স্টক শূন্য।`);
   return res.redirect(`/admin/phase06/products/${req.params.id}/edit#variants`);
 }));
 
-router.post('/admin/phase06/products/:id/variants/:variantId', requireCsrf, asyncRoute(async (req,res) => {
-  const variant = await repo.updateProductVariant(req.params.id, req.params.variantId, req.body, actor(req));
+router.post('/admin/phase06/products/:id/variants/:variantId', withProductPhotos('variant_photo'), asyncRoute(async (req,res) => {
+  const variant = await saveVariantWithPhoto(req, (files) => repo.updateProductVariant(req.params.id, req.params.variantId, req.body, actor(req), files));
   if (wantsJson(req)) return res.json({ success:true, variant });
   req.flash('success', req.locale === 'en' ? `Variant ${variant.variantSku} updated; inventory references were preserved.` : `ভ্যারিয়েন্ট ${variant.variantSku} আপডেট হয়েছে; ইনভেন্টরি রেফারেন্স অক্ষত আছে।`);
   return res.redirect(`/admin/phase06/products/${req.params.id}/edit#variants`);
 }));
 
-router.post('/admin/phase06/products', parsePhase06ProductMultipart, asyncRoute(async (req,res) => {
+router.post('/admin/phase06/products', withProductPhotos('image_file'), asyncRoute(async (req,res) => {
   let created;
   try {
-    const input={...req.body,slug:require('../utils/slug').seoSlugFromEnglishName(req.body.name_en),image_url:resolvePhase06ProductImage(req,true)};
+    const input={...req.body,slug:require('../utils/slug').seoSlugFromEnglishName(req.body.name_en),image_url:resolvePhase06ProductImage(req,true),variant_photos:req.variantPhotos};
     // An empty SKU box is filled for the seller.
     if(!String(input.sku||'').trim())input.sku=`MT-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     created=await repo.createProduct(input,actor(req));
   } catch(err) {
-    if(req.file)upload.safeUnlink(req.file.path);
+    discardUploads(req);
     throw err;
   }
   if (wantsJson(req)) return res.status(201).json({ success:true, product:created });

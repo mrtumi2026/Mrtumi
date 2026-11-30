@@ -141,56 +141,33 @@
           </div>
         </div>
 
+        <% const variantFields = function (v) { return [
+          { name: 'variant_sku', label: 'Variant SKU *', value: v ? v.variant_sku : '', required: true, max: 80, wide: 'col-12 col-md-4' },
+          { name: 'size_label', label: L('Size / weight', 'সাইজ / ওজন'), value: v ? v.size_label || '' : '', max: 80, wide: 'col-6 col-md-4' },
+          { name: 'color_label', label: L('Colour / type', 'রং / ধরন'), value: v ? v.color_label || '' : '', max: 80, wide: 'col-6 col-md-4' },
+          { name: 'price_bdt', label: L('Sale price (৳) *', 'বিক্রয় মূল্য (৳) *'), value: v ? (Number(v.price_paisa) / 100).toFixed(2) : '', required: true, type: 'number', step: '0.01', wide: 'col-4' },
+          { name: 'stock_on_hand', label: L('Stock *', 'স্টক *'), value: v ? v.stock_on_hand : '0', required: true, type: 'number', step: '1', wide: 'col-4' },
+        ]; }; %>
         <% if (variants.length > 0) { %>
-          <div class="table-responsive mb-4">
-            <table class="table table-bordered align-middle">
-              <thead class="table-light small">
-                <tr>
-                  <th style="min-width: 140px;">Variant SKU *</th>
-                  <th style="min-width: 120px;"><%= L('Size / label (e.g. 500 g)', 'সাইজ / লেবেল (যেমন: ৫০০ গ্রাম)') %></th>
-                  <th style="min-width: 100px;"><%= L('Option / grade', 'অপশন / গ্রেড') %></th>
-                  <th style="min-width: 110px;"><%= L('Sale price (৳) *', 'বিক্রয় মূল্য (৳) *') %></th>
-                  <th style="min-width: 100px;"><%= L('Stock *', 'স্টক *') %></th>
-                  <th style="min-width: 110px;"><%= L('State', 'অবস্থা') %></th>
-                  <th style="width: 80px;"><%= L('Action', 'অ্যাকশন') %></th>
-                </tr>
-              </thead>
-              <tbody>
-                <% variants.forEach(function(v) { %>
-                  <tr>
-                    <td colspan="7" class="p-2">
-                      <form action="/vendor/products/<%= product.id %>/variants/<%= v.id %>" method="POST" class="row g-2 align-items-center m-0">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
-                        <div class="col-md-2">
-                          <input class="form-control form-control-sm" name="variant_sku" value="<%= v.variant_sku %>" required maxlength="80" aria-label="Variant SKU" />
-                        </div>
-                        <div class="col-md-2">
-                          <input class="form-control form-control-sm" name="size_label" value="<%= v.size_label || '' %>" maxlength="80" placeholder="<%= L('500 g / 1 kg', '৫০০ গ্রাম / ১ কেজি') %>" aria-label="Size" />
-                        </div>
-                        <div class="col-md-2">
-                          <input class="form-control form-control-sm" name="color_label" value="<%= v.color_label || '' %>" maxlength="80" placeholder="<%= L('Option', 'অপশন') %>" aria-label="Option" />
-                        </div>
-                        <div class="col-md-2">
-                          <input class="form-control form-control-sm" name="price_bdt" type="number" min="0" step="0.01" value="<%= (Number(v.price_paisa)/100).toFixed(2) %>" required aria-label="Variant price BDT" />
-                        </div>
-                        <div class="col-md-2">
-                          <input class="form-control form-control-sm" name="stock_on_hand" type="number" min="0" value="<%= v.stock_on_hand %>" required aria-label="Variant stock" />
-                        </div>
-                        <div class="col-md-1">
-                          <select class="form-select form-select-sm" name="status" aria-label="Status">
-                            <option value="1" <%= Number(v.status) ? 'selected' : '' %>><%= L('Active', 'সক্রিয়') %></option>
-                            <option value="0" <%= !Number(v.status) ? 'selected' : '' %>><%= L('Inactive', 'নিষ্ক্রিয়') %></option>
-                          </select>
-                        </div>
-                        <div class="col-md-1 text-end">
-                          <button class="btn btn-outline-primary btn-sm w-100" type="submit">Save</button>
-                        </div>
-                      </form>
-                    </td>
-                  </tr>
+          <div class="mb-4">
+            <% variants.forEach(function(v) { %>
+              <form action="/vendor/products/<%= product.id %>/variants/<%= v.id %>" method="POST" enctype="multipart/form-data" class="variant-card row g-2 align-items-end mx-0">
+                <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+                <% variantFields(v).forEach(function (field) { %>
+                  <div class="<%= field.wide %>"><label class="form-label d-block"><%= field.label %><input class="form-control form-control-sm" name="<%= field.name %>" type="<%= field.type || 'text' %>" <% if (field.type === 'number') { %>min="0" step="<%= field.step %>"<% } %> <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <%= field.required ? 'required' : '' %> value="<%= field.value %>"></label></div>
                 <% }) %>
-              </tbody>
-            </table>
+                <div class="col-4"><label class="form-label d-block"><%= L('State', 'অবস্থা') %><select class="form-select form-select-sm" name="status">
+                  <option value="1" <%= Number(v.status) ? 'selected' : '' %>><%= L('Active', 'সক্রিয়') %></option>
+                  <option value="0" <%= !Number(v.status) ? 'selected' : '' %>><%= L('Inactive', 'নিষ্ক্রিয়') %></option>
+                </select></label></div>
+                <div class="col-12 variant-photo">
+                  <% if (v.image_url) { %><img class="variant-thumb" src="<%= v.image_url %>" alt="<%= v.color_label || v.size_label || v.variant_sku %>"><% } else { %><span class="variant-thumb is-empty"><%= L('No photo', 'ছবি নেই') %></span><% } %>
+                  <input class="form-control form-control-sm" type="file" name="variant_photo" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="<%= L('Photo of this option', 'এই অপশনের ছবি') %>">
+                  <% if (v.image_url) { %><label class="form-check small m-0"><input class="form-check-input" type="checkbox" name="remove_photo" value="1"> <span class="form-check-label"><%= L('Remove photo', 'ছবি সরান') %></span></label><% } %>
+                </div>
+                <div class="col-12 text-end"><button class="btn btn-outline-success btn-sm px-4" type="submit"><%= L('Save', 'সংরক্ষণ') %></button></div>
+              </form>
+            <% }) %>
           </div>
         <% } else { %>
           <div class="alert alert-light border small text-muted mb-3">
@@ -200,26 +177,13 @@
 
         <div class="card bg-light border p-3">
           <h6 class="fw-bold mb-2 small text-dark"><%= L('+ Add a new variant', '+ নতুন ভ্যারিয়েন্ট যোগ করুন') %></h6>
-          <form action="/vendor/products/<%= product.id %>/variants" method="POST" class="row g-2 align-items-center">
+          <form action="/vendor/products/<%= product.id %>/variants" method="POST" enctype="multipart/form-data" class="row g-2 align-items-end variant-photo-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
-            <div class="col-md-2">
-              <input class="form-control form-control-sm" name="variant_sku" placeholder="<%= L('Variant SKU *', 'ভ্যারিয়েন্ট SKU *') %>" required maxlength="80" />
-            </div>
-            <div class="col-md-2">
-              <input class="form-control form-control-sm" name="size_label" placeholder="<%= L('Size / weight (e.g. 1 kg)', 'সাইজ / ওজন (যেমন: ১ কেজি)') %>" maxlength="80" />
-            </div>
-            <div class="col-md-2">
-              <input class="form-control form-control-sm" name="color_label" placeholder="<%= L('Grade / option (optional)', 'গ্রেড / বিকল্প (ঐচ্ছিক)') %>" maxlength="80" />
-            </div>
-            <div class="col-md-2">
-              <input class="form-control form-control-sm" name="price_bdt" type="number" min="0" step="0.01" placeholder="<%= L('Price (taka) *', 'মূল্য (টাকা) *') %>" required />
-            </div>
-            <div class="col-md-2">
-              <input class="form-control form-control-sm" name="stock_on_hand" type="number" min="0" value="0" placeholder="<%= L('Stock', 'স্টক') %>" required />
-            </div>
-            <div class="col-md-2">
-              <button class="btn btn-success btn-sm w-100" type="submit"><%= L('+ Add', '+ যোগ করুন') %></button>
-            </div>
+            <% variantFields(null).forEach(function (field) { %>
+              <div class="<%= field.wide %>"><label class="form-label small d-block mb-0"><%= field.label %><input class="form-control form-control-sm" name="<%= field.name %>" type="<%= field.type || 'text' %>" <% if (field.type === 'number') { %>min="0" step="<%= field.step %>"<% } %> <% if (field.max) { %>maxlength="<%= field.max %>"<% } %> <%= field.required ? 'required' : '' %> value="<%= field.value %>"></label></div>
+            <% }) %>
+            <div class="col-12"><label class="form-label small d-block mb-0"><%= L('Photo of this colour (optional; the same colour\'s photo is reused)', 'এই রঙের ছবি (ঐচ্ছিক; একই রঙের আগের ছবি থাকলে সেটিই বসবে)') %><input class="form-control form-control-sm" type="file" name="variant_photo" accept="image/jpeg,image/png,image/webp,image/gif"></label></div>
+            <div class="col-12 text-end"><button class="btn btn-success btn-sm px-4" type="submit"><%= L('+ Add', '+ যোগ করুন') %></button></div>
           </form>
         </div>
       </div>

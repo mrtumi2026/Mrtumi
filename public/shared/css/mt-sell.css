@@ -15,6 +15,16 @@
 .sell-row { position:relative; display:grid; grid-template-columns:2fr 2fr 1.2fr 1fr 40px; gap:8px; align-items:end; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:8px 10px; margin-bottom:8px; }
 .sell-row label { margin:0; min-width:0; }
 .sell-row label span { display:block; font-size:.75rem; font-weight:600; color:#475569; margin-bottom:2px; }
+.sell-photo { grid-column:1 / -1; display:flex; align-items:flex-end; gap:8px; }
+.sell-photo label { flex:1; }
+.sell-photo img, .variant-thumb { width:48px; height:48px; flex:0 0 48px; object-fit:cover; border-radius:10px; border:1px solid #e2e8f0; }
+.sell-photo img[hidden] { display:none; }
+.sell-warn { color:#92400e; font-weight:600; }
+.variant-card { border:1px solid #e2e8f0; border-radius:12px; background:#fff; padding:10px 12px; margin-bottom:10px; }
+.variant-card .form-label { font-size:.75rem; font-weight:600; color:#475569; margin-bottom:2px; }
+.variant-photo { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.variant-photo input[type="file"] { flex:1 1 200px; min-width:0; }
+.variant-thumb.is-empty { display:inline-flex; align-items:center; justify-content:center; color:#94a3b8; font-size:.65rem; text-align:center; line-height:1.2; background:#f8fafc; }
 .sell-remove { height:38px; border:1px solid #fecaca; background:#fff; color:#b91c1c; border-radius:10px; }
 @media (max-width:767.98px) {
   .sell-modes { grid-template-columns:1fr; }

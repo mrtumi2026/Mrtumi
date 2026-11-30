@@ -17,7 +17,7 @@ function priceOf(text, fallback, row) {
 }
 
 // Returns [] when the product is sold in one kind only.
-function readNewVariants(input, basePricePaisa) {
+function readNewVariants(input, basePricePaisa, photos = {}) {
   if (String(input.sell_mode || '') !== 'options') return [];
   const sizes = list(input.variant_size);
   const colors = list(input.variant_color);
@@ -40,7 +40,8 @@ function readNewVariants(input, basePricePaisa) {
     const key = `${size.toLowerCase()}|${color.toLowerCase()}`;
     if (seen.has(key)) throw new ValidationError(`অপশন ${row}: একই সাইজ ও রং দুইবার দেওয়া হয়েছে।`);
     seen.add(key);
-    rows.push({ size, color, pricePaisa: price, stock: Number(stockText) });
+    // `photos` is keyed by the row's place on the form, which blank rows do not shift.
+    rows.push({ size, color, pricePaisa: price, stock: Number(stockText), image: String((photos && photos[i]) || '') });
   }
   if (!rows.length) throw new ValidationError('কমপক্ষে একটি সাইজ বা রং যোগ করুন, অথবা “এক রকমই” বেছে নিন।');
   if (rows.length > MAX_ROWS) throw new ValidationError(`একবারে সর্বোচ্চ ${MAX_ROWS}টি অপশন যোগ করা যায়।`);
@@ -49,6 +50,10 @@ function readNewVariants(input, basePricePaisa) {
     const filled = rows.filter((r) => r[field]).length;
     if (filled && filled !== rows.length) throw new ValidationError(`${label} দিলে সব অপশনেই দিন, নাহলে সব ফাঁকা রাখুন।`);
   }
+  // One photo per colour is enough: the other sizes of that colour show it too.
+  const byColor = new Map();
+  for (const r of rows) if (r.color && r.image && !byColor.has(r.color.toLowerCase())) byColor.set(r.color.toLowerCase(), r.image);
+  for (const r of rows) if (!r.image && r.color) r.image = byColor.get(r.color.toLowerCase()) || '';
   return rows;
 }
 

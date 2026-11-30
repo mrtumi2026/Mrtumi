@@ -646,7 +646,7 @@ async function listProductVariants(productIdInput) {
   if (isMysql()) {
     const pool = require('../db/mysqlPool');
     if (!await pool.queryOne('SELECT id FROM products WHERE id=?', [productId])) throw new NotFoundError('Product not found.');
-    return pool.queryAll(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,created_at
+    return pool.queryAll(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url,created_at
       FROM product_variants WHERE product_id=? ORDER BY id`, [productId]);
   }
   if (!sqlite.get('SELECT id FROM products WHERE id=?', productId)) throw new NotFoundError('Product not found.');
@@ -670,7 +670,7 @@ function duplicateVariantSku(err) {
   throw err;
 }
 
-async function createProductVariant(productIdInput, input, actor = {}) {
+async function createProductVariant(productIdInput, input, actor = {}, { photo = '' } = {}) {
   const productId = positiveId(productIdInput, 'Product');
   const variant = normalizeVariantInput(input);
   if (isMysql()) {
@@ -680,8 +680,10 @@ async function createProductVariant(productIdInput, input, actor = {}) {
         const product = await tx.queryOne('SELECT id,is_archived FROM products WHERE id=? FOR UPDATE', [productId]);
         if (!product) throw new NotFoundError('Product not found.');
         if (Number(product.is_archived)) throw new ValidationError('Archived products must be restored before managing variants.');
-        const inserted = await tx.execute(`INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,status)
-          VALUES (?,?,?,?,?,1)`, [productId,variant.sku,variant.size,variant.color,variant.price]);
+        const sameColour = !photo && variant.color ? await tx.queryOne("SELECT image_url FROM product_variants WHERE product_id=? AND color_label=? AND image_url<>'' ORDER BY id LIMIT 1", [productId, variant.color]) : null;
+        const imageUrl = photo || String(sameColour?.image_url || '');
+        const inserted = await tx.execute(`INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,image_url,status)
+          VALUES (?,?,?,?,?,?,1)`, [productId,variant.sku,variant.size,variant.color,variant.price,imageUrl]);
         const after = { id:Number(inserted.insertId),productId,variantSku:variant.sku,sizeLabel:variant.size,colorLabel:variant.color,pricePaisa:variant.price,status:1,stockOnHand:0,stockReserved:0 };
         await recordAuditLog({ actorType:'admin',actorId:actor.id||null,action:'product.variant.create',entityType:'product_variant',entityId:inserted.insertId,
           beforeState:null,afterState:after,ipAddress:actor.ip||'',userAgent:actor.userAgent||'' }, tx);
@@ -708,7 +710,7 @@ async function createProductVariant(productIdInput, input, actor = {}) {
   }
 }
 
-async function updateProductVariant(productIdInput, variantIdInput, input, actor = {}) {
+async function updateProductVariant(productIdInput, variantIdInput, input, actor = {}, { photo = '' } = {}) {
   const productId = positiveId(productIdInput, 'Product');
   const variantId = positiveId(variantIdInput, 'Variant');
   for (const field of ['size_label','color_label','price_bdt','status']) {
@@ -728,13 +730,14 @@ async function updateProductVariant(productIdInput, variantIdInput, input, actor
       const product = await tx.queryOne('SELECT id,is_archived FROM products WHERE id=? FOR UPDATE', [productId]);
       if (!product) throw new NotFoundError('Product not found.');
       if (Number(product.is_archived)) throw new ValidationError('Archived products must be restored before managing variants.');
-      const before = await tx.queryOne(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status
+      const before = await tx.queryOne(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url
         FROM product_variants WHERE id=? AND product_id=? FOR UPDATE`, [variantId,productId]);
       if (!before) throw new NotFoundError('Variant not found for this product.');
-      await tx.execute('UPDATE product_variants SET size_label=?,color_label=?,price_paisa=?,status=? WHERE id=? AND product_id=?',
-        [variant.size,variant.color,variant.price,status,variantId,productId]);
+      const imageUrl = photo || (String(input.remove_photo || '') === '1' ? '' : String(before.image_url || ''));
+      await tx.execute('UPDATE product_variants SET size_label=?,color_label=?,price_paisa=?,status=?,image_url=? WHERE id=? AND product_id=?',
+        [variant.size,variant.color,variant.price,status,imageUrl,variantId,productId]);
       const after = { id:variantId,productId,variantSku:before.variant_sku,sizeLabel:variant.size,colorLabel:variant.color,pricePaisa:variant.price,
-        stockOnHand:Number(before.stock_on_hand),stockReserved:Number(before.stock_reserved),status };
+        stockOnHand:Number(before.stock_on_hand),stockReserved:Number(before.stock_reserved),status,imageUrl };
       await recordAuditLog({ actorType:'admin',actorId:actor.id||null,action:'product.variant.update',entityType:'product_variant',entityId:variantId,
         beforeState:before,afterState:after,ipAddress:actor.ip||'',userAgent:actor.userAgent||'' }, tx);
       return after;
@@ -792,7 +795,7 @@ async function createProduct(input, actor = {}) {
   if (product.sale > product.regular && product.regular > 0) throw new ValidationError('Sale price cannot exceed regular price.');
   if (product.wholesale > 0 && (!product.minQty || product.wholesale >= (product.sale || product.regular))) throw new ValidationError('Wholesale price requires a minimum quantity and must be lower than selling price.');
   // Sizes and colours typed on the create form; their stock is counted row by row.
-  const newVariants = readNewVariants(input, product.sale || product.regular);
+  const newVariants = readNewVariants(input, product.sale || product.regular, input.variant_photos);
   if (newVariants.length && !isMysql()) throw new ValidationError('Variant management requires MySQL.');
   if (isMysql()) {
     // The shop's own product: the shop pays the affiliate and the reseller itself.
@@ -818,8 +821,8 @@ async function createProduct(input, actor = {}) {
       await tx.execute(OFFER_UPDATE_SQL, offerParams(offer, result.insertId));
       Object.assign(product, offer);
       for (const [index, v] of newVariants.entries()) {
-        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,status) VALUES (?,?,?,?,?,?,1)',
-          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock]);
+        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,image_url,status) VALUES (?,?,?,?,?,?,?,1)',
+          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock, v.image]);
         if (v.stock) await tx.execute(`INSERT INTO stock_ledger (product_id,variant_id,stock_pool,movement_type,qty_delta,balance_after,unit_cost_paisa,reference_type,reference_id,reason,actor_user_id)
           VALUES (?,?,'warehouse','opening',?,?,?,'product',?,'Initial opening stock',?)`, [result.insertId, added.insertId, v.stock, v.stock, product.cost, result.insertId, actor.id || null]);
       }

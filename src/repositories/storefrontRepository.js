@@ -152,6 +152,7 @@ function normalizeVariantRow(row) {
     variant_sku: String(row.variant_sku || ''),
     size_label: String(row.size_label || '').trim(),
     color_label: String(row.color_label || '').trim(),
+    image: String(row.image_url || ''),
     price_paisa: pricePaisa,
     price: Number(paisaToBdtString(pricePaisa)),
     available_stock: availableStock,

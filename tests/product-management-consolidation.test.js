@@ -219,7 +219,7 @@ test('Vendor Product Variants: allows vendor to create and update variants with 
           if (sql.includes('SELECT p.id,p.approval_status,v.lifecycle_status,v.status AS vendor_status FROM products p')) {
             return [[{ id: 501, lifecycle_status: 'active', vendor_status: 1 }], []];
           }
-          if (sql.includes('SELECT v.id,v.variant_sku,v.size_label,v.color_label,v.price_paisa,v.stock_on_hand,v.stock_reserved,v.status FROM product_variants v')) {
+          if (sql.includes('SELECT v.id,v.variant_sku,v.size_label,v.color_label,v.price_paisa,v.stock_on_hand,v.stock_reserved,v.status,v.image_url FROM product_variants v')) {
             return [[{ id: 1001, variant_sku: 'V-1001', size_label: '1 kg', color_label: 'Grade A', price_paisa: 12000, stock_on_hand: 50, stock_reserved: 5, status: 1 }], []];
           }
           if (sql.includes('INSERT INTO product_variants')) {

@@ -118,7 +118,9 @@ function legacyAdminCsrf(req, res, next) {
   // Multer must parse these exact admin product-image bodies before the CSRF field is readable.
   // Their route handlers enforce requireCsrf immediately after parsing and remove staged files on denial.
   const phase06ImageMultipartPath=/^\/admin\/phase06\/products(?:\/\d+)?$/.test(req.path)||
-    /^\/admin\/phase06\/products\/\d+\/gallery\/upload$/.test(req.path);
+    /^\/admin\/phase06\/products\/\d+\/gallery\/upload$/.test(req.path)||
+    // Size / colour options may carry a photo.
+    /^\/admin\/phase06\/products\/\d+\/variants(?:\/\d+)?$/.test(req.path);
   const standardProductImageMultipartPath=req.path==='/admin/products/create'||/^\/admin\/products\/edit\/\d+$/.test(req.path);
   const priorityBannerMultipartPath=req.path==='/admin/banner/create'||/^\/admin\/banner\/update\/\d+$/.test(req.path);
   const settingsMultipartPath = req.path === '/admin/settings/save';
