@@ -1,21 +1,40 @@
 <%- include('../store/partials/header', { title: (isEn ? 'Order ' : 'অর্ডার ') + order.invoice_no }) %>
-<main id="mainContent" class="container py-4 py-md-5">
-  <p><a href="/customer/account/orders" class="text-decoration-none">← <%= isEn ? 'Back to order history' : 'অর্ডারের ইতিহাসে ফিরুন' %></a></p>
-  <div class="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-4">
-    <div><h1 class="h3"><%= isEn ? 'Order details' : 'অর্ডারের বিবরণ' %></h1><p class="text-muted mb-0"><%= isEn ? 'Invoice' : 'ইনভয়েস' %>: <strong><%= order.invoice_no %></strong></p></div>
-    <div class="d-flex align-items-center gap-2 flex-wrap"><span class="badge text-bg-light border"><%= order.statusLabel %></span><a class="btn btn-sm btn-outline-success" href="/customer/account/orders/<%= order.id %>/invoice"><%= isEn ? 'View invoice' : 'ইনভয়েস দেখুন' %></a></div>
-  </div>
-  <section class="card card-body mb-4" aria-labelledby="order-summary-title">
-    <h2 id="order-summary-title" class="h5"><%= isEn ? 'Order summary' : 'অর্ডার সারাংশ' %></h2>
-    <dl class="row mb-0">
-      <dt class="col-sm-3"><%= isEn ? 'Placed' : 'অর্ডারের সময়' %></dt><dd class="col-sm-9"><%= order.dateLabel %></dd>
-      <dt class="col-sm-3"><%= isEn ? 'Payment' : 'পেমেন্ট' %></dt><dd class="col-sm-9"><%= order.paymentMethodLabel %> · <%= order.paymentStatusLabel %></dd>
-      <dt class="col-sm-3"><%= isEn ? 'Delivery area' : 'ডেলিভারি এলাকা' %></dt><dd class="col-sm-9"><%= [order.shipping_address, order.upazila, order.district, order.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ') %></dd>
+<link href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+<main id="mainContent" class="mtp mtp-order-page">
+  <p class="mb-2"><a href="/customer/account/orders">← <%= isEn ? 'Back to order history' : 'অর্ডারের ইতিহাসে ফিরুন' %></a></p>
+  <h1 class="visually-hidden"><%= isEn ? 'Order details' : 'অর্ডারের বিবরণ' %></h1>
+  <section class="mtp-card mt-0" aria-label="<%= isEn ? 'Order progress' : 'অর্ডারের অগ্রগতি' %>">
+    <%- include('../partials/order-progress', { order: progress }) %>
+    <a class="btn btn-sm btn-outline-success mt-2" href="/customer/account/orders/<%= order.id %>/invoice"><i class="fas fa-file-invoice" aria-hidden="true"></i> <%= isEn ? 'View invoice' : 'ইনভয়েস দেখুন' %></a>
+  </section>
+
+  <section class="mtp-card" aria-labelledby="items-title">
+    <h2 id="items-title" class="mtp-card-title"><%= isEn ? 'Items' : 'পণ্যসমূহ' %></h2>
+    <% if (items.length) { %><ul class="mtp-lines">
+      <% items.forEach((item) => { const options = [item.size_label, item.color_label].filter(Boolean).join(' / '); %>
+        <li><span><b><%= item.product_name %></b><small><% if (options) { %><%= options %> · <% } %><%= item.unitPriceLabel %> × <%= item.qty %></small></span><strong><%= item.lineTotalLabel %></strong></li>
+      <% }) %>
+    </ul><% } else { %><p class="text-muted"><%= isEn ? 'No item rows are available for this legacy order.' : 'এই পুরোনো অর্ডারের পণ্যের সারি পাওয়া যায়নি।' %></p><% } %>
+    <dl class="mtp-totals">
+      <div><dt><%= isEn ? 'Subtotal' : 'সাবটোটাল' %></dt><dd><%= order.subtotalLabel %></dd></div>
+      <div><dt><%= isEn ? 'Discount' : 'ছাড়' %></dt><dd><%= order.discountLabel %></dd></div>
+      <div><dt><%= isEn ? 'Delivery' : 'ডেলিভারি' %></dt><dd><%= order.shippingLabel %></dd></div>
+      <% if (order.walletUsedPaisa > 0) { %><div><dt><%= isEn ? 'Paid from wallet' : 'ওয়ালেট থেকে পরিশোধ' %></dt><dd>-<%= order.walletLabel %></dd></div><% } %>
+      <div class="is-total"><dt><%= isEn ? 'Total' : 'সর্বমোট' %></dt><dd><%= order.totalLabel %></dd></div>
     </dl>
   </section>
 
-  <section class="card card-body mb-4" aria-labelledby="tracking-title">
-    <h2 id="tracking-title" class="h5"><%= isEn ? 'Delivery & Shipment Tracking' : 'ডেলিভারি ও শিপমেন্ট ট্র্যাকিং' %></h2>
+  <section class="mtp-card" aria-labelledby="order-summary-title">
+    <h2 id="order-summary-title" class="mtp-card-title"><%= isEn ? 'Order summary' : 'অর্ডার সারাংশ' %></h2>
+    <dl class="mtp-facts">
+      <div><dt><%= isEn ? 'Placed' : 'অর্ডারের সময়' %></dt><dd><%= order.dateLabel %></dd></div>
+      <div><dt><%= isEn ? 'Payment' : 'পেমেন্ট' %></dt><dd><%= order.paymentMethodLabel %> · <%= order.paymentStatusLabel %></dd></div>
+      <div><dt><%= isEn ? 'Delivery area' : 'ডেলিভারি এলাকা' %></dt><dd><%= [order.shipping_address, order.upazila, order.district, order.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ') %></dd></div>
+    </dl>
+  </section>
+
+  <section class="mtp-card" aria-labelledby="tracking-title">
+    <h2 id="tracking-title" class="mtp-card-title"><%= isEn ? 'Delivery & Shipment Tracking' : 'ডেলিভারি ও শিপমেন্ট ট্র্যাকিং' %></h2>
     <% if (shipments && shipments.length) { %>
       <div class="row g-3">
         <% shipments.forEach((shipment) => { %>
@@ -44,8 +63,8 @@
   </section>
 
   <% if (typeof parcels !== 'undefined' && parcels.length) { %>
-  <section class="card card-body mb-4" aria-labelledby="journey-title">
-    <h2 id="journey-title" class="h5"><%= isEn ? 'Where is my parcel?' : 'আমার পার্সেল এখন কোথায়?' %></h2>
+  <section class="mtp-card" aria-labelledby="journey-title">
+    <h2 id="journey-title" class="mtp-card-title"><%= isEn ? 'Where is my parcel?' : 'আমার পার্সেল এখন কোথায়?' %></h2>
     <% parcels.forEach(function (parcel, index) { %>
       <div class="<%= index ? 'border-top pt-2 mt-2' : '' %>">
         <% if (parcels.length > 1) { %><div class="fw-semibold mb-1"><%= isEn ? 'Parcel ' + (index + 1) : 'পার্সেল ' + (index + 1).toLocaleString('bn-BD') %></div><% } %>
@@ -57,36 +76,25 @@
   </section>
   <% } %>
 
-  <section class="mb-4" aria-labelledby="status-history-title">
-    <h2 id="status-history-title" class="h5"><%= isEn ? 'Order status history' : 'অর্ডারের অবস্থা-ইতিহাস' %></h2>
-    <% if (statusHistory.length) { %><ol class="list-group list-group-numbered">
-      <% statusHistory.forEach((event) => { %><li class="list-group-item d-flex justify-content-between flex-wrap gap-2"><strong><%= event.statusLabel %></strong><time datetime="<%= event.created_at instanceof Date ? event.created_at.toISOString() : event.created_at %>"><%= event.dateLabel %></time></li><% }) %>
-    </ol><% } else { %><p class="text-muted"><%= isEn ? 'No status history is available yet.' : 'এখনো কোনো অবস্থা-ইতিহাস নেই।' %></p><% } %>
-  </section>
+  <details class="mtp-card">
+    <summary><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> <%= isEn ? 'Order status history' : 'অর্ডারের অবস্থা-ইতিহাস' %></summary>
+    <div class="mtp-body">
+    <% if (statusHistory.length) { %><ul class="mtp-lines">
+      <% statusHistory.forEach((event) => { %><li><b><%= event.statusLabel %></b><time class="small text-muted" datetime="<%= event.created_at instanceof Date ? event.created_at.toISOString() : event.created_at %>"><%= event.dateLabel %></time></li><% }) %>
+    </ul><% } else { %><p class="text-muted mb-0"><%= isEn ? 'No status history is available yet.' : 'এখনো কোনো অবস্থা-ইতিহাস নেই।' %></p><% } %>
+    </div>
+  </details>
 
-  <h2 class="h5"><%= isEn ? 'Items' : 'পণ্যসমূহ' %></h2>
-  <% if (items.length) { %><div class="table-responsive" tabindex="0" role="region" aria-label="<%= isEn ? 'Order items' : 'অর্ডারের পণ্যসমূহ' %>">
-    <table class="table align-middle"><thead><tr><th><%= isEn ? 'Product' : 'পণ্য' %></th><th><%= isEn ? 'Options' : 'বিকল্প' %></th><th><%= isEn ? 'Quantity' : 'পরিমাণ' %></th><th><%= isEn ? 'Unit price' : 'একক মূল্য' %></th><th><%= isEn ? 'Line total' : 'সর্বমোট' %></th></tr></thead>
-      <tbody><% items.forEach((item) => { %><tr><td><%= item.product_name %></td><td><%= [item.size_label, item.color_label].filter(Boolean).join(' / ') || '—' %></td><td><%= item.qty %></td><td><%= item.unitPriceLabel %></td><td><%= item.lineTotalLabel %></td></tr><% }) %></tbody>
-    </table>
-  </div><% } else { %><p class="text-muted"><%= isEn ? 'No item rows are available for this legacy order.' : 'এই পুরোনো অর্ডারের পণ্যের সারি পাওয়া যায়নি।' %></p><% } %>
-  <section class="ms-auto mt-4" style="max-width:360px"><dl class="row">
-    <dt class="col-7"><%= isEn ? 'Subtotal' : 'সাবটোটাল' %></dt><dd class="col-5 text-end"><%= order.subtotalLabel %></dd>
-    <dt class="col-7"><%= isEn ? 'Discount' : 'ছাড়' %></dt><dd class="col-5 text-end"><%= order.discountLabel %></dd>
-    <dt class="col-7"><%= isEn ? 'Delivery' : 'ডেলিভারি' %></dt><dd class="col-5 text-end"><%= order.shippingLabel %></dd>
-    <% if (order.walletUsedPaisa > 0) { %><dt class="col-7"><%= isEn ? 'Paid from wallet' : 'ওয়ালেট থেকে পরিশোধ' %></dt><dd class="col-5 text-end">-<%= order.walletLabel %></dd><% } %>
-    <dt class="col-7 border-top pt-2"><%= isEn ? 'Total' : 'সর্বমোট' %></dt><dd class="col-5 text-end border-top pt-2 fw-bold"><%= order.totalLabel %></dd>
-  </dl></section>
-
-  <% if (cancellations.length) { %><section class="card card-body mt-4"><h2 class="h5"><%= isEn ? 'Cancellation requests' : 'বাতিলের অনুরোধ' %></h2><ul class="mb-0"><% cancellations.forEach((request) => { %><li><%= request.statusLabel %> · <%= request.dateLabel %> — <%= request.reason %></li><% }) %></ul></section><% } %>
+  <% if (cancellations.length) { %><section class="mtp-card"><h2 class="mtp-card-title"><%= isEn ? 'Cancellation requests' : 'বাতিলের অনুরোধ' %></h2><ul class="mb-0"><% cancellations.forEach((request) => { %><li><%= request.statusLabel %> · <%= request.dateLabel %> — <%= request.reason %></li><% }) %></ul></section><% } %>
   <% if (canCancel) { %>
-    <form method="post" action="/customer/account/orders/<%= order.id %>/cancel" class="card card-body mt-4" data-testid="cancel-order-form">
+    <details class="mtp-card"><summary><i class="fas fa-ban" aria-hidden="true"></i> <%= isEn ? 'Request cancellation' : 'বাতিলের অনুরোধ' %></summary>
+    <form method="post" action="/customer/account/orders/<%= order.id %>/cancel" class="mtp-body" data-testid="cancel-order-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <h2 class="h5"><%= isEn ? 'Request cancellation' : 'বাতিলের অনুরোধ' %></h2>
+      
       <p class="small text-muted"><%= isEn ? 'Availability follows the current store cancellation settings. The request and order transition are recorded together.' : 'বর্তমান স্টোর বাতিল-সেটিং অনুযায়ী অনুরোধ গ্রহণযোগ্য হবে। অনুরোধ ও অর্ডারের অবস্থা একসঙ্গে সংরক্ষিত হয়।' %></p>
       <label class="form-label" for="cancelReason"><%= isEn ? 'Reason' : 'কারণ' %></label><input id="cancelReason" class="form-control mb-3" name="reason" minlength="3" maxlength="255" required>
       <button class="btn btn-outline-danger align-self-start" type="submit"><%= isEn ? 'Request cancellation' : 'বাতিলের অনুরোধ' %></button>
-    </form>
+    </form></details>
   <% } %>
 
   <% const wasDelivered = statusHistory.some((event) => event.to_status === 'delivered'); %>
@@ -94,9 +102,10 @@
   <% if (['shipped','delivered','return_requested'].includes(order.order_status) && wasDelivered && !anyReturnable) { %>
     <div class="alert alert-secondary mt-4"><%= isEn ? 'The products in this order cannot be returned. Such products are checked at delivery.' : 'এই অর্ডারের পণ্যগুলোতে রিটার্ন নেই। এমন পণ্য ডেলিভারির সময় দেখে নিতে হয়।' %> <a href="/returns-refunds"><%= isEn ? 'Return policy' : 'রিটার্ন পলিসি' %></a></div>
   <% } else if (['shipped','delivered','return_requested'].includes(order.order_status)) { %>
-    <form method="post" enctype="multipart/form-data" action="/customer/account/orders/<%= order.id %>/returns" class="card card-body mt-4" id="returnRequestForm">
+    <details class="mtp-card"><summary><i class="fas fa-rotate-left" aria-hidden="true"></i> <%= isEn ? 'Return / delivery refusal' : 'রিটার্ন / ডেলিভারি প্রত্যাখ্যান' %></summary>
+    <form method="post" enctype="multipart/form-data" action="/customer/account/orders/<%= order.id %>/returns" class="mtp-body" id="returnRequestForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <h2 class="h5"><%= isEn ? 'Return / delivery refusal' : 'রিটার্ন / ডেলিভারি প্রত্যাখ্যান' %></h2>
+      
       <p class="text-muted"><%= isEn ? 'Send the request within 24 hours of receiving the product. A return for a wrong, damaged, expired or missing item is free for you. For a change of mind you pay the return fee. The first delivery charge is not refunded.' : 'পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে আবেদন করুন। ভুল, নষ্ট, মেয়াদোত্তীর্ণ বা কম পণ্যের রিটার্নে আপনার কোনো খরচ নেই। মত বদলের রিটার্নে রিটার্ন ফি আপনি দেবেন। প্রথম ডেলিভারি চার্জ ফেরত হয় না।' %> <a href="/returns-refunds"><%= isEn ? 'See the return policy' : 'রিটার্ন পলিসি দেখুন' %></a></p>
       <fieldset class="mb-3"><legend class="form-label"><%= isEn ? 'Select item(s)' : 'পণ্য নির্বাচন করুন' %></legend>
         <% items.forEach((item) => { const locked = wasDelivered && Number(item.is_returnable) !== 1; %><div class="form-check d-flex align-items-center gap-2 mb-2"><input class="form-check-input return-line" type="checkbox" value="<%= item.id %>" data-qty="<%= item.qty %>" id="returnItem<%= item.id %>" <%= locked ? 'disabled' : '' %>><label class="form-check-label flex-grow-1" for="returnItem<%= item.id %>"><%= item.product_name %> · <%= item.qty %><% if (Number(item.is_returnable) !== 1) { %> <span class="badge text-bg-light border"><%= isEn ? 'No return' : 'রিটার্ন নেই' %></span><% } %></label><input class="form-control form-control-sm return-qty" type="number" min="1" max="<%= item.qty %>" value="1" aria-label="<%= isEn ? 'Return quantity' : 'রিটার্ন পরিমাণ' %>" style="width:6rem"></div><% }) %>
@@ -105,8 +114,8 @@
       <label class="form-label" for="claimType"><%= isEn ? 'Claim type' : 'দাবির ধরন' %></label><select class="form-select mb-3" name="claim_type" id="claimType" required><% if (anyReturnable) { %><option value="standard"><%= isEn ? 'Change of mind (return fee applies)' : 'মত বদল (রিটার্ন ফি লাগবে)' %></option><option value="wrong"><%= isEn ? 'Wrong item' : 'ভুল পণ্য' %></option><option value="damaged"><%= isEn ? 'Damaged' : 'ক্ষতিগ্রস্ত' %></option><option value="expired"><%= isEn ? 'Expired' : 'মেয়াদোত্তীর্ণ' %></option><option value="missing"><%= isEn ? 'Missing item' : 'অনুপস্থিত পণ্য' %></option><% } %><% if (!wasDelivered) { %><option value="refusal"><%= isEn ? 'Delivery refusal' : 'ডেলিভারি প্রত্যাখ্যান' %></option><% } %></select>
       <label class="form-label" for="returnReason"><%= isEn ? 'Reason' : 'কারণ' %></label><textarea class="form-control mb-3" name="reason" id="returnReason" minlength="5" maxlength="500" required></textarea>
       <label class="form-label" for="returnEvidence"><%= isEn ? 'Private evidence image (optional)' : 'ব্যক্তিগত প্রমাণের ছবি (ঐচ্ছিক)' %></label><input class="form-control mb-3" type="file" name="evidence" id="returnEvidence" accept="image/jpeg,image/png,image/webp,image/gif">
-      <button class="btn btn-primary align-self-start" type="submit"><%= isEn ? 'Submit for review' : 'পর্যালোচনার জন্য জমা দিন' %></button>
-    </form>
+      <button class="btn btn-success align-self-start" type="submit"><%= isEn ? 'Submit for review' : 'পর্যালোচনার জন্য জমা দিন' %></button>
+    </form></details>
     <script>
       document.getElementById('returnRequestForm').addEventListener('submit', function(event) {
         const selected = [...this.querySelectorAll('.return-line:checked')].map((checkbox) => ({
@@ -119,22 +128,23 @@
     </script>
   <% } %>
 
-  <% if (returns.length) { %><section class="card card-body mt-4"><h2 class="h5"><%= isEn ? 'Return request status' : 'রিটার্ন অনুরোধের অবস্থা' %></h2><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>#</th><th><%= isEn ? 'Claim' : 'দাবি' %></th><th><%= isEn ? 'Status' : 'অবস্থা' %></th><th><%= isEn ? 'Submitted' : 'জমা' %></th><th><%= isEn ? 'Decision' : 'সিদ্ধান্ত' %></th><th><%= isEn ? 'Evidence' : 'প্রমাণ' %></th></tr></thead><tbody>
+  <% if (returns.length) { %><section class="mtp-card"><h2 class="mtp-card-title"><%= isEn ? 'Return request status' : 'রিটার্ন অনুরোধের অবস্থা' %></h2><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>#</th><th><%= isEn ? 'Claim' : 'দাবি' %></th><th><%= isEn ? 'Status' : 'অবস্থা' %></th><th><%= isEn ? 'Submitted' : 'জমা' %></th><th><%= isEn ? 'Decision' : 'সিদ্ধান্ত' %></th><th><%= isEn ? 'Evidence' : 'প্রমাণ' %></th></tr></thead><tbody>
     <% returns.forEach((request) => { %><tr><td><%= request.id %></td><td><%= (({ standard: ['মত বদল', 'Change of mind'], wrong: ['ভুল পণ্য', 'Wrong item'], damaged: ['ক্ষতিগ্রস্ত', 'Damaged'], expired: ['মেয়াদোত্তীর্ণ', 'Expired'], missing: ['অনুপস্থিত পণ্য', 'Missing item'], refusal: ['ডেলিভারি প্রত্যাখ্যান', 'Delivery refusal'] })[request.claim_type] || [request.claim_type, request.claim_type])[isEn ? 1 : 0] %></td><td><%= request.statusLabel %></td><td><%= request.dateLabel %></td><td><%= request.decision_note || '—' %><% if (request.pickup_method) { %><div class="small mt-1"><%= ({ courier: isEn ? 'We collect it by courier' : 'কুরিয়ার দিয়ে আমরা পণ্য সংগ্রহ করব', own_rider: isEn ? 'Our delivery person will collect it' : 'আমাদের ডেলিভারি ম্যান পণ্য নিয়ে আসবেন', customer_send: isEn ? 'Please send the parcel to us' : 'পার্সেলটি আমাদের কাছে পাঠান', none: isEn ? 'Nothing needs to be collected' : 'পণ্য সংগ্রহের দরকার নেই' })[request.pickup_method] %><% if (request.pickup_courier) { %> · <%= request.pickup_courier %><% } %><% if (request.pickup_tracking) { %> · <%= isEn ? 'Tracking' : 'ট্র্যাকিং' %>: <strong><%= request.pickup_tracking %></strong><% } %></div><div class="small fw-semibold"><% if (request.fee_payer === 'customer' && request.pickup_method !== 'customer_send' && Number(request.pickup_cost_paisa) > 0) { %><%= isEn ? 'Return fee taken from your refund' : 'রিটার্ন ফি (রিফান্ড থেকে কাটা হবে)' %>: <%= request.costLabel %><% } else if (request.fee_payer === 'customer') { %><%= isEn ? 'You pay the sending cost' : 'পাঠানোর খরচ আপনার' %><% } else if (request.pickup_method === 'customer_send') { %><%= isEn ? 'Keep the receipt; the courier cost is added to your wallet' : 'রসিদ রাখুন; কুরিয়ার খরচ আপনার ওয়ালেটে ফেরত দেওয়া হবে' %><% } else { %><%= isEn ? 'The return is free for you' : 'রিটার্নে আপনার কোনো খরচ নেই' %><% } %></div><% } %></td><td><% if (request.evidenceAvailable) { %><a href="/customer/account/returns/<%= request.id %>/evidence"><%= isEn ? 'Download' : 'ডাউনলোড' %></a><% } else if (request.evidence_path) { %><span class="text-muted"><%= isEn ? 'Stored legacy evidence' : 'পুরোনো সংরক্ষিত প্রমাণ' %></span><% } else { %>—<% } %></td></tr>
       <% if (request.history.length) { %><tr><td colspan="6"><small><%= isEn ? 'Status history:' : 'অবস্থা-ইতিহাস:' %> <% request.history.forEach((event, index) => { %><%= index ? ' → ' : '' %><%= event.toLabel %> (<%= event.dateLabel %>)<% }) %></small></td></tr><% } %>
     <% }) %>
   </tbody></table></div></section><% } %>
 
-  <% if (refundable) { %><form method="post" action="/customer/account/orders/<%= order.id %>/refunds" class="card card-body mt-4" data-testid="refund-request-form">
+  <% if (refundable) { %><details class="mtp-card"><summary><i class="fas fa-money-bill-transfer" aria-hidden="true"></i> <%= isEn ? 'Request a refund' : 'রিফান্ড অনুরোধ' %></summary>
+    <form method="post" action="/customer/account/orders/<%= order.id %>/refunds" class="mtp-body" data-testid="refund-request-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="request_key" value="<%= refundRequestKey %>">
-    <h2 class="h5"><%= isEn ? 'Request a refund' : 'রিফান্ড অনুরোধ' %></h2>
+    
     <p class="small text-muted"><%= isEn ? 'After our team approves it, the money is added to your wallet. You can use the wallet on your next orders.' : 'আমরা অনুমোদন করলে টাকা আপনার ওয়ালেটে যোগ হবে। পরের অর্ডারে ওয়ালেট ব্যবহার করতে পারবেন।' %> <%= isEn ? 'You can request up to' : 'সর্বোচ্চ অনুরোধ করা যাবে' %> <strong><%= refundRemainingLabel %></strong></p>
     <% if (typeof holdbackNote !== 'undefined' && holdbackNote) { %><p class="small text-muted"><%= isEn ? 'Not refunded: first delivery charge' : 'ফেরত হবে না: প্রথম ডেলিভারি চার্জ' %> <%= holdbackNote.delivery %><% if (holdbackNote.fee) { %> · <%= isEn ? 'return fee' : 'রিটার্ন ফি' %> <%= holdbackNote.fee %><% } %></p><% } %>
     <label class="form-label" for="refundAmount"><%= isEn ? 'Amount (taka)' : 'পরিমাণ (টাকা)' %></label><input class="form-control mb-3" type="number" id="refundAmount" name="amount_taka" min="0.01" max="<%= (refundRemainingPaisa / 100).toFixed(2) %>" value="<%= (refundRemainingPaisa / 100).toFixed(2) %>" step="0.01" required>
     <label class="form-label" for="refundReason"><%= isEn ? 'Reason' : 'কারণ' %></label><textarea class="form-control mb-3" id="refundReason" name="reason" minlength="3" maxlength="255" required></textarea>
-    <button class="btn btn-outline-primary align-self-start" type="submit"><%= isEn ? 'Submit refund request' : 'রিফান্ড অনুরোধ জমা দিন' %></button>
-  </form><% } %>
-  <% if (refunds.length) { %><section class="card card-body mt-4"><h2 class="h5"><%= isEn ? 'Refund request status' : 'রিফান্ড অনুরোধের অবস্থা' %></h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>#</th><th><%= isEn ? 'Amount' : 'পরিমাণ' %></th><th><%= isEn ? 'Status' : 'অবস্থা' %></th><th><%= isEn ? 'Reason' : 'কারণ' %></th><th><%= isEn ? 'History' : 'ইতিহাস' %></th></tr></thead><tbody>
+    <button class="btn btn-outline-success align-self-start" type="submit"><%= isEn ? 'Submit refund request' : 'রিফান্ড অনুরোধ জমা দিন' %></button>
+  </form></details><% } %>
+  <% if (refunds.length) { %><section class="mtp-card"><h2 class="mtp-card-title"><%= isEn ? 'Refund request status' : 'রিফান্ড অনুরোধের অবস্থা' %></h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>#</th><th><%= isEn ? 'Amount' : 'পরিমাণ' %></th><th><%= isEn ? 'Status' : 'অবস্থা' %></th><th><%= isEn ? 'Reason' : 'কারণ' %></th><th><%= isEn ? 'History' : 'ইতিহাস' %></th></tr></thead><tbody>
     <% refunds.forEach((refund) => { %><tr><td><%= refund.id %></td><td><%= refund.amountLabel %></td><td><%= refund.statusLabel %></td><td><%= refund.reason %></td><td><% if (refund.history.length) { %><%= refund.history.map((event) => event.toLabel + ' (' + event.dateLabel + ')').join(' → ') %><% } else { %>—<% } %></td></tr><% }) %>
   </tbody></table></div><p class="small text-muted mb-0"><%= isEn ? 'A completed refund has been added to your wallet.' : 'সম্পন্ন রিফান্ডের টাকা আপনার ওয়ালেটে যোগ হয়েছে।' %> <a href="/customer/account/referrals"><%= isEn ? 'See my wallet' : 'আমার ওয়ালেট দেখুন' %></a></p></section><% } %>
 </main>
