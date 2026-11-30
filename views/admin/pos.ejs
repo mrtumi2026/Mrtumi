@@ -39,7 +39,7 @@
                   style="cursor: pointer; transition: border-color 0.15s;"
                   data-product="<%= JSON.stringify({ id: p.id, name: p.name, price: p.new_price, image: p.image, stock: p.stock }) %>"
                 >
-                  <img src="<%= p.image %>" alt="" class="w-100 rounded-2 mb-2" style="height: 105px; object-fit: cover;" />
+                  <img src="<%= p.image || '/uploads/default/product.svg' %>" alt="" class="w-100 rounded-2 mb-2" style="height: 105px; object-fit: cover;" />
                   <div class="fw-semibold text-truncate" style="font-size: 12.5px;"><%= p.name %></div>
                   <div class="d-flex justify-content-between align-items-center mt-1">
                     <span class="fw-bold text-success">৳<%= p.new_price %></span>

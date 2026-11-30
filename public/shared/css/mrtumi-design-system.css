@@ -3,6 +3,21 @@
    Bilingual (`bn` + `en`), WCAG AA Contrast-Verified, Mobile-First Foundation
    ========================================================================== */
 
+/* Bangla letters use Kalpurush (SIL OFL 1.1, see /shared/fonts/Kalpurush-OFL.txt), the closest free
+   Unicode face to SutonnyMJ. The unicode-range leaves Latin text to the next font in each stack. */
+@font-face {
+  font-family: 'MT Bangla';
+  src: url('/shared/fonts/Kalpurush.ttf') format('truetype');
+  font-display: swap;
+  size-adjust: 106%;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+/* Letter spacing cuts the line that joins Bangla letters, so Bangla pages never use it. */
+:lang(bn) *:not(code):not(kbd):not(input[type="password"]) {
+  letter-spacing: normal !important;
+}
+
 :root {
   /* Brand Primary — Grocery Market Emerald */
   --mt-primary-950: #072618;
@@ -55,7 +70,7 @@
   --mt-focus-ring-contrast: #fbbf24;
 
   /* Typography */
-  --mt-font-sans: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mt-font-sans: 'MT Bangla', 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --mt-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Spacing & Radii */
@@ -979,4 +994,73 @@ code,
 /* The floating assistant button must not cover a dialog's Save button. */
 body.modal-open #gaw-toggle {
   display: none;
+}
+
+/* Panel tables that do not fit a phone (set by /shared/js/mt-tables.js): one card per row. */
+@media screen and (max-width: 767.98px) {
+  .content-page table.mt-auto-cards,
+  .content-page table.mt-auto-cards > tbody,
+  .content-page table.mt-auto-cards > tbody > tr,
+  .content-page table.mt-auto-cards > tfoot,
+  .content-page table.mt-auto-cards > tfoot > tr {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    white-space: normal;
+  }
+
+  .content-page table.mt-auto-cards > thead,
+  .content-page table.mt-auto-cards > colgroup { display: none; }
+
+  /* A "select all" box in the heading row stays reachable. */
+  .content-page table.mt-auto-cards > thead:has(input[type="checkbox"]) { display: block; }
+  .content-page table.mt-auto-cards > thead:has(input[type="checkbox"]) > tr { display: block; }
+  .content-page table.mt-auto-cards > thead:has(input[type="checkbox"]) th { display: none; }
+  .content-page table.mt-auto-cards > thead th:has(input[type="checkbox"]) { display: block !important; border: 0; padding: 8px 14px; background: transparent; }
+  .content-page table.mt-auto-cards > thead:has(input[type="checkbox"]) th:has(input)::after { content: " সব বাছাই করুন"; font-size: 13px; text-transform: none; }
+  :lang(en) .content-page table.mt-auto-cards > thead:has(input[type="checkbox"]) th:has(input)::after { content: " Select all"; }
+
+  .content-page table.mt-auto-cards > tbody > tr {
+    width: auto !important;
+    margin: 0 0 10px;
+    padding: 6px 0;
+    border: 1px solid #dbe3ec;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+  }
+
+  .content-page .table-responsive > table.mt-auto-cards > tbody,
+  .content-page .tbl-card-body > table.mt-auto-cards > tbody { padding: 8px 8px 0; display: block; }
+
+  .content-page table.mt-auto-cards > tbody > tr > td,
+  .content-page table.mt-auto-cards > tfoot > tr > td,
+  .content-page table.mt-auto-cards > tfoot > tr > th,
+  .content-page table.mt-auto-cards > tbody > tr > th {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 5px 12px;
+    border: 0;
+    box-shadow: none;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+
+  .content-page table.mt-auto-cards > tbody > tr > td:empty { display: none; }
+
+  .content-page table.mt-auto-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: none;
+  }
+
+  .content-page table.mt-auto-cards td .form-control,
+  .content-page table.mt-auto-cards td .form-select { max-width: 100%; }
 }

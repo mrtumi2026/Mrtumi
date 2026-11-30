@@ -1,7 +1,7 @@
 /* ==========================================================================
    Mr. Tumi Grocery & Gift — Admin, Vendor & Reseller Control Panel Stylesheet
    ========================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
   --ub-topbar-bg: #151e2c;
@@ -42,7 +42,7 @@ body[data-theme="dark"] {
 }
 
 body {
-  font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'MT Bangla', 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--ub-body-bg);
   color: #1e293b;
   margin: 0;

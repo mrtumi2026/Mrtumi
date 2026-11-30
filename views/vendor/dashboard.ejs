@@ -117,7 +117,7 @@
               <tr>
                 <td>
                   <div class="d-flex align-items-center gap-2">
-                    <img src="<%= p.image %>" class="p-thumb" alt="" />
+                    <img src="<%= p.image || '/uploads/default/product.svg' %>" class="p-thumb" alt="" />
                     <span class="fw-semibold text-truncate" style="max-width:130px;"><%= p.name %></span>
                   </div>
                 </td>

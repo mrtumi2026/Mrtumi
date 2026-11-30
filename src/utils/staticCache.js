@@ -9,7 +9,7 @@ function setStaticCacheHeaders(res, filePath) {
   const versioned = Boolean(res.req && res.req.query && res.req.query.v);
   let value = 'public, max-age=3600';
   if (versioned) value = 'public, max-age=31536000, immutable';
-  else if (/\.(?:jpe?g|png|webp|gif|svg|ico|woff2?)$/i.test(filePath)) value = 'public, max-age=604800';
+  else if (/\.(?:jpe?g|png|webp|gif|svg|ico|woff2?|ttf)$/i.test(filePath)) value = 'public, max-age=604800';
   res.setHeader('Cache-Control', value);
 }
 

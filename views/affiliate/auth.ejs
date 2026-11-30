@@ -1,6 +1,6 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="<%= typeof locale !== 'undefined' && locale === 'en' ? 'en' : 'bn' %>">
 <head>
   <meta charset="utf-8" />
   <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
@@ -8,7 +8,7 @@
   <meta name="description" content="<%= L('Mr. Tumi affiliate programme: share your link and earn commission on orders.', 'মি. তুমি অ্যাফিলিয়েট প্রোগ্রাম: আপনার লিংক শেয়ার করুন, সেই লিংকের অর্ডার থেকে কমিশন পান।') %>" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="shortcut icon" href="/uploads/brand/mt-favicon.png" />
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="/lib/bootstrap/bootstrap.min.css?v=5.3.3" rel="stylesheet" />
   <link href="/lib/fontawesome/css/all.min.css?v=6.5.2" rel="stylesheet" />
   <link href="/shared/css/mrtumi-design-system.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />

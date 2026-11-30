@@ -1,5 +1,5 @@
 /* Sign-in and registration pages for sellers, resellers and affiliates. */
-body.mt-join-page { font-family: 'Hind Siliguri', 'Inter', sans-serif; min-height: 100vh; margin: 0; background: radial-gradient(circle at top left, #dcfce7 0%, #f8fafc 55%, #e2e8f0 100%); display: flex; align-items: center; justify-content: center; padding: 24px 14px; color: #0f172a; }
+body.mt-join-page { font-family: 'MT Bangla', 'Inter', sans-serif; min-height: 100vh; margin: 0; background: radial-gradient(circle at top left, #dcfce7 0%, #f8fafc 55%, #e2e8f0 100%); display: flex; align-items: center; justify-content: center; padding: 24px 14px; color: #0f172a; }
 .mt-join { width: 100%; max-width: 1040px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); background: #fff; border-radius: 26px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 30px 70px rgba(15, 23, 42, .12); }
 .mt-join-aside { position: relative; overflow: hidden; padding: 38px 34px; color: #fff; background: linear-gradient(150deg, #072618 0%, #14532d 55%, #178a46 100%); }
 .mt-join--reseller .mt-join-aside { background: linear-gradient(150deg, #1e1b4b 0%, #3730a3 60%, #4f46e5 100%); }

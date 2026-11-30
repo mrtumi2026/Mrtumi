@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
   --pb-green-dark: #0d3b26;
@@ -10,7 +10,7 @@
 }
 
 body {
-  font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', sans-serif;
+  font-family: 'MT Bangla', 'Inter', 'Noto Sans Bengali', sans-serif;
   background-color: var(--pb-bg);
   color: #1e293b;
   margin: 0;

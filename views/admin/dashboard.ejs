@@ -421,7 +421,7 @@
                   <tr>
                     <td>
                       <div style="display:flex;align-items:center;gap:10px;">
-                        <img src="<%= p.image %>" class="p-thumb" alt="<%= p.name %>" />
+                        <img src="<%= p.image || '/uploads/default/product.svg' %>" class="p-thumb" alt="<%= p.name %>" />
                         <a href="/admin/products/edit/<%= p.id %>" class="text-dark text-decoration-none" style="font-weight:500;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;">
                           <%= p.name %>
                         </a>

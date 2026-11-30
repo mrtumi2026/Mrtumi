@@ -31,10 +31,10 @@
           <tr>
             <td>
               <div class="d-flex align-items-center gap-2">
-                <img src="<%= p.image %>" class="p-thumb" alt="" />
+                <img src="<%= p.image || '/uploads/default/product.svg' %>" class="p-thumb" alt="" />
                 <div>
                   <div class="fw-semibold"><%= p.name %></div>
-                  <small class="text-muted">SKU: <%= p.sku || p.code %></small><br><span class="badge <%= Number(p.status) ? 'bg-success' : 'bg-secondary' %>"><%= Number(p.status) ? 'Active' : 'Inactive' %></span>
+                  <small class="text-muted">SKU: <%= p.sku || p.code %></small><br><span class="badge <%= Number(p.status) ? 'bg-success' : 'bg-secondary' %>"><%= Number(p.status) ? (locale === 'en' ? 'Active' : 'চালু') : (locale === 'en' ? 'Inactive' : 'বন্ধ') %></span>
                 </div>
               </div>
             </td>
@@ -58,7 +58,7 @@
               <a href="/vendor/products/edit/<%= p.id %>" class="btn btn-sm btn-outline-primary py-1 px-2"><i class="fas fa-edit"></i></a>
               <form action="/vendor/products/<%= p.id %>/status" method="POST" class="d-inline">
                 <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>"><input type="hidden" name="status" value="<%= Number(p.status) ? 0 : 1 %>">
-                <button type="submit" class="btn btn-sm <%= Number(p.status) ? 'btn-outline-danger' : 'btn-outline-success' %> py-1 px-2"><%= Number(p.status) ? 'Deactivate' : 'Activate' %></button>
+                <button type="submit" class="btn btn-sm <%= Number(p.status) ? 'btn-outline-danger' : 'btn-outline-success' %> py-1 px-2"><%= Number(p.status) ? (locale === 'en' ? 'Deactivate' : 'বন্ধ করুন') : (locale === 'en' ? 'Activate' : 'চালু করুন') %></button>
               </form>
             </td>
           </tr>

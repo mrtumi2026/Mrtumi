@@ -8,6 +8,50 @@
   'use strict';
   if (document.documentElement.lang !== 'bn') return;
   var WORDS = {
+    "Orders (confirmed)": "নিশ্চিত অর্ডার",
+    "Orders (shipped)": "পাঠানো অর্ডার",
+    "Orders (delivered)": "ডেলিভারি হওয়া অর্ডার",
+    "Orders (return_requested)": "রিটার্ন অনুরোধের অর্ডার",
+    "Orders (failed)": "ব্যর্থ অর্ডার",
+    "Orders (returned)": "ফেরত আসা অর্ডার",
+    "BulkSMSBD Balance": "BulkSMSBD ব্যালেন্স",
+    "BD Courier · My Plan": "BD Courier · আমার প্ল্যান",
+    "Steadfast Courier": "Steadfast কুরিয়ার",
+    "Click to check": "দেখতে চাপুন",
+    "Live Tracking": "লাইভ হিসাব",
+    "🌐 Referring Platforms / Channels": "🌐 কোন মাধ্যম থেকে এসেছে",
+    "📱 Device & Browser Breakdown": "📱 ডিভাইস ও ব্রাউজার",
+    "Top Browsers:": "বেশি ব্যবহৃত ব্রাউজার:",
+    "Total Revenue": "মোট বিক্রি",
+    "Need attention": "দেখা দরকার",
+    "Low Stock": "কম স্টক",
+    "Below 10 units": "১০টির নিচে",
+    "Today's Snapshot": "আজকের হিসাব",
+    "Orders": "অর্ডার",
+    "Orders placed today": "আজ আসা অর্ডার",
+    "Revenue": "বিক্রি",
+    "Revenue today": "আজকের বিক্রি",
+    "Delivered revenue": "ডেলিভারি হওয়া বিক্রি",
+    "Quick Actions": "দ্রুত কাজ",
+    "Add Product": "পণ্য যোগ",
+    "View Orders": "অর্ডার দেখুন",
+    "Categories": "ক্যাটাগরি",
+    "Order Trend": "অর্ডারের ধারা",
+    "Last 7 days": "শেষ ৭ দিন",
+    "All time breakdown": "শুরু থেকে",
+    "View all": "সব দেখুন",
+    "Finance Summary": "টাকার হিসাব",
+    "Fund Balance": "ফান্ড ব্যালেন্স",
+    "Total Expenses": "মোট খরচ",
+    "Today's Expenses": "আজকের খরচ",
+    "Monthly Expenses": "এ মাসের খরচ",
+    "Total": "মোট",
+    "Process": "প্রসেস করুন",
+    "Gross Order Value": "মোট অর্ডারের মূল্য",
+    "Delivered Revenue": "ডেলিভারি হওয়া বিক্রি",
+    "Total Purchases": "মোট ক্রয়",
+    "Subtotal:": "পণ্যের মোট:",
+    "Grand Total:": "সর্বমোট:",
     "↗ Full View": "↗ পুরো স্ক্রিন",
     "Dark (Default)": "ডার্ক (ডিফল্ট)",
     "Emerald Brand": "সবুজ ব্র্যান্ড",
@@ -757,11 +801,13 @@
     if (has(text)) return WORDS[text];
     var count = /^(.*\S) \((\d+)\)$/.exec(text);
     if (count) { var base = translate(count[1]); return base === null ? null : base + ' (' + digits(count[2]) + ')'; }
+    var note = /^(\d+) (pending|delivered)$/.exec(text);
+    if (note) return digits(note[1]) + (note[2] === 'pending' ? 'টি অপেক্ষমাণ' : 'টি ডেলিভারি হয়েছে');
     var form = /^(Add New|Edit) — (.+)$/.exec(text);
     if (form) { var name = translate(form[2]); return name === null ? null : (form[1] === 'Edit' ? 'সম্পাদনা — ' : 'নতুন যোগ — ') + name; }
     return null;
   }
-  var SELECTOR = 'h1,h2,h3,h4,h5,h6,th,label,button,a.btn,.card-header,.form-text,option[value],dt,legend,.nav-link,.sidebar a';
+  var SELECTOR = 'h1,h2,h3,h4,h5,h6,th,label,button,a.btn,.card-header,.form-text,option[value],dt,legend,.nav-link,.sidebar a,.sc-label,.sc-note,.sn-name,.sn-sub,.section-label,.chart-box-title,.chart-box-sub,.link-green,.quick-action span,.fin-item-label';
   function apply(root) {
     root.querySelectorAll(SELECTOR).forEach(function (element) {
       element.childNodes.forEach(function (node) {

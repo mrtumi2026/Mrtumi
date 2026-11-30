@@ -9,7 +9,7 @@
     <% if (typeof metaDescription !== 'undefined' && metaDescription) { %><meta name="description" content="<%= metaDescription %>" /><% } %>
     <link rel="shortcut icon" href="<%= siteSettings.favicon || '/uploads/brand/mt-favicon.png' %>" />
     <script src="/frontEnd/js/pb-session.js?v=<%= locals.assetV || '' %>"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="/lib/bootstrap/bootstrap.min.css?v=5.3.3" rel="stylesheet" />
     <link href="/lib/fontawesome/css/all.min.css?v=6.5.2" rel="stylesheet" />
     <link href="/lib/toastr/toastr.min.css?v=2.1.4" rel="stylesheet" />
@@ -73,9 +73,6 @@
             </li>
             <li class="d-flex">
               <a class="nav-link" href="/" target="_blank" rel="noopener" aria-label="<%= t('admin.viewStore') %>"><i data-feather="globe" style="width:15px;height:15px;"></i><span><%= t('admin.viewStore') %></span></a>
-            </li>
-            <li class="d-none d-lg-flex">
-              <a class="nav-link" href="/admin/dashboard" target="_blank" rel="noopener"><i data-feather="shield" style="width:15px;height:15px;"></i><span>Admin</span></a>
             </li>
             <li class="d-none d-lg-flex">
               <a class="nav-link" href="/reseller/dashboard" target="_blank" rel="noopener"><i data-feather="users" style="width:15px;height:15px;"></i><span><%= t('admin.resellerPortal') %></span></a>

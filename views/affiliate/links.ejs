@@ -60,7 +60,7 @@
         <tbody>
           <% links.forEach(function(l, idx) { %>
             <tr>
-              <td><span class="badge bg-light text-dark border text-uppercase"><%= l.target_type %></span></td>
+              <td><span class="badge bg-light text-dark border text-uppercase"><%= locale === 'en' ? l.target_type : (({storefront:'পুরো স্টোর',product:'পণ্য',category:'ক্যাটাগরি',campaign:'ক্যাম্পেইন',custom:'নিজের লিংক'})[l.target_type] || l.target_type) %></span></td>
               <td>
                 <span class="d-inline-block text-truncate fw-semibold" style="max-width: 420px;">
                   <%= l.target_url %>
