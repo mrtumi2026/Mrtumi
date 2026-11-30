@@ -593,7 +593,9 @@ body {
   .store-hero-promos { gap:8px; }
   .store-promo-card { min-height:105px; padding:12px; }
   .store-promo-copy strong { font-size:14px; }
-  .store-hero-main .hero-slide,.store-hero-main .hero-slide img,.store-hero-main > section { min-height:260px;height:260px; }
+  .store-hero-main .hero-slide,.store-hero-main .hero-slide img { min-height:260px;height:260px; }
+  /* The text-only hero grows with its words; a fixed height pushed the heading out of the box. */
+  .store-hero-main > section { min-height:260px;height:auto; }
   .store-hero-main .hero-slide img { object-fit:cover; }
   .store-trust-row { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:28px; }
   .store-trust-row article { padding:10px 9px;gap:8px; }
@@ -720,4 +722,10 @@ body {
   .mt-help-hero-icon { display: none; }
   .mt-help-facts { gap: 8px; }
   .mt-help-facts li { flex-direction: column; gap: 8px; padding: 12px; }
+}
+
+/* Phones: the chat buttons are round icons so they cover less of the page. */
+@media (max-width: 767px) {
+  body .ls-fab { width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0; }
+  body .ls-fab i { font-size:20px;margin:0; }
 }

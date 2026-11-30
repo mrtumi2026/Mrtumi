@@ -25,7 +25,7 @@ const fulfillmentRepository = () => require('../repositories/vendorOrderReposito
 // Browser forms send Accept: text/html,*/* so html must be preferred over json here.
 const fulfillmentDone = (req,res,result) => {
   if (req.accepts(['html','json'])==='json') return res.json({data:result});
-  req.session.flash = { type: 'success', message: 'Vendor order updated.' };
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Vendor order updated.' : 'ভেন্ডর পার্সেল আপডেট হয়েছে।' };
   return res.redirect('/admin/reseller-commerce#orders');
 };
 router.post('/admin/fulfillment/sub-orders/:subOrderId/delivery-mode', requirePermission('orders.manage'), requireCsrf, asyncHandler(async (req,res) => {

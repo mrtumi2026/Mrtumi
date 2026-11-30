@@ -1,5 +1,5 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
-<%- include('partials/layout-top', { bare: !(typeof resubmission !== 'undefined' && resubmission), title: 'Vendor application | Mrtumi' }) %>
+<%- include('partials/layout-top', { bare: !(typeof resubmission !== 'undefined' && resubmission), title: 'Vendor application | Mrtumi', metaDescription: L('Apply to open your shop on Mr. Tumi. Send your shop details and documents; we review the application before the shop goes live.', 'মি. তুমি-তে দোকান খুলতে আবেদন করুন। দোকানের তথ্য ও কাগজপত্র জমা দিন; যাচাইয়ের পর দোকান চালু হয়।') }) %>
 <% const isResubmission = typeof resubmission !== 'undefined' && resubmission; %>
 <link href="/shared/css/mt-join.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
 <div class="container py-4 mt-apply">

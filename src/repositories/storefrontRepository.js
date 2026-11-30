@@ -1376,6 +1376,8 @@ async function subscribeNewsletter(emailOrPhoneInput, poolOverride = null, confi
   if (!value) return { ok: false, reason: 'VALIDATION_ERROR' };
   // A mobile number is stored in one form, so it can be matched with the account that owns it.
   try { value = require('./customerRepository').normalizeBdPhone(require('../utils/contactGuard').normalize(value)); } catch (_error) { /* an email address or another value */ }
+  // Only a Bangladeshi mobile number or an email address can be subscribed.
+  if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(value) && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(value)) return { ok: false, reason: 'VALIDATION_ERROR' };
 
   if (!isMysqlMode(config) && !poolOverride) {
     sqliteDb.run(
@@ -1391,6 +1393,10 @@ async function subscribeNewsletter(emailOrPhoneInput, poolOverride = null, confi
     [value]
   );
   return { ok: true };
+}
+
+function sitemapGroupSql(table, column) {
+  return `SELECT g.\`slug\` FROM \`${table}\` g WHERE g.\`status\` = 1 AND EXISTS (SELECT 1 FROM \`products\` p LEFT JOIN \`vendors\` v ON v.\`id\`=p.\`vendor_id\` WHERE p.\`${column}\` = g.\`id\` AND p.\`status\` = 1 AND p.\`is_archived\` = 0 AND p.\`approval_status\` = 'approved' AND (p.\`vendor_id\` IS NULL OR (v.\`status\`=1 AND v.\`lifecycle_status\`='active'))) ORDER BY g.\`id\` ASC`;
 }
 
 async function getSitemapEntries(poolOverride = null, config = env) {
@@ -1416,9 +1422,10 @@ async function getSitemapEntries(poolOverride = null, config = env) {
   const client = getClient(poolOverride);
   const [categories, subcategories, childcategories, brands, products, blogs, pages, stores] =
     await Promise.all([
-      client.queryAll('SELECT `slug` FROM `categories` WHERE `status` = 1 ORDER BY `id` ASC'),
-      client.queryAll('SELECT `slug` FROM `subcategories` WHERE `status` = 1 ORDER BY `id` ASC'),
-      client.queryAll('SELECT `slug` FROM `childcategories` WHERE `status` = 1 ORDER BY `id` ASC'),
+      // Empty category pages are left out: a search engine sees them as blank pages.
+      client.queryAll(sitemapGroupSql('categories', 'category_id')),
+      client.queryAll(sitemapGroupSql('subcategories', 'subcategory_id')),
+      client.queryAll(sitemapGroupSql('childcategories', 'childcategory_id')),
       client.queryAll('SELECT `slug` FROM `brands` WHERE `status` = 1 ORDER BY `id` ASC'),
       client.queryAll(
         "SELECT p.`id`,p.`slug` FROM `products` p LEFT JOIN `vendors` v ON v.`id`=p.`vendor_id` WHERE p.`status` = 1 AND p.`is_archived` = 0 AND p.`approval_status` = 'approved' AND (p.`vendor_id` IS NULL OR (v.`status`=1 AND v.`lifecycle_status`='active')) ORDER BY p.`id` DESC"

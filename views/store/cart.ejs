@@ -15,6 +15,7 @@
   <% } %>
 
   <% if (!cart || !cart.length) { %>
+    <h1 class="visually-hidden"><%= t('common.cart') %></h1>
     <%- include('../partials/empty-state', {
       icon: '🛒',
       title: t('store.emptyCartTitle'),

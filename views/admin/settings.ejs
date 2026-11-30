@@ -135,6 +135,14 @@
               <label class="form-label small fw-semibold"><%= L('Top Notice Bar Text (home page scrolling notice)', 'Top Notice Bar Text (হোমপেজ স্ক্রলিং নোটিশ)') %></label>
               <textarea name="special_notice" rows="2" class="form-control"><%= siteSettings.special_notice || '' %></textarea>
             </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold" for="policyCopyApproved"><%= L('About and policy page text', 'About ও নীতিমালা পাতার লেখা') %></label>
+              <select id="policyCopyApproved" name="policy_copy_approved" class="form-select">
+                <option value="0" <%= siteSettings.policy_copy_approved !== '1' ? 'selected' : '' %>><%= L('Not approved yet (visitors see a draft notice)', 'এখনো অনুমোদন দিইনি (ভিজিটর "খসড়া" বার্তা দেখবে)') %></option>
+                <option value="1" <%= siteSettings.policy_copy_approved === '1' ? 'selected' : '' %>><%= L('I have read and approve it (hide the notice)', 'আমি পড়ে অনুমোদন দিলাম (বার্তা সরাও)') %></option>
+              </select>
+              <div class="form-text"><a href="/about" target="_blank" rel="noopener">/about</a> · <a href="/terms-and-conditions" target="_blank" rel="noopener">/terms-and-conditions</a></div>
+            </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Upload New Logo (Optional)</label>
               <input type="file" name="logo_file" accept="image/*" class="form-control" />

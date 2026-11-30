@@ -124,7 +124,7 @@
 <% if (typeof createAction !== 'undefined' && createAction && fields && fields.length) { %>
 <div class="modal fade" id="crudAddModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <form action="<%= createAction %>" method="POST" id="crudAddForm" class="modal-content" <%= typeof multipartForm !== 'undefined' && multipartForm ? 'enctype="multipart/form-data"' : '' %>>
+    <form action="<%= createAction %>" method="POST" id="crudAddForm" class="modal-content" <%- typeof multipartForm !== 'undefined' && multipartForm ? 'enctype="multipart/form-data"' : '' %>>
       <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
       <% if (typeof multipartForm !== 'undefined' && multipartForm) { %><input type="hidden" name="image_base64" id="crudAddImageBase64" value=""><% } %>
       <div class="modal-header">
@@ -167,7 +167,7 @@
 <% if (typeof updatePrefix !== 'undefined' && updatePrefix && fields && fields.length) { %>
 <div class="modal fade" id="crudEditModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-    <form action="" method="POST" class="modal-content" id="crudEditForm" <%= typeof multipartForm !== 'undefined' && multipartForm ? 'enctype="multipart/form-data"' : '' %>>
+    <form action="" method="POST" class="modal-content" id="crudEditForm" <%- typeof multipartForm !== 'undefined' && multipartForm ? 'enctype="multipart/form-data"' : '' %>>
       <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
       <% if (typeof multipartForm !== 'undefined' && multipartForm) { %><input type="hidden" name="image_base64" id="crudEditImageBase64" value=""><% } %>
       <div class="modal-header">

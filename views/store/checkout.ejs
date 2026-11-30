@@ -14,6 +14,7 @@
   </nav>
 
   <% if (!cart || !cart.length) { %>
+    <h1 class="visually-hidden"><%= t('store.deliveryInfoTitle') %></h1>
     <%- include('../partials/empty-state', {
       icon: '🛒',
       title: t('store.emptyCartTitle'),

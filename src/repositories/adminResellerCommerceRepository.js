@@ -207,7 +207,7 @@ async function listVendorSubOrders({ pool = null } = {}) {
        LEFT JOIN order_price_snapshots ps ON ps.order_item_id=oi.id WHERE si.vendor_sub_order_id=? ORDER BY oi.id`, [row.id]
     );
     row.shipments = await db.queryAll(
-      `SELECT fs.id,fs.courier_code AS courier_name,fs.tracking_id AS tracking_number,fs.status,fs.created_at,fs.booking_status,fs.picked_up_at
+      `SELECT fs.id,fs.courier_code AS courier_name,fs.tracking_id AS tracking_number,fs.status,fs.created_at,fs.booking_status,fs.picked_up_at,fs.cod_due_paisa
        FROM fulfillment_shipments fs WHERE fs.vendor_sub_order_id=? ORDER BY fs.created_at DESC,fs.id DESC`, [row.id]
     );
     for (const shipment of row.shipments) shipment.history = await db.queryAll(

@@ -25,6 +25,10 @@ const {
  * via the async repository layer (MySQL in production/CI; SQLite in local prototype mode).
  */
 async function attachGlobals(req, res, next) {
+  // Address of this page, used for the canonical link and the shared-link picture.
+  const forwarded = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  res.locals.pageOrigin = `${forwarded === 'https' ? 'https' : 'http'}://${String(req.get('host') || 'localhost').trim()}`;
+  res.locals.pageUrl = req.method === 'GET' ? `${res.locals.pageOrigin}${req.path}` : '';
   res.locals.mysqlCheckoutEnabled = typeof res.locals.mysqlCheckoutEnabled === 'boolean'
     ? res.locals.mysqlCheckoutEnabled
     : Boolean(env.db.client === 'mysql' || (req.app && req.app.locals && req.app.locals.mysqlCheckoutEnabled));

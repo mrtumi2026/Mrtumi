@@ -321,7 +321,7 @@ describe('Phase 09 — full-stack MySQL 8.0 dashboard, admin access, RBAC & audi
     const sid=crypto.randomBytes(20).toString('hex');
     const nonce=crypto.randomBytes(16).toString('hex');
     await upsertSession({sid,dataJson:JSON.stringify({_csrfNonce:nonce,vendorUser:{id:owner,shop_name:`P09 Vendor Owner ${suffix}`,owner_name:'P09 Owner',phone:`016${String(suffix).slice(-8)}`}}),expiresAtMs:Date.now()+3600000});
-    const vendorCookie=`pholbazar_sid=${sid}`;
+    const vendorCookie=`mrtumi_sid=${sid}`;
     const token=deriveCsrfToken(sid,nonce);
     const noCsrf=await request(`/vendor/orders/mark-ready/${otherOrder}`,{method:'POST',cookie:vendorCookie,token:''});
     assert.equal(noCsrf.status,403,'vendor POST rejects missing CSRF token before handling the order');
@@ -346,7 +346,7 @@ describe('Phase 09 — full-stack MySQL 8.0 dashboard, admin access, RBAC & audi
     await db.execute('INSERT INTO vendor_sub_order_items(vendor_sub_order_id,order_item_id,quantity) VALUES(?,?,1)',[subOrder,item]);
     const sid=crypto.randomBytes(20).toString('hex');const nonce=crypto.randomBytes(16).toString('hex');
     await upsertSession({sid,dataJson:JSON.stringify({_csrfNonce:nonce,vendorUser:{id:owner,shop_name:`P09 Fulfillment Owner ${suffix}`}}),expiresAtMs:Date.now()+3600000});
-    const vendorCookie=`pholbazar_sid=${sid}`,vendorToken=deriveCsrfToken(sid,nonce);
+    const vendorCookie=`mrtumi_sid=${sid}`,vendorToken=deriveCsrfToken(sid,nonce);
     t.after(async()=>{
       await db.execute('DELETE FROM fulfillment_shipment_events WHERE shipment_id IN (SELECT id FROM fulfillment_shipments WHERE vendor_sub_order_id=?)',[subOrder]);
       await db.execute('DELETE FROM fulfillment_shipments WHERE vendor_sub_order_id=?',[subOrder]);
@@ -386,7 +386,7 @@ describe('Phase 09 — full-stack MySQL 8.0 dashboard, admin access, RBAC & audi
     const vendorSessionId=crypto.randomBytes(20).toString('hex');
     const vendorNonce=crypto.randomBytes(16).toString('hex');
     await upsertSession({sid:vendorSessionId,dataJson:JSON.stringify({_csrfNonce:vendorNonce,vendorUser:{id:vendorId,shop_name:`P09 CSRF Vendor ${suffix}`,owner_name:'P09 CSRF Owner'}}),expiresAtMs:Date.now()+3600000});
-    const vendorSessionCookie=`pholbazar_sid=${vendorSessionId}`;
+    const vendorSessionCookie=`mrtumi_sid=${vendorSessionId}`;
     const vendorRoutes=['/vendor/login','/vendor/register','/vendor/logout','/vendor/products/create','/vendor/products/edit/987654','/vendor/products/delete/987654','/vendor/withdrawals/request','/vendor/profile'];
 
     const resellerHash=bcrypt.hashSync('P09 CSRF Reseller Password!2026',8);
@@ -394,7 +394,7 @@ describe('Phase 09 — full-stack MySQL 8.0 dashboard, admin access, RBAC & audi
     const resellerSessionId=crypto.randomBytes(20).toString('hex');
     const resellerNonce=crypto.randomBytes(16).toString('hex');
     await upsertSession({sid:resellerSessionId,dataJson:JSON.stringify({_csrfNonce:resellerNonce,resellerUser:{id:resellerId,name:`P09 CSRF Reseller ${suffix}`,shop_name:'P09 CSRF Shop'}}),expiresAtMs:Date.now()+3600000});
-    const resellerSessionCookie=`pholbazar_sid=${resellerSessionId}`;
+    const resellerSessionCookie=`mrtumi_sid=${resellerSessionId}`;
     const resellerRoutes=['/reseller/login','/reseller/register','/reseller/logout','/reseller/orders/create','/reseller/deposits/create','/reseller/withdrawals/create','/reseller/profile'];
     const vendorSnapshot=await db.queryOne('SELECT shop_name,phone FROM vendors WHERE id=?',[vendorId]);
     const resellerSnapshot=await db.queryOne('SELECT name,phone,balance_paisa FROM resellers WHERE id=?',[resellerId]);

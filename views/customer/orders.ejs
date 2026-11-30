@@ -12,7 +12,7 @@
         <tbody>
           <% orders.forEach((order) => { %>
             <tr>
-              <td><%= order.invoice_no %></td><td><%= order.dateLabel %></td><td><%= order.order_status %></td>
+              <td><%= order.invoice_no %></td><td><%= order.dateLabel %></td><td><%= order.statusLabel %></td>
               <td><%= Number(order.item_quantity || 0) %></td><td><%= order.totalLabel %></td>
               <td><a class="btn btn-sm btn-outline-success" href="/customer/account/orders/<%= order.id %>"><%= isEn ? 'Details' : 'বিস্তারিত' %></a></td>
             </tr>

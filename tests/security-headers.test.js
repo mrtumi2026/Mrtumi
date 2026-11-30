@@ -36,4 +36,5 @@ test('production headers enable HSTS and same-origin frame protection only in pr
   const { headers } = collect(createSecurityHeaders({ isProduction: true }));
   assert.equal(headers['Strict-Transport-Security'], 'max-age=31536000');
   assert.equal(headers['X-Frame-Options'], 'SAMEORIGIN');
+  assert.equal(headers['Content-Security-Policy'], "base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
 });

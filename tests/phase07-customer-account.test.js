@@ -111,7 +111,7 @@ test('legacy public return-evidence URLs are checked before public static servin
   const fs = require('node:fs');
   const server = fs.readFileSync(require.resolve('../server'), 'utf8');
   const guard = server.indexOf("app.use('/uploads/custom', async (req, res, next)");
-  const publicStatic = server.indexOf("app.use(express.static(path.join(__dirname, 'public')))");
+  const publicStatic = server.indexOf("app.use(express.static(path.join(__dirname, 'public')");
   assert.ok(guard >= 0 && publicStatic > guard, 'evidence guard runs before the public static middleware');
   assert.match(server, /SELECT id FROM customer_return_requests WHERE evidence_path IN \(\?, \?\) LIMIT 1/);
   assert.match(server, /if \(legacyEvidence\) return res\.sendStatus\(404\)/);

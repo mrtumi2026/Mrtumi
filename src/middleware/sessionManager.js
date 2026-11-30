@@ -11,7 +11,7 @@ const {
 const { getClientIp } = require('./rateLimit');
 const { visibleSessionToken } = require('../utils/sessionView');
 
-const COOKIE_NAME = 'pholbazar_sid';
+const COOKIE_NAME = 'mrtumi_sid';
 const MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 const TTL_MS = MAX_AGE_SECONDS * 1000;
 

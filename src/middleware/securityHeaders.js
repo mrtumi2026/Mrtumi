@@ -12,7 +12,6 @@ const CSP_REPORT_ONLY = [
   "img-src 'self' data: blob: https:",
   "connect-src 'self'",
   "frame-src 'self'",
-  "upgrade-insecure-requests",
   "report-uri /api/security/csp-report",
   "report-to csp-endpoint",
 ].join('; ');
@@ -30,6 +29,8 @@ function createSecurityHeaders({ isProduction = env.isProduction } = {}) {
       if (isProduction) {
         res.setHeader('Strict-Transport-Security', 'max-age=31536000');
         res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+        // These three cannot break a page, so they are enforced; the rest is still only reported.
+        res.setHeader('Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
       }
     }
     if (res.removeHeader) {

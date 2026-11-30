@@ -1,9 +1,15 @@
 # HANDOVER — Mr. Tumi (read this first)
 
-Updated: 2026-11-26 (Asia/Dhaka). Single maintained branch: `main`. Previous release tag `v3.5.0` = `23e6045`. Old branches are already contained in `main`, except `backup/main-before-hardening-alignment` (8 commits not in `main`). Branch deletion and tag push were refused from the assistant session, so the owner does these on GitHub.
-**Release status: NO-GO. This code has not been deployed. The server still runs `v3.5.0`.**
-This file is the current status. Older status/report documents are history; do not rely on their "ready" claims.
+Updated: 2026-11-30 (Asia/Dhaka). Single maintained branch: `main`. The live site (mrtumi.com) is updated from `origin/main` by fast-forward in cPanel Terminal, then `tmp/restart.txt` and `node scripts/health-check.js`. Live database migrations are applied through `0046`.
+To know what is live, compare `git rev-parse HEAD` on the server with `origin/main`; this file does not record it.
+This file is the current status. Older status/report documents are history; do not rely on their "ready" claims. The sections below the 2026-11-30 section are the 2026-11-26 record and are partly outdated (email now uses the Brevo HTTPS API because the host blocks SMTP).
 Security details are intentionally brief. Ask the owner.
+
+## 2026-11-30 audit fixes (no database change)
+- Mobile hero and floating chat button; static asset cache headers; front-end libraries served from `public/lib` (see `THIRD_PARTY_LICENSES.md`); SEO fallbacks, sitemap and `/privacy-policy`; stricter newsletter check; affiliate passwords 10-72 characters; basic enforced CSP; session cookie renamed to `mrtumi_sid` (everyone signs in again once after deploy).
+- Readable order and payment labels for customers; courier "COD due" screen shows what is really to be collected and amounts in taka; admin banner image upload and product image preview fixed.
+- About-page draft banner is hidden only after the owner sets "policy copy approved" in Admin > Settings.
+- Still open for the owner: database backups, admin two-factor sign-in (needs an approved plan), ownership and courier production credentials.
 
 ## Rules
 - Deploy only a tagged, owner-approved release from `main`.

@@ -9,7 +9,7 @@
     <h2 id="order-summary-title" class="h5"><%= isEn ? 'Order summary' : 'অর্ডার সারাংশ' %></h2>
     <dl class="row mb-0">
       <dt class="col-sm-3"><%= isEn ? 'Placed' : 'অর্ডারের সময়' %></dt><dd class="col-sm-9"><%= order.dateLabel %></dd>
-      <dt class="col-sm-3"><%= isEn ? 'Payment' : 'পেমেন্ট' %></dt><dd class="col-sm-9"><%= order.payment_method %> · <%= order.payment_status %></dd>
+      <dt class="col-sm-3"><%= isEn ? 'Payment' : 'পেমেন্ট' %></dt><dd class="col-sm-9"><%= order.paymentMethodLabel %> · <%= order.paymentStatusLabel %></dd>
       <dt class="col-sm-3"><%= isEn ? 'Delivery area' : 'ডেলিভারি এলাকা' %></dt><dd class="col-sm-9"><%= [order.shipping_address, order.upazila, order.district, order.division].filter(Boolean).join(', ') %></dd>
     </dl>
   </section>
@@ -26,8 +26,8 @@
               <% if (shipment.external_consignment_id) { %><dt class="col-sm-3"><%= isEn ? 'Consignment' : 'কনসাইনমেন্ট' %></dt><dd class="col-sm-9"><code><%= shipment.external_consignment_id %></code></dd><% } %>
               <dt class="col-sm-3"><%= isEn ? 'Recorded delivery status' : 'রেকর্ডকৃত ডেলিভারি অবস্থা' %></dt><dd class="col-sm-9"><%= shipment.deliveryStatusLabel %></dd>
               <% if (shipment.bookingStatusLabel) { %><dt class="col-sm-3"><%= isEn ? 'Booking status' : 'বুকিং অবস্থা' %></dt><dd class="col-sm-9"><%= shipment.bookingStatusLabel %></dd><% } %>
-              <% if (shipment.picked_up_at) { %><dt class="col-sm-3"><%= isEn ? 'Picked up' : 'পিকআপ' %></dt><dd class="col-sm-9"><%= shipment.picked_up_at instanceof Date ? shipment.picked_up_at.toISOString() : shipment.picked_up_at %></dd><% } %>
-              <% if (shipment.delivered_at) { %><dt class="col-sm-3"><%= isEn ? 'Delivered at' : 'ডেলিভারির সময়' %></dt><dd class="col-sm-9"><%= shipment.delivered_at instanceof Date ? shipment.delivered_at.toISOString() : shipment.delivered_at %></dd><% } %>
+              <% if (shipment.picked_up_at) { %><dt class="col-sm-3"><%= isEn ? 'Picked up' : 'পিকআপ' %></dt><dd class="col-sm-9"><%= shipment.pickedUpLabel %></dd><% } %>
+              <% if (shipment.delivered_at) { %><dt class="col-sm-3"><%= isEn ? 'Delivered at' : 'ডেলিভারির সময়' %></dt><dd class="col-sm-9"><%= shipment.deliveredLabel %></dd><% } %>
             </dl>
           </article></div>
         <% }) %>
@@ -37,7 +37,7 @@
         <% if (tracking.courier_code) { %><dt class="col-sm-3"><%= isEn ? 'Courier' : 'কুরিয়ার' %></dt><dd class="col-sm-9"><%= tracking.courier_code %></dd><% } %>
         <% if (tracking.tracking_code) { %><dt class="col-sm-3"><%= isEn ? 'Tracking Number' : 'ট্র্যাকিং নম্বর' %></dt><dd class="col-sm-9"><code><%= tracking.tracking_code %></code></dd><% } %>
         <% if (tracking.consignment_id) { %><dt class="col-sm-3"><%= isEn ? 'Consignment' : 'কনসাইনমেন্ট' %></dt><dd class="col-sm-9"><%= tracking.consignment_id %></dd><% } %>
-        <% if (tracking.courier_status) { %><dt class="col-sm-3"><%= isEn ? 'Courier status' : 'কուրিয়ার অবস্থা' %></dt><dd class="col-sm-9"><%= tracking.courier_status %></dd><% } %>
+        <% if (tracking.courier_status) { %><dt class="col-sm-3"><%= isEn ? 'Courier status' : 'কুরিয়ার অবস্থা' %></dt><dd class="col-sm-9"><%= tracking.courier_status %></dd><% } %>
       </dl>
       <% if (!tracking.tracking_code && !tracking.consignment_id) { %><p class="text-muted mb-0"><%= isEn ? 'The current shipment record does not include a tracking reference.' : 'বর্তমান শিপমেন্ট রেকর্ডে ট্র্যাকিং রেফারেন্স নেই।' %></p><% } %>
     <% } else { %><p class="text-muted mb-0"><%= isEn ? 'No courier shipment or tracking reference is recorded for this order.' : 'এই অর্ডারের জন্য কোনো কুরিয়ার শিপমেন্ট বা ট্র্যাকিং রেফারেন্স রেকর্ড করা নেই।' %></p><% } %>

@@ -24,21 +24,8 @@ const router = express.Router();
 const customerLoginLimiters = createLoginRateLimiters({ keyPrefix: 'customer-login', identifierFields: ['phone'], windowMs: 15 * 60 * 1000, maxPerIp: 2000, maxPerIpAccount: 10 });
 const registerLimiter = createRateLimiter({ keyPrefix: 'customer-register', windowMs: 60 * 60 * 1000, max: 5 });
 const isEn = (req) => req.locale === 'en';
+const { orderStatusLabel: statusLabel, paymentMethodLabel, paymentStatusLabel } = require('../utils/orderLabels');
 function formPage(req, res, title, error = '', extras = {}) { return res.status(error ? 400 : 200).render('customer/account-form', { title, error: error ? localizeError(error, req.locale) : '', isEn: isEn(req), customer: req.session.customerUser || null, ...extras }); }
-function statusLabel(value, english) {
-  const labels = {
-    pending: ['অপেক্ষমাণ', 'Pending'], confirmed: ['নিশ্চিত', 'Confirmed'], processing: ['প্রক্রিয়াধীন', 'Processing'],
-    packed: ['প্যাক করা হয়েছে', 'Packed'], ready_for_pickup: ['পিকআপের জন্য প্রস্তুত', 'Ready for pickup'],
-    shipped: ['পাঠানো হয়েছে', 'Shipped'], in_transit: ['পথে আছে', 'In transit'], delivered: ['ডেলিভারি সম্পন্ন', 'Delivered'],
-    cancelled: ['বাতিল', 'Cancelled'], return_requested: ['রিটার্ন অনুরোধ', 'Return requested'], returned: ['ফেরত হয়েছে', 'Returned'],
-    requested: ['অনুরোধ জমা হয়েছে', 'Requested'], accepted: ['গৃহীত', 'Accepted'], approved: ['অনুমোদিত', 'Approved'],
-    rejected: ['প্রত্যাখ্যাত', 'Rejected'], escalated: ['পর্যালোচনায়', 'Under review'], inspected: ['পরিদর্শিত', 'Inspected'],
-    completed: ['সম্পন্ন', 'Completed'], processing_refund: ['রিফান্ড প্রক্রিয়াধীন', 'Refund processing'],
-    succeeded: ['সম্পন্ন', 'Succeeded'], failed: ['ব্যর্থ', 'Failed'],
-  };
-  const pair = labels[String(value || '').toLowerCase()];
-  return pair ? pair[english ? 1 : 0] : String(value || '—');
-}
 function evidenceDate(value, locale) { return dateLabel(value, locale); }
 function auditEvidence(req) { return { ip: req.ip || '', userAgent: req.get('user-agent') || '' }; }
 router.get('/customer/register', asyncHandler(async (req, res) => {
@@ -89,7 +76,7 @@ router.post('/customer/login', ...customerLoginLimiters, requireCsrf, asyncHandl
 }));
 router.post('/customer/logout', requireCsrf, asyncHandler(async (req, res) => {
   await new Promise((resolve, reject) => req.session.destroy((error) => error ? reject(error) : resolve()));
-  res.clearCookie('pholbazar_sid', { path: '/', httpOnly: true, sameSite: 'lax', secure: env.isProduction });
+  res.clearCookie('mrtumi_sid', { path: '/', httpOnly: true, sameSite: 'lax', secure: env.isProduction });
   return res.redirect('/customer/login');
 }));
 const walletUsedFor = (orderId) => (require('../config/env').env.db.client === 'mysql'
@@ -364,7 +351,7 @@ router.post('/customer/recovery/reset', resetLimiter, requireCsrf, asyncHandler(
 }));
 router.get('/customer/account/orders', requireCustomer, asyncHandler(async (req, res) => {
   const history = await customers.listOrders(req.session.customerUser.id, req.query.page || 1);
-  const orders = history.orders.map((order) => ({ ...order, totalLabel: moneyLabel(order.total_paisa, req.locale), dateLabel: dateLabel(order.created_at, req.locale) }));
+  const orders = history.orders.map((order) => ({ ...order, totalLabel: moneyLabel(order.total_paisa, req.locale), dateLabel: dateLabel(order.created_at, req.locale), statusLabel: statusLabel(order.order_status, isEn(req)) }));
   return res.render('customer/orders', { ...history, orders, isEn: isEn(req) });
 }));
 router.get('/customer/account/orders/:id', requireCustomer, asyncHandler(async (req, res) => {
@@ -372,10 +359,10 @@ router.get('/customer/account/orders/:id', requireCustomer, asyncHandler(async (
   if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(404);
   const details = await customers.getOrderSelfServiceDetails(req.session.customerUser.id, id);
   const walletUsedPaisa = await walletUsedFor(id);
-  const order = { ...details.order, walletUsedPaisa, walletLabel: moneyLabel(walletUsedPaisa, req.locale), statusLabel: statusLabel(details.order.order_status, isEn(req)), subtotalLabel: moneyLabel(details.order.subtotal_paisa, req.locale), discountLabel: moneyLabel(Math.max(0, Number(details.order.discount_paisa) - walletUsedPaisa), req.locale), shippingLabel: moneyLabel(details.order.shipping_paisa, req.locale), totalLabel: moneyLabel(details.order.total_paisa, req.locale), paidLabel: moneyLabel(details.order.paid_paisa || 0, req.locale), dateLabel: dateLabel(details.order.created_at, req.locale) };
+  const order = { ...details.order, walletUsedPaisa, walletLabel: moneyLabel(walletUsedPaisa, req.locale), statusLabel: statusLabel(details.order.order_status, isEn(req)), paymentMethodLabel: paymentMethodLabel(details.order.payment_method, isEn(req)), paymentStatusLabel: paymentStatusLabel(details.order.payment_status, isEn(req)), subtotalLabel: moneyLabel(details.order.subtotal_paisa, req.locale), discountLabel: moneyLabel(Math.max(0, Number(details.order.discount_paisa) - walletUsedPaisa), req.locale), shippingLabel: moneyLabel(details.order.shipping_paisa, req.locale), totalLabel: moneyLabel(details.order.total_paisa, req.locale), paidLabel: moneyLabel(details.order.paid_paisa || 0, req.locale), dateLabel: dateLabel(details.order.created_at, req.locale) };
   const items = details.items.map((item) => ({ ...item, unitPriceLabel: moneyLabel(item.unit_price_paisa, req.locale), lineTotalLabel: moneyLabel(item.line_total_paisa, req.locale) }));
   const tracking = details.tracking[0] || ((details.order.courier_code || details.order.courier_tracking_id) ? { courier_code: details.order.courier_code, tracking_code: details.order.courier_tracking_id, consignment_id: '', courier_status: '' } : null);
-  const shipments = (details.shipments || []).map((shipment) => ({ ...shipment, deliveryStatusLabel: statusLabel(shipment.delivery_status, isEn(req)), bookingStatusLabel: shipment.booking_status ? statusLabel(shipment.booking_status, isEn(req)) : '' }));
+  const shipments = (details.shipments || []).map((shipment) => ({ ...shipment, deliveryStatusLabel: statusLabel(shipment.delivery_status, isEn(req)), bookingStatusLabel: shipment.booking_status ? statusLabel(shipment.booking_status, isEn(req)) : '', pickedUpLabel: shipment.picked_up_at ? dateLabel(shipment.picked_up_at, req.locale) : '', deliveredLabel: shipment.delivered_at ? dateLabel(shipment.delivered_at, req.locale) : '' }));
   const d7Settings = await d7.getSettings();
   let cancelStates = ['pending', 'confirmed', 'processing'];
   try { const parsed = JSON.parse(d7Settings.d7_cancel_states || JSON.stringify(cancelStates)); if (Array.isArray(parsed)) cancelStates = parsed; } catch (_error) { cancelStates = []; }

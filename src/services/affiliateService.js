@@ -103,7 +103,7 @@ async function registerAffiliate({
   const cleanPhone = normalizeBdPhone(phone);
   if (!cleanPhone) throw new ValidationError('সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন।');
   if (!name || name.trim().length < 2) throw new ValidationError('আপনার পূর্ণ নাম লিখুন।');
-  if (!password || password.length < 6) throw new ValidationError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+  if (!password || password.length < 10 || Buffer.byteLength(password, 'utf8') > 72) throw new ValidationError('পাসওয়ার্ড ১০ থেকে ৭২ অক্ষরের হতে হবে।');
 
   // Check unique phone
   let existing = null;
@@ -127,7 +127,7 @@ async function registerAffiliate({
     if (parentRow) parentAffiliateId = Number(parentRow.id);
   }
 
-  const hash = bcrypt.hashSync(password, 10);
+  const hash = bcrypt.hashSync(password, 12);
   let code = generateCode();
 
   for (let attempt = 0; attempt < 5; attempt++) {

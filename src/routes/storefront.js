@@ -1607,7 +1607,9 @@ router.get('/order-success/:invoiceId', asyncHandler(async (req, res) => {
     await signInPasswordAccount(req, req.params.invoiceId);
     // New accounts see this confirmation on their account page, next to the password form.
     if (await signInNewAccount(req, req.params.invoiceId) || req.session.welcomeInvoice === String(req.params.invoiceId)) return res.redirect('/customer/account');
-    return res.render('store/order-success-mysql', { order: result.order, items: result.items, isEn: req.locale === 'en' });
+    const { orderStatusLabel, paymentStatusLabel } = require('../utils/orderLabels');
+    const english = req.locale === 'en';
+    return res.render('store/order-success-mysql', { order: result.order, items: result.items, isEn: english, orderStatusText: orderStatusLabel(result.order.order_status, english), paymentStatusText: paymentStatusLabel(result.order.payment_status, english) });
   }
   const order = db.get(
     `SELECT o.*, COALESCE(os.name, o.status) AS status_label
@@ -2079,7 +2081,12 @@ router.post(
   sameOriginOnly,
   asyncHandler(async (req, res) => {
     const t = res.locals.t;
-    await storefrontRepo.subscribeNewsletter(req.body.email_or_phone);
+    const result = await storefrontRepo.subscribeNewsletter(req.body.email_or_phone);
+    if (!result.ok) {
+      if (wantsJson(req)) return res.status(400).json({ success: false, message: t('store.newsletterInvalidMsg') });
+      req.flash('error', t('store.newsletterInvalidMsg'));
+      return res.redirect(safeReferrer(req, '/'));
+    }
     if (wantsJson(req)) {
       return res.json({ success: true, message: t('store.newsletterSuccessMsg') });
     }
@@ -2185,6 +2192,7 @@ router.get(
       ...['earn', 'sell-on-mrtumi', 'reseller-program', 'affiliate-program', 'refer-and-earn'].map((slug) => `${baseUrl}/${slug}`),
       `${baseUrl}/returns-refunds`,
       `${baseUrl}/terms-and-conditions`,
+      `${baseUrl}/privacy-policy`,
       `${baseUrl}/blogs`,
       ...entries.categories.map((c) => `${baseUrl}/category/${encodeURIComponent(c.slug)}`),
       ...entries.subcategories.map((sc) => `${baseUrl}/subcategory/${encodeURIComponent(sc.slug)}`),

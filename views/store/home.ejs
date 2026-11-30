@@ -34,7 +34,7 @@
       <% if (heroBanners.length > 1) { %>
         <div class="carousel-indicators hero-carousel-indicators" role="group" aria-label="<%= locale === 'en' ? 'Choose a slide' : 'স্লাইড নির্বাচন করুন' %>">
           <% heroBanners.forEach(function(b, idx) { %>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<%= idx %>" class="<%= idx === 0 ? 'active' : '' %>" <%= idx === 0 ? 'aria-current="true"' : '' %> aria-label="<%= locale === 'en' ? `Slide ${idx + 1} of ${heroBanners.length}` : `স্লাইড ${idx + 1} / ${heroBanners.length}` %>"><span><%= idx + 1 %></span></button>
+            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<%= idx %>" class="<%= idx === 0 ? 'active' : '' %>" <%- idx === 0 ? 'aria-current="true"' : '' %> aria-label="<%= locale === 'en' ? `Slide ${idx + 1} of ${heroBanners.length}` : `স্লাইড ${idx + 1} / ${heroBanners.length}` %>"><span><%= idx + 1 %></span></button>
           <% }) %>
         </div>
       <% } %>
@@ -48,7 +48,7 @@
           <div class="carousel-item <%= idx === 0 ? 'active' : '' %>">
             <div class="hero-slide <%= graphicBanner ? 'hero-slide-graphic' : '' %>">
               <a class="hero-image-link" href="<%= b.link || '/all-products' %>" aria-label="<%= slideTitle || siteName %>">
-                <img class="<%= graphicBanner ? 'hero-slide-graphic-image' : '' %>" src="<%= b.image %>" alt="<%= slideTitle || siteName %>" <%= idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %> />
+                <img class="<%= graphicBanner ? 'hero-slide-graphic-image' : '' %>" src="<%= b.image %>" alt="<%= slideTitle || siteName %>" <%- idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %> />
               </a>
               <% if (!graphicBanner) { %>
                 <div class="hero-caption">

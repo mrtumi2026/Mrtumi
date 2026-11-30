@@ -22,7 +22,7 @@
         <% } %>
         <div class="mb-2">
           <label class="form-label small fw-semibold"><%= L('Amount (৳) *', 'টাকার পরিমাণ (৳) *') %></label>
-          <input type="number" name="amount" min="100" max="<%= vendor.balance %>" placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
+          <input type="number" name="amount" min="100" max="<%= Number(vendor.balance || 0).toFixed(2) %>" placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold"><%= L('Note (optional)', 'নোট (ঐচ্ছিক)') %></label>

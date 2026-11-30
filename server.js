@@ -16,6 +16,7 @@ const { legacyAdminRbac, legacyAdminCsrf } = require('./src/middleware/legacyAdm
 const { legacyAdminAudit } = require('./src/middleware/legacyAdminAudit');
 const { recordErrorLog } = require('./src/repositories/auditLogRepository');
 const { computeAssetVersion } = require('./src/utils/assetVersion');
+const { setStaticCacheHeaders } = require('./src/utils/staticCache');
 
 const isPassenger = typeof PhusionPassenger !== 'undefined' || Boolean(process.env.PASSENGER_APP_ENV) || Boolean(process.env.PHUSION_PASSENGER);
 const isDirectStartup = require.main === module || isPassenger;
@@ -123,10 +124,10 @@ app.use('/uploads/custom', async (req, res, next) => {
   }
 });
 app.locals.assetV = computeAssetVersion();
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: setStaticCacheHeaders }));
 // Keep uploaded admin images reachable when UPLOAD_DIR points outside the disposable app release.
 // The default local path is also under public/, so this is only a fallback there.
-app.use('/uploads/custom', express.static(path.join(env.uploadDir, 'custom'), { index: false }));
+app.use('/uploads/custom', express.static(path.join(env.uploadDir, 'custom'), { index: false, setHeaders: setStaticCacheHeaders }));
 
 // Database-backed sessions + CSRF token binding + Bilingual i18n (`bn` default, `en` switch)
 app.use(sessionManager);
