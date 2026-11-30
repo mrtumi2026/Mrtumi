@@ -36,7 +36,7 @@ router.get('/admin/reseller-commerce', asyncHandler(async (req, res) => {
 
 router.post('/admin/reseller-commerce/settings', ...write(async (req, res) => {
   await repo.updateCommerceSettings(req.body, actor(req));
-  req.session.flash = { type: 'success', message: 'Reseller pricing settings saved.' }; res.redirect('/admin/reseller-commerce#pricing');
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Reseller pricing settings saved.' : 'রিসেলার দামের সেটিং সেভ হয়েছে।' }; res.redirect('/admin/reseller-commerce#pricing');
 }));
 router.post('/admin/reseller-commerce/reg-fee', ...write(async (req, res) => {
   await regFeeRepo.saveRegFeeSettings(req.body, actor(req));
@@ -48,15 +48,15 @@ router.post('/admin/reseller-commerce/resellers/:id/reg-fee', ...write(async (re
 }));
 router.post('/admin/reseller-commerce/products/:id/eligibility', ...write(async (req, res) => {
   await repo.setProductEligibility(req.params.id, req.body, actor(req));
-  req.session.flash = { type: 'success', message: 'Product eligibility updated.' }; res.redirect('/admin/reseller-commerce#pricing');
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Product eligibility updated.' : 'পণ্যের রিসেলার নিয়ম আপডেট হয়েছে।' }; res.redirect('/admin/reseller-commerce#pricing');
 }));
 router.post('/admin/reseller-commerce/resellers/:id/status', ...write(async (req, res) => {
   await repo.setResellerStatus(req.params.id, req.body.action, actor(req));
-  req.session.flash = { type: 'success', message: 'Reseller status updated.' }; res.redirect('/admin/reseller-commerce#partners');
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Reseller status updated.' : 'রিসেলারের অবস্থা আপডেট হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
 }));
 router.post('/admin/reseller-commerce/resellers/:id/branding', ...write(async (req, res) => {
   await repo.reviewBranding(req.params.id, req.body, actor(req));
-  req.session.flash = { type: 'success', message: 'Co-branding review saved.' }; res.redirect('/admin/reseller-commerce#partners');
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Co-branding review saved.' : 'কো-ব্র্যান্ডিং সিদ্ধান্ত সেভ হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
 }));
 router.post('/admin/reseller-commerce/settlements/release-matured', ...write(async (req, res) => {
   const settings = await repo.getCommerceSettings();
@@ -69,7 +69,7 @@ router.post('/admin/reseller-commerce/settlements/release-matured', ...write(asy
 router.post('/admin/reseller-commerce/reseller-orders/:id/confirm-payment', ...write(async (req, res) => {
   try {
     await settlementRepo.confirmResellerOrderPayment({ orderId: req.params.id, reference: req.body.reference, actor: actor(req) });
-    req.session.flash = { type: 'success', message: 'Money received was recorded for the reseller order.' };
+    req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Money received was recorded for the reseller order.' : 'রিসেলার অর্ডারের টাকা পাওয়া রেকর্ড হয়েছে।' };
   } catch (error) {
     if (!error.statusCode || error.statusCode >= 500) throw error;
     req.session.flash = { type: 'error', message: error.message };
@@ -78,7 +78,7 @@ router.post('/admin/reseller-commerce/reseller-orders/:id/confirm-payment', ...w
 }));
 router.post('/admin/reseller-commerce/withdrawals/:type/:id', ...write(async (req, res) => {
   await repo.decideWithdrawal({ partnerType: req.params.type, requestId: req.params.id, decision: req.body.decision, reason: req.body.reason }, actor(req));
-  req.session.flash = { type: 'success', message: 'Withdrawal decision recorded.' }; res.redirect('/admin/reseller-commerce#wallets');
+  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Withdrawal decision recorded.' : 'টাকা তোলার সিদ্ধান্ত সংরক্ষণ হয়েছে।' }; res.redirect('/admin/reseller-commerce#wallets');
 }));
 
 module.exports = router;

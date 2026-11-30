@@ -38,6 +38,8 @@
           <% if (p.vendor_verified) { %><i class="fas fa-check-circle text-primary" style="font-size:9.5px;" title="Verified Store"></i><% } %>
         </a>
       </div>
+    <% } else if (p.vendor_id && p.vendor_shop_name) { %>
+      <div class="mb-1 text-muted text-truncate fw-medium" style="font-size:11px;"><i class="fas fa-store fa-xs text-success" aria-hidden="true"></i> <%= p.vendor_shop_name %></div>
     <% } else { %>
       <div class="mb-1" style="font-size:11px;">
         <span class="badge bg-light text-secondary border fw-normal d-inline-flex align-items-center gap-1" style="font-size:10px;">

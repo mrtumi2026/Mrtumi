@@ -199,7 +199,7 @@ router.post('/admin/fulfillment/sub-orders/:subOrderId/track-sync', requirePermi
   if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, data: result });
   }
-  req.flash('success', 'Shipment tracking status updated.');
+  req.flash('success', req.locale === 'en' ? 'Shipment tracking status updated.' : 'পার্সেলের অবস্থা আপডেট হয়েছে।');
   return res.redirect('/admin/reseller-commerce');
 }));
 
@@ -736,7 +736,7 @@ router.post('/admin/order/update/:id', asyncHandler(async (req, res) => {
 
   let tracking = courier_tracking_id || order.courier_tracking_id || '';
   if (status === 'in-courier' && !tracking) {
-    req.flash('error', 'Courier status cannot be set without a verified provider tracking reference.');
+    req.flash('error', req.locale === 'en' ? 'Courier status cannot be set without a verified provider tracking reference.' : 'কুরিয়ারের আসল ট্র্যাকিং নম্বর ছাড়া কুরিয়ার অবস্থা বসানো যাবে না।');
     return res.redirect(`/admin/order/view/${req.params.id}`);
   }
 
@@ -812,7 +812,7 @@ router.post('/admin/order/:id/status', asyncHandler(async (req,res)=>{
     try{
       const phase08Repo=require('../repositories/phase08Repository');
       await phase08Repo.transitionOrder(req.params.id,req.body.status,req.body.reason,{id:req.adminUser?.id??null,type:'admin',ip:req.ip||'',userAgent:req.get('user-agent')||''},req.body.request_key);
-      req.adminDomainAudit=true;req.flash('success','Order status updated.');
+      req.adminDomainAudit=true;req.flash('success', req.locale === 'en' ? 'Order status updated.' : 'অর্ডারের অবস্থা বদলানো হয়েছে।');
       return res.redirect(`/admin/order/view/${req.params.id}`);
     }catch(err){if(handleOrderMutationError(err,req,res,`/admin/order/view/${req.params.id}`))return;throw err;}
   }
@@ -844,7 +844,7 @@ router.post('/admin/order/status-quick', asyncHandler(async (req, res) => {
     try{
       await adminOrderMutationRepository.transitionOrder(req.body.order_id,req.body.status,req.body,orderActor(req));
       req.adminDomainAudit=true;
-      req.flash('success','Order status updated.');
+      req.flash('success', req.locale === 'en' ? 'Order status updated.' : 'অর্ডারের অবস্থা বদলানো হয়েছে।');
       return res.redirect(req.get('Referrer')||'/admin/order/all');
     }catch(err){if(handleOrderMutationError(err,req,res,req.get('Referrer')||'/admin/order/all'))return;throw err;}
   }
@@ -888,7 +888,7 @@ router.post('/admin/order/bulk-action', asyncHandler(async (req, res) => {
   }
 
   if (action.startsWith('courier:')) {
-    req.flash('error', 'Bulk courier booking is disabled until a verified provider workflow is configured. No bookings were made.');
+    req.flash('error', req.locale === 'en' ? 'Bulk courier booking is disabled until a verified provider workflow is configured. No bookings were made.' : 'একসাথে কুরিয়ার বুকিং এখনো চালু নেই। কোনো বুকিং হয়নি।');
     return res.redirect(req.get('Referrer') || '/admin/order/all');
   }
 

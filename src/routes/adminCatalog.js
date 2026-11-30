@@ -268,9 +268,9 @@ router.post('/admin/products/approve/:id', asyncHandler(async (req, res) => {
 }));
 
 router.post('/admin/products/reject/:id', asyncHandler(async (req,res) => {
-  if(!mysqlMode()){db.run("UPDATE products SET approval_status='rejected',status=0 WHERE id=?",req.params.id);req.flash('success','Vendor product rejected.');return res.redirect(req.get('Referrer')||'/admin/products/pending');}
+  if(!mysqlMode()){db.run("UPDATE products SET approval_status='rejected',status=0 WHERE id=?",req.params.id);req.flash('success', req.locale === 'en' ? 'Vendor product rejected.' : 'ভেন্ডরের পণ্য বাতিল হয়েছে।');return res.redirect(req.get('Referrer')||'/admin/products/pending');}
   await catalogRepo.rejectPendingVendorProduct(req.params.id,req.body.reason,actor(req));req.adminDomainAudit=true;
-  req.flash('success','Vendor product rejected with a reason.');return res.redirect(req.get('Referrer')||'/admin/products/pending');
+  req.flash('success', req.locale === 'en' ? 'Vendor product rejected with a reason.' : 'কারণসহ ভেন্ডরের পণ্য বাতিল হয়েছে।');return res.redirect(req.get('Referrer')||'/admin/products/pending');
 }));
 
 router.post('/admin/products/delete/:id', (req, res, next) => {

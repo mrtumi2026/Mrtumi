@@ -55,6 +55,11 @@ function redactValue(val, depth = 0, redactFinancial = false) {
 }
 
 function emit(level, message, meta = {}) {
+  // Some callers pass one object ({ event, ... }); keep its details instead of printing [object Object].
+  if (message && typeof message === 'object' && !(message instanceof Error)) {
+    meta = { ...message, ...meta };
+    message = message.event || 'event';
+  }
   const entry = {
     ts: new Date().toISOString(),
     level,

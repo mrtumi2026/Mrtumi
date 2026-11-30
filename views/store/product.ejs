@@ -133,6 +133,8 @@
                   <i class="fas fa-store fa-xs" aria-hidden="true"></i> <%= product.vendor_shop_name %>
                   <% if (product.vendor_verified) { %><i class="fas fa-check-circle text-primary" style="font-size:11px;" title="Verified Store"></i><% } %>
                 </a>
+              <% } else if (product.vendor_id && product.vendor_shop_name) { %>
+                <%= product.vendor_shop_name %>
               <% } else { %>
                 Mr. Tumi Select
               <% } %>
@@ -328,7 +330,7 @@
           <span>🚚 <%= t('store.trustDeliveryTitle') %> &bull; <a href="/faq" class="text-success text-decoration-none"><%= t('store.faqNav') %></a></span>
         </div>
 
-        <% if (product.vendor_id && product.vendor_store_slug) { %>
+        <% if (product.vendor_id && product.vendor_shop_name) { %>
           <div class="mt-3 p-3 rounded-3 bg-light border d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div class="d-flex align-items-center gap-3">
               <% if (product.vendor_logo_url) { %>
@@ -353,9 +355,11 @@
                 <% } %>
               </div>
             </div>
+            <% if (product.vendor_store_slug) { %>
             <a href="/<%= product.vendor_store_slug %>" class="btn btn-outline-success btn-sm px-3 rounded-pill fw-semibold">
               <i class="fas fa-store me-1"></i> <%= locale === 'bn' ? 'স্টোরে প্রবেশ করুন' : 'Visit Store' %>
             </a>
+            <% } %>
           </div>
         <% } %>
       </div>

@@ -729,7 +729,7 @@ router.post('/admin/payment-records/:id/reject',requireCsrf,asyncHandler(async(r
   if(env.db.client!=='mysql')throw new ConflictError('Manual payment review is available only in MySQL mode.');
   await adminManualPaymentRepository.decideManualPayment(req.params.id,'reject',{id:req.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||''});
   req.adminDomainAudit=true;
-  req.flash('success','Manual payment rejected. The order remains unpaid for manual follow-up.');
+  req.flash('success', req.locale === 'en' ? 'Manual payment rejected. The order remains unpaid for manual follow-up.' : 'পেমেন্ট বাতিল হয়েছে। অর্ডারটি বাকি হিসেবে থাকছে, গ্রাহকের সাথে যোগাযোগ করুন।');
   return res.redirect('/admin/dashboard');
 }));
 
