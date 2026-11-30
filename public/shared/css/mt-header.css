@@ -90,3 +90,29 @@
   .store-account-nav a { flex-direction:column; gap:3px; min-width:72px; min-height:52px; padding:6px 8px; border-radius:12px; font-size:12px; font-weight:600; }
   .store-account-nav a i { font-size:17px; }
 }
+
+/* Phone menu: who you are, three ways to shop, then one short list. */
+.store-drawer.offcanvas { width:310px; max-width:86vw; }
+.store-drawer-head { display:flex; align-items:center; gap:10px; padding:16px; background:#0d3b26; color:#fff; }
+.store-drawer-head > a { display:flex; flex:1; align-items:center; gap:12px; min-width:0; color:inherit; text-decoration:none; }
+.store-drawer-head > a > span:last-child { min-width:0; line-height:1.4; }
+.store-drawer-head b { display:block; font-size:1rem; overflow-wrap:anywhere; }
+.store-drawer-head small { display:block; color:#cfe8d8; font-size:.78rem; }
+.store-drawer-avatar { display:grid; flex:0 0 44px; height:44px; place-items:center; border-radius:50%; background:#f4b400; color:#0d3b26; font-size:1.15rem; font-weight:800; }
+.store-drawer .offcanvas-body { display:flex; flex-direction:column; padding:12px 14px 16px; }
+.store-drawer-shop { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.store-drawer-shop a { display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px 4px; border-radius:14px; background:#eef7f1; color:#0d3b26; font-size:.78rem; font-weight:700; line-height:1.3; text-align:center; text-decoration:none; }
+.store-drawer-shop i { font-size:1.15rem; color:#15803d; }
+.store-drawer-list { margin-top:8px; }
+.store-drawer-list a { display:flex; align-items:center; gap:14px; min-height:48px; padding:0 4px; border-bottom:1px solid #eef2f0; color:#14281d; font-size:.95rem; font-weight:600; text-decoration:none; }
+.store-drawer-list a:last-child { border-bottom:0; }
+.store-drawer-list a > i:first-child { width:22px; text-align:center; color:#15803d; }
+.store-drawer-list a > span { flex:1; }
+.store-drawer-list a > i:last-child { font-size:.7rem; color:#9aaea2; }
+.store-drawer-list a.is-earn > i:first-child { color:#a97800; }
+.store-drawer-list a.is-active { color:#15803d; font-weight:800; }
+.store-drawer-foot { margin-top:auto; padding-top:12px; border-top:1px solid #dfe9e3; }
+.store-drawer-foot p { display:flex; flex-wrap:wrap; gap:4px 18px; margin:0 0 12px; }
+.store-drawer-foot p a { padding:4px 0; color:#4b6256; font-size:.82rem; text-decoration:none; }
+.store-drawer-portals { display:flex; flex-wrap:wrap; gap:8px; }
+.store-drawer-portals a { display:flex; flex:1 1 120px; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:4px 8px; border:1px solid #cfe0d6; border-radius:10px; color:#0d3b26; font-size:.78rem; font-weight:700; text-align:center; text-decoration:none; }
