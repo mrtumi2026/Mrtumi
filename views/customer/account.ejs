@@ -121,7 +121,7 @@
       <% addresses.forEach((a) => { %>
         <div class="col-12 col-lg-6"><article class="card h-100"><div class="card-body">
           <div class="d-flex justify-content-between gap-2"><h3 class="h6"><%= a.label %></h3><% if (a.is_default) { %><span class="badge text-bg-success"><%= isEn ? 'Default' : 'ডিফল্ট' %></span><% } %></div>
-          <p class="mb-3"><%= a.recipient_name %> · <%= a.recipient_phone %><br><%= [a.street_address, a.upazila, a.district, a.division].filter(Boolean).join(', ') %></p>
+          <p class="mb-3"><%= a.recipient_name %> · <%= a.recipient_phone %><br><%= [a.street_address, a.upazila, a.district, a.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ') %></p>
           <details><summary class="btn btn-sm btn-outline-primary d-inline-block"><%= isEn ? 'Edit address' : 'ঠিকানা সম্পাদনা' %></summary>
             <form method="post" action="/customer/account/addresses/<%= a.id %>" class="row g-2 mt-2">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">

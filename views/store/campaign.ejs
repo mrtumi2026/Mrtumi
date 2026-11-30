@@ -74,7 +74,7 @@
                   { id: 2, division: 'সারা দেশ', district: 'সারা দেশ', upazila: 'ঢাকার বাইরে', delivery_charge_paisa: 12000 }
                 ];
                 cLocations.forEach(function(location) { 
-                  const label = location.upazila || [location.division, location.district].filter(Boolean).join(' / ');
+                  const label = location.upazila || [location.division, location.district].filter(v=>v&&String(v).toLowerCase()!=='all').join(' / ');
               %>
                 <option value="<%= location.id %>" data-ship="<%= freeDelivery ? 0 : Number(location.delivery_charge_paisa) / 100 %>"><%= label %> (<%= freeDelivery ? L('free delivery', 'ফ্রি ডেলিভারি') : '৳' + Number(location.delivery_charge_paisa) / 100 %>)</option>
               <% }); %>

@@ -55,7 +55,7 @@
                   <select class="form-select" id="savedAddressSelect" name="address_id">
                     <option value=""><%= checkoutEnglish ? 'Enter a different address' : 'অন্য ঠিকানা লিখুন' %></option>
                     <% savedAddresses.forEach(function(address) { %>
-                      <option value="<%= address.id %>" data-recipient="<%= address.recipient_name %>" data-phone="<%= address.recipient_phone %>" data-street="<%= address.street_address %>" data-upazila="<%= address.upazila || '' %>" data-district="<%= address.district %>" data-division="<%= address.division %>" <%= address.checkoutPhoneMatches ? '' : 'disabled' %> <%= address.is_default && address.checkoutPhoneMatches ? 'selected' : '' %>><%= address.label %> — <%= [address.street_address, address.district, address.division].filter(Boolean).join(', ') %><%= address.is_default ? (checkoutEnglish ? ' (Default)' : ' (ডিফল্ট)') : '' %><%= !address.checkoutPhoneMatches ? (checkoutEnglish ? ' (phone must match account)' : ' (ফোন অ্যাকাউন্টের সঙ্গে মিলতে হবে)') : '' %></option>
+                      <option value="<%= address.id %>" data-recipient="<%= address.recipient_name %>" data-phone="<%= address.recipient_phone %>" data-street="<%= address.street_address %>" data-upazila="<%= address.upazila || '' %>" data-district="<%= address.district %>" data-division="<%= address.division %>" <%= address.checkoutPhoneMatches ? '' : 'disabled' %> <%= address.is_default && address.checkoutPhoneMatches ? 'selected' : '' %>><%= address.label %> — <%= [address.street_address, address.district, address.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ') %><%= address.is_default ? (checkoutEnglish ? ' (Default)' : ' (ডিফল্ট)') : '' %><%= !address.checkoutPhoneMatches ? (checkoutEnglish ? ' (phone must match account)' : ' (ফোন অ্যাকাউন্টের সঙ্গে মিলতে হবে)') : '' %></option>
                     <% }) %>
                   </select>
                   <p class="form-text"><%= checkoutEnglish ? 'The server reloads the selected address from your account; edits here cannot change the saved record. The recipient phone must match your account phone.' : 'সার্ভার আপনার অ্যাকাউন্ট থেকে নির্বাচিত ঠিকানা পুনরায় পড়বে; এখানে লেখা বদলে সংরক্ষিত ঠিকানা পাল্টানো যাবে না। প্রাপকের ফোন অ্যাকাউন্টের ফোনের সঙ্গে মিলতে হবে।' %></p>
@@ -411,7 +411,7 @@
       if (useSaved) {
         savedAddressFields.name.value = option.dataset.recipient || '';
         savedAddressFields.phone.value = option.dataset.phone || '';
-        savedAddressFields.address.value = [option.dataset.street, option.dataset.upazila, option.dataset.district, option.dataset.division].filter(Boolean).join(', ');
+        savedAddressFields.address.value = [option.dataset.street, option.dataset.upazila, option.dataset.district, option.dataset.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ');
       } else {
         savedAddressFields.name.value = manualAddressValues.name;
         savedAddressFields.phone.value = manualAddressValues.phone;

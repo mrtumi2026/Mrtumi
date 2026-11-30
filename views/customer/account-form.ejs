@@ -1,7 +1,19 @@
 <%- include('../store/partials/header', { title }) %>
-<main class="container py-5" style="max-width:560px"><h1 class="h3 mb-4"><%= title %></h1>
+<style>
+  .acct-card{border:1px solid #e2e8e4;border-radius:18px;overflow:hidden;box-shadow:0 12px 34px rgba(13,59,38,.08);background:#fff}
+  .acct-head{background:linear-gradient(135deg,#0d3b26,#15803d);color:#fff;text-align:center;padding:22px 18px}
+  .acct-head h1{color:#fff;margin:0;font-size:1.35rem}
+  .acct-head p{margin:6px 0 0;opacity:.85;font-size:.9rem}
+  .acct-body label{font-weight:600;font-size:.9rem}
+  .acct-body .form-control{margin-top:6px;min-height:46px;border-radius:10px}
+  .acct-body .btn{min-height:48px;border-radius:10px;font-weight:700}
+</style>
+<% const isLoginForm = title.toLowerCase().includes('login') || title.includes('লগইন'); %>
+<main class="container py-4" style="max-width:500px">
+<div class="acct-card"><div class="acct-head"><h1><%= title %></h1><p><%= isLoginForm ? (isEn ? 'See your orders, wallet and returns' : 'আপনার অর্ডার, ওয়ালেট ও রিটার্ন দেখুন') : (isEn ? 'One account for all your orders' : 'একটি অ্যাকাউন্টেই সব অর্ডার') %></p></div>
+<div class="p-3 p-sm-4 acct-body">
 <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
-<form method="post" action="<%= title.toLowerCase().includes('login') || title.includes('লগইন') ? '/customer/login' : '/customer/register' %>" class="card card-body gap-3">
+<form method="post" action="<%= title.toLowerCase().includes('login') || title.includes('লগইন') ? '/customer/login' : '/customer/register' %>" class="d-flex flex-column gap-3">
 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 <% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><label><%= isEn ? 'Full name' : 'পূর্ণ নাম' %><input class="form-control" name="name" required minlength="2" maxlength="191" autocomplete="name"></label><label><%= isEn ? 'Email (optional)' : 'ইমেইল (ঐচ্ছিক)' %><input class="form-control" name="email" type="email" maxlength="191" autocomplete="email"></label><input type="hidden" name="privacy_policy_version" value="<%= policyVersion || '' %>"><% } %>
 <label><%= isEn ? 'Bangladesh mobile number' : 'বাংলাদেশি মোবাইল নম্বর' %><input class="form-control" name="phone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX"></label>
@@ -17,10 +29,10 @@
 <% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><label><%= isEn ? 'Old order number (optional)' : 'আগের অর্ডার নম্বর (ঐচ্ছিক)' %><input class="form-control" name="orderInvoice" maxlength="40" autocomplete="off" placeholder="MT-XXXXXXXX"><span class="small text-muted"><%= isEn ? 'If you ordered before without a password, enter an invoice number to keep that order history.' : 'আগে পাসওয়ার্ড ছাড়া অর্ডার করে থাকলে, সেই অর্ডার history রাখতে ইনভয়েস নম্বর দিন।' %></span></label><% } %>
 <% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><div class="form-check"><input class="form-check-input" type="checkbox" id="privacyNotice" name="privacy_notice_acknowledged" value="yes" required><label class="form-check-label" for="privacyNotice"><%= isEn ? 'I have read the privacy notice' : 'আমি গোপনীয়তা নীতিটি পড়েছি' %> · <a href="/privacy-policy" target="_blank" rel="noopener"><%= isEn ? 'View policy' : 'নীতি দেখুন' %></a></label></div><% } %>
 <button class="btn btn-success" type="submit"><%= title %></button></form>
-<p class="mt-3 d-flex justify-content-between flex-wrap gap-2">
-  <a href="<%= title.toLowerCase().includes('login') || title.includes('লগইন') ? '/customer/register' : '/customer/login' %>"><%= isEn ? 'Switch between login and registration' : 'লগইন / নিবন্ধন' %></a>
+<p class="mt-3 mb-0 d-flex justify-content-between flex-wrap gap-2">
+  <a href="<%= title.toLowerCase().includes('login') || title.includes('লগইন') ? '/customer/register' : '/customer/login' %>"><%= isLoginForm ? (isEn ? 'New here? Create an account' : 'নতুন? অ্যাকাউন্ট খুলুন') : (isEn ? 'Have an account? Sign in' : 'অ্যাকাউন্ট আছে? লগইন করুন') %></a>
   <% if (title.toLowerCase().includes('login') || title.includes('লগইন')) { %>
     <a href="/customer/recovery" class="text-secondary small"><%= isEn ? 'Password recovery' : 'পাসওয়ার্ড পুনরুদ্ধার' %></a>
   <% } %>
-</p></main>
+</p></div></div></main>
 <%- include('../store/partials/footer') %>

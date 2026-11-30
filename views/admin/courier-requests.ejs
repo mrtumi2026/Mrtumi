@@ -172,7 +172,7 @@
                   </td>
                   <td class="text-end">
                     <% if (reqItem.status === 'pending' || reqItem.status === 'failed' || reqItem.status === 'in_review') { %>
-                      <div class="d-inline-flex gap-1">
+                      <div class="d-inline-flex gap-1 align-items-end">
                         <!-- Approve Form -->
                         <form action="/admin/courier/requests/<%= reqItem.id %>/approve" method="POST" class="d-inline">
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
@@ -183,7 +183,7 @@
                         </form>
 
                         <!-- Reject Modal Trigger -->
-                        <button type="button" class="btn btn-sm btn-outline-danger px-2" onclick="openRejectModal('<%= reqItem.id %>', '<%= reqItem.invoice_no || reqItem.order_id %>')" title="<%= locale === 'bn' ? 'প্রত্যাখ্যান করুন' : 'Reject' %>">
+                        <button type="button" class="btn btn-sm btn-outline-danger px-3 flex-shrink-0" onclick="openRejectModal('<%= reqItem.id %>', '<%= reqItem.invoice_no || reqItem.order_id %>')" title="<%= locale === 'bn' ? 'প্রত্যাখ্যান করুন' : 'Reject' %>">
                           <i class="fas fa-times"></i>
                         </button>
                       </div>

@@ -246,7 +246,7 @@ async function createOrder(input,options={}){
         ||await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type IN ('deposit','registration_fee') AND UPPER(trx_id)=? AND status<>'rejected' LIMIT 1",[trxId.toUpperCase()]);
       if(usedTrx)throw new ValidationError('এই Transaction ID আগেই ব্যবহার করা হয়েছে। সঠিক TrxID দিন।');
     }
-    const zoneLabel=[zone.division,zone.district,zone.upazila].filter(Boolean).join(' / ');
+    const zoneLabel=[zone.division,zone.district,zone.upazila].filter(v=>v&&String(v).toLowerCase()!=='all').join(' / ');
     const orderChannel=campaign?'campaign':'storefront';const trafficSource=campaign?`Campaign:${campaign.slug}`:attributionData.platformSource;const customerNote=note||(campaign?`Campaign: ${campaign.title}`:null);
     const codDue=isManualPayment?0:total;
     const paymentStatus=isManualPayment?'pending_verification':'unpaid';

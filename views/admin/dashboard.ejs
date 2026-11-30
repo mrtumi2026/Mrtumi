@@ -126,7 +126,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.65 3.35 2 2 0 0 1 3.62 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 5.49 5.49l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21 15.42z"/></svg>
             </div>
             <div>
-              <span style="font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ca3af;">BulkSMSBD Balance</span>
+              <span style="font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ca3af;"><%= locale === 'en' ? 'BulkSMSBD Balance' : 'BulkSMSBD ব্যালেন্স' %></span>
               <div style="display:flex;align-items:baseline;gap:8px;">
                 <span id="sms-bal-val" style="font-size:20px;font-weight:700;color:#111827;letter-spacing:-.3px;">—</span>
                 <span id="sms-bal-msg" style="font-size:12px;color:#9ca3af;">Click to check</span>
@@ -147,7 +147,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#243b22" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
             </div>
             <div style="min-width:0;">
-              <span style="font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ca3af;">BD Courier · My Plan</span>
+              <span style="font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ca3af;"><%= locale === 'en' ? 'BD Courier · My Plan' : 'BD Courier · আমার প্ল্যান' %></span>
               <div id="bd-plan-main" style="font-size:16px;font-weight:700;color:#111827;margin-top:2px;line-height:1.25;">—</div>
               <div id="bd-plan-detail" style="font-size:12px;color:#6b7280;margin-top:4px;line-height:1.45;white-space:pre-line;"></div>
             </div>
@@ -166,7 +166,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </div>
             <div style="min-width:0;">
-              <span style="font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ca3af;">Steadfast Courier</span>
+              <span style="font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ca3af;"><%= locale === 'en' ? 'Steadfast Courier' : 'Steadfast কুরিয়ার' %></span>
               <div id="sf-main" style="font-size:17px;font-weight:700;color:#111827;margin-top:2px;line-height:1.25;">—</div>
               <div id="sf-detail" style="font-size:12px;color:#6b7280;margin-top:4px;line-height:1.45;white-space:pre-line;"></div>
             </div>
@@ -197,7 +197,7 @@
           <div>
             <div style="display:flex;align-items:center;gap:8px;">
               <h4 style="font-size:15px;font-weight:700;color:#1a1f2e;margin:0;">📊 Platform-wise Visitors & Device Analytics</h4>
-              <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle" style="font-size:11px;">Live Tracking</span>
+              <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle" style="font-size:11px;"><%= locale === 'en' ? 'Live Tracking' : 'লাইভ হিসাব' %></span>
             </div>
             <p style="font-size:11.5px;color:#6b7280;margin:3px 0 0;"><%= locale === 'en' ? 'Which platform (Facebook, TikTok, Google, Direct) and which device visitors use' : 'ভিজিটররা কোন প্ল্যাটফর্ম (Facebook, TikTok, Google, Direct) এবং কোন ডিভাইসে সাইট ব্রাউজ করছেন' %></p>
           </div>
@@ -217,7 +217,7 @@
           <!-- Left: Referring Platforms & Sites -->
           <div class="col-lg-7">
             <h6 style="font-size:12.5px;font-weight:700;color:#374151;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-              <span>🌐 Referring Platforms / Channels</span>
+              <span><%= locale === 'en' ? '🌐 Referring Platforms / Channels' : '🌐 কোন মাধ্যম থেকে এসেছে' %></span>
             </h6>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;">
               <% vPlatforms.forEach(function(ts) {
@@ -261,13 +261,13 @@
           <!-- Right: Devices & Browsers -->
           <div class="col-lg-5">
             <h6 style="font-size:12.5px;font-weight:700;color:#374151;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">
-              <span>📱 Device & Browser Breakdown</span>
+              <span><%= locale === 'en' ? '📱 Device & Browser Breakdown' : '📱 ডিভাইস ও ব্রাউজার' %></span>
             </h6>
             <div style="background:#f9fafb;border:1px solid #eaecf0;border-radius:10px;padding:14px;">
               <div id="deviceChart" style="min-height:160px;"></div>
               <% if (vBrowsers && vBrowsers.length) { %>
                 <div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1 align-items-center">
-                  <span style="font-size:11px;color:#6b7280;margin-right:4px;">Top Browsers:</span>
+                  <span style="font-size:11px;color:#6b7280;margin-right:4px;"><%= locale === 'en' ? 'Top Browsers:' : 'বেশি ব্যবহৃত ব্রাউজার:' %></span>
                   <% vBrowsers.forEach(function(b) { %>
                     <span class="badge bg-white text-dark border" style="font-size:10.5px;font-weight:500;">
                       <%= b.browser %>: <strong><%= b.count %></strong>
@@ -619,7 +619,7 @@
           msg.style.color = '#16a34a';
         } else {
           val.textContent = '<%= locale === "bn" ? "অনুপলব্ধ" : "Unavailable" %>';
-          msg.textContent = d.message || '<%= locale === "bn" ? "লাইভ ডেটা পাওয়া যায়নি" : "Live data unavailable" %>';
+          msg.textContent = (d.configured === false ? '<%= locale === "bn" ? "API তথ্য এখনো বসানো হয়নি" : "API credentials not yet configured" %>' : d.message) || '<%= locale === "bn" ? "লাইভ ডেটা পাওয়া যায়নি" : "Live data unavailable" %>';
           msg.style.color = '#b91c1c';
         }
       }).catch(function() {
@@ -641,7 +641,7 @@
           det.textContent = <%- JSON.stringify(L('API calls (used): ', 'API কল (ব্যবহার): ')).replace(/</g, '\\u003c') %> + d.data.api_calls + <%- JSON.stringify(L('\nNext due date: ', '\nনেক্সট ডিউ ডেট: ')).replace(/</g, '\\u003c') %> + d.data.next_due_display;
         } else {
           main.textContent = '<%= locale === "bn" ? "অনুপলব্ধ" : "Unavailable" %>';
-          det.textContent = d.message || '<%= locale === "bn" ? "লাইভ ডেটা পাওয়া যায়নি" : "Live data unavailable" %>';
+          det.textContent = (d.configured === false ? '<%= locale === "bn" ? "API তথ্য এখনো বসানো হয়নি" : "API credentials not yet configured" %>' : d.message) || '<%= locale === "bn" ? "লাইভ ডেটা পাওয়া যায়নি" : "Live data unavailable" %>';
         }
       }).catch(function() {
         main.textContent = '<%= locale === "bn" ? "অনুপলব্ধ" : "Unavailable" %>';
@@ -661,7 +661,7 @@
           det.textContent = '<%= locale === "en" ? "In review: " : "ইন রিভিউতে: " %>' + d.in_review_count + '<%= locale === "en" ? " parcels" : " টি পার্সেল" %>\n<%= locale === "en" ? "Total with courier (app): " : "কুরিয়ারে মোট (অ্যাপ): " %>' + d.courier_pending_orders + '<%= locale === "en" ? " orders" : " টি অর্ডার" %>';
         } else {
           main.textContent = '<%= locale === "bn" ? "অনুপলব্ধ" : "Unavailable" %>';
-          det.textContent = d.message || '<%= locale === "bn" ? "লাইভ ডেটা পাওয়া যায়নি" : "Live data unavailable" %>';
+          det.textContent = (d.configured === false ? '<%= locale === "bn" ? "API তথ্য এখনো বসানো হয়নি" : "API credentials not yet configured" %>' : d.message) || '<%= locale === "bn" ? "লাইভ ডেটা পাওয়া যায়নি" : "Live data unavailable" %>';
         }
       }).catch(function() {
         main.textContent = '<%= locale === "bn" ? "অনুপলব্ধ" : "Unavailable" %>';

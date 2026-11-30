@@ -10,7 +10,7 @@
     <dl class="row mb-0">
       <dt class="col-sm-3"><%= isEn ? 'Placed' : 'অর্ডারের সময়' %></dt><dd class="col-sm-9"><%= order.dateLabel %></dd>
       <dt class="col-sm-3"><%= isEn ? 'Payment' : 'পেমেন্ট' %></dt><dd class="col-sm-9"><%= order.paymentMethodLabel %> · <%= order.paymentStatusLabel %></dd>
-      <dt class="col-sm-3"><%= isEn ? 'Delivery area' : 'ডেলিভারি এলাকা' %></dt><dd class="col-sm-9"><%= [order.shipping_address, order.upazila, order.district, order.division].filter(Boolean).join(', ') %></dd>
+      <dt class="col-sm-3"><%= isEn ? 'Delivery area' : 'ডেলিভারি এলাকা' %></dt><dd class="col-sm-9"><%= [order.shipping_address, order.upazila, order.district, order.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ') %></dd>
     </dl>
   </section>
 

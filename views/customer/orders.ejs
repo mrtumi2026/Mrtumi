@@ -1,4 +1,15 @@
 <%- include('../store/partials/header', { title: isEn ? 'Order history' : 'অর্ডারের ইতিহাস' }) %>
+<style>
+  @media (max-width: 575px) {
+    .order-list thead { display: none; }
+    .order-list, .order-list tbody { display: block; }
+    .order-list tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; border: 1px solid #dfe6e2; border-radius: 12px; background: #fff; padding: 12px; margin-bottom: 12px; }
+    .order-list td { display: block; border: 0; padding: 0; background: transparent; }
+    .order-list td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: #6b7280; }
+    .order-list td:first-child, .order-list td:last-child { grid-column: 1 / -1; font-weight: 600; }
+    .order-list td:last-child .btn { width: 100%; margin-top: 6px; }
+  }
+</style>
 <main id="mainContent" class="container py-5">
   <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
     <div><a href="/customer/account" class="text-decoration-none"><%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %></a><h1 class="h3 mt-2"><%= isEn ? 'Order history' : 'অর্ডারের ইতিহাস' %></h1></div>
@@ -7,13 +18,13 @@
     <div class="alert alert-light border"><%= isEn ? 'No orders are linked to this account yet.' : 'এই অ্যাকাউন্টের সঙ্গে যুক্ত কোনো অর্ডার নেই।' %></div>
   <% } else { %>
     <div class="table-responsive" tabindex="0" role="region" aria-label="<%= isEn ? 'Order history' : 'অর্ডারের ইতিহাস' %>">
-      <table class="table table-hover align-middle">
+      <table class="table table-hover align-middle order-list">
         <thead><tr><th><%= isEn ? 'Invoice' : 'ইনভয়েস' %></th><th><%= isEn ? 'Date' : 'তারিখ' %></th><th><%= isEn ? 'Status' : 'অবস্থা' %></th><th><%= isEn ? 'Items' : 'পণ্য' %></th><th><%= isEn ? 'Total' : 'মোট' %></th><th><span class="visually-hidden"><%= isEn ? 'Details' : 'বিস্তারিত' %></span></th></tr></thead>
         <tbody>
           <% orders.forEach((order) => { %>
             <tr>
-              <td><%= order.invoice_no %></td><td><%= order.dateLabel %></td><td><%= order.statusLabel %></td>
-              <td><%= Number(order.item_quantity || 0) %></td><td><%= order.totalLabel %></td>
+              <td><%= order.invoice_no %></td><td data-label="<%= isEn ? 'Date' : 'তারিখ' %>"><%= order.dateLabel %></td><td data-label="<%= isEn ? 'Status' : 'অবস্থা' %>"><%= order.statusLabel %></td>
+              <td data-label="<%= isEn ? 'Items' : 'পণ্য' %>"><%= Number(order.item_quantity || 0) %></td><td data-label="<%= isEn ? 'Total' : 'মোট' %>"><%= order.totalLabel %></td>
               <td><a class="btn btn-sm btn-outline-success" href="/customer/account/orders/<%= order.id %>"><%= isEn ? 'Details' : 'বিস্তারিত' %></a></td>
             </tr>
           <% }) %>

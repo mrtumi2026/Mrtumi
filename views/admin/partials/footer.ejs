@@ -70,6 +70,8 @@
         background: linear-gradient(90deg, #0d3b26, #15803d, #f59e0b);
       }
       #gemini-admin-widget * { box-sizing: border-box; }
+      /* Keep the floating button from covering the last buttons on a phone. */
+      @media (max-width: 767px) { .content-page > .content { padding-bottom: 88px; } #gaw-toggle { right: 14px; bottom: 14px; } }
       #gaw-toggle {
         position: fixed; right: 24px; bottom: 24px; z-index: 99990;
         width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;

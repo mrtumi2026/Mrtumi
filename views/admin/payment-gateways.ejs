@@ -11,7 +11,7 @@
           <p class="text-muted mb-0"><%= typeof locale !== 'undefined' && locale === 'en' ? 'Manage automatic API gateways and manual Send Money channels. What you switch on appears at checkout at once.' : 'অটোমেটিক API পেমেন্ট ও ম্যানুয়াল সেন্ড মানি নম্বর এখানে দিন। যা চালু করবেন, চেকআউটে সাথে সাথে দেখাবে।' %></p>
         </div>
         <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-primary fs-6"><%= rows.length %> Channels Configured</span>
+          <span class="badge bg-primary fs-6"><%= rows.length %> <%= L('Channels Configured', 'টি পেমেন্ট মাধ্যম') %></span>
         </div>
       </div>
 
@@ -32,10 +32,10 @@
                   <div class="d-flex align-items-center gap-2">
                     <h2 class="h5 fw-bold mb-0"><%= gateway.name %></h2>
                     <span class="badge <%= isAuto ? 'bg-info text-dark' : 'bg-warning text-dark' %>">
-                      <%= isAuto ? '⚡ Auto API' : '📱 Manual MFS' %>
+                      <%= isAuto ? L('⚡ Auto API', '⚡ অটোমেটিক API') : L('📱 Manual MFS', '📱 ম্যানুয়াল (নিজে যাচাই)') %>
                     </span>
                   </div>
-                  <div class="small text-muted mt-1">Code: <code><%= gateway.code %></code></div>
+                  <div class="small text-muted mt-1"><%= L('Code:', 'কোড:') %> <code><%= gateway.code %></code></div>
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
@@ -103,7 +103,7 @@
                       <textarea id="gateway-creds-<%= gateway.id %>" name="api_credentials"
                                 class="form-control font-monospace small" rows="2"
                                 placeholder='{"app_key": "...", "app_secret": "..."}'><%= gateway.api_credentials || '' %></textarea>
-                      <div class="form-text">Leave blank to use default production .env variables.</div>
+                      <div class="form-text"><%= L('Leave blank to use default production .env variables.', 'ফাঁকা রাখলে সার্ভারের সেটিং ব্যবহার হবে।') %></div>
                     </div>
                   <% } %>
 

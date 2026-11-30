@@ -8,6 +8,26 @@
   'use strict';
   if (document.documentElement.lang !== 'bn') return;
   var WORDS = {
+    "Social Login": "সোশ্যাল লগইন",
+    "Pixel Manage": "পিক্সেল",
+    "Facebook Ads": "Facebook বিজ্ঞাপন",
+    "Google Ads": "Google বিজ্ঞাপন",
+    "TikTok Ads": "TikTok বিজ্ঞাপন",
+    "Inside Dhaka Shipping (৳)": "ঢাকার ভেতরে ডেলিভারি চার্জ (৳)",
+    "Outside Dhaka Shipping (৳)": "ঢাকার বাইরে ডেলিভারি চার্জ (৳)",
+    "Staff accounts; deactivation revokes active web sessions.": "স্টাফ অ্যাকাউন্ট। নিষ্ক্রিয় করলে সাথে সাথে লগআউট হয়ে যাবে।",
+    "Role permission grants are changed only by explicit role-management actions.": "কোন রোল কী করতে পারবে তা শুধু \"অনুমতি\" বোতাম থেকে বদলানো যায়।",
+    "Quick Add Customer:": "দ্রুত গ্রাহক যোগ:",
+    "No applications in this status.": "এই অবস্থায় কোনো আবেদন নেই।",
+    "Status Name *": "অবস্থার নাম *",
+    "Slug (e.g. hold) *": "স্লাগ (যেমন hold) *",
+    "Grocery": "গ্রোসারি",
+    "Gift": "গিফট",
+    "Sub-order #1": "সাব-অর্ডার #১",
+    "Direct": "সরাসরি",
+    "Other": "অন্যান্য",
+    "Desktop": "কম্পিউটার",
+    "Devices": "ডিভাইস",
     "Orders (confirmed)": "নিশ্চিত অর্ডার",
     "Orders (shipped)": "পাঠানো অর্ডার",
     "Orders (delivered)": "ডেলিভারি হওয়া অর্ডার",
@@ -807,7 +827,7 @@
     if (form) { var name = translate(form[2]); return name === null ? null : (form[1] === 'Edit' ? 'সম্পাদনা — ' : 'নতুন যোগ — ') + name; }
     return null;
   }
-  var SELECTOR = 'h1,h2,h3,h4,h5,h6,th,label,button,a.btn,.card-header,.form-text,option[value],dt,legend,.nav-link,.sidebar a,.sc-label,.sc-note,.sn-name,.sn-sub,.section-label,.chart-box-title,.chart-box-sub,.link-green,.quick-action span,.fin-item-label';
+  var SELECTOR = 'h1,h2,h3,h4,h5,h6,th,label,button,a.btn,.card-header,.form-text,option[value],dt,legend,.nav-link,.sidebar a,.sc-label,.sc-note,.sn-name,.sn-sub,.section-label,.chart-box-title,.chart-box-sub,.link-green,.quick-action span,.fin-item-label,.content-page p.text-muted,li > a,a.qa';
   function apply(root) {
     root.querySelectorAll(SELECTOR).forEach(function (element) {
       element.childNodes.forEach(function (node) {

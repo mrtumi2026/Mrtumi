@@ -12,3 +12,5 @@
 .d7-inspect>div{flex:2 1 18rem;display:grid;gap:.35rem}
 .d7-action-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 @media(max-width:767.98px){.d7-shell{padding:1rem .75rem}.d7-action-row>*{flex:1 1 100%}.d7-form-grid{grid-template-columns:minmax(0,1fr)}.d7-table-wrap table{min-width:680px}}
+
+.form-control,.form-select{box-sizing:border-box}

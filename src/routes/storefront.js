@@ -1356,7 +1356,7 @@ router.post('/customer/checkout', requireCsrf, asyncHandler(async (req, res) => 
       if (selectedPhone !== accountPhone) throw new ValidationError('To use a saved address, its recipient phone must match your signed-in account phone.');
       checkoutInput.customer_name = savedAddress.recipient_name;
       checkoutInput.phone = selectedPhone;
-      checkoutInput.address = [savedAddress.street_address, savedAddress.upazila, savedAddress.district, savedAddress.division].filter(Boolean).join(', ');
+      checkoutInput.address = [savedAddress.street_address, savedAddress.upazila, savedAddress.district, savedAddress.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ');
     }
     const { normalizeBdPhone } = require('../utils/validator');
     const cleanCustomerPhone = normalizeBdPhone(checkoutInput.phone);
