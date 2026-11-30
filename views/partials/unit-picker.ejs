@@ -1,0 +1,17 @@
+<%# One tap fills the selling unit; any other text can still be typed in the box. %>
+<% const upEn = typeof locale !== 'undefined' && locale === 'en'; %>
+<div class="unit-chips" data-for="<%= unitInput %>" role="group" aria-label="<%= upEn ? 'Common units' : 'প্রচলিত একক' %>">
+  <% [['1 pc', 'Piece', 'পিস'], ['1 kg', 'Kg', 'কেজি'], ['500 g', '500 g', '৫০০ গ্রাম'], ['1 L', 'Litre', 'লিটার'], ['1 dozen', 'Dozen', 'ডজন'], ['1 hali', 'Hali (4)', 'হালি'], ['1 packet', 'Packet', 'প্যাকেট']].forEach(function (u) { %>
+    <button type="button" data-unit="<%= u[0] %>"><%= upEn ? u[1] : u[2] %></button>
+  <% }) %>
+</div>
+<script>
+  (function () {
+    var chips = document.currentScript.previousElementSibling;
+    var input = document.querySelector(chips.dataset.for);
+    function mark() { chips.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.unit === input.value.trim())); }); }
+    chips.addEventListener('click', function (event) { var b = event.target.closest('button'); if (b) { input.value = b.dataset.unit; mark(); } });
+    input.addEventListener('input', mark);
+    mark();
+  })();
+</script>

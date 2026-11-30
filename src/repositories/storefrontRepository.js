@@ -166,9 +166,13 @@ function normalizeMysqlProduct(row, variants = [], locale = 'bn') {
   const wholesaleMinQty = Math.max(0, Number(row.wholesale_min_qty || 0));
 
   const isVendorProduct = row.vendor_id !== null && row.vendor_id !== undefined;
-  const availableStock = isVendorProduct
-    ? Math.max(0, Number(row.vendor_stock_on_hand || 0) - Number(row.vendor_stock_reserved || 0))
-    : Math.max(0, Number(row.stock_on_hand || 0) - Number(row.stock_reserved || 0));
+  const normalizedVariants = variants.map(normalizeVariantRow);
+  // A product sold in sizes or colours is sold from those counts, exactly as checkout does it.
+  const availableStock = normalizedVariants.length
+    ? normalizedVariants.reduce((sum, v) => sum + v.available_stock, 0)
+    : isVendorProduct
+      ? Math.max(0, Number(row.vendor_stock_on_hand || 0) - Number(row.vendor_stock_reserved || 0))
+      : Math.max(0, Number(row.stock_on_hand || 0) - Number(row.stock_reserved || 0));
 
   const lowStockThreshold = Math.max(1, Number(row.low_stock_threshold || 10));
   const hasDiscount = regularPricePaisa > salePricePaisa && salePricePaisa > 0;
@@ -176,7 +180,6 @@ function normalizeMysqlProduct(row, variants = [], locale = 'bn') {
     ? Math.round(((regularPricePaisa - salePricePaisa) / regularPricePaisa) * 100)
     : 0;
 
-  const normalizedVariants = variants.map(normalizeVariantRow);
   const sizeSet = new Set();
   const colorSet = new Set();
   for (const v of normalizedVariants) {
@@ -771,7 +774,7 @@ async function listStorefrontProducts(filters = {}, poolOverride = null, config 
   }
   if (inStockOnly) {
     clauses.push(
-      '((p.`vendor_id` IS NULL AND (p.`stock_on_hand` - p.`stock_reserved`) > 0) OR (p.`vendor_id` IS NOT NULL AND (p.`vendor_stock_on_hand` - p.`vendor_stock_reserved`) > 0))'
+      'IF(EXISTS(SELECT 1 FROM `product_variants` pv WHERE pv.`product_id` = p.`id` AND pv.`status` = 1), EXISTS(SELECT 1 FROM `product_variants` pv WHERE pv.`product_id` = p.`id` AND pv.`status` = 1 AND (pv.`stock_on_hand` - pv.`stock_reserved`) > 0), (p.`vendor_id` IS NULL AND (p.`stock_on_hand` - p.`stock_reserved`) > 0) OR (p.`vendor_id` IS NOT NULL AND (p.`vendor_stock_on_hand` - p.`vendor_stock_reserved`) > 0))'
     );
   }
   if (dealType === 'flash') {

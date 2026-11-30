@@ -191,6 +191,8 @@ router.post('/admin/phase06/products', parsePhase06ProductMultipart, asyncRoute(
   let created;
   try {
     const input={...req.body,slug:require('../utils/slug').seoSlugFromEnglishName(req.body.name_en),image_url:resolvePhase06ProductImage(req,true)};
+    // An empty SKU box is filled for the seller.
+    if(!String(input.sku||'').trim())input.sku=`MT-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     created=await repo.createProduct(input,actor(req));
   } catch(err) {
     if(req.file)upload.safeUnlink(req.file.path);

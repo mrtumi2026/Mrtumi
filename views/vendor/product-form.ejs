@@ -22,6 +22,7 @@
   <div class="alert alert-danger" role="alert"><%= formError %> <%= L('Choose the photo again if you had selected one.', 'ছবি বেছে থাকলে আবার বেছে নিন।') %></div>
 <% } %>
 
+<link rel="stylesheet" href="/shared/css/mt-sell.css?v=<%= locals.assetV || '' %>">
 <form action="<%= product ? ('/vendor/products/edit/' + product.id) : '/vendor/products/create' %>" method="POST" enctype="multipart/form-data" class="tbl-card p-4">
   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
   <div class="row g-3">
@@ -74,8 +75,8 @@
     </div>
 
     <div class="col-md-3">
-      <label class="form-label fw-semibold small"><%= L('Unit *', 'একক / Unit *') %></label>
-      <input type="text" name="unit_label" list="vendor-unit-list" value="<%= vals.unit_label || vals.unit || vals.sizes || '1 pc' %>" class="form-control" placeholder="1 pc, 1 kg, 1 dozen, 1 packet..." required />
+      <label class="form-label fw-semibold small" for="v-unit"><%= L('Sold by (unit) *', 'কোন এককে বিক্রি হবে? *') %></label>
+      <input type="text" id="v-unit" name="unit_label" list="vendor-unit-list" value="<%= vals.unit_label || vals.unit || vals.sizes || '1 pc' %>" class="form-control" placeholder="1 pc, 1 kg, 1 dozen, 1 packet..." required />
       <datalist id="vendor-unit-list">
         <option value="1 pc">১ পিস / 1 Piece</option>
         <option value="1 packet">১ প্যাকেট / 1 Packet</option>
@@ -93,6 +94,8 @@
         <option value="500 ml">৫০০ মিলি / 500 ml</option>
         <option value="250 ml">২৫০ মিলি / 250 ml</option>
       </datalist>
+      <%- include('../partials/unit-picker', { unitInput: '#v-unit' }) %>
+      <div class="form-text"><%= L('The price is for one of this unit.', 'দাম এই এক এককের জন্য ধরা হবে।') %></div>
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small" for="v-returnable"><%= L('Can it be returned? *', 'ফেরত নেওয়া যাবে? *') %></label>
@@ -119,9 +122,7 @@
 
     <% if (!product) { %>
       <div class="col-12">
-        <div class="alert alert-light border small text-muted mb-0">
-          💡 <strong><%= L('Variant tip:', 'ভ্যারিয়েন্ট টিপ:') %></strong> <%= L('If the product has several sizes, weights or options (for example 500 g, 1 kg, 2 kg), save the product first and then add a separate SKU, price and stock in the variant section below. For a simple product the details above are enough.', 'পণ্যটির একাধিক সাইজ, ওজন বা বিকল্প থাকলে (যেমন ৫০০ গ্রাম, ১ কেজি, ২ কেজি) পণ্যটি সংরক্ষণ করার পর নিচে ভ্যারিয়েন্ট সেকশন থেকে আলাদা SKU, মূল্য ও স্টক যুক্ত করতে পারবেন। সাধারণ পণ্যের ক্ষেত্রে উপরের তথ্যই যথেষ্ট।') %>
-        </div>
+        <%- include('../partials/sell-options', { unitInput: '#v-unit', stockInput: 'input[name="stock"]' }) %>
       </div>
     <% } %>
 

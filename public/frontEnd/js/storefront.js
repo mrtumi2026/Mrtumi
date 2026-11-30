@@ -536,8 +536,16 @@
 
     // Product Detail Structured Variant Radio Sync
     document.querySelectorAll('.js-variant-radio').forEach(function (radio) {
-      radio.addEventListener('change', function () {
+      function showChoice() {
         if (!radio.checked) return;
+        // The crossed-out price and discount belong to the starting price only.
+        var isBase = radio.getAttribute('data-base-price') !== '0';
+        document.querySelectorAll('.js-base-price-only').forEach(function (el) { el.classList.toggle('d-none', !isBase); });
+        var badge = document.getElementById('prodStockBadge');
+        if (badge && radio.getAttribute('data-stock-text')) {
+          badge.textContent = radio.getAttribute('data-stock-text');
+          badge.className = 'badge ' + radio.getAttribute('data-stock-class');
+        }
         var priceText = radio.getAttribute('data-price-formatted');
         var sku = radio.getAttribute('data-sku');
         var stock = Number(radio.getAttribute('data-stock') || 0);
@@ -557,7 +565,9 @@
         }
         if (addBtn) addBtn.disabled = stock <= 0;
         if (buyBtn) buyBtn.disabled = stock <= 0;
-      });
+      }
+      radio.addEventListener('change', showChoice);
+      showChoice();
     });
 
     // Delegated clicks for Product Card Add-to-Cart & Quick-Order buttons

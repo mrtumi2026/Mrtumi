@@ -1,0 +1,58 @@
+'use strict';
+
+// The size / colour rows a seller types on the "new product" form. Vendor and admin
+// forms share these rules, so a product behaves the same whoever uploads it.
+const { ValidationError } = require('./errors');
+const { bdtToPaisa } = require('./money');
+
+const MAX_ROWS = 30;
+const list = (value) => (Array.isArray(value) ? value : value === undefined ? [] : [value]).map((item) => String(item ?? '').trim());
+
+function priceOf(text, fallback, row) {
+  if (!text) return fallback;
+  let paisa = null;
+  if (/^\d{1,11}(\.\d{1,2})?$/.test(text)) paisa = bdtToPaisa(text);
+  if (!Number.isSafeInteger(paisa) || paisa < 1) throw new ValidationError(`অপশন ${row}: দাম সঠিকভাবে লিখুন (যেমন 250 বা 250.50)।`);
+  return paisa;
+}
+
+// Returns [] when the product is sold in one kind only.
+function readNewVariants(input, basePricePaisa) {
+  if (String(input.sell_mode || '') !== 'options') return [];
+  const sizes = list(input.variant_size);
+  const colors = list(input.variant_color);
+  const prices = list(input.variant_price);
+  const stocks = list(input.variant_stock);
+  const rows = [];
+  const seen = new Set();
+  const length = Math.max(sizes.length, colors.length, prices.length, stocks.length);
+  for (let i = 0; i < length; i += 1) {
+    const size = sizes[i] || '';
+    const color = colors[i] || '';
+    if (!size && !color && !prices[i] && !stocks[i]) continue;
+    const row = rows.length + 1;
+    if (!size && !color) throw new ValidationError(`অপশন ${row}: সাইজ/ওজন অথবা রং/ধরন লিখুন।`);
+    if (size.length > 80 || color.length > 80) throw new ValidationError(`অপশন ${row}: নাম ৮০ অক্ষরের মধ্যে রাখুন।`);
+    const price = priceOf(prices[i] || '', basePricePaisa, row);
+    if (price < basePricePaisa) throw new ValidationError(`অপশন ${row}: দাম উপরের বিক্রয় মূল্যের চেয়ে কম হতে পারবে না। সবচেয়ে কম দামটি বিক্রয় মূল্যে লিখুন।`);
+    const stockText = stocks[i] || '0';
+    if (!/^\d{1,8}$/.test(stockText) || Number(stockText) > 100000000) throw new ValidationError(`অপশন ${row}: স্টক পূর্ণ সংখ্যায় লিখুন।`);
+    const key = `${size.toLowerCase()}|${color.toLowerCase()}`;
+    if (seen.has(key)) throw new ValidationError(`অপশন ${row}: একই সাইজ ও রং দুইবার দেওয়া হয়েছে।`);
+    seen.add(key);
+    rows.push({ size, color, pricePaisa: price, stock: Number(stockText) });
+  }
+  if (!rows.length) throw new ValidationError('কমপক্ষে একটি সাইজ বা রং যোগ করুন, অথবা “এক রকমই” বেছে নিন।');
+  if (rows.length > MAX_ROWS) throw new ValidationError(`একবারে সর্বোচ্চ ${MAX_ROWS}টি অপশন যোগ করা যায়।`);
+  // A buyer picks a size and a colour; a half-filled column would make the choice ambiguous.
+  for (const [field, label] of [['size', 'সাইজ/ওজন'], ['color', 'রং/ধরন']]) {
+    const filled = rows.filter((r) => r[field]).length;
+    if (filled && filled !== rows.length) throw new ValidationError(`${label} দিলে সব অপশনেই দিন, নাহলে সব ফাঁকা রাখুন।`);
+  }
+  return rows;
+}
+
+// Option SKUs are made from the product's own SKU, so nobody has to invent them.
+const variantSku = (productSku, index) => `${String(productSku).slice(0, 74)}-${String(index + 1).padStart(2, '0')}`;
+
+module.exports = { readNewVariants, variantSku, MAX_ROWS };

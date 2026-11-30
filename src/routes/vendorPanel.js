@@ -299,8 +299,10 @@ async function rejectedProductForm(req, res, next, error) {
     if (req.params.id && !product) return next(error);
     const draft = {};
     for (const key of ['name', 'name_en', 'category_id', 'brand_id', 'old_price', 'new_price', 'wholesale_price', 'stock', 'unit_label', 'is_returnable', 'description',
-      'affiliate_percent', 'reseller_mode', 'reseller_percent', 'reseller_price_bdt']) {
-      if (typeof req.body[key] === 'string') draft[key] = req.body[key];
+      'affiliate_percent', 'reseller_mode', 'reseller_percent', 'reseller_price_bdt', 'sell_mode', 'variant_size', 'variant_color', 'variant_price', 'variant_stock']) {
+      const typed = req.body[key];
+      // The size / colour rows arrive as one list per column.
+      if (typeof typed === 'string' || (key.startsWith('variant_') && Array.isArray(typed))) draft[key] = typed;
     }
     const variants = product ? await vendorPortal.listVariants(vendorId, req.params.id) : [];
     return res.status(400).render('vendor/product-form', { product, categories, brands, variants, draft, formError: shownError(error, req.locale) });

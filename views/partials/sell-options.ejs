@@ -1,0 +1,59 @@
+<%# "New product" only: how it is sold, and its sizes / colours with their own price and stock. %>
+<% const so = typeof draft !== 'undefined' && draft ? draft : {}; %>
+<% const soEn = typeof locale !== 'undefined' && locale === 'en'; %>
+<% const soL = (en, bn) => (soEn ? en : bn); %>
+<% const soList = (value) => Array.isArray(value) ? value : (value === undefined ? [] : [value]); %>
+<% const soCount = Math.max(1, soList(so.variant_size).length, soList(so.variant_color).length); %>
+<% const soOpen = so.sell_mode === 'options'; %>
+<fieldset class="sell-box" data-unit="<%= unitInput %>" data-stock="<%= stockInput %>">
+  <legend><%= soL('Does it come in several sizes or colours?', 'পণ্যটির কি কয়েকটা সাইজ বা রং আছে?') %></legend>
+  <div class="sell-modes">
+    <label><input type="radio" name="sell_mode" value="single" <%= soOpen ? '' : 'checked' %>><span><b><%= soL('No, one kind only', 'না, এক রকমই') %></b><small><%= soL('One price and one stock count', 'একটাই দাম, একটাই স্টক') %></small></span></label>
+    <label><input type="radio" name="sell_mode" value="options" <%= soOpen ? 'checked' : '' %>><span><b><%= soL('Yes, several', 'হ্যাঁ, কয়েক রকম') %></b><small><%= soL('For example 500 g and 1 kg, or red and blue', 'যেমন ৫০০ গ্রাম ও ১ কেজি, বা লাল ও নীল') %></small></span></label>
+  </div>
+  <div class="sell-options"<%= soOpen ? '' : ' hidden' %>>
+    <p class="sell-help"><%= soL('Put the lowest price in "Sale price". Leave a row price empty to use it. SKUs are made automatically.', 'সবচেয়ে কম দামটি উপরের “বিক্রয় মূল্য”-এ লিখুন। কোনো সারিতে দাম ফাঁকা রাখলে ওই দামই ধরা হবে। SKU নিজে থেকেই তৈরি হবে।') %></p>
+    <div class="sell-rows">
+      <% for (let i = 0; i < soCount; i += 1) { %>
+      <div class="sell-row">
+        <label><span><%= soL('Size / weight', 'সাইজ / ওজন') %></span><input class="form-control" name="variant_size" maxlength="80" value="<%= soList(so.variant_size)[i] || '' %>" placeholder="<%= soL('1 kg or XL', '১ কেজি বা XL') %>"></label>
+        <label><span><%= soL('Colour / type', 'রং / ধরন') %></span><input class="form-control" name="variant_color" maxlength="80" value="<%= soList(so.variant_color)[i] || '' %>" placeholder="<%= soL('Red (optional)', 'লাল (ঐচ্ছিক)') %>"></label>
+        <label><span><%= soL('Price (৳)', 'দাম (৳)') %></span><input class="form-control" name="variant_price" inputmode="decimal" value="<%= soList(so.variant_price)[i] || '' %>" placeholder="<%= soL('Same', 'একই') %>"></label>
+        <label><span><%= soL('Stock', 'স্টক') %></span><input class="form-control" name="variant_stock" type="number" min="0" step="1" value="<%= soList(so.variant_stock)[i] || '' %>" placeholder="0"></label>
+        <button type="button" class="sell-remove" aria-label="<%= soL('Remove this row', 'এই সারি বাদ দিন') %>">✕</button>
+      </div>
+      <% } %>
+    </div>
+    <button type="button" class="btn btn-outline-success btn-sm sell-add">+ <%= soL('Add another', 'আরেকটি যোগ করুন') %></button>
+  </div>
+</fieldset>
+<script>
+  (function () {
+    var box = document.currentScript.previousElementSibling;
+    var area = box.querySelector('.sell-options');
+    var rows = box.querySelector('.sell-rows');
+    var stock = document.querySelector(box.dataset.stock);
+    var stockRequired = stock ? stock.required : false;
+    function sync() {
+      var several = box.querySelector('input[name="sell_mode"]:checked').value === 'options';
+      area.hidden = !several;
+      // With several kinds the stock is counted row by row, so the single stock box steps aside.
+      if (stock) { stock.disabled = several; stock.required = !several && stockRequired; stock.closest('[class*="col-"]').hidden = several; }
+    }
+    box.addEventListener('change', function (event) { if (event.target.name === 'sell_mode') sync(); });
+    box.querySelector('.sell-add').addEventListener('click', function () {
+      if (rows.children.length >= 30) return;
+      var row = rows.firstElementChild.cloneNode(true);
+      row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      rows.appendChild(row);
+      row.querySelector('input').focus();
+    });
+    rows.addEventListener('click', function (event) {
+      var button = event.target.closest('.sell-remove');
+      if (!button) return;
+      if (rows.children.length > 1) button.parentNode.remove();
+      else button.parentNode.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+    });
+    sync();
+  })();
+</script>

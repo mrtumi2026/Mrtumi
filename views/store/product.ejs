@@ -45,7 +45,7 @@
       <div class="col-lg-5">
         <div class="border rounded-4 overflow-hidden mb-2 bg-light position-relative">
           <% if (product.discount_pct > 0) { %>
-            <span class="pb-disc-badge">-<%= fmt.number(product.discount_pct) %>%</span>
+            <span class="pb-disc-badge js-base-price-only">-<%= fmt.number(product.discount_pct) %>%</span>
           <% } %>
           <img
             id="mainProdImg"
@@ -151,7 +151,7 @@
         <!-- Price Block -->
         <div class="mb-3 d-flex align-items-baseline flex-wrap gap-2">
           <% if (product.old_price > product.new_price) { %>
-            <span class="fs-5 text-muted text-decoration-line-through"><%= fmt.bdt(product.old_price) %></span>
+            <span class="fs-5 text-muted text-decoration-line-through js-base-price-only"><%= fmt.bdt(product.old_price) %></span>
           <% } %>
           <span class="display-6 fw-bold text-success" id="prodActivePrice" data-base-price="<%= product.new_price %>">
             <%= fmt.bdt(product.new_price) %>
@@ -195,6 +195,7 @@
             <fieldset class="mb-3">
               <legend class="form-label fw-semibold small mb-2"><%= t('store.selectSizeVariant') %></legend>
               <div class="d-flex flex-wrap gap-2">
+                <% const firstBuyable = Math.max(0, structuredVariants.findIndex((one) => one.is_in_stock)); %>
                 <% structuredVariants.forEach(function(vr, idx) { %>
                   <% const vrLabel = [vr.size_label, vr.color_label].filter(Boolean).join(' • ') || vr.variant_sku; %>
                   <input
@@ -206,10 +207,14 @@
                     data-price="<%= vr.price > 0 ? vr.price : product.new_price %>"
                     data-price-formatted="<%= fmt.bdt(vr.price > 0 ? vr.price : product.new_price) %>"
                     data-sku="<%= vr.variant_sku %>"
+                    data-base-price="<%= !(vr.price > 0) || vr.price === product.new_price ? '1' : '0' %>"
                     data-stock="<%= vr.available_stock %>"
+                    <% const vrLow = vr.available_stock <= Number(product.low_stock_threshold || 10); %>
+                    data-stock-class="<%= !vr.is_in_stock ? 'bg-danger' : (vrLow ? 'bg-warning text-dark' : 'bg-success') %>"
+                    data-stock-text="<%= !vr.is_in_stock ? t('common.outOfStock') : t(vrLow ? 'store.lowStockBadge' : 'store.stockAvailableCount', { count: fmt.number(vr.available_stock) }) %>"
                     data-size="<%= vr.size_label %>"
                     data-color="<%= vr.color_label %>"
-                    <%= idx === 0 ? 'checked' : '' %>
+                    <%= idx === firstBuyable ? 'checked' : '' %>
                     required
                   />
                   <label class="btn btn-outline-success btn-sm px-3 <%= !vr.is_in_stock ? 'opacity-50' : '' %>" for="vr_<%= vr.id %>">

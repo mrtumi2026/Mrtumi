@@ -19,10 +19,11 @@
     </form>
   </div></section>
 
+  <link rel="stylesheet" href="/shared/css/mt-sell.css?v=<%= locals.assetV || '' %>">
   <section class="card shadow-sm mb-4" id="products"><div class="card-header"><h2 class="h5 mb-0"><%= locale === 'en' ? 'Create Product' : 'নতুন পণ্য' %></h2></div><div class="card-body">
     <form method="post" action="/admin/phase06/products" class="row g-3" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="col-md-3"><label class="form-label" for="p-sku"><%= t('catalogAdmin.skuLabel') %> *</label><input class="form-control" id="p-sku" name="sku" maxlength="64" required></div>
+      <div class="col-md-3"><label class="form-label" for="p-sku"><%= t('catalogAdmin.skuLabel') %></label><input class="form-control" id="p-sku" name="sku" maxlength="64" placeholder="<%= locale==='en'?'Empty = automatic':'ফাঁকা রাখলে নিজে তৈরি হবে' %>"></div>
       <div class="col-md-3"><label class="form-label" for="p-barcode"><%= t('catalogAdmin.barcodeLabel') %></label><input class="form-control" id="p-barcode" name="barcode" maxlength="64"></div>
       <div class="col-md-3"><label class="form-label" for="p-bn"><%= locale === 'en' ? 'Name (Bangla)' : 'পণ্যের নাম (বাংলা)' %> *</label><input class="form-control" id="p-bn" name="name_bn" maxlength="255" required></div>
       <div class="col-md-6"><label class="form-label" for="p-en"><%= locale === 'en' ? 'Name (English)' : 'পণ্যের নাম (ইংরেজি)' %> *</label><input class="form-control" id="p-en" name="name_en" maxlength="255" required pattern="[^\u0980-\u09FF]*[A-Za-z][^\u0980-\u09FF]*" placeholder="Rajshahi Himsagar Mango 5 kg" aria-describedby="p-en-help"><div class="form-text" id="p-en-help"><%= locale === 'en' ? 'Write brand or area + product + type/size, e.g. Rajshahi Himsagar Mango 5 kg. The product link is created from this name and helps search engines.' : 'ব্র্যান্ড বা এলাকা + পণ্য + ধরন/সাইজ লিখুন, যেমন: Rajshahi Himsagar Mango 5 kg। এই নাম থেকে পণ্যের লিংক নিজে তৈরি হয় এবং Google-এ খুঁজে পেতে সাহায্য করে।' %></div></div>
@@ -38,6 +39,7 @@
       <div class="col-12"><%- include('../partials/offer-fields', { offer: offerFormValues({}), marketPct: null, priceInput: 'input[name="sale_price_bdt"]', idPrefix: 'p-offer', forVendor: false }) %></div>
       <div class="col-md-3"><label class="form-label" for="p-returnable"><%= locale === 'en' ? 'Can it be returned?' : 'ফেরত নেওয়া যাবে?' %></label><select class="form-select" id="p-returnable" name="is_returnable" required><option value=""><%= locale === 'en' ? 'Choose' : 'বেছে নিন' %></option><option value="1"><%= locale === 'en' ? 'Returnable' : 'ফেরতযোগ্য' %></option><option value="0"><%= locale === 'en' ? 'Not returnable' : 'ফেরতযোগ্য নয়' %></option></select></div>
       <div class="col-md-3"><label class="form-label" for="p-unit"><%= t('catalogAdmin.unitLabel') %></label><input class="form-control" id="p-unit" name="unit_label" list="standard-units-list" value="1 pc" maxlength="50" required placeholder="1 pc, 1 kg, 1 dozen...">
+        <%- include('../partials/unit-picker', { unitInput: '#p-unit' }) %>
         <datalist id="standard-units-list">
           <option value="1 pc"><%= locale==='en'?'1 Piece (১টি / ১ পিস)':'১টি / ১ পিস (1 Piece)' %></option>
           <option value="1 packet"><%= locale==='en'?'1 Packet (১ প্যাকেট)':'১ প্যাকেট (1 Packet)' %></option>
@@ -67,6 +69,7 @@
       <div class="col-md-6"><label class="form-label" for="phase06ImageFile"><%= locale === 'en' ? 'Or upload an image from your device (max 5 MB)' : 'অথবা ডিভাইস থেকে ছবি আপলোড (সর্বোচ্চ ৫ MB)' %></label><input type="file" name="image_file" id="phase06ImageFile" class="form-control" accept="image/*" onchange="previewPhase06Image(this)"><div id="phase06ImagePreview" class="mt-2" hidden><img alt="Selected product image preview" style="max-width:180px;max-height:120px;object-fit:contain;border:1px solid #dee2e6;border-radius:.375rem;padding:3px"></div></div>
       <div class="col-md-6"><label class="form-label" for="p-short"><%= locale === 'en' ? 'Short description' : 'সংক্ষিপ্ত বিবরণ' %></label><input class="form-control" id="p-short" name="short_desc_bn" maxlength="2000"></div>
       <div class="col-12"><label class="form-label" for="p-desc"><%= locale === 'en' ? 'Description' : 'বিবরণ' %></label><textarea class="form-control" id="p-desc" name="description_bn" rows="3" maxlength="20000"></textarea></div>
+      <div class="col-12"><%- include('../partials/sell-options', { unitInput: '#p-unit', stockInput: '#p-stock' }) %></div>
       <div class="col-12"><button class="btn btn-success" type="submit"><%= t('catalogAdmin.addProduct') %></button></div>
     </form>
   </div></section>

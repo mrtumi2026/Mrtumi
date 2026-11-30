@@ -1,5 +1,6 @@
 'use strict';
 
+const { readNewVariants, variantSku } = require('../utils/productVariantsInput');
 const { dhakaToday } = require('../utils/formatters');
 const fs = require('fs');
 const path = require('path');
@@ -790,6 +791,9 @@ async function createProduct(input, actor = {}) {
   };
   if (product.sale > product.regular && product.regular > 0) throw new ValidationError('Sale price cannot exceed regular price.');
   if (product.wholesale > 0 && (!product.minQty || product.wholesale >= (product.sale || product.regular))) throw new ValidationError('Wholesale price requires a minimum quantity and must be lower than selling price.');
+  // Sizes and colours typed on the create form; their stock is counted row by row.
+  const newVariants = readNewVariants(input, product.sale || product.regular);
+  if (newVariants.length && !isMysql()) throw new ValidationError('Variant management requires MySQL.');
   if (isMysql()) {
     // The shop's own product: the shop pays the affiliate and the reseller itself.
     const offer = readOfferInput(input);
@@ -813,7 +817,14 @@ async function createProduct(input, actor = {}) {
       if (product.returnable) await tx.execute('UPDATE products SET is_returnable=1 WHERE id=?', [result.insertId]);
       await tx.execute(OFFER_UPDATE_SQL, offerParams(offer, result.insertId));
       Object.assign(product, offer);
-      if (input.opening_stock !== undefined && String(input.opening_stock).trim() !== '') {
+      for (const [index, v] of newVariants.entries()) {
+        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,status) VALUES (?,?,?,?,?,?,1)',
+          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock]);
+        if (v.stock) await tx.execute(`INSERT INTO stock_ledger (product_id,variant_id,stock_pool,movement_type,qty_delta,balance_after,unit_cost_paisa,reference_type,reference_id,reason,actor_user_id)
+          VALUES (?,?,'warehouse','opening',?,?,?,'product',?,'Initial opening stock',?)`, [result.insertId, added.insertId, v.stock, v.stock, product.cost, result.insertId, actor.id || null]);
+      }
+      if (newVariants.length) product.variants = newVariants;
+      if (!newVariants.length && input.opening_stock !== undefined && String(input.opening_stock).trim() !== '') {
         const qty = positiveInteger(input.opening_stock, 'Opening stock', true);
         if (qty > 0) {
           await tx.execute('UPDATE products SET stock_on_hand=? WHERE id=?', [qty, result.insertId]);
