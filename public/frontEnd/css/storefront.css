@@ -608,9 +608,9 @@ body {
   .store-mobile-bottom-nav { position:fixed;z-index:1035;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);min-height:62px;padding:5px 8px calc(5px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #dce8de;box-shadow:0 -5px 20px rgba(15,48,29,.08);backdrop-filter:blur(12px); }
   .store-mobile-bottom-nav a,.store-mobile-bottom-nav button { position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;text-decoration:none;color:#52665a;font:inherit;font-size:10px;font-weight:700;min-height:48px;padding:2px; }
   .store-mobile-bottom-nav i { font-size:18px;color:#15803d; }
-  .store-mobile-bottom-nav .is-active { color:#15803d; }
-  .store-mobile-bottom-nav a.store-bottom-home { margin:0 6px; border-radius:14px; background:#15803d; color:#fff; box-shadow:0 5px 12px rgba(21,128,61,.28); }
-  .store-mobile-bottom-nav a.store-bottom-home i { color:#fff; }
+  /* Only the page the visitor is on is filled in. */
+  .store-mobile-bottom-nav a.is-active { margin:0 6px; border-radius:14px; background:#15803d; color:#fff; box-shadow:0 5px 12px rgba(21,128,61,.28); }
+  .store-mobile-bottom-nav a.is-active i { color:#fff; }
   .store-mobile-bottom-nav b { position:absolute;top:0;left:calc(50% + 5px);min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e85d04;color:#fff;font-size:10px;line-height:17px;text-align:center; }
   .ls-fab { bottom:76px;right:12px;padding:10px 14px; }
   .ls-box { bottom:134px;right:12px; }

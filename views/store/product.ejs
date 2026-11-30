@@ -139,7 +139,7 @@
             </dd>
           </div>
           <% if (product.unit) { %>
-            <div><dt><%= t('store.unitLabel') %></dt><dd><%= product.unit %></dd></div>
+            <div><dt><%= t('store.unitLabel') %></dt><dd id="prodUnitText" data-original="<%= product.unit %>"><%= product.unit %></dd></div>
           <% } %>
           <% if (product.sku || product.code) { %>
             <div><dt><%= t('store.skuLabel') %></dt><dd id="prodSkuText"><%= product.sku || product.code %></dd></div>

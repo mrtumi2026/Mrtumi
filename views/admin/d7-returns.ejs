@@ -7,16 +7,11 @@
    const dispositionText = { pending_inspection: L('Not inspected', 'পরীক্ষা বাকি'), restock: L('Good: back to stock', 'ভালো: স্টকে ফেরত'), damaged: L('Damaged', 'নষ্ট'), expired: L('Expired', 'মেয়াদোত্তীর্ণ'), disposal: L('Thrown away', 'ফেলে দেওয়া') };
    const handbackText = { waiting: L('With us; vendor will collect', 'আমাদের কাছে আছে; ভেন্ডর নিয়ে যাবেন'), problem: L('Vendor reported a problem', 'ভেন্ডর সমস্যা জানিয়েছেন'), collected: L('Vendor has collected it', 'ভেন্ডর নিয়ে গেছেন') };
 %>
-<!doctype html>
-<html lang="<%= isEn ? 'en' : 'bn' %>">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title><%= L('Returns', 'রিটার্ন') %></title>
-  <link rel="stylesheet" href="/shared/css/mrtumi-design-system.css?v=<%= locals.assetV || '' %>">
-  <link rel="stylesheet" href="/shared/css/d7-workflows.css?v=<%= locals.assetV || '' %>">
-</head>
-<body>
-<main class="container py-4">
+<%- include('partials/head', { title: L('Returns review', 'রিটার্ন পর্যালোচনা') }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<link rel="stylesheet" href="/shared/css/d7-workflows.css?v=<%= locals.assetV || '' %>">
+<div class="content-page"><main class="content container-fluid py-3" id="mainContent">
   <p><a href="/admin/dashboard">← <%= L('Dashboard', 'ড্যাশবোর্ড') %></a> · <a href="/admin/d7/settings"><%= L('Return settings', 'রিটার্ন সেটিংস') %></a> · <a href="/admin/d7/settlements"><%= L('Settlements', 'ভেন্ডর হিসাব') %></a> · <a href="/admin/partner-dues"><%= L('Amounts due', 'বকেয়ার তালিকা') %></a></p>
   <h1 class="h3"><%= L('Returns review', 'রিটার্ন পর্যালোচনা') %></h1>
   <% if (typeof attention !== 'undefined' && (attention.requests || attention.problems || attention.waiting)) { %>
@@ -84,8 +79,5 @@
     <% } %>
   </article>
   <% }) %>
-</main>
-<script src="/js/admin-labels-bn.js?v=<%= locals.assetV || '' %>"></script>
-<script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
-</body>
-</html>
+</main></div>
+<%- include('partials/footer') %>

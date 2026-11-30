@@ -556,6 +556,9 @@
             b.classList.toggle('border-2', b.getAttribute('data-src') === photo);
           });
         }
+        // The pack shown with the product details follows the size picked.
+        var unitEl = document.getElementById('prodUnitText');
+        if (unitEl) unitEl.textContent = radio.getAttribute('data-size') || unitEl.getAttribute('data-original');
         var priceText = radio.getAttribute('data-price-formatted');
         var sku = radio.getAttribute('data-sku');
         var stock = Number(radio.getAttribute('data-stock') || 0);
