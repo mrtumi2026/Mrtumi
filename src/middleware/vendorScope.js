@@ -19,7 +19,7 @@ function enforceVendorScope(req, res, next) {
   const vendorUser = req.session?.vendorUser;
 
   if (!vendorUser || !vendorUser.id) {
-    if (req.accepts('json') || req.path.startsWith('/api/')) {
+    if (req.accepts(['html', 'json']) === 'json' || req.path.startsWith('/api/')) {
       return res.status(401).json({
         type: 'https://mrtumi.com/errors/UNAUTHORIZED',
         title: 'Unauthorized',

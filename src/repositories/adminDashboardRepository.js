@@ -98,7 +98,11 @@ async function getDashboardData({ pool = null, now = new Date() } = {}) {
   const deliveredBdt = paisaToBdt(orderTotals.delivered_paisa);
   const { getVisitorAnalytics } = require('../services/visitorTrackingService');
   const visitorAnalytics = await getVisitorAnalytics();
+  // Vendor courier requests waiting for the admin (new, failed or needing a check).
+  const courierWaiting = await client.queryOne("SELECT COUNT(*) AS n FROM vendor_courier_booking_requests WHERE status IN ('pending','failed','in_review')");
+
   return {
+    pendingCourierRequests: asNum(courierWaiting?.n),
     visitorAnalytics,
     formattedDate: new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Dhaka', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(now),
     totalOrders, pendingOrders: asNum(orderTotals.pending_orders), totalRevenue: deliveredBdt,

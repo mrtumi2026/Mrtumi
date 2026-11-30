@@ -40,12 +40,20 @@
               <td>
                 <% if (ol.vendor_sub_order_id) { %>
                   <span class="sb <%= subKey==='delivered'?'sb-6':subKey==='cancelled'?'sb-7':'sb-1' %>"><%= subLabel %></span>
-                  <% if (ol.delivery_mode) { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.'+ol.delivery_mode,{},t('vendorFulfillment.unknownStatus')) %></div><% } else { %><div class="small text-warning mt-1"><%= t('vendorFulfillment.deliveryModeUnknown') %></div><% } %>
+                  <% if (ol.delivery_mode) { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.'+ol.delivery_mode,{},t('vendorFulfillment.unknownStatus')) %></div><% } else if (!ol.booking_status) { %><div class="small text-warning mt-1"><%= t('vendorFulfillment.deliveryModeUnknown') %></div><% } %>
                   <% if (ol.booking_status) { %><div class="small mt-1"><%= t('vendorFulfillment.booking') %>: <%= t('vendorFulfillment.booking_'+ol.booking_status,{},t('vendorFulfillment.unknownStatus')) %></div><% if(ol.shipment_carrier){ %><div class="small"><%= t('vendorFulfillment.courier') %>: <%= ol.shipment_carrier %></div><% } %><% if(ol.tracking_code){ %><div class="small"><%= t('vendorFulfillment.trackingLabel') %>: <%= ol.tracking_code %></div><% } %><% } else if (subKey==='ready_for_pickup') { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.notBooked') %></div><% } %>
                   <% if (ol.picked_up_at) { %><span class="badge bg-success mt-1"><%= t('vendorFulfillment.handoverRecorded') %></span><% } else if (subKey==='ready_for_pickup') { %><div class="small text-muted mt-1"><%= t('vendorFulfillment.notHandedOver') %></div><% } %>
                 <% } else if (ol.fulfillment_status) { %>
                   <span class="badge bg-secondary"><%= legacyLabels[legacyKey]||t('vendorFulfillment.unknownStatus') %></span>
                 <% } else { %><span class="small text-muted"><%= t('vendorFulfillment.unknownStatus') %></span><% } %>
+                <% const parcel = (typeof parcelBySubOrder !== 'undefined' && ol.vendor_sub_order_id) ? parcelBySubOrder[ol.vendor_sub_order_id] : null; %>
+                <% if (parcel) { %>
+                  <details class="mt-2" style="min-width:210px;">
+                    <summary class="small fw-semibold"><i class="fas fa-route me-1"></i><%= L('Delivery tracking', 'ডেলিভারি ট্র্যাকিং') %></summary>
+                    <% if (parcel.trackingId) { %><div class="small my-1"><%= parcel.courierName %> · <code><%= parcel.trackingId %></code></div><% } %>
+                    <%- include('../partials/courier-timeline', { parcel: parcel, showReason: true }) %>
+                  </details>
+                <% } %>
               </td>
               <td class="text-end">
                 <div class="d-flex flex-column align-items-end gap-2">

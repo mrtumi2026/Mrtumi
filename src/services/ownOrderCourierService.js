@@ -297,6 +297,9 @@ async function checkOwnOrderStatus(orderIdInput, locale = 'en') {
     const detail = data.events?.[0]?.note || '';
     throw new ConflictError(pick(locale, `${row.name} did not return a status. ${detail}`, `${row.name} থেকে অবস্থা পাওয়া যায়নি। ${detail}`));
   }
+  await require('./courierTrackingService').recordCheck({
+    courierCode: String(order.courier_code), consignmentId: String(order.courier_tracking_id), status: String(data.rawStatus)
+  }).catch((error) => logger.warn('Courier status was not added to the timeline', { code: error.code || error.name }));
   return { courierName: String(row.name), trackingId: String(order.courier_tracking_id), rawStatus: String(data.rawStatus) };
 }
 

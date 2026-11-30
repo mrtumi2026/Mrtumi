@@ -73,7 +73,7 @@
     <!-- Requests Table -->
     <div class="card shadow-sm border-0">
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 courier-requests-table">
           <thead class="table-light text-muted small">
             <tr>
               <th>ID</th>
@@ -105,6 +105,21 @@
                   <td>
                     <div class="fw-semibold"><%= reqItem.shop_name || ('Vendor #' + reqItem.vendor_id) %></div>
                     <% if (reqItem.vendor_phone) { %><div class="small text-muted"><%= reqItem.vendor_phone %></div><% } %>
+                    <% if (reqItem.vendor_address || reqItem.vendor_district) { %>
+                      <div class="small mt-1" style="max-width:240px;"><strong><%= L('Pickup:', 'পিকআপ ঠিকানা:') %></strong> <%= [reqItem.vendor_address, reqItem.vendor_district].filter(Boolean).join(', ') %><% if (reqItem.owner_name) { %> (<%= reqItem.owner_name %>)<% } %></div>
+                    <% } else { %>
+                      <div class="small text-danger mt-1"><%= L('The vendor has not saved a pickup address.', 'ভেন্ডর পিকআপ ঠিকানা দেয়নি।') %></div>
+                    <% } %>
+                    <% if (pickupStores && ['pending', 'failed', 'in_review'].includes(reqItem.status)) { %>
+                      <% const savedStore = pickupStores[String(reqItem.vendor_id)] || ''; %>
+                      <form action="/admin/courier/vendor-store" method="POST" class="d-flex gap-1 mt-1" style="max-width:240px;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="vendor_id" value="<%= reqItem.vendor_id %>">
+                        <input class="form-control form-control-sm" name="store_id" inputmode="numeric" pattern="[0-9]*" maxlength="12" value="<%= savedStore %>" placeholder="<%= L('Pathao Store ID', 'Pathao Store ID') %>" aria-label="<%= L('Pathao pickup Store ID of this vendor', 'এই ভেন্ডরের Pathao পিকআপ Store ID') %>">
+                        <button type="submit" class="btn btn-sm btn-outline-primary"><%= L('Save', 'সেভ') %></button>
+                      </form>
+                      <div class="small <%= savedStore ? 'text-success' : 'text-muted' %>" style="max-width:240px;"><%= savedStore ? L('The rider will collect from this vendor store.', 'রাইডার এই ভেন্ডরের স্টোর থেকে পার্সেল নেবে।') : L('Pathao: create a store with this address in the Pathao panel, then save its Store ID here.', 'Pathao-র জন্য: Pathao প্যানেলে এই ঠিকানা দিয়ে Store বানিয়ে তার Store ID এখানে সেভ করুন।') %></div>
+                    <% } %>
                   </td>
                   <td>
                     <div><strong><%= reqItem.customer_name || 'N/A' %></strong></div>
@@ -128,6 +143,12 @@
                       <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i><%= L('Booked', 'বুকড') %></span>
                       <% if (reqItem.tracking_id) { %>
                         <div class="small fw-bold text-success mt-1"><i class="fas fa-barcode me-1"></i><%= reqItem.tracking_id %></div>
+                      <% } %>
+                      <% if (reqItem.parcel) { %>
+                        <details class="mt-1 text-start" style="min-width:200px;">
+                          <summary class="small"><%= L('Delivery tracking: ', 'ডেলিভারি ট্র্যাকিং: ') %><%= reqItem.parcel.courierStatus || reqItem.parcel.stage %></summary>
+                          <%- include('../partials/courier-timeline', { parcel: reqItem.parcel, showReason: true }) %>
+                        </details>
                       <% } %>
                     <% } else if (reqItem.status === 'failed') { %>
                       <span class="badge bg-danger"><i class="fas fa-exclamation-triangle me-1"></i><%= L('Failed', 'ব্যর্থ') %></span>
@@ -155,6 +176,7 @@
                         <!-- Approve Form -->
                         <form action="/admin/courier/requests/<%= reqItem.id %>/approve" method="POST" class="d-inline">
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                          <% if (pickupStores) { %><label class="small d-block text-start mb-1"><input type="checkbox" name="use_main_store" value="1"> <%= L('Collect from my main pickup point instead', 'ভেন্ডরের বদলে আমার প্রধান পিকআপ পয়েন্ট থেকে') %></label><% } %>
                           <button type="submit" class="btn btn-sm btn-success fw-bold px-2" title="<%= locale === 'bn' ? 'অনুমোদন ও বুক করুন' : 'Approve & Book' %>">
                             <i class="fas fa-check me-1"></i><%= reqItem.status === 'failed' ? (locale === 'bn' ? 'পুনরায় চেষ্টা' : 'Retry') : (reqItem.status === 'in_review' ? (locale === 'bn' ? 'রিকনসাইল/বুক' : 'Reconcile/Book') : (locale === 'bn' ? 'অনুমোদন' : 'Approve')) %>
                           </button>
@@ -180,6 +202,18 @@
     </div>
   </div>
 </div>
+
+<style>
+  /* On a phone each request is a card, so the pickup form and buttons need no sideways scrolling. */
+  @media (max-width: 767px) {
+    .courier-requests-table thead { display: none; }
+    .courier-requests-table, .courier-requests-table tbody, .courier-requests-table tr, .courier-requests-table td { display: block; width: 100%; }
+    .courier-requests-table tr { border-bottom: 6px solid #eef0f3; padding: 6px 0; }
+    .courier-requests-table td { border: 0; padding: 4px 12px; text-align: left !important; white-space: normal !important; }
+    .courier-requests-table td .small { max-width: 100% !important; }
+    .courier-requests-table .text-truncate { white-space: normal; max-width: 100% !important; }
+  }
+</style>
 
 <!-- Reject Modal -->
 <div class="modal fade" id="rejectRequestModal" tabindex="-1" aria-labelledby="rejectRequestModalLabel" aria-hidden="true">

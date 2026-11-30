@@ -17,6 +17,9 @@ const partnerWithdrawalRepository = require('../repositories/partnerWithdrawalRe
 const bdCourierFraudService = require('../services/bdCourierFraudService');
 const mysqlActive = () => env.db.client === 'mysql';
 
+/** True only when the caller asked for JSON. A browser form or page visit also accepts "any type", so it gets a page. */
+function wantsJson(req) { return req.accepts(['html', 'json']) === 'json' || Boolean(req.is('application/json')); }
+
 const router = express.Router();
 const vendorAuthLimiters = createLoginRateLimiters({ keyPrefix: 'vendor_auth', identifierFields: ['identifier'], windowMs: 15 * 60 * 1000, maxPerIp: 2000, maxPerIpAccount: 8 });
 
@@ -462,8 +465,19 @@ router.get('/vendor/fraud-check', async (req, res, next) => {
 });
 
 // ─── Vendor Orders ───
+/** Timelines of this vendor's own parcels that already have a courier request or booking (newest orders first). */
+async function vendorParcels(orderLines, vendorId, locale) {
+  const tracking = require('../services/courierTrackingService');
+  const orderIds = [...new Set(orderLines.filter((line) => line.vendor_sub_order_id && (line.courier_request_status || line.booking_status)).map((line) => Number(line.order_id)))].slice(0, 30);
+  const result = {};
+  for (const orderId of orderIds) {
+    for (const parcel of await tracking.safeOrderParcels(orderId, { locale, vendorId })) result[parcel.subOrderId] = parcel;
+  }
+  return result;
+}
+
 router.get('/vendor/orders', async (req, res, next) => {
-  if (mysqlActive()) { try { const vendor = await require('../db/mysqlPool').queryOne('SELECT id,shop_name,owner_name,commission_rate_bps/100 AS commission_rate FROM vendors WHERE id=? AND status=1', [req.session.vendorUser.id]); if (!vendor) return res.redirect('/vendor/login'); return res.render('vendor/orders', { vendor, orderLines: await vendorPortal.listOrderItems(vendor.id) }); } catch (error) { return next(error); } }
+  if (mysqlActive()) { try { const vendor = await require('../db/mysqlPool').queryOne('SELECT id,shop_name,owner_name,commission_rate_bps/100 AS commission_rate FROM vendors WHERE id=? AND status=1', [req.session.vendorUser.id]); if (!vendor) return res.redirect('/vendor/login'); const orderLines = await vendorPortal.listOrderItems(vendor.id); return res.render('vendor/orders', { vendor, orderLines, parcelBySubOrder: await vendorParcels(orderLines, vendor.id, req.locale) }); } catch (error) { return next(error); } }
   const vendor = db.get('SELECT * FROM vendors WHERE id = ?', req.session.vendorUser.id);
   const orderLines = db.all(
     `SELECT oi.*, o.id AS order_id, o.invoice_id,
@@ -508,14 +522,14 @@ router.post('/vendor/sub-orders/:subOrderId/request-courier-booking', requireCsr
       idempotencyKey: req.body.idempotency_key,
     });
 
-    if (req.accepts('json') && !req.body.redirect) {
+    if (wantsJson(req) && !req.body.redirect) {
       return res.json({ success: true, data: result.request, idempotentReplay: result.idempotentReplay });
     }
 
     req.flash('success', 'কুরিয়ার বুকিং অনুরোধ সফলভাবে জমা দেওয়া হয়েছে। অ্যাডমিন অনুমোদনের পর ট্র্যাকিং আইডি প্রদান করা হবে।');
     return res.redirect('/vendor/orders');
   } catch (error) {
-    if (req.accepts('json') && !req.body.redirect) {
+    if (wantsJson(req) && !req.body.redirect) {
       return res.status(error.statusCode || 400).json({ success: false, error: error.message });
     }
     req.flash('error', error.message);
@@ -532,7 +546,7 @@ router.post('/vendor/sub-orders/:subOrderId/track-sync', requireCsrf, async (req
       subOrderId: req.params.subOrderId,
       actor: { vendorId: req.session.vendorUser.id }
     });
-    if (req.accepts('json') && !req.body.redirect) {
+    if (wantsJson(req) && !req.body.redirect) {
       return res.json({ success: true, data: result });
     }
     req.flash('success', 'কুরিয়ার ট্র্যাকিং স্ট্যাটাস আপডেট করা হয়েছে।');
@@ -549,7 +563,7 @@ router.post('/vendor/sub-orders/:subOrderId/reconcile-booking', requireCsrf, asy
       subOrderId: req.params.subOrderId,
       actor: { vendorId: req.session.vendorUser.id }
     });
-    if (req.accepts('json') && !req.body.redirect) {
+    if (wantsJson(req) && !req.body.redirect) {
       return res.json({ success: true, data: result });
     }
     req.flash(result.outcome === 'unknown_error' ? 'error' : 'success', result.message || 'কুরিয়ার বুকিং রিকনসিলিয়েশন সম্পন্ন হয়েছে।');

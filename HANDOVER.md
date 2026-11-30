@@ -5,6 +5,13 @@ To know what is live, compare `git rev-parse HEAD` on the server with `origin/ma
 This file is the current status. Older status/report documents are history; do not rely on their "ready" claims. The sections below the 2026-11-30 section are the 2026-11-26 record and are partly outdated (email now uses the Brevo HTTPS API because the host blocks SMTP).
 Security details are intentionally brief. Ask the owner.
 
+## 2026-11-30 live courier tracking (no database change)
+- Flow: vendor sends a booking request, admin approves it (dashboard card and Orders → Vendor Courier Approvals), the parcel is booked on the shop's courier account.
+- Pathao pickup from the vendor address: create a store in the Pathao panel with the vendor's address and save its Store ID for that vendor on the approvals page (kept in `courier_apis.service_options_json.vendor_stores`). Without it the booking is refused unless the admin ticks "collect from my main pickup point".
+- Live updates: `POST /webhooks/courier/pathao` (404 until a webhook secret is saved in Admin → Courier API; also save the integration secret Pathao shows). Reports go to `courier_webhook_logs`. Vendor parcels move by themselves; own-product orders keep their status until the admin changes it. No report marks money as received.
+- Fallback without the webhook: "Check courier status" (order page), vendor tracking sync, or `npm run courier:sync-tracking`.
+- Timeline: admin order page and approvals page, vendor orders, customer order page.
+
 ## 2026-11-30 audit fixes (no database change)
 - Mobile hero and floating chat button; static asset cache headers; front-end libraries served from `public/lib` (see `THIRD_PARTY_LICENSES.md`); SEO fallbacks, sitemap and `/privacy-policy`; stricter newsletter check; affiliate passwords 10-72 characters; basic enforced CSP; session cookie renamed to `mrtumi_sid` (everyone signs in again once after deploy).
 - Readable order and payment labels for customers; courier "COD due" screen shows what is really to be collected and amounts in taka; admin banner image upload and product image preview fixed.

@@ -17,6 +17,17 @@ const { localizeError } = require('../utils/bnErrors');
 const adminCustomerRepository = require('../repositories/adminCustomerRepository');
 const logger = require('../utils/logger');
 
+/** True only when the caller asked for JSON. A browser form or page visit also accepts "any type", so it gets a page. */
+function wantsJson(req) { return req.accepts(['html', 'json']) === 'json' || Boolean(req.is('application/json')); }
+
+/** req.flash() empties the message when it is read, so each kind is read once. */
+function courierFlash(req) {
+  if (!req.flash) return null;
+  const success = (req.flash('success') || [])[0];
+  const error = (req.flash('error') || [])[0];
+  return success ? { message: success, type: 'success' } : error ? { message: error, type: 'danger' } : null;
+}
+
 const router = express.Router();
 router.use('/admin', requireAdmin);
 
@@ -52,19 +63,30 @@ router.get('/admin/courier/requests', requirePermission('orders.manage'), asyncH
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const data = await approvalRepo.listBookingRequests({ status, page, perPage: 25 });
 
-  if (req.accepts('json') && !req.query.html) {
+  if (wantsJson(req) && !req.query.html) {
     return res.json({ success: true, data: data.requests, pagination: data.pagination });
   }
 
+  // The pickup point and live position of each parcel are shown beside its request.
+  let pickupStores = null;
+  if (require('../config/env').env.db.client === 'mysql') {
+    pickupStores = await require('../repositories/courierApiAdminRepository').vendorPickupStores();
+    const tracking = require('../services/courierTrackingService');
+    const byOrder = new Map();
+    for (const item of data.requests) {
+      if (item.status !== 'booked') continue;
+      if (!byOrder.has(item.order_id)) byOrder.set(item.order_id, await tracking.safeOrderParcels(item.order_id, { locale: req.locale }));
+      item.parcel = byOrder.get(item.order_id).find((parcel) => parcel.subOrderId === Number(item.sub_order_id)) || null;
+    }
+  }
+
   return res.render('admin/courier-requests', {
+    pickupStores,
     pageTitle: req.locale === 'bn' ? 'ভেন্ডর কুরিয়ার বুকিং অনুমোদন কিউ' : 'Vendor Courier Booking Approvals',
     requests: data.requests,
     pagination: data.pagination,
     filterStatus: status,
-    flash: req.flash ? {
-      message: (req.flash('success') || [])[0] || (req.flash('error') || [])[0],
-      type: req.flash('success')?.length ? 'success' : 'danger'
-    } : null,
+    flash: courierFlash(req),
     csrfToken: req.csrfToken ? req.csrfToken() : '',
   });
 }));
@@ -77,12 +99,26 @@ router.post('/admin/courier/requests/:id/approve', requirePermission('orders.man
       requestId: req.params.id,
       adminId,
       courierCodeOverride: req.body.courier_code,
+      useMainStore: req.body.use_main_store === '1',
       note: req.body.note,
     });
     const tracking = result.request?.tracking_id || result.booking?.trackingId || '';
     req.flash('success', `কুরিয়ার বুকিং সফলভাবে অনুমোদিত ও সম্পন্ন হয়েছে (ট্র্যাকিং: ${tracking})।`);
   } catch (err) {
     req.flash('error', `কুরিয়ার বুকিং ব্যর্থ হয়েছে: ${err.message}`);
+  }
+  return res.redirect('/admin/courier/requests');
+}));
+
+router.post('/admin/courier/vendor-store', requirePermission('settings.manage'), requireCsrf, asyncHandler(async (req, res) => {
+  try {
+    await require('../repositories/courierApiAdminRepository').setVendorPickupStore(req.body.vendor_id, req.body.store_id,
+      { id: req.adminUser?.id || null, ip: req.ip || '', userAgent: req.get('user-agent') || '' });
+    req.adminDomainAudit = true;
+    req.flash('success', req.locale === 'bn' ? 'ভেন্ডরের পিকআপ স্টোর সেভ হয়েছে।' : 'The vendor pickup store was saved.');
+  } catch (err) {
+    if (!(err instanceof AppError) || err.statusCode >= 500) throw err;
+    req.flash('error', err.message);
   }
   return res.redirect('/admin/courier/requests');
 }));
@@ -113,12 +149,12 @@ router.post('/admin/courier/requests/recover-stale', requirePermission('orders.m
       olderThanMinutes,
       actorId: adminId
     });
-    if (req.accepts('json') && !req.query.html) {
+    if (wantsJson(req) && !req.query.html) {
       return res.json({ success: true, ...result });
     }
     req.flash('success', `স্টেল বুকিং রিকভারি সম্পন্ন হয়েছে (মোট: ${result.scanned}, উদ্ধার: ${result.recovered}, ইন-রিভিউ: ${result.inReview}, ক্লিয়ার: ${result.cleared})।`);
   } catch (err) {
-    if (req.accepts('json') && !req.query.html) {
+    if (wantsJson(req) && !req.query.html) {
       return res.status(500).json({ success: false, error: err.message });
     }
     req.flash('error', `স্টেল বুকিং রিকভারি ব্যর্থ হয়েছে: ${err.message}`);
@@ -146,7 +182,7 @@ router.post('/admin/fulfillment/sub-orders/:subOrderId/one-click-book', requireP
     note: req.body.note,
     actor: fulfillmentActor(req)
   });
-  if (req.accepts('json') && !req.body.redirect) {
+  if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, data: result });
   }
   req.flash('success', `Courier booked successfully with ${result.courierName} (Tracking: ${result.trackingId})`);
@@ -160,7 +196,7 @@ router.post('/admin/fulfillment/sub-orders/:subOrderId/track-sync', requirePermi
     subOrderId: req.params.subOrderId,
     actor: fulfillmentActor(req)
   });
-  if (req.accepts('json') && !req.body.redirect) {
+  if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, data: result });
   }
   req.flash('success', 'Shipment tracking status updated.');
@@ -174,7 +210,7 @@ router.post('/admin/fulfillment/sub-orders/:subOrderId/reconcile-booking', requi
     subOrderId: req.params.subOrderId,
     actor: fulfillmentActor(req)
   });
-  if (req.accepts('json') && !req.body.redirect) {
+  if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, data: result });
   }
   req.flash(result.outcome === 'unknown_error' ? 'error' : 'success', result.message || 'Booking reconciliation completed.');
@@ -195,7 +231,7 @@ router.get('/admin/fulfillment/ambiguous-shipments', requirePermission('orders.m
     actor: fulfillmentActor(req)
   });
 
-  if (req.accepts('json') && !req.query.html) {
+  if (wantsJson(req) && !req.query.html) {
     return res.json({ success: true, data: result.shipments, pagination: result.pagination });
   }
 
@@ -244,7 +280,7 @@ router.post('/admin/fulfillment/shipments/:shipmentId/manual-override', requireP
     actor: { userId: user?.id, isSuperAdmin: true, platformAdmin: true }
   });
 
-  if (req.accepts('json') && !req.body.redirect) {
+  if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, data: result });
   }
 
@@ -272,7 +308,7 @@ router.post('/admin/fulfillment/shipments/:shipmentId/reconcile-cod', requirePer
     actor: fulfillmentActor(req)
   });
 
-  if (req.accepts('json') && !req.body.redirect) {
+  if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, data: result });
   }
 
@@ -300,7 +336,7 @@ router.get('/admin/fulfillment/analytics', requirePermission('orders.manage'), a
 router.post('/admin/fulfillment/sync-active-tracking', requirePermission('orders.manage'), requireCsrf, asyncHandler(async (req, res) => {
   const syncRunner = require('../../scripts/sync-courier-tracking');
   const result = await syncRunner.run({ limit: Number(req.body.limit || 50), shouldClosePool: false });
-  if (req.accepts('json') && !req.body.redirect) {
+  if (wantsJson(req) && !req.body.redirect) {
     return res.json({ success: true, result });
   }
   req.flash('success', `Active shipment tracking synchronized: ${result.synchronized} updated, ${result.delivered} delivered, ${result.failedDelivery} failed, ${result.returned} returned.`);
@@ -479,7 +515,8 @@ router.get('/admin/order/view/:id', asyncHandler(async (req, res) => {
     const mutationKeys={orderUpdate:crypto.randomUUID(),statusTransition:crypto.randomUUID(),itemAdd:crypto.randomUUID(),itemQty:{},itemRemove:{}};
     for(const item of detail.items){mutationKeys.itemQty[item.id]=crypto.randomUUID();mutationKeys.itemRemove[item.id]=crypto.randomUUID();}
     const courierPanel = await ownOrderCourier.getBookingPanel(detail.order.id);
-    return res.render('admin/order-detail', { ...detail, courierPanel, mutationKeys, csrfToken:req.csrfToken() });
+    const parcels = await require('../services/courierTrackingService').safeOrderParcels(detail.order.id, { locale: req.locale });
+    return res.render('admin/order-detail', { ...detail, courierPanel, parcels, mutationKeys, csrfToken:req.csrfToken() });
   }
   const order = db.get(
     `SELECT o.*, COALESCE(os.name, o.status) AS status_label, COALESCE(os.badge_class, 'sb-1') AS badge_class

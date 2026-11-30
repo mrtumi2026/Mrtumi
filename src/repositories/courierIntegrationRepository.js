@@ -58,6 +58,23 @@ function assertLiveAdapter(adapter, label) {
 }
 
 /**
+ * Where the rider collects a vendor parcel. Pathao collects from a "store" registered in the merchant
+ * account, so each vendor address needs its own Store ID. A vendor parcel (unless the platform manages its delivery) is never booked
+ * from the wrong address unless the admin chooses the marketplace pickup point on purpose.
+ */
+function resolvePickupStore(adapter, providerConfig, subOrder, useMainStore) {
+  if (adapter.constructor.name !== 'PathaoAdapter') return { storeId: null, label: '' };
+  const options = require('./courierApiAdminRepository').parseOptions(providerConfig.service_options_json);
+  const storeId = Number(options.vendor_stores?.[String(subOrder.vendor_id)]) || null;
+  if (useMainStore) return { storeId: null, label: 'Pickup: marketplace store' };
+  if (storeId) return { storeId, label: `Pickup: vendor store ${storeId}` };
+  if (subOrder.vendor_id && subOrder.delivery_mode !== 'platform_managed' && !adapter.isSandbox) {
+    throw new ValidationError("This vendor has no Pathao pickup store yet. Create a store with the vendor's address in the Pathao panel, save its Store ID for this vendor, or choose to collect from your main pickup point.");
+  }
+  return { storeId: null, label: '' };
+}
+
+/**
  * Retrieve active courier providers from courier_apis.
  */
 async function getActiveProviders(tx) {
@@ -202,7 +219,7 @@ async function getShipmentQuotesAndRecommendation({ subOrderId, actor }) {
 /**
  * Executes one-click booking with chosen or recommended courier provider.
  */
-async function executeOneClickBooking({ subOrderId, courierCode, actor, idempotencyKey, quotedChargePaisa, note = '' }) {
+async function executeOneClickBooking({ subOrderId, courierCode, actor, idempotencyKey, quotedChargePaisa, note = '', useMainStore = false }) {
   let postCommitError = null;
   const result = await withTransaction(async (tx) => {
     // Lock suborder and shipment FOR UPDATE
@@ -279,6 +296,7 @@ async function executeOneClickBooking({ subOrderId, courierCode, actor, idempote
 
     const adapter = CourierProviderFactory.createAdapter(providerConfig);
     assertLiveAdapter(adapter, providerConfig.name || providerConfig.code);
+    const pickup = resolvePickupStore(adapter, providerConfig, subOrder, useMainStore);
 
     // Collect recipient and parcel data
     const isCod = String(subOrder.payment_method || '').toLowerCase().includes('cod') ||
@@ -301,6 +319,7 @@ async function executeOneClickBooking({ subOrderId, courierCode, actor, idempote
       codAmountPaisa: isCod ? Number(shipment.cod_due_paisa || 0) : 0,
       idempotencyKey: idempotencyKey || `book-${subOrderId}-${Date.now()}`
     };
+    if (pickup.storeId) bookingPayload.pickupStoreId = pickup.storeId;
 
     let finalQuotedChargePaisa = Number(quotedChargePaisa || 0);
     if (!finalQuotedChargePaisa && Number(shipment.quoted_charge_paisa || 0) > 0) {
@@ -363,7 +382,7 @@ async function executeOneClickBooking({ subOrderId, courierCode, actor, idempote
           actorUserId,
           providerConfig.code,
           bookingResult.trackingId,
-          note || `One-click booked with ${providerConfig.name}`
+          `${note || `One-click booked with ${providerConfig.name}`}${pickup.label ? ` · ${pickup.label}` : ''}`.slice(0, 255)
         ]
       );
 
@@ -593,7 +612,8 @@ async function reconcileBookingResult({ subOrderId, actor }) {
  * Synchronize tracking status from courier provider.
  */
 async function syncShipmentTracking({ subOrderId, actor }) {
-  return withTransaction(async (tx) => {
+  let checked = null;
+  const trackingResult = await withTransaction(async (tx) => {
     const subOrder = await tx.queryOne(
       `SELECT vso.id, vso.order_id, vso.vendor_id, vso.status, o.order_status AS parent_status,
               fs.id AS shipment_id, fs.courier_code, fs.tracking_id, fs.picked_up_at
@@ -623,97 +643,18 @@ async function syncShipmentTracking({ subOrderId, actor }) {
       throw new ValidationError('The courier did not return a status for this parcel. Nothing was changed; check the courier settings and try again.');
     }
 
-    const actorType = actor.vendorId ? 'vendor' : 'admin';
-
-    // If courier indicates transit and picked_up_at was not recorded yet
-    if (['in_transit', 'delivered'].includes(trackingData.normalizedStatus) && !subOrder.picked_up_at) {
-      await tx.execute(
-        `UPDATE fulfillment_shipments SET picked_up_at = UTC_TIMESTAMP(), status = 'in_transit' WHERE id = ?`,
-        [subOrder.shipment_id]
-      );
-      await tx.execute(
-        `UPDATE vendor_sub_orders SET status = 'in_transit' WHERE id = ? AND status = 'ready_for_pickup'`,
-        [subOrder.id]
-      );
-      await tx.execute(
-        `INSERT INTO fulfillment_shipment_events
-         (shipment_id, event_type, actor_type, vendor_id, user_id, courier_code, tracking_reference, result_code, note, created_at)
-         VALUES (?, 'status_sync', ?, ?, ?, ?, ?, ?, 'Carrier confirmed package in transit', UTC_TIMESTAMP())`,
-        [subOrder.shipment_id, actorType, actor.vendorId || null, actor.userId || null, subOrder.courier_code, subOrder.tracking_id, trackingData.normalizedStatus]
-      );
-    }
-
-    // If delivered
-    if (trackingData.normalizedStatus === 'delivered') {
-      await tx.execute(
-        `UPDATE fulfillment_shipments SET delivered_at = UTC_TIMESTAMP(), status = 'delivered' WHERE id = ?`,
-        [subOrder.shipment_id]
-      );
-      await tx.execute(
-        `UPDATE vendor_sub_orders SET status = 'delivered', delivered_at = UTC_TIMESTAMP() WHERE id = ? AND status IN ('ready_for_pickup', 'in_transit')`,
-        [subOrder.id]
-      );
-      await tx.execute(
-        `INSERT INTO fulfillment_shipment_events
-         (shipment_id, event_type, actor_type, vendor_id, user_id, courier_code, tracking_reference, result_code, note, created_at)
-         VALUES (?, 'status_sync', ?, ?, ?, ?, ?, 'delivered', 'Carrier confirmed package delivered', UTC_TIMESTAMP())`,
-        [subOrder.shipment_id, actorType, actor.vendorId || null, actor.userId || null, subOrder.courier_code, subOrder.tracking_id]
-      );
-      if (subOrder.order_id) {
-        await require('./vendorOrderRepository').syncParentStatus(tx, subOrder.order_id, subOrder.parent_status, actor.userId || null);
-      }
-    } else if (trackingData.normalizedStatus === 'failed_delivery') {
-      await tx.execute(
-        `UPDATE fulfillment_shipments SET status = 'failed_delivery', updated_at = UTC_TIMESTAMP() WHERE id = ?`,
-        [subOrder.shipment_id]
-      );
-      await tx.execute(
-        `UPDATE vendor_sub_orders SET status = 'failed_delivery', failed_delivery_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'in_transit'`,
-        [subOrder.id]
-      );
-      await tx.execute(
-        `INSERT INTO fulfillment_shipment_events
-         (shipment_id, event_type, actor_type, vendor_id, user_id, courier_code, tracking_reference, result_code, note, created_at)
-         VALUES (?, 'status_sync', ?, ?, ?, ?, ?, 'failed_delivery', 'Carrier reported delivery attempt failed', UTC_TIMESTAMP())`,
-        [subOrder.shipment_id, actorType, actor.vendorId || null, actor.userId || null, subOrder.courier_code, subOrder.tracking_id]
-      );
-    } else if (trackingData.normalizedStatus === 'returned') {
-      await tx.execute(
-        `UPDATE fulfillment_shipments SET status = 'returned', updated_at = UTC_TIMESTAMP() WHERE id = ?`,
-        [subOrder.shipment_id]
-      );
-      await tx.execute(
-        `UPDATE vendor_sub_orders SET status = 'returned', returned_at = UTC_TIMESTAMP() WHERE id = ? AND status IN ('in_transit', 'failed_delivery', 'ready_for_pickup', 'return_requested')`,
-        [subOrder.id]
-      );
-      await tx.execute(
-        `INSERT INTO fulfillment_shipment_events
-         (shipment_id, event_type, actor_type, vendor_id, user_id, courier_code, tracking_reference, result_code, note, created_at)
-         VALUES (?, 'status_sync', ?, ?, ?, ?, ?, 'returned', 'Carrier confirmed parcel returned to vendor / origin', UTC_TIMESTAMP())`,
-        [subOrder.shipment_id, actorType, actor.vendorId || null, actor.userId || null, subOrder.courier_code, subOrder.tracking_id]
-      );
-      if (subOrder.order_id) {
-        await require('./vendorOrderRepository').syncParentStatus(tx, subOrder.order_id, subOrder.parent_status, actor.userId || null);
-      }
-    } else if (trackingData.normalizedStatus === 'cancelled') {
-      await tx.execute(
-        `UPDATE fulfillment_shipments SET status = 'cancelled', updated_at = UTC_TIMESTAMP() WHERE id = ?`,
-        [subOrder.shipment_id]
-      );
-      await tx.execute(
-        `UPDATE vendor_sub_orders SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP() WHERE id = ? AND status IN ('ready_for_pickup', 'in_transit')`,
-        [subOrder.id]
-      );
-      await tx.execute(
-        `INSERT INTO fulfillment_shipment_events
-         (shipment_id, event_type, actor_type, vendor_id, user_id, courier_code, tracking_reference, result_code, note, created_at)
-         VALUES (?, 'status_sync', ?, ?, ?, ?, ?, 'cancelled', 'Carrier reported shipment cancelled', UTC_TIMESTAMP())`,
-        [subOrder.shipment_id, actorType, actor.vendorId || null, actor.userId || null, subOrder.courier_code, subOrder.tracking_id]
-      );
-    }
+    await require('./vendorOrderRepository').applyCourierStateTx(tx, subOrder.id, trackingData.normalizedStatus,
+      { vendorId: actor.vendorId || null, userId: actor.userId || null, actorType: actor.vendorId ? 'vendor' : 'admin' },
+      { courierCode: subOrder.courier_code, trackingReference: subOrder.tracking_id });
+    checked = { courierCode: String(subOrder.courier_code), consignmentId: String(subOrder.tracking_id), status: String(trackingData.rawStatus || '') };
 
     return trackingData;
   });
+  if (checked) {
+    await require('../services/courierTrackingService').recordCheck(checked)
+      .catch((error) => require('../utils/logger').warn('Courier status was not added to the timeline', { code: error.code || error.name }));
+  }
+  return trackingResult;
 }
 
 /**

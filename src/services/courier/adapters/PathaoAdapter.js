@@ -1,6 +1,7 @@
 'use strict';
 
 const CourierBaseAdapter = require('../CourierBaseAdapter');
+const { stageOf } = require('../pathaoStatus');
 const { encryptProviderToken, decryptProviderToken } = require('../../../utils/providerTokenSecurity');
 
 /**
@@ -75,7 +76,7 @@ class PathaoAdapter extends CourierBaseAdapter {
       const data = await response.json().catch(() => null);
       if (!response.ok) return { ok: false, message: String(data?.message || `Pathao answered HTTP ${response.status}`).slice(0, 200) };
       const stores = Array.isArray(data?.data?.data) ? data.data.data : [];
-      const list = stores.slice(0, 10).map((store) => `${store.store_id}: ${store.store_name}`).join(', ');
+      const list = stores.slice(0, 30).map((store) => `${store.store_id}: ${store.store_name}`).join(', ');
       if (!this.storeId) return { ok: false, message: `Login works, but Store ID is empty. Your stores — ${list || 'none found'}` };
       return { ok: true, message: `Connected. Your stores — ${list || 'none returned'}` };
     } catch (err) {
@@ -825,7 +826,7 @@ class PathaoAdapter extends CourierBaseAdapter {
     }
   }
 
-  async bookShipment({ shipmentId, subOrderId, invoiceNo, recipient, parcel, codAmountPaisa, idempotencyKey }) {
+  async bookShipment({ shipmentId, subOrderId, invoiceNo, recipient, parcel, codAmountPaisa, idempotencyKey, pickupStoreId }) {
     const login = await this.ensureAccessToken();
     if (!this.isSandbox && !this.apiKey) {
       return {
@@ -893,7 +894,8 @@ class PathaoAdapter extends CourierBaseAdapter {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          store_id: this.storeId || undefined,
+          // The pickup point: a vendor's own Pathao store when one is given, else the marketplace store.
+          store_id: Number(pickupStoreId) || this.storeId || undefined,
           merchant_order_id: String(invoiceNo || subOrderId),
           recipient_name: String(recipient?.name || '').trim(),
           recipient_phone: cleanPhone,
@@ -960,7 +962,7 @@ class PathaoAdapter extends CourierBaseAdapter {
       }, 8000);
 
       const data = await response.json();
-      const rawStatus = data.data?.order_status || 'unknown';
+      const rawStatus = (response.ok && data.data?.order_status) || 'unknown';
       return {
         trackingId: trackingReference,
         normalizedStatus: this.normalizeStatus(rawStatus),
@@ -972,11 +974,17 @@ class PathaoAdapter extends CourierBaseAdapter {
     } catch (err) {
       return {
         trackingId: trackingReference,
-        normalizedStatus: 'in_transit',
+        normalizedStatus: 'unknown',
         rawStatus: 'error',
         events: [{ status: 'error', note: err.message, timestamp: new Date().toISOString() }]
       };
     }
+  }
+
+  /** An unrecognised Pathao status must not move a parcel forward, so it maps to 'hold'. */
+  normalizeStatus(rawStatus) {
+    const stage = stageOf(rawStatus);
+    return stage ? stage.state : 'hold';
   }
 }
 

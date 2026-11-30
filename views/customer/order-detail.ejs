@@ -43,6 +43,20 @@
     <% } else { %><p class="text-muted mb-0"><%= isEn ? 'No courier shipment or tracking reference is recorded for this order.' : 'এই অর্ডারের জন্য কোনো কুরিয়ার শিপমেন্ট বা ট্র্যাকিং রেফারেন্স রেকর্ড করা নেই।' %></p><% } %>
   </section>
 
+  <% if (typeof parcels !== 'undefined' && parcels.length) { %>
+  <section class="card card-body mb-4" aria-labelledby="journey-title">
+    <h2 id="journey-title" class="h5"><%= isEn ? 'Where is my parcel?' : 'আমার পার্সেল এখন কোথায়?' %></h2>
+    <% parcels.forEach(function (parcel, index) { %>
+      <div class="<%= index ? 'border-top pt-2 mt-2' : '' %>">
+        <% if (parcels.length > 1) { %><div class="fw-semibold mb-1"><%= isEn ? 'Parcel ' + (index + 1) : 'পার্সেল ' + (index + 1).toLocaleString('bn-BD') %></div><% } %>
+        <% if (parcel.stage) { %><div class="mb-1"><%= parcel.stage %></div><% } %>
+        <% if (parcel.trackingId) { %><div class="small mb-2"><%= parcel.courierName %> · <code><%= parcel.trackingId %></code></div><% } %>
+        <%- include('../partials/courier-timeline', { parcel: parcel, showReason: false }) %>
+      </div>
+    <% }) %>
+  </section>
+  <% } %>
+
   <section class="mb-4" aria-labelledby="status-history-title">
     <h2 id="status-history-title" class="h5"><%= isEn ? 'Order status history' : 'অর্ডারের অবস্থা-ইতিহাস' %></h2>
     <% if (statusHistory.length) { %><ol class="list-group list-group-numbered">

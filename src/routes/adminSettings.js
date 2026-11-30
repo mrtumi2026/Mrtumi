@@ -623,6 +623,7 @@ router.get('/admin/courierapi/manage', requirePermission('settings.manage'), asy
  // Saved keys never go back to the browser; the edit form leaves them blank and blank keeps the saved value.
  const safeRows=rows.map((row)=>{const options=courierAdmin.parseOptions(row.service_options_json);return {...sanitizeAdminCourierRecord(row),provider_type:String(row.provider_type||'custom'),mode_label:Number(row.sandbox)?L('TEST','টেস্ট'):L('Live','লাইভ'),store_id:options.store_id||'',pathao_username:String(options.username||'')};});
  const keep=L('Saved values are never shown. Leave blank to keep them.','সেভ করা মান দেখানো হয় না। ফাঁকা রাখলে আগেরটাই থাকবে।');
+ const webhookUrl=`${String(env.appUrl||'').replace(/\/+$/,'')}/webhooks/courier/pathao`;
  res.render('admin/crud-module',{pageTitle:'Courier API Integration (Pathao / Steadfast / RedX)',
   subtitle:L('1) Add the courier. 2) Press "Test connection". 3) Press "Toggle Active". Automatic booking works with Pathao, Steadfast and RedX; any other courier can be saved for typing tracking IDs by hand.','১) কুরিয়ার যোগ করুন। ২) "সংযোগ পরীক্ষা" চাপুন। ৩) "Toggle Active" চাপুন। স্বয়ংক্রিয় বুকিং হয় Pathao, Steadfast ও RedX-এ; অন্য কুরিয়ার রাখলে ট্র্যাকিং আইডি হাতে লিখতে হবে।'),
   createAction:'/admin/courierapi/create',updatePrefix:'/admin/courierapi/update',customActionPrefix:'/admin/courierapi/toggle',customActionLabel:'Toggle Active',deletePrefix:'/admin/courierapi/delete',
@@ -639,6 +640,8 @@ router.get('/admin/courierapi/manage', requirePermission('settings.manage'), asy
    {name:'pathao_username',label:L('Pathao merchant e-mail','Pathao মার্চেন্ট ই-মেইল'),type:'text'},
    {name:'pathao_password',label:L('Pathao merchant password','Pathao মার্চেন্ট পাসওয়ার্ড'),type:'password',help:keep},
    {name:'store_id',label:L('Pathao Store ID','Pathao Store ID'),type:'number',help:L('If you do not know it, save without it and press "Test connection": your stores are listed.','জানা না থাকলে ফাঁকা রেখে সেভ করে "সংযোগ পরীক্ষা" চাপুন: আপনার স্টোরের তালিকা দেখাবে।')},
+   {name:'pathao_webhook_secret',label:L('Pathao webhook secret (live tracking)','Pathao Webhook Secret (লাইভ ট্র্যাকিং)'),type:'password',help:L(`In the Pathao panel (Developer API → Webhook Integration) set the callback URL to ${webhookUrl} and enter the same secret there and here (16+ characters). `,`Pathao প্যানেলের Developer API → Webhook Integration-এ Callback URL দিন ${webhookUrl} , আর একই secret সেখানে ও এখানে দিন (কমপক্ষে ১৬ অক্ষর)। `)+keep},
+   {name:'pathao_webhook_response_secret',label:L('Pathao webhook integration secret','Pathao Webhook Integration Secret'),type:'password',help:L('Pathao shows this value on the same webhook page; it is sent back in the reply. ','Pathao ওই Webhook পাতাতেই এই মানটি দেখায়; উত্তরের সাথে এটি ফেরত পাঠানো হয়। ')+keep},
    {name:'base_url',label:L('API address (normally leave blank)','API ঠিকানা (সাধারণত ফাঁকা রাখুন)'),type:'text'}
   ],rows:safeRows});
 }));

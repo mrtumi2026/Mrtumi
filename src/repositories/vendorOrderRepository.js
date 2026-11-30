@@ -177,6 +177,52 @@ async function recordPhysicalHandover({subOrderId,note='',actor={}}={}) {
 }
 
 
+/**
+ * Applies a parcel state reported by the courier (status check or signed webhook). It records the same
+ * history, vendor earning and parent order steps as the vendor and admin screens, only ever moves
+ * forward, and is safe to repeat. It never records that money was received.
+ */
+async function applyCourierStateTx(tx, subOrderId, state, actor, { courierCode = '', trackingReference = '' } = {}) {
+  const who = { vendorId: actor.vendorId || null, userId: actor.userId || null, actorType: actor.actorType || 'courier' };
+  let row = await lockSubOrder(tx, subOrderId, { vendorId: null });
+  const shipment = await latestShipment(tx, subOrderId);
+  if (!shipment) return { changed: false };
+  const extra = { courierCode, trackingReference, resultCode: String(state).slice(0, 24) };
+  const BEFORE_PICKUP = ['processing', 'packed', 'ready_for_pickup'];
+  let changed = false;
+  const move = async (target, note, eventNote) => {
+    await recordSubOrderStatus(tx, row, target, who, note);
+    await insertShipmentEvent(tx, shipment.id, 'status_sync', who, { ...extra, note: eventNote });
+    row = { ...row, status: target };
+    changed = true;
+  };
+  let parentStatus = row.parent_status;
+  const advanceParent = async () => { parentStatus = await syncParentStatus(tx, row.order_id, parentStatus, who.userId); };
+
+  if (['in_transit', 'delivered'].includes(state) && BEFORE_PICKUP.includes(row.status)) {
+    await tx.execute("UPDATE fulfillment_shipments SET status='in_transit',picked_up_at=COALESCE(picked_up_at,UTC_TIMESTAMP()) WHERE id=?", [shipment.id]);
+    await move('in_transit', 'Courier confirmed pickup', 'Carrier confirmed package in transit');
+    await advanceParent();
+  }
+  if (state === 'delivered' && ['in_transit', 'failed_delivery'].includes(row.status)) {
+    await tx.execute("UPDATE fulfillment_shipments SET status='delivered',picked_up_at=COALESCE(picked_up_at,UTC_TIMESTAMP()),delivered_at=UTC_TIMESTAMP() WHERE id=?", [shipment.id]);
+    await move('delivered', 'Courier confirmed delivery', 'Carrier confirmed package delivered');
+    await require('./partnerSettlementRepository').recordPendingSettlementTx(tx, row.id, { id: who.userId });
+    await advanceParent();
+  } else if (state === 'failed_delivery' && row.status === 'in_transit') {
+    await tx.execute("UPDATE fulfillment_shipments SET status='failed_delivery' WHERE id=?", [shipment.id]);
+    await move('failed_delivery', 'Courier reported a failed delivery', 'Carrier reported delivery attempt failed');
+  } else if (state === 'returned' && [...BEFORE_PICKUP, 'in_transit', 'failed_delivery', 'return_requested'].includes(row.status)) {
+    await tx.execute("UPDATE fulfillment_shipments SET status='returned' WHERE id=?", [shipment.id]);
+    await move('returned', 'Courier returned the parcel to the sender', 'Carrier confirmed parcel returned to vendor / origin');
+    await advanceParent();
+  } else if (state === 'cancelled' && ['ready_for_pickup', 'in_transit'].includes(row.status)) {
+    await tx.execute("UPDATE fulfillment_shipments SET status='cancelled' WHERE id=?", [shipment.id]);
+    await move('cancelled', 'Courier cancelled the shipment', 'Carrier reported shipment cancelled');
+  }
+  return { changed, subOrderStatus: row.status, parentStatus };
+}
+
 async function listVendorSubOrders(vendorId, { page = 1, limit = 20, status = '' } = {}) {
   const pool = mysql.getPool();
   const vId = Number(vendorId);
@@ -307,6 +353,7 @@ module.exports = {
   STATUS_TIMESTAMP,
   DELIVERY_MODES,
   syncParentStatus,
+  applyCourierStateTx,
   listVendorSubOrders,
   getVendorSubOrderDetail,
   vendorUpdateStatus,

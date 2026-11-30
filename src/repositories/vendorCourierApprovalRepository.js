@@ -414,7 +414,8 @@ async function listBookingRequests({ status = 'all', vendorId = null, page = 1, 
       `SELECT vcbr.*,
               o.invoice_no, o.customer_name, o.customer_phone, o.shipping_address, o.shipping_zone,
               o.payment_method, o.payment_status, o.total_paisa, o.order_status,
-              v.shop_name, v.owner_name, v.phone AS vendor_phone
+              v.shop_name, v.owner_name, v.phone AS vendor_phone,
+              v.address AS vendor_address, v.district AS vendor_district
        FROM vendor_courier_booking_requests vcbr
        LEFT JOIN orders o ON o.id = vcbr.order_id
        LEFT JOIN vendors v ON v.id = vcbr.vendor_id
@@ -549,7 +550,7 @@ async function getBookingRequestBySubOrderId(subOrderId, vendorId = null) {
  * Uses a stable, deterministic idempotency key and safe fail-closed reconciliation strategy.
  * Separates provider booking execution from DB persistence to guarantee zero duplicate parcels.
  */
-async function approveBookingRequest({ requestId, adminId, courierCodeOverride = '', note = '' }) {
+async function approveBookingRequest({ requestId, adminId, courierCodeOverride = '', note = '', useMainStore = false }) {
   const reqId = toPositiveInt(requestId, 'booking request ID');
   const aId = toPositiveInt(adminId, 'admin ID');
   const adminNote = String(note || '').trim().slice(0, 500);
@@ -790,6 +791,7 @@ async function approveBookingRequest({ requestId, adminId, courierCodeOverride =
       actor: { userId: aId, role: 'admin', platformAdmin: true },
       idempotencyKey: stableIdempotencyKey,
       note: adminNote || `Approved by Admin #${aId}`,
+      useMainStore: useMainStore === true,
     });
   } catch (apiErr) {
     // Courier API itself failed or timed out

@@ -129,6 +129,9 @@ app.use(express.static(path.join(__dirname, 'public'), { setHeaders: setStaticCa
 // The default local path is also under public/, so this is only a fallback there.
 app.use('/uploads/custom', express.static(path.join(env.uploadDir, 'custom'), { index: false, setHeaders: setStaticCacheHeaders }));
 
+// Courier status reports: signed server-to-server calls without a session.
+app.use(require('./src/routes/courierWebhook'));
+
 // Database-backed sessions + CSRF token binding + Bilingual i18n (`bn` default, `en` switch)
 app.use(sessionManager);
 app.use(attachCsrfToken);
