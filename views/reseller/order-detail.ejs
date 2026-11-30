@@ -10,7 +10,7 @@
       <p class="mb-1"><%= order.phone %></p>
       <p class="mb-2"><%= order.address %></p>
       <hr>
-      <div class="mb-2"><%= L('Status:', 'স্ট্যাটাস:') %> <span class="badge <%= order.status === 'delivered' || order.status === 'completed' ? 'bg-success' : order.status === 'cancelled' ? 'bg-danger' : 'bg-primary' %>"><%= order.status %></span></div>
+      <div class="mb-2"><%= L('Status:', 'স্ট্যাটাস:') %> <span class="badge <%= order.status === 'delivered' || order.status === 'completed' ? 'bg-success' : order.status === 'cancelled' ? 'bg-danger' : 'bg-primary' %>"><%= L(order.status, ({pending:'অপেক্ষমাণ',confirmed:'নিশ্চিত',processing:'প্রস্তুত হচ্ছে',shipped:'পাঠানো হয়েছে',delivered:'ডেলিভারি হয়েছে',completed:'সম্পন্ন',cancelled:'বাতিল',returned:'ফেরত'})[order.status] || order.status) %></span></div>
       <% if (order.courier_name || order.courier_code || order.courier_tracking_id) { %>
         <div class="mb-2"><%= L('Courier:', 'কুরিয়ার:') %> <strong><%= order.courier_name || order.courier_code %></strong></div>
         <div class="mb-2"><%= L('Tracking ID:', 'ট্র্যাকিং আইডি:') %> <code><%= order.courier_tracking_id || 'Pending' %></code></div>
@@ -33,7 +33,7 @@
   </div>
   <div class="col-lg-7">
     <div class="tbl-card">
-      <div class="tbl-card-body">
+      <div class="tbl-card-body p-3">
         <h5><%= L('Order items', 'অর্ডার আইটেম') %></h5>
         <div class="table-responsive">
           <table class="table">

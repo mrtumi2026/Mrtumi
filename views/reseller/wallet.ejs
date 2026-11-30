@@ -61,7 +61,7 @@
               <input id="depSender" type="tel" name="sender_number" class="form-control" placeholder="01XXXXXXXXX" required></div>
             <div class="mb-3"><label class="form-label small fw-semibold" for="depTrx">Transaction ID (TrxID) *</label>
               <input id="depTrx" type="text" name="trx_id" class="form-control" minlength="6" maxlength="40" pattern="[A-Za-z0-9]+" required></div>
-            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold"><%= L('Submit deposit →', 'ডিপোজিট জমা দিন →') %></button>
+            <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><%= L('Submit deposit →', 'ডিপোজিট জমা দিন →') %></button>
           </form>
         <% } %>
       <% } else if (canonicalWallet && mode === 'history') { %>
@@ -107,7 +107,7 @@
             <label class="form-label small fw-semibold"><%= L('Transaction ID (TrxID) *', 'ট্রানজেকশন আইডি (TrxID) *') %></label>
             <input type="text" name="trx_id" class="form-control" placeholder="<%= L('e.g. BGH82KL9M', 'যেমন: BGH82KL9M') %>" required />
           </div>
-          <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" style="background:#3730a3;"><%= L('Submit deposit →', 'ডিপোজিট সাবমিট করুন →') %></button>
+          <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><%= L('Submit deposit →', 'ডিপোজিট সাবমিট করুন →') %></button>
         </form>
       <% } else { %>
         <div class="p-3 rounded-3 bg-success bg-opacity-10 border border-success mb-3 text-center">
@@ -165,7 +165,7 @@
             <% transactions.forEach(function(tx) { %>
               <tr>
                 <td>#<%= tx.id %></td>
-                <td><%= canonicalWallet && mode==='history' ? tx.tx_type : tx.method %></td>
+                <td><%= canonicalWallet && mode==='history' ? (({deposit:L('Deposit','ডিপোজিট'),withdrawal:L('Withdrawal','টাকা তোলা'),registration_fee:L('Registration fee','রেজিস্ট্রেশন ফি'),earning:L('Earning','আয়'),commission:L('Commission','কমিশন')})[tx.tx_type] || tx.tx_type) : tx.method %></td>
                 <td><code><%= tx.trx_id %></code></td>
                 <td class="fw-bold">৳<%= canonicalWallet ? formatPaisa(tx.amount_paisa) : Number(tx.amount).toLocaleString('en-IN') %></td>
                 <td><span class="sb <%= ['approved','completed'].includes(tx.status) ? 'sb-6' : 'sb-1' %>"><%= ({pending:L('Pending','অপেক্ষমাণ'),approved:L('Approved','অনুমোদিত'),completed:L('Completed','সম্পন্ন'),rejected:L('Rejected','বাতিল')})[tx.status] || tx.status %></span></td>

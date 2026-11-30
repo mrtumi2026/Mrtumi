@@ -1,11 +1,27 @@
 <%- include('../store/partials/header', { title: isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' }) %>
-<main id="mainContent" class="container py-4 py-md-5">
-  <p><a href="/customer/account" class="text-decoration-none">← <%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %></a></p>
-  <h1 class="h3"><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></h1>
-  <% if (!returns.length) { %><div class="alert alert-light border"><%= isEn ? 'You have not submitted a return request.' : 'আপনি কোনো রিটার্ন অনুরোধ জমা দেননি।' %></div><% } else { %>
-  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>#</th><th><%= isEn ? 'Order' : 'অর্ডার' %></th><th><%= isEn ? 'Claim' : 'দাবি' %></th><th><%= isEn ? 'Reason' : 'কারণ' %></th><th><%= isEn ? 'Status' : 'অবস্থা' %></th><th><%= isEn ? 'Submitted' : 'জমা' %></th><th><%= isEn ? 'Evidence' : 'প্রমাণ' %></th></tr></thead><tbody>
-    <% returns.forEach((row) => { %><tr><td><%= row.id %></td><td><a href="/customer/account/orders/<%= row.order_id %>"><%= row.invoice_no %></a></td><td><%= row.claim_type %></td><td><%= row.reason %><% if (row.decision_note) { %><div class="small text-muted"><%= isEn ? 'Review note:' : 'পর্যালোচনা নোট:' %> <%= row.decision_note %></div><% } %></td><td><%= row.statusLabel %></td><td><%= row.dateLabel %></td><td><% if (row.evidenceAvailable) { %><a href="/customer/account/returns/<%= row.id %>/evidence"><%= isEn ? 'Download securely' : 'নিরাপদে ডাউনলোড' %></a><% } else if (row.evidence_path) { %><span class="text-muted"><%= isEn ? 'Legacy evidence is not served here' : 'পুরোনো প্রমাণ এখানে পরিবেশন করা হয় না' %></span><% } else { %>—<% } %></td></tr><% }) %>
-  </tbody></table></div>
+<link rel="stylesheet" href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>">
+<% const claimNames = { standard: ['মত বদল', 'Change of mind'], wrong: ['ভুল পণ্য', 'Wrong item'], damaged: ['ক্ষতিগ্রস্ত', 'Damaged'], expired: ['মেয়াদোত্তীর্ণ', 'Expired'], missing: ['অনুপস্থিত পণ্য', 'Missing item'], refusal: ['ডেলিভারি প্রত্যাখ্যান', 'Delivery refusal'] }; %>
+<main id="mainContent" class="mtp mtp-order-page">
+  <h1 class="mtp-title mtp-page-title"><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></h1>
+  <% if (!returns.length) { %>
+  <div class="mtp-card mtp-empty">
+    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+    <p><%= isEn ? 'You have not submitted a return request.' : 'আপনি কোনো রিটার্ন অনুরোধ জমা দেননি।' %></p>
+    <small><%= isEn ? 'To return something, open that order and use the return form.' : 'কিছু ফেরত দিতে চাইলে সেই অর্ডারটি খুলে রিটার্ন ফর্ম ব্যবহার করুন।' %></small>
+    <a class="btn btn-success btn-sm mt-2" href="/customer/account/orders"><%= isEn ? 'See my orders' : 'আমার অর্ডার দেখুন' %></a>
+  </div>
+  <% } else { %>
+  <ul class="mtp-group">
+    <% returns.forEach((row) => { const claim = claimNames[row.claim_type]; %>
+    <li class="mtp-return">
+      <div class="mtp-line-top"><a href="/customer/account/orders/<%= row.order_id %>" class="mtp-line-title"><%= row.invoice_no %></a><span class="mtp-pill is-wait"><%= row.statusLabel %></span></div>
+      <div class="mtp-line-sub"><span>#<%= row.id %> · <%= claim ? claim[isEn ? 1 : 0] : row.claim_type %> · <%= row.dateLabel %></span></div>
+      <p><%= row.reason %></p>
+      <% if (row.decision_note) { %><p class="mtp-reply-note"><b><%= isEn ? 'Review note:' : 'পর্যালোচনা নোট:' %></b> <%= row.decision_note %></p><% } %>
+      <% if (row.evidenceAvailable) { %><a class="small" href="/customer/account/returns/<%= row.id %>/evidence"><i class="fas fa-paperclip" aria-hidden="true"></i> <%= isEn ? 'Evidence: download securely' : 'প্রমাণ: নিরাপদে ডাউনলোড' %></a><% } else if (row.evidence_path) { %><small class="text-muted"><%= isEn ? 'Legacy evidence is not served here' : 'পুরোনো প্রমাণ এখানে পরিবেশন করা হয় না' %></small><% } %>
+    </li>
+    <% }) %>
+  </ul>
   <% } %>
 </main>
 <%- include('../store/partials/footer') %>

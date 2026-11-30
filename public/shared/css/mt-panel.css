@@ -223,3 +223,15 @@ a.mtp-option:hover { color:#0f172a; background:#f6fbf7; }
 .mtp-ask.is-danger p { color:#7f1d1d; background:#fef2f2; border-radius:10px; padding:10px 12px; }
 .mtp-ref { color:#0d3b26; letter-spacing:.02em; user-select:all; }
 a.mtp-help { margin-top:12px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; }
+
+.mtp-page-title { margin-top:4px; font-size:1.2rem; }
+.mtp-empty { text-align:center; padding:26px 16px; }
+.mtp-empty > i { font-size:1.8rem; color:#15803d; }
+.mtp-empty p { margin:10px 0 4px; font-weight:700; }
+.mtp-empty small { display:block; color:#64748b; }
+.mtp-return { padding:12px 14px; }
+.mtp-return p { margin:6px 0 4px; font-size:.9rem; overflow-wrap:anywhere; }
+.mtp-return .mtp-reply-note { background:#f1f5f9; border-radius:10px; padding:8px 10px; }
+.mtp-lines.is-stack li { display:block; }
+.mtp-lines.is-stack li small:not(.d-block) { display:inline; }
+.mtp-lines.is-stack li:last-child { border-bottom:0; }

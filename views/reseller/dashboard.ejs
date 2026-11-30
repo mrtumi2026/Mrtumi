@@ -15,7 +15,7 @@
     <p class="text-muted small mb-0"><%= L('Send dropship orders straight to your customer at wholesale price and withdraw your profit', 'পাইকারি দামে কাস্টমারের ঠিকানায় সরাসরি ড্রপশিপ অর্ডার পাঠান এবং লাভ উত্তোলন করুন') %></p>
   </div>
   <div class="d-flex gap-2">
-    <% if(typeof allowOrderCreation === 'undefined' || allowOrderCreation){ %><a href="/reseller/orders/create" class="btn btn-primary btn-sm fw-bold"><%= L('+ Create new customer order', '+ নতুন কাস্টমার অর্ডার তৈরি করুন') %></a><% } %>
+    <% if(typeof allowOrderCreation === 'undefined' || allowOrderCreation){ %><a href="/reseller/orders/create" class="btn btn-success btn-sm fw-bold"><%= L('+ Create new customer order', '+ নতুন কাস্টমার অর্ডার তৈরি করুন') %></a><% } %>
     <a href="/reseller/products" class="btn btn-outline-dark btn-sm"><%= L('📦 Wholesale catalogue', '📦 পাইকারি ক্যাটালগ') %></a>
   </div>
 </div>
@@ -74,6 +74,7 @@
         <a href="/reseller/products" class="link-green"><%= L('View all →', 'সব দেখুন →') %></a>
       </div>
       <div class="tbl-card-body">
+        <% if (!hotProducts.length) { %><p class="text-center text-muted py-4 mb-0"><%= L('No product is open for resellers yet.', 'রিসেলারের জন্য এখনো কোনো পণ্য খোলা হয়নি।') %></p><% } else { %>
         <table class="table clean mb-0 align-middle">
           <thead>
             <tr>
@@ -94,11 +95,12 @@
                 </td>
                 <td><span class="badge bg-secondary-subtle text-secondary"><%= Number(p.available_stock||p.stock||0) %><%= L('', ' টি') %></span></td>
                 <td><span class="fw-bold text-primary">৳<%= Number(p.new_price || 0).toLocaleString('en-IN') %></span></td>
-                <td class="text-end"><a href="/reseller/orders/create?product_id=<%= p.id %>" class="btn btn-sm btn-primary py-0 px-2"><%= L('Order', 'অর্ডার করুন') %></a></td>
+                <td class="text-end"><a href="/reseller/orders/create?product_id=<%= p.id %>" class="btn btn-sm btn-success py-0 px-2"><%= L('Order', 'অর্ডার করুন') %></a></td>
               </tr>
             <% }) %>
           </tbody>
         </table>
+        <% } %>
       </div>
     </div>
   </div>
@@ -128,7 +130,7 @@
                 <td class="fw-bold"><% if(canonicalDashboard){ %><a href="/reseller/orders/<%= o.id %>">#<%= o.invoice_id %></a><% } else { %>#<%= o.invoice_id %><% } %></td>
                 <td><%= o.customer_name %></td>
                 <td class="fw-bold text-success"><%= canonicalDashboard ? '৳'+formatPaisa(o.reseller_margin_paisa) : '+৳'+Number(o.reseller_profit || 0).toLocaleString('en-IN') %></td>
-                <td><span class="sb <%= o.badge_class %>"><%= o.status_label %></span></td>
+                <td><span class="sb <%= o.badge_class %>"><%= L(o.status_label, ({pending:'অপেক্ষমাণ',confirmed:'নিশ্চিত',processing:'প্রস্তুত হচ্ছে',shipped:'পাঠানো হয়েছে',delivered:'ডেলিভারি হয়েছে',completed:'সম্পন্ন',cancelled:'বাতিল',returned:'ফেরত'})[o.status] || o.status_label) %></span></td>
               </tr>
             <% }) %>
           </tbody>

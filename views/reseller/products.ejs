@@ -12,6 +12,12 @@
   </form>
 </div>
 
+<% if (!products.length) { %>
+  <div class="tbl-card p-4 text-center">
+    <p class="fw-bold mb-1"><%= searchQuery ? L('No product matches your search.', 'এই নামে কোনো পণ্য পাওয়া যায়নি।') : L('No product is open for resellers yet.', 'রিসেলারের জন্য এখনো কোনো পণ্য খোলা হয়নি।') %></p>
+    <p class="text-muted small mb-0"><%= searchQuery ? L('Try another name.', 'অন্য নাম দিয়ে খুঁজুন।') : L('Products appear here when the admin opens them for resellers.', 'অ্যাডমিন কোনো পণ্য রিসেলারের জন্য চালু করলে এখানে দেখা যাবে।') %></p>
+  </div>
+<% } %>
 <div class="row g-3">
   <% products.forEach(function(p) {
        const canOrder = typeof allowOrderCreation !== 'undefined' && allowOrderCreation === true;
@@ -20,7 +26,7 @@
     <div class="col-md-6 col-xl-4">
       <div class="tbl-card h-100 p-3 d-flex flex-column">
         <div class="d-flex gap-3 mb-3">
-          <img src="<%= p.image || '/uploads/default/product.svg' %>" style="width:90px;height:90px;border-radius:12px;object-fit:cover;flex-shrink:0;" alt="" />
+          <img src="<%= p.image || '/uploads/default/product.svg' %>" style="width:64px;height:64px;border-radius:12px;object-fit:cover;flex-shrink:0;" alt="" />
           <div>
             <span class="badge bg-light text-secondary border mb-1"><%= p.category_name || brand.defaultProductBrand %></span>
             <h6 class="fw-bold mb-1"><%= p.name %></h6>
@@ -46,11 +52,11 @@
           <% if(!canonicalCatalog || canOrder){ %><button
             type="button"
             class="btn btn-outline-secondary btn-sm flex-grow-1 js-copy-fb"
-            data-copy="<%= p.name %> — <%= L('Message us to order.', 'শতভাগ ফরমালিনমুক্ত তাজা ফল! অর্ডার করতে ইনবক্স করুন।') %>"
+            data-copy="<%= p.name %> — <%= L('Message us to order.', 'অর্ডার করতে ইনবক্স করুন।') %>"
           >
             <%= L('📋 Copy post text', '📋 কপি পোস্ট টেক্সট') %>
           </button>
-          <a href="/reseller/orders/create?product_id=<%= p.id %>" class="btn btn-primary btn-sm flex-grow-1 fw-bold"><%= L('⚡ Create order', '⚡ অর্ডার তৈরি করুন') %></a><% } else { %><span class="text-muted small"><%= L('Catalogue info', 'ক্যাটালগ তথ্য') %></span><% } %>
+          <a href="/reseller/orders/create?product_id=<%= p.id %>" class="btn btn-success btn-sm flex-grow-1 fw-bold"><%= L('⚡ Create order', '⚡ অর্ডার তৈরি করুন') %></a><% } else { %><span class="text-muted small"><%= L('Catalogue info', 'ক্যাটালগ তথ্য') %></span><% } %>
         </div>
       </div>
     </div>
