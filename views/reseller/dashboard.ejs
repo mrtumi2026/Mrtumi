@@ -9,7 +9,7 @@
       <% if (reseller.verified) { %>
         <span class="badge bg-success ms-1" style="font-size:11px;"><%= L('✓ Verified Partner', '✓ যাচাইকৃত পার্টনার') %></span>
       <% } else { %>
-        <span class="badge bg-warning text-dark ms-1" style="font-size:11px;">⏳ Verification Pending</span>
+        <span class="badge bg-warning text-dark ms-1" style="font-size:11px;">⏳ <%= L('Waiting for approval', 'অনুমোদনের অপেক্ষায়') %></span>
       <% } %>
     </h4>
     <p class="text-muted small mb-0"><%= L('Send dropship orders straight to your customer at wholesale price and withdraw your profit', 'পাইকারি দামে কাস্টমারের ঠিকানায় সরাসরি ড্রপশিপ অর্ডার পাঠান এবং লাভ উত্তোলন করুন') %></p>
@@ -19,6 +19,10 @@
     <a href="/reseller/products" class="btn btn-outline-dark btn-sm"><%= L('📦 Wholesale catalogue', '📦 পাইকারি ক্যাটালগ') %></a>
   </div>
 </div>
+
+<% if (!Number(reseller.verified)) { %>
+  <div class="alert alert-info" role="status"><%= L('You can place orders after the admin approves your account.', 'অ্যাডমিন আপনার অ্যাকাউন্ট অনুমোদন দিলে অর্ডার করতে পারবেন।') %></div>
+<% } %>
 
 <% if (typeof regFeeStatus !== 'undefined' && regFeeStatus && regFeeStatus.owedPaisa > 0) { %>
   <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2" role="status">

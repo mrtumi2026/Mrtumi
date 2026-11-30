@@ -27,6 +27,12 @@
       </div>
     <% } %>
 
+    <% if (typeof notice !== 'undefined' && notice) { %>
+      <div class="alert alert-info py-2 px-3 small mb-3" role="status">
+        <i class="fas fa-clock me-1"></i> <%= notice %>
+      </div>
+    <% } %>
+
     <% if (mode === 'register') { %>
       <form action="/affiliate/register" method="POST">
         <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
@@ -73,6 +79,7 @@
           <input id="aff6" type="password" name="password" class="form-control" placeholder="<%= L('At least 10 characters', 'কমপক্ষে ১০ অক্ষর') %>" required minlength="10" maxlength="72" autocomplete="new-password">
         </div>
 
+        <p class="small text-secondary mb-2"><%= L('After registration the admin checks and approves your account. You can sign in after approval.', 'রেজিস্ট্রেশনের পর অ্যাডমিন যাচাই করে অ্যাকাউন্ট অনুমোদন দেবেন। অনুমোদন হলে লগইন করতে পারবেন।') %></p>
         <button type="submit" class="btn mt-join-btn w-100"><%= L('Complete registration', 'রেজিস্ট্রেশন সম্পূর্ণ করুন') %></button>
       </form>
 

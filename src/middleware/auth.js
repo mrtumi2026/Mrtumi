@@ -76,7 +76,10 @@ async function attachGlobals(req, res, next) {
     if (req.path.startsWith('/vendor') && vendorUser && vendorUser.id) {
       const freshV = await findVendorById(vendorUser.id);
       vendorUser = freshV || null;
-      if (!freshV) delete req.session.vendorUser;
+      if (!freshV) {
+        delete req.session.vendorUser;
+        req.session.vendorSessionEnded = true;
+      }
     }
 
     let resellerUser = req.session.resellerUser || null;

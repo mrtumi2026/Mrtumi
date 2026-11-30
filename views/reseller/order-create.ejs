@@ -9,6 +9,7 @@
   <a href="/reseller/orders" class="btn btn-outline-secondary btn-sm"><%= L('← All my orders', '← আমার সকল অর্ডার') %></a>
 </div>
 
+<% if (typeof resellerUser !== 'undefined' && resellerUser && resellerUser.verified !== undefined && !Number(resellerUser.verified)) { %><div class="alert alert-warning" role="alert"><%= L('Your account is waiting for admin approval. An order cannot be placed before that.', 'আপনার অ্যাকাউন্ট অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদনের আগে অর্ডার করা যাবে না।') %></div><% } %>
 <% const canonical = typeof canonicalOrder !== 'undefined' && canonicalOrder; const money = (paisa) => Number(paisa || 0) / 100; %>
 <% if (canonical && !products.length) { %><div class="alert alert-info"><%= L('No product is open to resellers right now. Products appear here when their seller sets a reseller commission or a reseller price.', 'এই মুহূর্তে রিসেলারের জন্য কোনো পণ্য খোলা নেই। বিক্রেতা পণ্যে রিসেলার কমিশন বা রিসেলার দাম ঠিক করলে সেটি এখানে আসবে।') %></div><% } %>
 <form action="/reseller/orders/create" method="POST" class="row g-4">

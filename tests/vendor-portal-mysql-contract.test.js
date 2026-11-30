@@ -40,9 +40,12 @@ test('vendor MySQL login authenticates against the canonical vendors table witho
   const source = fs.readFileSync(path.join(root, 'src/routes/vendorPanel.js'), 'utf8');
   const route = source.slice(source.indexOf("router.post('/vendor/login'"), source.indexOf("router.get('/vendor/register'"));
   assert.match(route, /if \(mysqlActive\(\)\)/);
-  assert.match(route, /SELECT id,shop_name,owner_name,phone,email,password_hash,status FROM vendors/);
+  assert.match(route, /SELECT id,shop_name,owner_name,phone,email,password_hash,status,lifecycle_status FROM vendors/);
   assert.match(route, /await bcrypt\.compare\(password, vendor\.password_hash\)/);
-  assert.match(route, /return res\.redirect\('\/vendor\/orders'\)/);
+  assert.match(route, /return res\.redirect\(vendor\.lifecycle_status === 'active' \? '\/vendor\/orders' : '\/vendor\/onboarding'\)/);
+  // A stopped vendor is told why only after the password is proved, and gets no session.
+  assert.ok(route.indexOf('bcrypt.compare') < route.indexOf('VENDOR_STOPPED_STATES.includes'));
+  assert.ok(route.indexOf('VENDOR_STOPPED_STATES.includes') < route.indexOf('establishVendorSession'));
   const mysqlBranch = route.slice(route.indexOf('if (mysqlActive())'), route.indexOf('\n  const vendor = db.get'));
   assert.doesNotMatch(mysqlBranch, /db\.get\(/);
 });

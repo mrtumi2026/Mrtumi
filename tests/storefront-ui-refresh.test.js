@@ -58,8 +58,10 @@ test('search suggestions query only active products with bound terms and return 
   const suggestions = await repository.getSearchSuggestions('fruit', 'en', pool);
   assert.equal(suggestions.length, 1);
   assert.deepEqual(suggestions[0], { id: 4, name: 'Fresh fruit', slug: 'fresh-fruit', image: '/uploads/product/fruit.jpg', price: 125.5, formatted_price: '৳125.5' });
-  assert.match(calls[0].sql, /p\.status=1 AND p\.is_archived=0/);
-  assert.match(calls[0].sql, /p\.approval_status='approved'/);
+  assert.match(calls[0].sql, /p\.`status` = 1\s+AND p\.`is_archived` = 0/);
+  assert.match(calls[0].sql, /p\.`approval_status` = 'approved'/);
+  // A stopped vendor's products are not suggested.
+  assert.match(calls[0].sql, /v\.`status` = 1 AND v\.`verified` = 1/);
   assert.match(calls[0].sql, /LIMIT 5/);
   assert.deepEqual(calls[0].params, ['en', '%fruit%', '%fruit%', '%fruit%']);
   assert.deepEqual(await repository.getSearchSuggestions('x', 'en', pool), []);

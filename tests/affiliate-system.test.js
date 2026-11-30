@@ -84,6 +84,22 @@ test('Affiliate System - Link Generation and Click Tracking', async () => {
   assert.ok(true, 'Click tracked without blocking');
 });
 
+test('Affiliate System - a new account waits for admin approval', async () => {
+  const phone = `013${Math.floor(10000000 + Math.random() * 90000000)}`;
+  const created = await affiliateService.registerAffiliate({ name: 'Waiting Partner', phone, password: 'password123' });
+  const row = await affiliateService.getAffiliateById(created.id);
+  assert.equal(Number(row.status), affiliateService.AFFILIATE_PENDING);
+  // The right password only says "waiting"; a wrong one says nothing about the account.
+  assert.deepEqual(await affiliateService.authenticateAffiliate(phone, 'password123'), { pendingApproval: true });
+  assert.equal(await affiliateService.authenticateAffiliate(phone, 'wrong-password'), null);
+
+  sqliteDb.run('UPDATE affiliates SET status = 1 WHERE id = ?', created.id);
+  assert.equal((await affiliateService.authenticateAffiliate(phone, 'password123')).id, created.id);
+
+  sqliteDb.run('UPDATE affiliates SET status = 0 WHERE id = ?', created.id);
+  assert.equal(await affiliateService.authenticateAffiliate(phone, 'password123'), null);
+});
+
 test('Affiliate System - Multi-Tier Commission Attribution and Settlement Lifecycle', async () => {
   const randParent = Math.floor(10000000 + Math.random() * 90000000);
   const randSub = Math.floor(10000000 + Math.random() * 90000000);
@@ -102,6 +118,9 @@ test('Affiliate System - Multi-Tier Commission Attribution and Settlement Lifecy
     password: 'password123',
     parent_code: parent.affiliate_code,
   });
+
+  // The admin approves both accounts; until then neither can earn.
+  sqliteDb.run('UPDATE affiliates SET status = 1 WHERE id IN (?, ?)', parent.id, sub.id);
 
   // 2. Order placed with Sub-Affiliate's code: Sale ৳1,000 (100,000 paisa)
   const saleAmountPaisa = 100000;
@@ -162,6 +181,7 @@ test('Affiliate System - team commission stays off unless switched on; a product
   const rand = Math.floor(10000000 + Math.random() * 90000000);
   const parent = await affiliateService.registerAffiliate({ name: 'Off Parent', phone: `013${rand}`, password: 'password123' });
   const child = await affiliateService.registerAffiliate({ name: 'Off Child', phone: `014${rand}`, password: 'password123', parent_code: parent.affiliate_code });
+  sqliteDb.run('UPDATE affiliates SET status = 1 WHERE id IN (?, ?)', parent.id, child.id);
   const found = await affiliateService.findAffiliateForOrder(child.affiliate_code, { buyerPhone: '01800000000' });
 
   const paid = await affiliateService.recordOrderAffiliatePending({ orderId: 900000 + (rand % 90000), affiliate: found, basePaisa: 100000, commissionPaisa: 7500 });

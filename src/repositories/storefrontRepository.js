@@ -34,9 +34,10 @@ async function getRecentOrderNotice(locale = 'bn', poolOverride = null) {
         CASE WHEN ?='en' THEN COALESCE(NULLIF(p.name_en,''),p.name_bn) ELSE COALESCE(NULLIF(p.name_bn,''),p.name_en) END AS name,
         p.slug,p.image_url AS image,TIMESTAMPDIFF(MINUTE,o.created_at,CURRENT_TIMESTAMP) AS minutes_ago
       FROM orders o JOIN order_items oi ON oi.order_id=o.id JOIN products p ON p.id=oi.product_id
+      LEFT JOIN vendors v ON v.id=p.vendor_id
      WHERE o.order_status NOT IN ('cancelled','failed','returned') AND o.test_data_group_id IS NULL
        AND o.created_at>DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 7 DAY)
-       AND p.status=1 AND p.is_archived=0 AND p.approval_status='approved'
+       AND ${MYSQL_ACTIVE_PRODUCT_WHERE}
      ORDER BY o.id DESC LIMIT 12`, [locale]);
   if (!rows.length) return null;
   const row = rows[Math.floor(Math.random() * rows.length)];
@@ -48,14 +49,16 @@ async function getSearchSuggestions(query, locale = 'bn', poolOverride = null, c
   if (term.length < 2) return [];
   const pattern = `%${term}%`;
   const rows = !isMysqlMode(config) && !poolOverride
-    ? sqliteDb.all(`SELECT id,name,slug,image,new_price AS price FROM products
-        WHERE status=1 AND approval_status='approved' AND (name LIKE ? OR slug LIKE ?)
-        ORDER BY sold_count DESC,id DESC LIMIT 5`, pattern, pattern)
+    ? sqliteDb.all(`SELECT p.id,p.name,p.slug,p.image,p.new_price AS price FROM products p
+        LEFT JOIN vendors v ON v.id=p.vendor_id
+        WHERE ${SQLITE_ACTIVE_PRODUCT_WHERE} AND (p.name LIKE ? OR p.slug LIKE ?)
+        ORDER BY p.sold_count DESC,p.id DESC LIMIT 5`, pattern, pattern)
     : await getClient(poolOverride).queryAll(`SELECT p.id,
         CASE WHEN ?='en' THEN COALESCE(NULLIF(p.name_en,''),p.name_bn) ELSE COALESCE(NULLIF(p.name_bn,''),p.name_en) END AS name,
         p.slug,p.image_url AS image,p.sale_price_paisa/100 AS price
         FROM products p
-        WHERE p.status=1 AND p.is_archived=0 AND p.approval_status='approved'
+        LEFT JOIN vendors v ON v.id=p.vendor_id
+        WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE}
           AND (p.name_bn LIKE ? OR p.name_en LIKE ? OR p.sku LIKE ?)
         ORDER BY p.sold_count DESC,p.id DESC LIMIT 5`, [locale, pattern, pattern, pattern]);
   return rows.slice(0, 5).map((row) => {

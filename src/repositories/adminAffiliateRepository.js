@@ -29,7 +29,7 @@ function takaToPaisa(value, label) {
 async function getOverview() {
   const [affiliates, withdrawals, commissions, rewards] = await Promise.all([
     mysql.queryAll(`SELECT id,affiliate_code,name,phone,email,balance_paisa,
-      pending_balance_paisa,lifetime_earnings_paisa,status,created_at FROM affiliates ORDER BY id DESC LIMIT 300`),
+      pending_balance_paisa,lifetime_earnings_paisa,status,created_at FROM affiliates ORDER BY (status=2) DESC,id DESC LIMIT 300`),
     mysql.queryAll(`SELECT w.id,w.affiliate_id,w.amount_paisa,w.payout_method,w.payout_account,w.status,w.admin_note,w.processed_at,w.created_at,
       a.name,a.affiliate_code FROM affiliate_withdrawals w JOIN affiliates a ON a.id=w.affiliate_id
       ORDER BY (w.status='pending') DESC,w.id DESC LIMIT 200`),
@@ -83,10 +83,12 @@ async function saveWalletSettings(input, actor = {}) {
 // Rates are set product by product, so only the account's on/off state is changed here.
 async function updateAffiliate(affiliateId, input, actor = {}) {
   const id = requirePositiveInt(affiliateId, 'affiliate ID');
-  const status = String(input.status) === '1' ? 1 : 0;
+  // 2 keeps a new account waiting for approval; anything unknown disables it.
+  const status = ['1', '2'].includes(String(input.status)) ? Number(input.status) : 0;
   return mysql.withTransaction(async (tx) => {
     const before = await tx.queryOne('SELECT status FROM affiliates WHERE id=? FOR UPDATE', [id]);
     if (!before) throw new NotFoundError('Affiliate not found.');
+    if (status === 2 && Number(before.status) !== 2) throw new ValidationError('Only a new account can wait for approval.');
     await tx.execute('UPDATE affiliates SET status=? WHERE id=?', [status, id]);
     await audit(tx, actor, 'affiliate.updated', 'affiliate', id, before, { status });
   });

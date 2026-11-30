@@ -298,6 +298,7 @@ describe('Phase 09 dashboard repository contract', () => {
       if (sql.includes('FROM order_payments WHERE')) return [[{ count: 0 }]];
       if (sql.includes('FROM vendors v JOIN vendor_applications')) return [[{ count: 0 }]];
       if (sql.includes('FROM vendor_courier_booking_requests')) return [[{ n: 3 }]];
+      if (sql.includes('FROM affiliates WHERE status=2')) return [[{ affiliates: 2, resellers: 1 }]];
       // The fund balance comes from the shared cash book, whose queries all select a business day.
       if (sql.includes('AS day')) return [[]];
       throw new Error(`Unexpected SQL in test: ${sql}`);
@@ -307,6 +308,7 @@ describe('Phase 09 dashboard repository contract', () => {
     assert.equal(data.totalRevenue, 0);
     assert.equal(data.totalProducts, 0);
     assert.equal(data.pendingCourierRequests, 3);
+    assert.deepEqual([data.pendingAffiliates, data.pendingResellers], [2, 1]);
     assert.equal(data.dashboardProducts.length, 0);
     assert.equal(data.trendData.length, 7);
     assert.deepEqual(data.trendData, Array(7).fill(0));

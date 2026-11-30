@@ -101,7 +101,12 @@ async function getDashboardData({ pool = null, now = new Date() } = {}) {
   // Vendor courier requests waiting for the admin (new, failed or needing a check).
   const courierWaiting = await client.queryOne("SELECT COUNT(*) AS n FROM vendor_courier_booking_requests WHERE status IN ('pending','failed','in_review')");
 
+  // New partners who cannot work until the admin approves them.
+  const partnersWaiting = await client.queryOne('SELECT (SELECT COUNT(*) FROM affiliates WHERE status=2) AS affiliates,(SELECT COUNT(*) FROM resellers WHERE verified=0 AND status=1) AS resellers');
+
   return {
+    pendingAffiliates: asNum(partnersWaiting?.affiliates),
+    pendingResellers: asNum(partnersWaiting?.resellers),
     pendingCourierRequests: asNum(courierWaiting?.n),
     visitorAnalytics,
     formattedDate: new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Dhaka', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(now),

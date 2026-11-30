@@ -57,11 +57,29 @@ router.get('/vendor', (req, res) => {
   return res.redirect(req.session && req.session.vendorUser ? '/vendor/dashboard' : '/vendor/login');
 });
 
+const VENDOR_STOPPED_STATES = ['suspended', 'deactivated'];
+
+// One sentence for each reason a vendor cannot go further, in the language of the page.
+function vendorAccessMessage(locale, state) {
+  const messages = {
+    wrong: ['Vendor email/mobile or password is incorrect.', 'ভেন্ডর ইমেইল/মোবাইল অথবা পাসওয়ার্ড সঠিক নয়।'],
+    suspended: ['Your shop is suspended. Contact Mr. Tumi support for your orders and payments.', 'আপনার দোকান সাময়িকভাবে স্থগিত করা হয়েছে। অর্ডার ও পাওনা টাকার বিষয়ে Mr. Tumi সাপোর্টে যোগাযোগ করুন।'],
+    deactivated: ['Your shop account is closed. Contact Mr. Tumi support for your orders and payments.', 'আপনার দোকানের অ্যাকাউন্ট বন্ধ করা হয়েছে। অর্ডার ও পাওনা টাকার বিষয়ে Mr. Tumi সাপোর্টে যোগাযোগ করুন।'],
+    ended: ['You were signed out. Sign in again.', 'আপনাকে লগআউট করা হয়েছে। আবার লগইন করুন।'],
+    rejected: ['Your application was not approved. Update your details and apply again.', 'আপনার আবেদন অনুমোদন হয়নি। তথ্য ঠিক করে আবার আবেদন করুন।'],
+    locked: ['This page opens after your verification is finished and the admin approves your shop. See what is left below.', 'যাচাই শেষ হয়ে অ্যাডমিন আপনার দোকান সক্রিয় করলে এই পাতাটি খুলবে। কী কী বাকি আছে তা নিচে দেখুন।'],
+  };
+  const pair = messages[state] || messages.locked;
+  return locale === 'en' ? pair[0] : pair[1];
+}
+
 router.get('/vendor/login', (req, res) => {
   if (req.session && req.session.vendorUser) {
     return res.redirect('/vendor/dashboard');
   }
-  res.render('vendor/auth', { mode: 'login', error: null });
+  const ended = Boolean(req.session && req.session.vendorSessionEnded);
+  if (ended) delete req.session.vendorSessionEnded;
+  res.render('vendor/auth', { mode: 'login', error: ended ? vendorAccessMessage(req.locale, 'ended') : null });
 });
 
 router.post('/vendor/login', ...vendorAuthLimiters, requireCsrf, async (req, res, next) => {
@@ -71,14 +89,21 @@ router.post('/vendor/login', ...vendorAuthLimiters, requireCsrf, async (req, res
   if (mysqlActive()) {
     try {
       const { queryOne } = require('../db/mysqlPool');
-      const vendor = await queryOne('SELECT id,shop_name,owner_name,phone,email,password_hash,status FROM vendors WHERE (email=? OR phone=?) AND status=1 LIMIT 1', [identifier, identifier]);
+      const vendor = await queryOne('SELECT id,shop_name,owner_name,phone,email,password_hash,status,lifecycle_status FROM vendors WHERE (email=? OR phone=?) ORDER BY status DESC LIMIT 1', [identifier, identifier]);
       if (!vendor || !vendor.password_hash || !await bcrypt.compare(password, vendor.password_hash)) {
-        return res.status(400).render('vendor/auth', { mode: 'login', error: 'Vendor email/mobile or password is incorrect.' });
+        return res.status(400).render('vendor/auth', { mode: 'login', error: vendorAccessMessage(req.locale, 'wrong') });
       }
+      // The reason is shown only to someone who has just proved the password.
+      const stopped = VENDOR_STOPPED_STATES.includes(vendor.lifecycle_status);
+      if (stopped || Number(vendor.status) !== 1) {
+        const state = vendor.lifecycle_status === 'suspended' ? 'suspended' : 'deactivated';
+        return res.status(403).render('vendor/auth', { mode: 'login', error: vendorAccessMessage(req.locale, state) });
+      }
+      const english = req.locale === 'en';
       return establishVendorSession(req, vendor, (error) => {
         if (error) return next(error);
-        req.flash('success', `Welcome, ${vendor.shop_name}!`);
-        return res.redirect('/vendor/orders');
+        req.flash('success', english ? `Welcome, ${vendor.shop_name}!` : `স্বাগতম, ${vendor.shop_name}!`);
+        return res.redirect(vendor.lifecycle_status === 'active' ? '/vendor/orders' : '/vendor/onboarding');
       });
     } catch (error) { return next(error); }
   }
@@ -175,12 +200,11 @@ router.use('/vendor', requireVendor, async (req,res,next)=>{
   if(!mysqlActive())return next();
   try{
     const vendor=await require('../db/mysqlPool').queryOne('SELECT status,lifecycle_status FROM vendors WHERE id=?',[req.session.vendorUser.id]);
-    if(!vendor||Number(vendor.status)!==1){req.flash('error','Vendor account is unavailable.');return res.redirect('/vendor/login');}
+    if(!vendor||Number(vendor.status)!==1){req.flash('error',vendorAccessMessage(req.locale,'deactivated'));return res.redirect('/vendor/login');}
     if(req.method==='GET')res.locals.vendorReturnsWaiting=await require('../repositories/returnLogisticsRepository').vendorWaitingCount(req.session.vendorUser.id);
     if(vendor.lifecycle_status==='active')return next();
-    const viewOnlySuspended=['suspended','deactivated'].includes(vendor.lifecycle_status)&&req.method==='GET'&&(req.path.startsWith('/vendor/orders')||req.path.startsWith('/vendor/returns')||req.path.startsWith('/vendor/withdrawals')||/^\/vendor\/order-items\/\d+$/.test(req.path));
-    if(viewOnlySuspended)return next();
-    req.flash('error','This capability is locked until vendor onboarding and verification requirements are complete.');return res.redirect('/vendor/onboarding');
+    // Suspended and deactivated vendors lose their session in the auth middleware, so they get no portal page.
+    req.flash('error',vendorAccessMessage(req.locale,vendor.lifecycle_status==='rejected'?'rejected':'locked'));return res.redirect('/vendor/onboarding');
   }catch(error){return next(error);}
 });
 

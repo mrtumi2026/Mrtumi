@@ -90,6 +90,10 @@ function generateCode() {
   return `AFF-${rand}`;
 }
 
+// affiliates.status: 1 active, 0 disabled by the admin, 2 waiting for the admin to approve it.
+// Every earning, sign-in and withdrawal check asks for status = 1, so a waiting account can do none of them.
+const AFFILIATE_PENDING = 2;
+
 async function registerAffiliate({
   name,
   phone,
@@ -136,7 +140,7 @@ async function registerAffiliate({
         const res = await client.execute(
           `INSERT INTO affiliates 
            (affiliate_code, parent_affiliate_id, name, phone, email, password_hash, commission_rate_bps, tier2_commission_rate_bps, balance_paisa, pending_balance_paisa, lifetime_earnings_paisa, payout_method, payout_account, status)
-           VALUES (?, ?, ?, ?, ?, ?, 500, 100, 0, 0, 0, ?, ?, 1)`,
+           VALUES (?, ?, ?, ?, ?, ?, 500, 100, 0, 0, 0, ?, ?, ${AFFILIATE_PENDING})`,
           [code, parentAffiliateId, name.trim(), cleanPhone, email.trim(), hash, payout_method, payout_account || cleanPhone]
         );
         return { id: Number(res.insertId), affiliate_code: code, name: name.trim(), phone: cleanPhone };
@@ -144,7 +148,7 @@ async function registerAffiliate({
         const res = client.run(
           `INSERT INTO affiliates 
            (affiliate_code, parent_affiliate_id, name, phone, email, password_hash, commission_rate_bps, tier2_commission_rate_bps, balance_paisa, pending_balance_paisa, lifetime_earnings_paisa, payout_method, payout_account, status)
-           VALUES (?, ?, ?, ?, ?, ?, 500, 100, 0, 0, 0, ?, ?, 1)`,
+           VALUES (?, ?, ?, ?, ?, ?, 500, 100, 0, 0, 0, ?, ?, ${AFFILIATE_PENDING})`,
           code, parentAffiliateId, name.trim(), cleanPhone, email.trim(), hash, payout_method, payout_account || cleanPhone
         );
         return { id: Number(res.lastInsertRowid), affiliate_code: code, name: name.trim(), phone: cleanPhone };
@@ -168,12 +172,12 @@ async function authenticateAffiliate(identifier, password) {
   let aff = null;
   if (isMysql()) {
     aff = await client.queryOne(
-      'SELECT * FROM affiliates WHERE (phone = ? OR email = ? OR affiliate_code = ?) AND status = 1 LIMIT 1',
+      'SELECT * FROM affiliates WHERE (phone = ? OR email = ? OR affiliate_code = ?) AND status IN (1, 2) ORDER BY status LIMIT 1',
       [phoneClean || idStr, idStr, idStr.toUpperCase()]
     );
   } else {
     aff = client.get(
-      'SELECT * FROM affiliates WHERE (phone = ? OR email = ? OR affiliate_code = ?) AND status = 1 LIMIT 1',
+      'SELECT * FROM affiliates WHERE (phone = ? OR email = ? OR affiliate_code = ?) AND status IN (1, 2) ORDER BY status LIMIT 1',
       phoneClean || idStr, idStr, idStr.toUpperCase()
     );
   }
@@ -181,6 +185,8 @@ async function authenticateAffiliate(identifier, password) {
   if (!aff || !aff.password_hash) return null;
   const ok = await bcrypt.compare(password, aff.password_hash);
   if (!ok) return null;
+  // Told only to someone who has just proved the password. No account details are returned.
+  if (Number(aff.status) === AFFILIATE_PENDING) return { pendingApproval: true };
 
   return {
     id: Number(aff.id),
@@ -556,6 +562,7 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
 }
 
 module.exports = {
+  AFFILIATE_PENDING,
   registerAffiliate,
   authenticateAffiliate,
   getAffiliateById,

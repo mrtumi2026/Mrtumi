@@ -21,6 +21,8 @@
     <% const bareLayout = typeof bare !== 'undefined' && bare === true; %>
     <div id="wrapper">
       <% if (!bareLayout) { %>
+      <%# Until the shop is active every other portal page is locked, so the menu does not offer them. %>
+      <% const vendorLocked = Boolean(vendorUser && vendorUser.lifecycle_status && vendorUser.lifecycle_status !== 'active'); %>
       <!-- Vendor Topbar -->
       <header class="navbar-custom" style="background: #0d3b26;" role="banner">
         <div class="container-fluid">
@@ -28,20 +30,20 @@
             <li class="d-flex align-items-center px-1 me-1">
               <%- include('../../partials/lang-switch', { variant: 'dark' }) %>
             </li>
-            <li class="d-none d-sm-flex align-items-center px-2">
+            <% if (!vendorLocked) { %><li class="d-none d-sm-flex align-items-center px-2">
               <a href="/vendor/withdrawals" class="badge bg-warning text-dark text-decoration-none px-3 py-2 rounded-pill fw-bold">
                 💰 <%= fmt.bdt((vendorUser && vendorUser.balance) || 0) %>
               </a>
-            </li>
+            </li><% } %>
             <li class="dropdown notification-list topbar-dropdown">
               <a class="nav-link dropdown-toggle nav-user me-0" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
                 <img src="/uploads/default/user.svg" alt="<%= (vendorUser && vendorUser.shop_name) || 'Vendor' %>" class="rounded-circle" />
                 <span class="pro-user-name ms-1"><%= (vendorUser && vendorUser.shop_name) || 'Vendor' %> <i class="fas fa-chevron-down ms-1" style="font-size:10px;"></i></span>
               </a>
               <div class="dropdown-menu dropdown-menu-end profile-dropdown">
-                <a href="/vendor/profile" class="dropdown-item notify-item"><i class="fas fa-store me-2"></i><%= locale === 'bn' ? 'শপ প্রোফাইল' : 'Shop Profile' %></a>
+                <% if (!vendorLocked) { %><a href="/vendor/profile" class="dropdown-item notify-item"><i class="fas fa-store me-2"></i><%= locale === 'bn' ? 'শপ প্রোফাইল' : 'Shop Profile' %></a>
                 <a href="/vendor/withdrawals" class="dropdown-item notify-item"><i class="fas fa-wallet me-2"></i><%= t('vendor.payouts') %></a>
-                <div class="dropdown-divider"></div>
+                <div class="dropdown-divider"></div><% } %>
                 <form action="/vendor/logout" method="POST">
                   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
                   <button type="submit" class="dropdown-item notify-item text-danger border-0 bg-transparent w-100 text-start">
@@ -87,6 +89,10 @@
         <div class="h-100 pt-2">
           <nav id="sidebar-menu" aria-label="<%= t('a11y.mainNavigation') %>">
             <ul id="side-menu">
+              <% if (vendorLocked) { %>
+              <li><a href="/vendor/onboarding"><i data-feather="check-circle"></i><span><%= locale === 'bn' ? 'দোকান যাচাই ও অনুমোদন' : 'Shop verification' %></span></a></li>
+              <li class="px-3 py-2 small" style="color:#cfe3d7;"><i class="fas fa-lock me-1" aria-hidden="true"></i><%= locale === 'bn' ? 'পণ্য, অর্ডার ও টাকা তোলার মেনু দোকান সক্রিয় হলে খুলবে।' : 'Product, order and payout menus open when your shop is active.' %></li>
+              <% } else { %>
               <li><a href="/vendor/dashboard"><i data-feather="airplay"></i><span><%= t('vendor.dashboard') %></span></a></li>
               <li><a href="/vendor/products"><i data-feather="package"></i><span><%= t('vendor.myProducts') %></span></a></li>
               <li><a href="/vendor/products/create"><i data-feather="plus-circle"></i><span><%= t('vendor.addProduct') %></span></a></li>
@@ -98,6 +104,7 @@
               <li><a href="/vendor/referrals"><i data-feather="gift"></i><span><%= locale === 'bn' ? 'রেফারেল প্রোগ্রাম' : 'Referral Program' %></span></a></li>
               <li><a href="/vendor/subscription"><i data-feather="award"></i><span><%= locale === 'bn' ? 'Trusted সাবস্ক্রিপশন' : 'Trusted Subscription' %></span></a></li>
               <li><a href="/vendor/profile"><i data-feather="settings"></i><span><%= locale === 'bn' ? 'শপ প্রোফাইল' : 'Shop Profile' %></span></a></li>
+              <% } %>
             </ul>
           </nav>
         </div>

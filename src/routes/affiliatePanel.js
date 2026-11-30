@@ -21,13 +21,24 @@ function activeAffiliateSession(req) {
   return req.session && req.session.affiliateUser ? req.session.affiliateUser : null;
 }
 
-function requireAffiliate(req, res, next) {
+// The account is read again on every portal request, so disabling it also ends sessions that are already open.
+const requireAffiliate = asyncHandler(async (req, res, next) => {
   const aff = activeAffiliateSession(req);
   if (!aff) {
     return res.redirect('/affiliate/login');
   }
-  next();
-}
+  const current = await affiliateService.getAffiliateById(aff.id);
+  if (!current || Number(current.status) !== 1) {
+    delete req.session.affiliateUser;
+    return res.redirect('/affiliate/login?ended=1');
+  }
+  return next();
+});
+
+const pick = (req, en, bn) => (req.locale === 'en' ? en : bn);
+const pendingText = (req) => pick(req,
+  'Your affiliate account is waiting for admin approval. You can sign in after it is approved.',
+  'আপনার এফিলিয়েট অ্যাকাউন্ট অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদন হলে লগইন করতে পারবেন।');
 
 function establishAffiliateSession(req, aff, callback) {
   const preserved = { cart: Array.isArray(req.session.cart) ? req.session.cart : [], locale: req.session.locale };
@@ -52,7 +63,12 @@ router.get('/affiliate', (req, res) => {
 
 router.get('/affiliate/login', (req, res) => {
   if (activeAffiliateSession(req)) return res.redirect('/affiliate/dashboard');
-  res.render('affiliate/auth', { mode: 'login', error: null });
+  let notice = null;
+  if (req.query.registered === '1') {
+    notice = `${pick(req, 'Registration received.', 'রেজিস্ট্রেশন জমা হয়েছে।')} ${pendingText(req)}`;
+  }
+  const error = req.query.ended === '1' ? pick(req, 'You were signed out because this account is not active. Contact Mr. Tumi support.', 'অ্যাকাউন্টটি সক্রিয় না থাকায় আপনাকে লগআউট করা হয়েছে। Mr. Tumi সাপোর্টে যোগাযোগ করুন।') : null;
+  res.render('affiliate/auth', { mode: 'login', error, notice });
 });
 
 router.post('/affiliate/login', ...affiliateAuthLimiters, requireCsrf, asyncHandler(async (req, res) => {
@@ -64,6 +80,10 @@ router.post('/affiliate/login', ...affiliateAuthLimiters, requireCsrf, asyncHand
   const aff = await affiliateService.authenticateAffiliate(identifier, password);
   if (!aff) {
     return res.status(400).render('affiliate/auth', { mode: 'login', error: 'মোবাইল নম্বর অথবা পাসওয়ার্ড সঠিক নয়।' });
+  }
+
+  if (aff.pendingApproval) {
+    return res.status(403).render('affiliate/auth', { mode: 'login', error: null, notice: pendingText(req) });
   }
 
   return establishAffiliateSession(req, aff, (err) => {
@@ -81,13 +101,9 @@ router.get('/affiliate/register', (req, res) => {
 
 router.post('/affiliate/register', registerIpCeiling, requireCsrf, asyncHandler(async (req, res) => {
   try {
-    const newAff = await affiliateService.registerAffiliate(req.body);
-    const authAff = await affiliateService.getAffiliateById(newAff.id);
-    return establishAffiliateSession(req, authAff, (err) => {
-      if (err) throw err;
-      req.flash('success', 'আপনার এফিলিয়েট অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!');
-      return res.redirect('/affiliate/dashboard');
-    });
+    // No session yet: the account works only after the admin approves it.
+    await affiliateService.registerAffiliate(req.body);
+    return res.redirect('/affiliate/login?registered=1');
   } catch (err) {
     if (err instanceof ValidationError || err instanceof ConflictError) {
       return res.status(400).render('affiliate/auth', {
