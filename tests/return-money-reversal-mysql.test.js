@@ -95,6 +95,32 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   });
   after(async () => { if (MYSQL_HOST) await closePool(); });
 
+  test('vendor money is not released before the return time is over, even when the commerce setting is zero', async () => {
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('d7_default_return_days','1') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
+    const days = await settlement.releaseWaitDays(0);
+    assert.equal(days, 1);
+    assert.equal(await settlement.releaseWaitDays(5), 5);
+    const order = await makeOrder({ vendor: true });
+    await deliver(order);
+    await db.execute('UPDATE vendor_sub_orders SET delivered_at=UTC_TIMESTAMP() WHERE id=?', [order.subOrderId]);
+    const status = () => num("SELECT COUNT(*) FROM vendor_transactions WHERE idempotency_key=?", [`settle:vendor:${order.subOrderId}`]);
+    const preview = async () => (await commerce.previewMaturedSettlements(days)).length;
+    await settlement.processMaturedSettlements({ returnWindowDays: days });
+    assert.equal(await status(), 0, 'just delivered');
+    // The parcel is old, but the whole order was delivered only now.
+    await db.execute('UPDATE vendor_sub_orders SET delivered_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 DAY) WHERE id=?', [order.subOrderId]);
+    await settlement.processMaturedSettlements({ returnWindowDays: days });
+    assert.equal(await status(), 0, 'the buyer can still return');
+    assert.equal(await preview(), 0);
+    await ageDelivery(order.id);
+    assert.equal(await preview(), 1);
+    await settlement.processMaturedSettlements({ returnWindowDays: days });
+    assert.equal(await status(), 1, 'released once the return time is over');
+    // Leave the shared vendor wallet empty for the tests below.
+    await db.execute('UPDATE vendor_wallets SET pending_settlement=0,available_balance=0 WHERE vendor_id=?', [ids.vendor]);
+    await db.execute('UPDATE vendors SET balance_paisa=0 WHERE id=?', [ids.vendor]);
+  });
+
   test('vendor money waits while a return is open, then only the kept units are released', async () => {
     const order = await makeOrder({ vendor: true });
     await deliver(order);

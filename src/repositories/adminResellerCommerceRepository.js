@@ -257,7 +257,7 @@ async function previewMaturedSettlements(returnWindowDays = 7, { pool = null } =
               (o.reseller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM partner_transactions pt WHERE pt.idempotency_key=CONCAT('settle:reseller:',so.id))) AS reseller_unreleased
        FROM vendor_sub_orders so JOIN orders o ON o.id=so.order_id
        WHERE so.status='delivered' AND so.delivered_at IS NOT NULL
-         AND so.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+         AND ${require('./partnerSettlementRepository').RETURN_WINDOW_OVER_SQL}
          AND (o.payment_status='paid' OR (o.payment_method='cod'
            AND EXISTS (SELECT 1 FROM fulfillment_shipments fs WHERE fs.vendor_sub_order_id=so.id)
            AND NOT EXISTS (SELECT 1 FROM fulfillment_shipments fs LEFT JOIN courier_cod_collections c
@@ -273,7 +273,7 @@ async function previewMaturedSettlements(returnWindowDays = 7, { pool = null } =
             SUM(ps.reseller_margin_unit_paisa*si.quantity-COALESCE((SELECT SUM(fr.reseller_amount_paisa) FROM financial_reversals fr WHERE fr.order_item_id=si.order_item_id),0)) AS amount_paisa,? AS return_window_days
      FROM matured m JOIN vendor_sub_order_items si ON si.vendor_sub_order_id=m.id
      JOIN order_price_snapshots ps ON ps.order_item_id=si.order_item_id
-     WHERE m.reseller_unreleased=1 GROUP BY m.reseller_id`, [days, days, days]
+     WHERE m.reseller_unreleased=1 GROUP BY m.reseller_id`, [days, days, days, days, days]
   );
 }
 

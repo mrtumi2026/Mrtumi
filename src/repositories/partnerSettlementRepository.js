@@ -259,6 +259,23 @@ async function releaseOwnProductEarningsTx(tx, days, actor = {}) {
   return released;
 }
 
+// Partner money never leaves "pending" while the buyer can still ask for a return, so the wait is
+// the longer of the commerce setting and the buyer's return window.
+async function releaseWaitDays(commerceDays) {
+  const row = await mysql.createQueryClient(mysql.getPool())
+    .queryOne("SELECT setting_value FROM settings WHERE setting_key='d7_default_return_days'");
+  const buyerDays = Number(row?.setting_value ?? 7);
+  return Math.max(Number(commerceDays) || 0, Number.isInteger(buyerDays) && buyerDays > 0 ? buyerDays : 7);
+}
+
+// The buyer's clock starts when the whole order is delivered, which can be later than one
+// vendor's parcel. Takes three parameters, each the number of days.
+const RETURN_WINDOW_OVER_SQL = `so.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+  AND COALESCE((SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id=so.order_id
+    AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),so.delivered_at)<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+  AND (?=0 OR NOT EXISTS (SELECT 1 FROM vendor_sub_orders sib WHERE sib.order_id=so.order_id
+    AND sib.status NOT IN ('delivered','cancelled','returned','return_requested')))`;
+
 async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = {}) {
   assertMysql();
   const days = Number(returnWindowDays);
@@ -267,7 +284,7 @@ async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = 
     const candidates = await tx.queryAll(
       `SELECT so.id FROM vendor_sub_orders so JOIN orders o ON o.id=so.order_id
        WHERE so.status='delivered' AND so.delivered_at IS NOT NULL
-         AND so.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+         AND ${RETURN_WINDOW_OVER_SQL}
          AND (o.payment_status='paid' OR (
            o.payment_method='cod'
            AND EXISTS (SELECT 1 FROM fulfillment_shipments fs WHERE fs.vendor_sub_order_id=so.id)
@@ -277,7 +294,7 @@ async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = 
              WHERE fs.vendor_sub_order_id=so.id AND COALESCE(c.reconciliation_status,'pending')<>'reconciled'
            )
          ))
-       ORDER BY so.delivered_at,so.id LIMIT 500 FOR UPDATE`, [days]
+       ORDER BY so.delivered_at,so.id LIMIT 500 FOR UPDATE`, [days, days, days]
     );
     const results = [];
     for (const candidate of candidates) results.push(await settleOneTx(tx, Number(candidate.id), actor));
@@ -298,4 +315,4 @@ async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = 
   });
 }
 
-module.exports = { listOwnProductResellerEarnings, confirmResellerOrderPayment, confirmDeliveredOrderPayment, processMaturedSettlements, recordPendingSettlementTx, settleOneTx, settlementAmounts };
+module.exports = { releaseWaitDays, RETURN_WINDOW_OVER_SQL, listOwnProductResellerEarnings, confirmResellerOrderPayment, confirmDeliveredOrderPayment, processMaturedSettlements, recordPendingSettlementTx, settleOneTx, settlementAmounts };
