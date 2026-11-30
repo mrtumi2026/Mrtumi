@@ -115,6 +115,7 @@
         </div>
 
         <dl class="store-prod-facts">
+          <% if (product.brand_name || !product.vendor_id) { %>
           <div>
             <dt><%= t('store.brandLabel') %></dt>
             <dd>
@@ -125,6 +126,7 @@
               <% } %>
             </dd>
           </div>
+          <% } %>
           <div>
             <dt><%= locale === 'bn' ? 'বিক্রেতা' : 'Sold by' %></dt>
             <dd>

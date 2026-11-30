@@ -46,6 +46,7 @@
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Brand', 'ব্র্যান্ড') %></label>
       <select name="brand_id" class="form-select">
+        <option value=""><%= L('No brand', 'ব্র্যান্ড নেই') %></option>
         <% brands.forEach(function(b) { %>
           <option value="<%= b.id %>" <%= String(val('brand_id')) === String(b.id) ? 'selected' : '' %>><%= b.name %></option>
         <% }) %>
