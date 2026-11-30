@@ -10,6 +10,7 @@ const { requireCsrf } = require('../middleware/csrf');
 const { createRateLimiter, createLoginRateLimiters } = require('../middleware/rateLimit');
 const { revokeActorSessions } = require('../repositories/sessionRepository');
 const upload = require('../middleware/upload');
+const { hideBuyer } = require('../utils/hideBuyer');
 const { productPhotos, discardUploads } = require('../middleware/productPhotos');
 const { env } = require('../config/env');
 const vendorPortal = require('../repositories/vendorPortalRepository');
@@ -470,10 +471,12 @@ router.post('/vendor/products/delete/:id', requireCsrf, async (req, res, next) =
 });
 
 // ─── Vendor Courier Fraud Check ───
+const hideBuyerOrders = (result) => (result ? { ...result, storeOrders: [] } : result);
 router.get('/vendor/fraud-check', async (req, res, next) => {
   try {
     const phone = String(req.query.phone || '').trim();
-    const result = phone ? await bdCourierFraudService.checkPhoneFraud(phone) : null;
+    // Delivery counts help a vendor judge a risky number; other people's orders and names stay private.
+    const result = phone ? hideBuyerOrders(await bdCourierFraudService.checkPhoneFraud(phone)) : null;
     let vendor = req.session.vendorUser;
     if (mysqlActive()) {
       const sql = require('../db/mysqlPool');
@@ -539,7 +542,7 @@ router.get('/vendor/sub-orders/:subOrderId/courier-quotes', async (req, res, nex
       subOrderId: req.params.subOrderId,
       actor: { vendorId: req.session.vendorUser.id }
     });
-    return res.json({ success: true, data: quotes });
+    return res.json({ success: true, data: hideBuyer(quotes) });
   } catch (error) { return next(error); }
 });
 
@@ -556,7 +559,7 @@ router.post('/vendor/sub-orders/:subOrderId/request-courier-booking', requireCsr
     });
 
     if (wantsJson(req) && !req.body.redirect) {
-      return res.json({ success: true, data: result.request, idempotentReplay: result.idempotentReplay });
+      return res.json({ success: true, data: hideBuyer(result.request), idempotentReplay: result.idempotentReplay });
     }
 
     req.flash('success', 'কুরিয়ার বুকিং অনুরোধ সফলভাবে জমা দেওয়া হয়েছে। অ্যাডমিন অনুমোদনের পর ট্র্যাকিং আইডি প্রদান করা হবে।');
@@ -580,7 +583,7 @@ router.post('/vendor/sub-orders/:subOrderId/track-sync', requireCsrf, async (req
       actor: { vendorId: req.session.vendorUser.id }
     });
     if (wantsJson(req) && !req.body.redirect) {
-      return res.json({ success: true, data: result });
+      return res.json({ success: true, data: hideBuyer(result) });
     }
     req.flash('success', 'কুরিয়ার ট্র্যাকিং স্ট্যাটাস আপডেট করা হয়েছে।');
     return res.redirect('/vendor/orders');
@@ -597,7 +600,7 @@ router.post('/vendor/sub-orders/:subOrderId/reconcile-booking', requireCsrf, asy
       actor: { vendorId: req.session.vendorUser.id }
     });
     if (wantsJson(req) && !req.body.redirect) {
-      return res.json({ success: true, data: result });
+      return res.json({ success: true, data: hideBuyer(result) });
     }
     req.flash(result.outcome === 'unknown_error' ? 'error' : 'success', result.message || 'কুরিয়ার বুকিং রিকনসিলিয়েশন সম্পন্ন হয়েছে।');
     return res.redirect('/vendor/orders');
@@ -623,7 +626,7 @@ router.get('/vendor/fulfillment/ambiguous-shipments', async (req, res, next) => 
       limit: req.query.limit,
       actor: { vendorId: req.session.vendorUser.id }
     });
-    return res.json({ success: true, data: result.shipments, pagination: result.pagination });
+    return res.json({ success: true, data: hideBuyer(result.shipments), pagination: result.pagination });
   } catch (error) { return next(error); }
 });
 

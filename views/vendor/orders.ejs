@@ -239,8 +239,8 @@ function openCourierCompareModal(subOrderId) {
 
       // Header summary
       html += '<div class="alert alert-secondary py-2 px-3 small d-flex justify-content-between flex-wrap gap-2 mb-3">';
-      html += <%- JSON.stringify(L('<div><strong>Invoice:</strong> #', '<div><strong>ইনভয়েস:</strong> #')).replace(/</g, '\\u003c') %> + (d.invoiceId || d.subOrderId) + <%- JSON.stringify(L(' &bull; <strong>Customer:</strong> ', ' &bull; <strong>গ্রাহক:</strong> ')).replace(/</g, '\\u003c') %> + (d.customerName || 'N/A') + '</div>';
-      html += <%- JSON.stringify(L('<div><strong>Destination:</strong> ', '<div><strong>গন্তব্য:</strong> ')).replace(/</g, '\\u003c') %> + (d.destinationArea || d.address || <%- JSON.stringify(L('Dhaka', 'ঢাকা')).replace(/</g, '\\u003c') %>) + <%- JSON.stringify(L(' &bull; <strong>Weight:</strong> ~', ' &bull; <strong>ওজন:</strong> ~')).replace(/</g, '\\u003c') %> + (d.weightGrams/1000).toFixed(1) + <%- JSON.stringify(L(' kg</div>', ' কেজি</div>')).replace(/</g, '\\u003c') %>;
+      html += <%- JSON.stringify(L('<div><strong>Invoice:</strong> #', '<div><strong>ইনভয়েস:</strong> #')).replace(/</g, '\\u003c') %> + (d.invoiceId || d.subOrderId) + '</div>';
+      html += <%- JSON.stringify(L('<div><strong>Destination:</strong> ', '<div><strong>গন্তব্য:</strong> ')).replace(/</g, '\\u003c') %> + (d.destinationArea || <%- JSON.stringify(L('Dhaka', 'ঢাকা')).replace(/</g, '\\u003c') %>) + <%- JSON.stringify(L(' &bull; <strong>Weight:</strong> ~', ' &bull; <strong>ওজন:</strong> ~')).replace(/</g, '\\u003c') %> + (d.weightGrams/1000).toFixed(1) + <%- JSON.stringify(L(' kg</div>', ' কেজি</div>')).replace(/</g, '\\u003c') %>;
       html += '</div>';
 
       // Recommended Courier Box
