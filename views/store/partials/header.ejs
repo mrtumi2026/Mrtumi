@@ -41,7 +41,7 @@
     <link rel="shortcut icon" href="<%= siteSettings.favicon || '/uploads/brand/mt-favicon.png' %>" />
     <!-- PWA & Mobile Web App Meta -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#dc2626" />
+    <meta name="theme-color" content="#0d3b26" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Mr. Tumi" />
@@ -55,6 +55,7 @@
     <link href="/lib/toastr/toastr.min.css?v=2.1.4" rel="stylesheet" />
     <link href="/frontEnd/css/storefront.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
     <link href="/shared/css/mrtumi-design-system.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
+    <link href="/shared/css/mt-header.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
     <script src="/frontEnd/js/pb-session.js?v=<%= locals.assetV || '' %>"></script>
     <% if (metaObj.jsonLd) { %>
       <script type="application/ld+json"><%- JSON.stringify(metaObj.jsonLd).replace(/</g, '\\u003c') %></script>
@@ -126,13 +127,23 @@
       </div>
     <% } %>
 
-    <!-- Compact utility strip for support, language and customer services -->
+    <!-- Compact utility strip: help line, order tracking, help, partner panels, language -->
     <div class="store-utility-bar">
       <div class="container d-flex align-items-center justify-content-between gap-2">
-        <a class="store-utility-hotline" href="tel:<%= siteSettings.site_phone %>"><i class="fas fa-headset" aria-hidden="true"></i> <%= locale === 'en' ? 'Customer care' : 'কাস্টমার কেয়ার' %>: <strong><%= siteSettings.site_phone %></strong></a>
+        <% if (siteSettings.site_phone) { %><a class="store-utility-hotline" href="tel:<%= siteSettings.site_phone %>"><i class="fas fa-phone" aria-hidden="true"></i> <span class="store-utility-label"><%= locale === 'en' ? 'Customer care' : 'কাস্টমার কেয়ার' %></span> <strong><%= siteSettings.site_phone %></strong></a><% } else { %><span></span><% } %>
         <div class="d-flex align-items-center gap-3">
-          <a href="/track-order"><i class="fas fa-truck-fast" aria-hidden="true"></i> <%= t('common.trackOrder') %></a>
-          <a href="<%= (typeof customerUser !== 'undefined' && customerUser) ? '/customer/account' : '/customer/login' %>"><i class="far fa-user" aria-hidden="true"></i> <%= locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট' %></a>
+          <a class="store-utility-link" href="/track-order"><i class="fas fa-truck-fast" aria-hidden="true"></i> <%= t('common.trackOrder') %></a>
+          <a class="store-utility-link" href="/contact"><i class="fas fa-headset" aria-hidden="true"></i> <%= t('store.contactNav') %></a>
+          <div class="dropdown store-utility-link">
+            <button class="store-utility-portals dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
+              <i class="fas fa-store" aria-hidden="true"></i> <%= locale === 'bn' ? 'সেলার প্যানেল' : 'Seller panels' %>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3">
+              <% if (typeof adminUser !== 'undefined' && adminUser) { %><li><a class="dropdown-item fw-semibold" href="/admin/dashboard"><i class="fas fa-user-shield text-dark me-2"></i><%= t('admin.controlPanel') %></a></li><% } %>
+              <li><a class="dropdown-item fw-semibold" href="/vendor/dashboard"><i class="fas fa-store text-success me-2"></i><%= t('vendor.portalName') %></a></li>
+              <li><a class="dropdown-item fw-semibold" href="/reseller/dashboard"><i class="fas fa-handshake text-primary me-2"></i><%= t('reseller.portalName') %></a></li>
+            </ul>
+          </div>
           <%- include('../../partials/lang-switch', { variant: 'light' }) %>
         </div>
       </div>
@@ -146,7 +157,7 @@
             <!-- Mobile Offcanvas Menu Trigger (<992px) -->
             <button
               type="button"
-              class="btn btn-outline-dark btn-sm rounded-3 d-lg-none px-2.5 py-1.5"
+              class="store-menu-button d-lg-none"
               data-bs-toggle="offcanvas"
               data-bs-target="#mobileStoreNavDrawer"
               aria-controls="mobileStoreNavDrawer"
@@ -186,50 +197,26 @@
             <button type="submit" aria-label="<%= t('common.search') %>"><i class="fas fa-search" aria-hidden="true"></i></button>
           </form>
 
-          <!-- Language Switcher + Support + Cart + Checkout + Portals -->
-          <div class="d-flex align-items-center gap-1 gap-sm-2 order-2 order-lg-3">
-            <a href="<%= (typeof customerUser !== 'undefined' && customerUser) ? '/customer/account' : '/customer/login' %>" class="store-account-button" aria-label="<%= locale === 'en' ? 'Customer account' : 'গ্রাহক অ্যাকাউন্ট' %>"><i class="far fa-user" aria-hidden="true"></i><span class="d-none d-xl-inline"><%= locale === 'en' ? 'Account' : 'অ্যাকাউন্ট' %></span></a>
-
-            <a href="/track-order" class="btn btn-outline-success btn-sm rounded-pill px-3 d-none d-xl-inline-flex align-items-center gap-1">
-              <i class="fas fa-truck-fast" aria-hidden="true"></i> <%= t('common.trackOrder') %>
-            </a>
-
-            <a href="/contact" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-none d-xxl-inline-flex align-items-center gap-1">
-              <i class="fas fa-headset" aria-hidden="true"></i> <%= t('store.contactNav') %>
+          <!-- Account and cart. Checkout is one tap further, inside the cart drawer. -->
+          <div class="store-header-actions order-2 order-lg-3">
+            <% const signedIn = typeof customerUser !== 'undefined' && customerUser; %>
+            <a href="<%= signedIn ? '/customer/account' : '/customer/login' %>" class="store-account-button">
+              <i class="far fa-user" aria-hidden="true"></i>
+              <span><%= signedIn ? (locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট') : (locale === 'en' ? 'Sign in' : 'লগইন') %></span>
             </a>
 
             <button
               type="button"
-              class="btn btn-success btn-sm rounded-pill px-3 position-relative d-inline-flex align-items-center gap-2"
-              style="background:#0d3b26;border-color:#0d3b26;"
+              class="store-cart-button"
               data-bs-toggle="offcanvas"
               data-bs-target="#miniCartDrawer"
               aria-controls="miniCartDrawer"
               aria-label="<%= t('a11y.openCart') %>"
             >
               <i class="fas fa-shopping-basket" aria-hidden="true"></i>
-              <span class="d-none d-sm-inline"><%= t('common.cart') %></span>
-              <span class="badge bg-warning text-dark rounded-pill js-cart-count" id="headerCartBadge"><%= cartCount || 0 %></span>
+              <span class="badge rounded-pill js-cart-count" id="headerCartBadge"><%= cartCount || 0 %></span>
               <span class="store-cart-total">৳<span class="js-cart-subtotal"><%= Number(cartSubtotal || 0).toLocaleString('en-IN') %></span></span>
             </button>
-
-            <a href="/customer/checkout" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold d-none d-md-inline-flex align-items-center gap-1">
-              <%= t('common.checkout') %> →
-            </a>
-
-            <div class="dropdown d-none d-lg-block">
-              <button class="btn btn-outline-dark btn-sm rounded-pill px-3 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fas fa-th-large me-1" aria-hidden="true"></i><%= locale === 'bn' ? 'প্যানেল' : 'Portals' %>
-              </button>
-              <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3">
-                <% if (typeof adminUser !== 'undefined' && adminUser) { %><li><a class="dropdown-item fw-semibold" href="/admin/dashboard"><i class="fas fa-user-shield text-dark me-2"></i>🔐 <%= t('admin.controlPanel') %></a></li><% } %>
-                <li><a class="dropdown-item fw-semibold" href="/vendor/dashboard"><i class="fas fa-store text-success me-2"></i>🏪 <%= t('vendor.portalName') %></a></li>
-                <li><a class="dropdown-item fw-semibold" href="/reseller/dashboard"><i class="fas fa-handshake text-primary me-2"></i>🤝 <%= t('reseller.portalName') %></a></li>
-                <li><hr class="dropdown-divider" /></li>
-                <li><a class="dropdown-item small" href="/track-order"><i class="fas fa-truck-fast text-secondary me-2"></i><%= t('common.trackOrder') %></a></li>
-                <li><a class="dropdown-item small" href="/contact"><i class="fas fa-headset text-secondary me-2"></i><%= t('store.contactNav') %></a></li>
-              </ul>
-            </div>
           </div>
         </div>
       </div>
@@ -237,16 +224,15 @@
       <!-- Category & Storefront Navigation Strip -->
       <nav class="pb-cat-nav" aria-label="<%= t('a11y.categoryNavigation') %>">
         <div class="container d-flex align-items-center store-nav-inner">
-          <a href="/" class="pb-cat-link store-nav-home <%= currentPath === '/' ? 'active' : '' %>" <%- currentPath === '/' ? 'aria-current="page"' : '' %>>🏠 <%= t('common.home') %></a>
-          <a href="/flash-sales" class="pb-cat-link store-nav-hot">⚡ <%= locale === 'en' ? 'Flash Sale' : 'ফ্ল্যাশ সেল' %></a>
-          <a href="/hot-deals" class="pb-cat-link">🔥 <%= locale === 'en' ? 'Hot Deals' : 'হট ডিল' %></a>
-          <a href="/all-products" class="pb-cat-link"><%= t('common.allProducts') %></a>
+          <a href="/" class="pb-cat-link store-nav-home <%= currentPath === '/' ? 'active' : '' %>" <%- currentPath === '/' ? 'aria-current="page"' : '' %>><i class="fas fa-house" aria-hidden="true"></i> <%= t('common.home') %></a>
+          <a href="/flash-sales" class="pb-cat-link store-nav-hot <%= currentPath === '/flash-sales' ? 'active' : '' %>"><i class="fas fa-bolt" aria-hidden="true"></i> <%= locale === 'en' ? 'Flash Sale' : 'ফ্ল্যাশ সেল' %></a>
+          <a href="/hot-deals" class="pb-cat-link <%= currentPath === '/hot-deals' ? 'active' : '' %>"><i class="fas fa-fire store-nav-flame" aria-hidden="true"></i> <%= locale === 'en' ? 'Hot Deals' : 'হট ডিল' %></a>
+          <a href="/all-products" class="pb-cat-link <%= currentPath === '/all-products' ? 'active' : '' %>"><%= t('common.allProducts') %></a>
           <a href="/blogs" class="pb-cat-link <%= currentPath === '/blogs' ? 'active' : '' %>"><%= t('common.blogs') %></a>
-          <a href="/earn" class="pb-cat-link <%= currentPath === '/earn' ? 'active' : '' %>">💰 <%= locale === 'en' ? 'Earn with us' : 'আয় করুন' %></a>
-          <a href="/faq" class="pb-cat-link <%= currentPath === '/faq' ? 'active' : '' %>"><%= t('store.faqNav') %></a>
-          <a href="/contact" class="pb-cat-link <%= currentPath === '/contact' ? 'active' : '' %>"><%= t('store.contactNav') %></a>
+          <a href="/earn" class="pb-cat-link store-nav-earn <%= currentPath === '/earn' ? 'active' : '' %>"><%= locale === 'en' ? 'Earn with us' : 'আয় করুন' %></a>
         </div>
       </nav>
+      <div class="store-awning" aria-hidden="true"></div>
     </header>
 
     <%- include('category-sheet') %>
