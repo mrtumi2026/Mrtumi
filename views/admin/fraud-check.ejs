@@ -26,76 +26,31 @@
       <% if (result.available === false) { %>
         <div class="alert alert-warning" role="status"><strong>External verification unavailable.</strong> <%= result.message %></div>
       <% } else { %>
-        <% if (result.isLiveApi) { %>
-          <div class="alert alert-success d-flex align-items-center mb-3 py-2 px-3 small">
-            <span class="me-2 fs-5">🟢</span>
-            <div><strong><%= L('BD Courier live API connected:', 'BD Courier Live API কানেক্টেড:') %></strong> <%= L('This result is live data from the BD Courier API (Steadfast, Pathao, RedX and Paperfly servers).', 'এই ফলাফলটি সরাসরি BD Courier API (Steadfast, Pathao, RedX ও Paperfly সার্ভার) থেকে প্রাপ্ত লাইভ ডাটা।') %></div>
-          </div>
+        <% if (result.externalState === 'ok') { %>
+          <div class="alert alert-success mb-3 py-2 px-3 small" role="status">🟢 <%= L('Live result from BD Courier.', 'BD Courier থেকে পাওয়া লাইভ ফল।') %></div>
+        <% } else if (result.externalState === 'failed') { %>
+          <div class="alert alert-warning mb-3 py-2 px-3 small" role="status">⚠️ <strong><%= L('BD Courier could not be checked.', 'BD Courier থেকে যাচাই করা যায়নি।') %></strong> <%= L('Only our own store record is shown below. Check the API key and your BD Courier plan.', 'নিচে শুধু আমাদের স্টোরের হিসাব দেখানো হচ্ছে। API Key ও আপনার BD Courier প্ল্যান যাচাই করুন।') %></div>
         <% } else { %>
-          <div class="alert alert-info d-flex align-items-center mb-3 py-2 px-3 small">
-            <span class="me-2 fs-5">ℹ️</span>
-            <div><strong><%= L('Store internal data:', 'স্টোর ইন্টারনাল ডাটা:') %></strong> <%= result.notice || L('The BD Courier API key is not configured, so this customer\'s past history from your own store database is shown (no random data).', 'BD Courier API Key কনফিগার না থাকায় আপনার নিজস্ব স্টোর ডাটাবেজ থেকে এই কাস্টমারের অতীত হিস্ট্রি দেখানো হচ্ছে (কোনো র‍্যান্ডম ডাটা নয়)।') %> <a href="/admin/settings/manage" class="alert-link ms-1 fw-bold"><%= L('Add the API key', 'API Key বসান') %></a></div>
-          </div>
+          <div class="alert alert-info mb-3 py-2 px-3 small" role="status">ℹ️ <%= L('BD Courier is not set up or is switched off, so only our own store record is shown.', 'BD Courier চালু বা সেট করা নেই, তাই শুধু আমাদের স্টোরের হিসাব দেখানো হচ্ছে।') %> <a href="/admin/fraud-settings" class="alert-link"><%= L('Fraud API settings', 'ফ্রড API সেটিংস') %></a></div>
         <% } %>
       <div class="row g-3 mb-4">
         <div class="col-lg-4">
-          <div class="tbl-card p-4 text-center h-100">
-            <div class="text-muted small text-uppercase fw-bold mb-2">Delivery Success Score</div>
-            <div style="font-size: 46px; font-weight: 800;" class="<%= result.successRate >= 80 ? 'text-success' : 'text-danger' %>">
-              <%= result.successRate %>%
-            </div>
-            <span class="sb <%= result.successRate >= 80 ? 'sb-6' : 'sb-7' %> mb-3"><%= result.riskLevel %></span>
-            <div class="d-flex justify-content-around border-top pt-3 mt-2">
-              <div><div class="fw-bold"><%= result.totalParcels %></div><small class="text-muted">Total</small></div>
-              <div><div class="fw-bold text-success"><%= result.totalDelivered %></div><small class="text-muted">Delivered</small></div>
-              <div><div class="fw-bold text-danger"><%= result.totalReturned %></div><small class="text-muted">Returned</small></div>
-            </div>
-            <% if (!result.isBlocked) { %>
-              <form action="/admin/customer/ip-block/create" method="POST" class="mt-3">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-                <input type="hidden" name="ip_or_phone" value="<%= result.phone %>" />
-                <input type="hidden" name="reason" value="Flagged from Manual Fraud Check" />
-                <button type="submit" class="btn btn-outline-danger btn-sm w-100">🚫 Block This Phone Number</button>
-              </form>
-            <% } else { %>
-              <div class="alert alert-danger py-1 px-2 mt-3 mb-0 small"><%= L('This number is already on the block list', 'এই নম্বরটি ইতিমধ্যে ব্লক তালিকায় রয়েছে') %></div>
-            <% } %>
-          </div>
+          <%- include('../partials/fraud-verdict', { result: result }) %>
+          <% if (!result.isBlocked) { %>
+            <form action="/admin/customer/ip-block/create" method="POST" class="mt-2">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <input type="hidden" name="ip_or_phone" value="<%= result.phone %>" />
+              <input type="hidden" name="reason" value="Flagged from Manual Fraud Check" />
+              <button type="submit" class="btn btn-outline-danger btn-sm w-100">🚫 <%= L('Block this phone number', 'এই নম্বর ব্লক করুন') %></button>
+            </form>
+          <% } %>
         </div>
 
+        <% if (result.couriers.length) { %>
         <div class="col-lg-8">
-          <div class="tbl-card h-100">
-            <div class="tbl-card-head">
-              <h4>Courier-wise Breakdown (<%= result.phone %>)</h4>
-            </div>
-            <div class="tbl-card-body">
-              <table class="table clean mb-0">
-                <thead>
-                  <tr>
-                    <th>Courier Partner</th>
-                    <th>Total Parcels</th>
-                    <th>Delivered</th>
-                    <th>Cancelled / Returned</th>
-                    <th>Success %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <% result.couriers.forEach(function(c) {
-                       const pct = c.total > 0 ? Math.round((c.delivered / c.total) * 100) : 100;
-                  %>
-                    <tr>
-                      <td class="fw-semibold"><%= c.name %></td>
-                      <td><%= c.total %></td>
-                      <td class="text-success fw-bold"><%= c.delivered %></td>
-                      <td class="text-danger fw-bold"><%= c.returned %></td>
-                      <td><span class="sb <%= pct >= 80 ? 'sb-6' : 'sb-1' %>"><%= pct %>%</span></td>
-                    </tr>
-                  <% }) %>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <%- include('../partials/fraud-couriers', { result: result }) %>
         </div>
+        <% } %>
       </div>
 
       <div class="tbl-card">

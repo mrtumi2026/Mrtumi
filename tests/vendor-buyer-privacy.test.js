@@ -18,7 +18,7 @@ test('vendor courier and fraud-check screens go through the filter', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../src/routes/vendorPanel.js'), 'utf8');
   for (const sent of ['data: hideBuyer(quotes)', 'data: hideBuyer(result.shipments)', 'data: hideBuyer(result.request)']) assert.ok(routes.includes(sent), sent);
   assert.doesNotMatch(routes, /data: result(\.\w+)?[ ,}]/);
-  assert.match(routes, /hideBuyerOrders\(await bdCourierFraudService\.checkPhoneFraud\(phone\)\)/);
+  assert.match(routes, /hideBuyerOrders\(await bdCourierFraudService\.checkPhoneFraud\(phone, \{ forVendor: true \}\)\)/);
   const page = fs.readFileSync(path.join(__dirname, '../views/vendor/fraud-check.ejs'), 'utf8');
   assert.doesNotMatch(page, /storeOrders|customer_name/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../views/vendor/orders.ejs'), 'utf8'), /d\.(customerName|phone|address)\b/);

@@ -1,0 +1,22 @@
+<% const Lc = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<div class="tbl-card h-100">
+  <div class="tbl-card-head"><h4><%= Lc('Courier-wise record', 'কুরিয়ারভিত্তিক হিসাব') %> (<%= result.phone %>)</h4></div>
+  <div class="tbl-card-body">
+    <div class="table-responsive">
+      <table class="table clean mb-0 align-middle">
+        <thead><tr><th><%= Lc('Courier', 'কুরিয়ার') %></th><th><%= Lc('Parcels', 'পার্সেল') %></th><th><%= Lc('Delivered', 'ডেলিভার্ড') %></th><th><%= Lc('Cancelled / returned', 'বাতিল / ফেরত') %></th><th><%= Lc('Success', 'সাফল্য') %></th></tr></thead>
+        <tbody>
+          <% result.couriers.forEach(function (c) { const pct = c.total > 0 ? Math.round((c.delivered / c.total) * 100) : null; %>
+            <tr>
+              <td class="fw-semibold"><%= c.name %></td>
+              <td><%= c.total %></td>
+              <td class="text-success fw-bold"><%= c.delivered %></td>
+              <td class="text-danger fw-bold"><%= c.returned %></td>
+              <td><% if (pct === null) { %><span class="text-muted">—</span><% } else { %><span class="sb <%= pct >= 80 ? 'sb-6' : 'sb-1' %>"><%= pct %>%</span><% } %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

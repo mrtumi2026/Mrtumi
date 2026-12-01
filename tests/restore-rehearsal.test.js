@@ -487,7 +487,7 @@ CREATE TABLE \`unfinished\` (\`id\` int);
     assert.strictEqual(updated.status.rehearsal_parity_stats.foreign_key_count, 8);
   });
 
-  await t.test('18. Detects schema_migrations, validates 0001-0036 records, and identifies 0037-0047 as pending', async () => {
+  await t.test('18. Detects schema_migrations, validates 0001-0036 records, and identifies 0037-0048 as pending', async () => {
     const { loadMigrationPairs } = require('../src/db/migrator');
     const pairs = loadMigrationPairs();
     const prodHashes = {
@@ -553,7 +553,7 @@ CREATE TABLE \`unfinished\` (\`id\` int);
     assert.strictEqual(updated.status.rehearsal_parity_verified, true);
     assert.strictEqual(updated.status.rehearsal_parity_stats.migrations_table, 'schema_migrations');
     assert.strictEqual(updated.status.rehearsal_parity_stats.migrations_count, 36);
-    assert.deepStrictEqual(updated.status.rehearsal_parity_stats.pending_versions, ['0037', '0038', '0039', '0040', '0041', '0042', '0043', '0044', '0045', '0046', '0047']);
+    assert.deepStrictEqual(updated.status.rehearsal_parity_stats.pending_versions, ['0037', '0038', '0039', '0040', '0041', '0042', '0043', '0044', '0045', '0046', '0047', '0048']);
   });
 
   await t.test('19. Fails closed when schema_migrations has invalid or missing required columns', async () => {

@@ -472,11 +472,30 @@ router.post('/vendor/products/delete/:id', requireCsrf, async (req, res, next) =
 
 // ─── Vendor Courier Fraud Check ───
 const hideBuyerOrders = (result) => (result ? { ...result, storeOrders: [] } : result);
-router.get('/vendor/fraud-check', async (req, res, next) => {
+// A check is used only by the form (POST with CSRF), so a link or a refresh of the page cannot spend one.
+async function vendorFraudPage(req, res, next) {
   try {
-    const phone = String(req.query.phone || '').trim();
+    const submitted = req.method === 'POST';
+    const phone = submitted ? String(req.body.phone || '').trim().slice(0, 20) : '';
+    const cleaned = bdCourierFraudService.cleanPhone(phone);
+    const quotaRepository = require('../repositories/vendorFraudCheckRepository');
+    let quota = null;
+    let limitReached = false;
+    let allowed = submitted;
+    // An invalid number is answered with an explanation and uses no check.
+    if (mysqlActive()) {
+      if (submitted && /^01\d{9}$/.test(cleaned)) {
+        const use = await quotaRepository.useCheck(req.session.vendorUser.id, cleaned);
+        allowed = use.allowed;
+        limitReached = !use.allowed;
+        quota = use.balance;
+      } else {
+        quota = await quotaRepository.getBalance(req.session.vendorUser.id);
+      }
+    }
+    // BD Courier first (the store has BD Courier's permission for its vendors), then the store's own record.
     // Delivery counts help a vendor judge a risky number; other people's orders and names stay private.
-    const result = phone ? hideBuyerOrders(await bdCourierFraudService.checkPhoneFraud(phone)) : null;
+    const result = allowed ? hideBuyerOrders(await bdCourierFraudService.checkPhoneFraud(phone, { forVendor: true })) : null;
     let vendor = req.session.vendorUser;
     if (mysqlActive()) {
       const sql = require('../db/mysqlPool');
@@ -492,13 +511,21 @@ router.get('/vendor/fraud-check', async (req, res, next) => {
       title: req.locale === 'bn' ? 'কুরিয়ার ফ্রড চেক' : 'Courier Fraud Check',
       phone,
       result,
+      quota,
+      limitReached,
+      freeChecks: quotaRepository.FREE_CHECKS,
+      checksPerOrder: quotaRepository.CHECKS_PER_ORDER,
       vendorUser: vendor,
       vendor
     });
   } catch (error) {
     return next(error);
   }
-});
+}
+// Opening a number again is free, so the number of requests is limited too: each one can call BD Courier.
+const vendorFraudLimiter = createRateLimiter({ keyPrefix: 'vendor_fraud_check', windowMs: 60 * 60 * 1000, max: 40, keyGenerator: (req) => String(req.session.vendorUser.id) });
+router.get('/vendor/fraud-check', vendorFraudPage);
+router.post('/vendor/fraud-check', requireCsrf, vendorFraudLimiter, vendorFraudPage);
 
 // ─── Vendor Orders ───
 /** Timelines of this vendor's own parcels that already have a courier request or booking (newest orders first). */

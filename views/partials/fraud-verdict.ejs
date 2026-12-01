@@ -1,0 +1,56 @@
+<% const Lf = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn);
+   const num = (value) => (typeof locale !== 'undefined' && locale === 'en' ? String(value) : String(value).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'.charAt(Number(d))));
+   const tone = { good: 'success', medium: 'warning', high: 'danger', none: 'primary' }[result.rating] || 'primary';
+   let headline = '';
+   let advice = '';
+   if (result.kind === 'new') {
+     if (result.externalState === 'ok') {
+       headline = Lf('New customer: no earlier courier history', 'নতুন কাস্টমার: আগের কোনো কুরিয়ার ইতিহাস নেই');
+     } else {
+       headline = Lf('New customer in our system', 'আমাদের কাছে নতুন কাস্টমার');
+     }
+     advice = Lf('Call and confirm before sending the parcel.', 'পার্সেল পাঠানোর আগে ফোন করে নিশ্চিত করুন।');
+   } else if (result.kind === 'open') {
+     headline = Lf('No finished order yet', 'এখনো কোনো অর্ডার শেষ হয়নি');
+     advice = Lf('Orders are still on their way, so there is no result to judge. Call and confirm.', 'অর্ডার এখনো চলমান, তাই বিচার করার মতো ফল নেই। ফোন করে নিশ্চিত করুন।');
+   } else if (result.kind === 'unknown') {
+     headline = Lf('The check could not be completed', 'যাচাই শেষ করা যায়নি');
+     advice = Lf('Try again later. Do not treat this number as safe or unsafe.', 'পরে আবার চেষ্টা করুন। এই নম্বরকে নিরাপদ বা ঝুঁকিপূর্ণ ধরবেন না।');
+   } else if (result.rating === 'good') {
+     headline = Lf('Good delivery record', 'ডেলিভারি রেকর্ড ভালো');
+     advice = Lf('Cash on delivery can be sent. Confirm the order as usual.', 'ক্যাশ অন ডেলিভারিতে পাঠানো যায়। স্বাভাবিক নিয়মে অর্ডার নিশ্চিত করুন।');
+   } else if (result.rating === 'medium') {
+     headline = Lf('Moderate risk', 'মাঝারি ঝুঁকি');
+     advice = Lf('Call the customer and confirm the order.', 'গ্রাহককে ফোন করে অর্ডার নিশ্চিত করুন।');
+   } else {
+     headline = Lf('High return risk', 'ফেরত আসার ঝুঁকি বেশি');
+     advice = Lf('Take the delivery charge in advance before sending.', 'পাঠানোর আগে ডেলিভারি চার্জ অগ্রিম নিন।');
+   }
+%>
+<div class="tbl-card p-4 text-center">
+  <% if (result.successRate !== null) { %>
+    <div class="text-muted small fw-bold"><%= Lf('Delivery success', 'ডেলিভারি সাফল্য') %></div>
+    <div style="font-size: 46px; font-weight: 800;" class="text-<%= tone %>"><%= num(result.successRate) %>%</div>
+  <% } %>
+  <div class="fw-bold fs-5 text-<%= tone %> mt-1" role="status"><%= headline %></div>
+  <p class="small mb-2 mt-1"><%= advice %></p>
+
+  <% if (result.kind === 'new' && result.externalState === 'ok' && result.store.total) { %>
+    <p class="small text-muted mb-2"><%= Lf('Orders in our store with this number: ', 'আমাদের স্টোরে এই নম্বরে অর্ডার: ') %><%= num(result.store.total) %></p>
+  <% } %>
+
+  <% if (result.kind !== 'new' && result.kind !== 'unknown') { %>
+    <div class="d-flex justify-content-around border-top pt-3 mt-2">
+      <div><div class="fw-bold fs-5"><%= num(result.totalParcels) %></div><small class="text-muted"><%= result.isLiveApi ? Lf('Parcels', 'পার্সেল') : Lf('Orders', 'অর্ডার') %></small></div>
+      <div><div class="fw-bold fs-5 text-success"><%= num(result.totalDelivered) %></div><small class="text-muted"><%= Lf('Delivered', 'ডেলিভার্ড') %></small></div>
+      <div><div class="fw-bold fs-5 text-danger"><%= num(result.totalReturned) %></div><small class="text-muted"><%= Lf('Returned or cancelled', 'ফেরত বা বাতিল') %></small></div>
+    </div>
+    <% if (!result.isLiveApi && result.store.open > 0) { %>
+      <p class="small text-muted mb-0 mt-2"><%= Lf('Still on the way (not counted in the score): ', 'এখনো চলমান (সাফল্যের হিসাবে ধরা হয়নি): ') %><%= num(result.store.open) %></p>
+    <% } %>
+  <% } %>
+
+  <% if (result.isBlocked) { %>
+    <div class="alert alert-danger py-1 px-2 mt-3 mb-0 small"><%= Lf('This number is on the block list.', 'এই নম্বরটি ব্লক তালিকায় আছে।') %></div>
+  <% } %>
+</div>

@@ -33,7 +33,7 @@ The signed release ticket used by `deploy.sh` is paused by the owner until the f
 - Real devices and browsers other than Chromium-based ones.
 
 ## Known issue
-- The courier fraud check shows a 100% success score when there are no parcels to measure.
+- Fraud check (not yet on live until migration 0048 is deployed): BD Courier first (`https://api.bdcourier.com/courier-check`, reply read from `data.summary`), then the store's own record. No score is shown for a new buyer or when no order has finished. Administrators are unlimited. A vendor has 5 free checks plus 2 per open order (`vendor_fraud_check_usage`); the same number is free again for 24 hours. The administrator can switch BD Courier off for vendor checks. The owner states he has BD Courier's permission for vendor use (their public terms require it in writing). Never tested with a real BD Courier key.
 
 ## Rules
 - Keep every super admin option. Repair broken ones; do not remove them.

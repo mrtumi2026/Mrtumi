@@ -44,7 +44,9 @@ test('bdCourierFraudService returns store data and informative notice when API k
   assert.equal(result.available, true);
   assert.ok(Array.isArray(result.couriers));
   assert.ok(Array.isArray(result.storeOrders));
-  assert.ok(typeof result.successRate === 'number');
+  // No score is invented when there is nothing to judge.
+  assert.ok(result.successRate === null || result.store.finished > 0);
+  assert.equal(result.externalState, 'off');
   assert.ok(typeof result.isBlocked === 'boolean');
 });
 

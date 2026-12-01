@@ -263,12 +263,20 @@
               <label class="form-label small fw-semibold">BD Courier API Key *</label>
               <input type="password" name="bdcourier_api_key" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.bdcourier_api_key ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : L('Enter the BD Courier API key...', 'BD Courier API Key বসান...') %>" />
               <div class="form-text"><%= L('API key from your BD Courier (bdcourier.com) account.', 'BD Courier (bdcourier.com) অ্যাকাউন্ট থেকে প্রাপ্ত API Key।') %></div>
+              <div class="form-text"><%= L('BD Courier allows checking only genuine new orders. Letting vendors use this key needs BD Courier’s written permission.', 'BD Courier-এর নিয়মে শুধু আসল নতুন অর্ডার যাচাই করা যায়। ভেন্ডরকে এই Key ব্যবহার করতে দিতে BD Courier-এর লিখিত অনুমতি লাগে।') %></div>
             </div>
             <div class="col-md-3">
               <label class="form-label small fw-semibold">Courier Fraud Checker</label>
               <select name="bdcourier_enabled" class="form-select">
                 <option value="1" <%= siteSettings.bdcourier_enabled !== '0' ? 'selected' : '' %>><%= L('Active', 'সক্রিয় (Active)') %></option>
                 <option value="0" <%= siteSettings.bdcourier_enabled === '0' ? 'selected' : '' %>><%= L('Disabled', 'নিষ্ক্রিয় (Disabled)') %></option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="bdcourierVendor"><%= L('BD Courier for vendor checks', 'ভেন্ডরের চেকে BD Courier') %></label>
+              <select name="bdcourier_vendor_enabled" id="bdcourierVendor" class="form-select">
+                <option value="1" <%= siteSettings.bdcourier_vendor_enabled !== '0' ? 'selected' : '' %>><%= L('Active', 'সক্রিয় (Active)') %></option>
+                <option value="0" <%= siteSettings.bdcourier_vendor_enabled === '0' ? 'selected' : '' %>><%= L('Off (our own record only)', 'বন্ধ (শুধু আমাদের হিসাব)') %></option>
               </select>
             </div>
             <div class="col-md-3">
