@@ -355,27 +355,38 @@
             </div>
 
           <% } else if (section === 'gemini_ai') { %>
-            <div class="col-12"><div class="alert alert-warning mb-0"><%= L('Not connected yet: saving here does not change anything on the website.', 'এই সুবিধাটি এখনো চালু হয়নি। এখানে সেভ করলেও ওয়েবসাইটে কিছু বদলাবে না।') %></div></div>
+            <div class="col-12"><div class="alert alert-info mb-0 small">
+              <%= L('This turns the Live Support chat into an AI sales agent: it suggests products with prices and order buttons, mentions real offers, and answers delivery and return questions from public shop information only. It does not take orders itself.', 'এটি লাইভ সাপোর্ট চ্যাটকে AI সেলস এজেন্ট বানায়: দাম ও অর্ডার বোতামসহ পণ্য সাজেস্ট করে, চলমান আসল অফার জানায় এবং ডেলিভারি ও রিটার্নের উত্তর দেয়। শুধু দোকানের প্রকাশ্য তথ্য ব্যবহার করে। নিজে অর্ডার নেয় না।') %>
+              <ul class="mb-0 mt-2">
+                <li><%= L('On the free tier Google may use questions and answers to improve its products. Messages with phone numbers, emails, links or order numbers are not sent. Names and addresses cannot be detected, so the chat asks visitors not to type them.', 'ফ্রি স্তরে Google প্রশ্ন ও উত্তর তাদের পণ্য উন্নত করতে ব্যবহার করতে পারে। ফোন, ইমেইল, লিংক বা অর্ডার নম্বর থাকা বার্তা পাঠানো হয় না। নাম ও ঠিকানা ধরা যায় না, তাই চ্যাটে সেগুলো না লিখতে বলা হয়।') %></li>
+                <li><%= L('Google\'s terms do not allow use on a site aimed at, or likely to be used by, people under 18. Read the current terms before switching on.', 'Google-এর শর্তে ১৮ বছরের কম বয়সীদের জন্য বানানো বা তাদের ব্যবহারের সম্ভাবনা থাকা সাইটে ব্যবহার করা যায় না। চালু করার আগে বর্তমান শর্ত পড়ুন।') %> <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">ai.google.dev/gemini-api/terms</a></li>
+                <li><%= L('If the AI is off, over its limit or not working, the chat shows its normal fixed replies.', 'AI বন্ধ থাকলে, সীমা পার হলে বা কাজ না করলে চ্যাট আগের সাধারণ উত্তর দেখায়।') %></li>
+              </ul>
+            </div></div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Gemini API Key</label>
               <input type="password" name="gemini_api_key" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.gemini_api_key ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
-              <div class="form-text"><%= L('API key from Google AI Studio.', 'Google AI Studio থেকে প্রাপ্ত API কী।') %></div>
+              <div class="form-text"><%= L('Create it at aistudio.google.com. Do not share it with anyone.', 'aistudio.google.com থেকে বানান। কাউকে দেবেন না।') %></div>
             </div>
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">Gemini Model</label>
-              <input type="text" name="gemini_model" value="<%= siteSettings.gemini_model || 'gemini-2.5-flash' %>" class="form-control" />
-              <div class="form-text"><%= L('Default: gemini-2.5-flash or gemini-1.5-pro', 'ডিফল্ট: gemini-2.5-flash বা gemini-1.5-pro') %></div>
+              <label class="form-label small fw-semibold"><%= L('Gemini model', 'Gemini মডেল') %></label>
+              <input type="text" name="gemini_model" value="<%= siteSettings.gemini_model && siteSettings.gemini_model !== 'gemini-2.5-flash' ? siteSettings.gemini_model : 'gemini-3.5-flash-lite' %>" class="form-control" />
+              <div class="form-text"><%= L('Leave as it is unless the test fails.', 'পরীক্ষা ব্যর্থ না হলে বদলাবেন না।') %></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold"><%= L('Most AI answers per day', 'দিনে সর্বোচ্চ কতটি AI উত্তর') %></label>
+              <input type="number" name="gemini_daily_limit" min="1" max="100000" value="<%= siteSettings.gemini_daily_limit || 300 %>" class="form-control" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold"><%= L('AI chat', 'AI চ্যাট') %></label>
+              <select name="gemini_enabled" class="form-select">
+                <option value="0" <%= siteSettings.gemini_enabled !== '1' ? 'selected' : '' %>><%= L('Off', 'বন্ধ') %></option>
+                <option value="1" <%= siteSettings.gemini_enabled === '1' ? 'selected' : '' %>><%= L('On', 'চালু') %></option>
+              </select>
             </div>
             <div class="col-12">
-              <label class="form-label small fw-semibold"><%= L('Assistant system instructions (prompt)', 'Assistant System Instructions (প্রম্পট)') %></label>
-              <textarea name="gemini_prompt" rows="3" class="form-control" placeholder="<%= L('You are a polite and helpful assistant of the Mr. Tumi e-commerce platform...', 'আপনি Mr. Tumi ই-কমার্স প্ল্যাটফর্মের একজন বিনয়ী ও সহায়ক সহকারী...') %>"><%= siteSettings.gemini_prompt || '' %></textarea>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold">AI Assistant Status</label>
-              <select name="gemini_enabled" class="form-select">
-                <option value="1" <%= siteSettings.gemini_enabled !== '0' ? 'selected' : '' %>><%= L('Active', 'সক্রিয় (Active)') %></option>
-                <option value="0" <%= siteSettings.gemini_enabled === '0' ? 'selected' : '' %>><%= L('Disabled', 'নিষ্ক্রিয় (Disabled)') %></option>
-              </select>
+              <label class="form-label small fw-semibold"><%= L('Selling notes for the agent (public information only)', 'সেলস এজেন্টের জন্য নির্দেশনা (শুধু প্রকাশ্য তথ্য)') %></label>
+              <textarea name="gemini_prompt" rows="3" maxlength="1500" class="form-control" placeholder="<%= L('e.g. Address customers politely. We deliver in Dhaka within 2 days.', 'যেমন: কাস্টমারকে "আপনি" বলবে। ঢাকার ভিতরে আমরা ২ দিনের মধ্যে ডেলিভারি দিই।') %>"><%= siteSettings.gemini_prompt || '' %></textarea>
             </div>
 
           <% } else if (section === 'fb_page') { %>
@@ -485,10 +496,6 @@
               <label class="form-label small fw-semibold">Facebook CAPI Access Token</label>
               <input type="password" name="fb_capi_token" value="" autocomplete="new-password" class="form-control" placeholder="<%= siteSettings.fb_capi_token ? L('Saved (type a new one only to change it)', 'সেভ করা আছে (বদলাতে চাইলে নতুনটি লিখুন)') : '' %>" />
             </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold">Gemini AI Model</label>
-              <input type="text" name="gemini_model" value="<%= siteSettings.gemini_model || 'gemini-2.5-flash' %>" class="form-control" />
-            </div>
           <% } %>
         </div>
 
@@ -496,6 +503,13 @@
           <button type="submit" class="btn btn-forest px-4">💾 Save Settings</button>
         </div>
       </form>
+      <% if (section === 'gemini_ai') { %>
+      <form action="/admin/gemini-ai/test" method="POST" class="tbl-card p-4 mt-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <p class="small text-muted mb-2"><%= L('Save first, then test. The test sends only the word "Test" to Google.', 'আগে সেভ করুন, তারপর পরীক্ষা করুন। পরীক্ষায় Google-এ শুধু "Test" শব্দটি যায়।') %></p>
+        <button type="submit" class="btn btn-outline-success"><%= L('Test the connection', 'সংযোগ পরীক্ষা করুন') %></button>
+      </form>
+      <% } %>
       <% if (section === 'sms_gateway') { %>
       <form action="/admin/smsgeteway/test" method="POST" class="tbl-card p-4 mt-3">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>" />

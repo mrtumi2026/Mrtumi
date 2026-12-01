@@ -778,17 +778,64 @@
         lsMsgs.scrollTop = lsMsgs.scrollHeight;
       }
 
+      // Product cards under an answer. Text is set with textContent, and only same-site links are used.
+      function addLsCards(cards) {
+        (cards || []).forEach(function (c) {
+          if (!c || String(c.url).indexOf('/product/') !== 0) return;
+          var card = document.createElement('a');
+          card.className = 'ls-card';
+          card.href = navUrl(c.url);
+          if (c.image) {
+            var img = document.createElement('img');
+            img.src = c.image;
+            img.alt = '';
+            img.loading = 'lazy';
+            card.appendChild(img);
+          }
+          var info = document.createElement('span');
+          info.className = 'ls-card-info';
+          var name = document.createElement('span');
+          name.textContent = c.name;
+          var price = document.createElement('strong');
+          price.textContent = '৳' + c.price;
+          if (c.oldPrice) {
+            var old = document.createElement('del');
+            old.textContent = '৳' + c.oldPrice;
+            price.appendChild(old);
+          }
+          info.appendChild(name);
+          info.appendChild(price);
+          card.appendChild(info);
+          var cta = document.createElement('span');
+          cta.className = 'ls-card-cta';
+          cta.textContent = lsBox.getAttribute(c.inStock ? 'data-order' : 'data-view');
+          card.appendChild(cta);
+          lsMsgs.appendChild(card);
+        });
+      }
+
+      var lsBusy = false;
       function sendLs(q) {
-        if (!q) return;
+        if (!q || lsBusy) return;
+        lsBusy = true;
         addLsBubble('user', q);
         lsInput.value = '';
+        addLsBubble('bot', lsBox.getAttribute('data-wait') || '…');
+        var waiting = lsMsgs.lastChild;
+        var finish = function (text, cards) {
+          waiting.remove();
+          addLsBubble('bot', text || lsBox.getAttribute('data-fail'));
+          addLsCards(cards);
+          lsBusy = false;
+        };
         fetch('/api/store-assistant', {
           method: 'POST',
           headers: jsonHeaders(),
           body: JSON.stringify({ message: q }),
         })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { addLsBubble('bot', d.reply || ''); });
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { finish(d && d.reply, d && d.cards); })
+          .catch(function () { finish(''); });
       }
 
       lsForm.addEventListener('submit', function (e) {

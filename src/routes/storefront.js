@@ -7,7 +7,7 @@ const { requireCsrf, requireCsrfForAuthenticatedCustomer } = require('../middlew
 const checkoutRepo = require('../repositories/checkoutRepository');
 const phase08Repo = require('../repositories/phase08Repository');
 const { asyncHandler } = require('../utils/asyncHandler');
-const { createRateLimiter } = require('../middleware/rateLimit');
+const { createRateLimiter, getClientIp } = require('../middleware/rateLimit');
 const { messageIpCeiling, sameOriginOnly } = require('../middleware/publicSubmitGuard');
 const storefrontRepo = require('../repositories/storefrontRepository');
 const customerRepo = require('../repositories/customerRepository');
@@ -21,6 +21,7 @@ const { safeReferrer } = require('../utils/urlSecurity');
 const { isReservedRoute, SLUG_REGEX } = require('../utils/vendorSlug');
 
 const { NAV: HELP_NAV, buildHelpPage } = require('../content/helpPages');
+const storeAssistant = require('../services/storeAssistantService');
 const { NAV: EARN_NAV, buildEarnPage } = require('../content/earnPages');
 const router = express.Router();
 
@@ -89,6 +90,8 @@ const publicFormLimiter = createRateLimiter({
 });
 const authAttemptLimiter = createRateLimiter({ keyPrefix: 'portal_auth', windowMs: 60_000, max: 8 });
 const storeAssistantLimiter = createRateLimiter({ keyPrefix: 'store_assistant', windowMs: 60_000, max: 20 });
+// Per address, not per session, so a script cannot reset it by dropping its cookie.
+const storeAssistantHourly = createRateLimiter({ keyPrefix: 'store_assistant_hour', windowMs: 60 * 60_000, max: 60, keyGenerator: getClientIp });
 const quickQuoteLimiter = createRateLimiter({
   keyPrefix: 'store_quick_quote',
   windowMs: 60_000,
@@ -1964,11 +1967,19 @@ router.get(
 router.post(
   '/api/store-assistant',
   storeAssistantLimiter,
+  storeAssistantHourly,
   asyncHandler(async (req, res) => {
-    const msg = String(req.body.message || '').trim();
+    const msg = String(req.body.message || '').trim().slice(0, storeAssistant.MAX_QUESTION);
     const q = msg.toLowerCase();
     const fmt = res.locals.fmt;
     const isEn = req.locale === 'en';
+
+    // AI answer when the owner has switched it on; otherwise, or if it fails, the fixed replies below.
+    const answered = await storeAssistant.answer({ question: msg, locale: req.locale, settings: res.locals.siteSettings || {}, facts: helpFacts(res), history: req.session.assistantTurns });
+    if (answered) {
+      if (answered.turns) req.session.assistantTurns = answered.turns;
+      return res.json({ success: true, reply: answered.reply, cards: answered.cards, ai: answered.source === 'ai' });
+    }
 
     if (
       q.includes('দাম') ||

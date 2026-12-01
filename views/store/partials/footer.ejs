@@ -336,12 +336,13 @@
       </a>
     <% } %>
 
+    <% const aiChatOn = typeof siteSettings !== 'undefined' && siteSettings.gemini_enabled === '1' && Boolean(siteSettings.gemini_api_key); %>
     <!-- Live Support Floating Chat -->
     <button type="button" id="lsFabBtn" class="ls-fab" aria-label="<%= t('store.liveSupport') %>">
       <i class="fas fa-comments" aria-hidden="true"></i> <%= t('store.liveSupport') %>
     </button>
 
-    <div id="lsChatBox" class="ls-box" role="dialog" aria-label="<%= t('store.aiAssistantTitle') %>">
+    <div id="lsChatBox" class="ls-box" data-order="<%= L('Order now', 'অর্ডার করুন') %>" data-view="<%= L('See product', 'পণ্য দেখুন') %>" data-wait="<%= L('Writing…', 'লিখছি…') %>" data-fail="<%= L('No answer right now. Please try again or call us.', 'এখন উত্তর দেওয়া যাচ্ছে না। আবার চেষ্টা করুন বা আমাদের কল করুন।') %>" role="dialog" aria-label="<%= t('store.aiAssistantTitle') %>">
       <div class="p-3 text-white d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #0d3b26, #15803d);">
         <div>
           <div class="fw-bold"><%= t('store.aiAssistantTitle') %></div>
@@ -359,14 +360,17 @@
       <div id="lsChatMsgs" class="p-3 flex-grow-1" style="overflow-y:auto;">
         <div class="p-2.5 rounded-3 bg-light small text-dark" style="padding:10px;">
           <%= locale === 'bn'
-            ? ('স্বাগতম ' + siteSettings.site_name + '-এ! প্রোডাক্ট খুঁজতে, অর্ডার ট্র্যাক করতে অথবা সহায়তা পেতে মেসেজ করুন।')
-            : ('Welcome to ' + siteSettings.site_name + '! Ask about products, order tracking, or customer support.') %>
+            ? ('স্বাগতম ' + siteSettings.site_name + '-এ! ' + (aiChatOn ? 'কী খুঁজছেন বলুন, আমি পছন্দ করতে সাহায্য করব।' : 'প্রোডাক্ট খুঁজতে, অর্ডার ট্র্যাক করতে অথবা সহায়তা পেতে মেসেজ করুন।'))
+            : ('Welcome to ' + siteSettings.site_name + '! ' + (aiChatOn ? 'Tell me what you are looking for and I will help you choose.' : 'Ask about products, order tracking, or customer support.')) %>
         </div>
       </div>
 
+      <% if (aiChatOn) { %>
+        <p class="ls-ai-note small text-muted mb-0 px-2 py-1 border-top"><%= L('Answers come from Google AI and can be wrong. Do not type your name, phone or address.', 'উত্তর দেয় Google AI, ভুল হতে পারে। নাম, ফোন বা ঠিকানা লিখবেন না।') %></p>
+      <% } %>
       <form id="lsChatForm" class="p-2 border-top d-flex gap-1 bg-white">
         <label for="lsChatInput" class="visually-hidden"><%= t('store.aiAssistantTitle') %></label>
-        <input type="text" id="lsChatInput" class="form-control form-control-sm" placeholder="<%= t('store.trackInputPlaceholder') %>" />
+        <input type="text" id="lsChatInput" maxlength="400" class="form-control form-control-sm" placeholder="<%= aiChatOn ? L('Ask about products, delivery, returns', 'পণ্য, ডেলিভারি বা রিটার্ন নিয়ে জিজ্ঞাসা করুন') : t('store.trackInputPlaceholder') %>" />
         <button type="submit" class="btn btn-success btn-sm px-3" aria-label="Send">➤</button>
       </form>
     </div>

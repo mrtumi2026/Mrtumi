@@ -13,6 +13,7 @@ const smsService = require('../services/smsService');
 const mailService = require('../services/mailService');
 const { encryptProviderToken } = require('../utils/providerTokenSecurity');
 const bdCourierFraudService = require('../services/bdCourierFraudService');
+const storeAssistant = require('../services/storeAssistantService');
 const adminFinanceReadRepository = require('../repositories/adminFinanceReadRepository');
 const adminPaymentGatewayRepository = require('../repositories/adminPaymentGatewayRepository');
 const { asyncHandler } = require('../utils/asyncHandler');
@@ -220,6 +221,7 @@ router.post('/admin/settings/save', upload.single('logo_file'), requireCsrfAndCl
   }
   // The mail API key is stored encrypted.
   if (changes.brevo_api_key) changes.brevo_api_key = encryptProviderToken(String(changes.brevo_api_key).trim().slice(0, 300));
+  if (changes.gemini_api_key) changes.gemini_api_key = encryptProviderToken(String(changes.gemini_api_key).trim().slice(0, 300));
   // The balance field is read-only information from the provider.
   delete changes.bulksms_balance;
   const deliveryChargeUpdates = env.db.client === 'mysql' ? getDeliveryLocationChargeUpdates(changes) : [];
@@ -235,6 +237,20 @@ router.post('/admin/settings/save', upload.single('logo_file'), requireCsrfAndCl
   }
   req.flash('success', 'সেটিংস সফলভাবে সংরক্ষণ করা হয়েছে!');
   res.redirect(redirectTo);
+}));
+
+router.post('/admin/gemini-ai/test', requireCsrf, asyncHandler(async (req, res) => {
+  const bn = req.locale === 'bn';
+  const result = await storeAssistant.testConnection(res.locals.siteSettings || {});
+  if (result.ok) {
+    req.flash('success', bn ? `Gemini সংযোগ ঠিক আছে (মডেল ${result.model})।` : `Gemini connection works (model ${result.model}).`);
+  } else if (result.problem === 'no-key') {
+    req.flash('error', bn ? 'আগে API key বসিয়ে সেভ করুন।' : 'Save an API key first.');
+  } else {
+    const detail = result.problem === 'no-answer' ? (bn ? 'কোনো উত্তর আসেনি' : 'no answer') : result.problem;
+    req.flash('error', bn ? `Gemini কাজ করেনি: ${detail} (মডেল ${result.model})। key ও মডেলের নাম মিলিয়ে দেখুন।` : `Gemini did not work: ${detail} (model ${result.model}). Check the key and model name.`);
+  }
+  res.redirect('/admin/gemini-ai/settings');
 }));
 
 router.post('/admin/smsgeteway/test', requireCsrf, asyncHandler(async (req, res) => {
