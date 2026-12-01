@@ -12,7 +12,12 @@
       <a class="d-inline-block mt-3 small" href="/blogs"><%= L('Just read the posts', 'শুধু পোস্ট পড়ুন') %> →</a>
     </div></section>
   <% } else { %>
-    <div class="alert alert-warning small"><strong><%= L('Rule:', 'নিয়ম:') %></strong> <%= L('Sharing phone numbers, email, links or anything that lets buyers and sellers contact each other directly is strictly forbidden. Others see only your name.', 'ফোন নম্বর, ইমেইল, লিংক বা ক্রেতা-বিক্রেতার সরাসরি যোগাযোগ হয় এমন কোনো তথ্য দেওয়া কঠোরভাবে নিষেধ। অন্যরা শুধু আপনার নাম দেখবে।') %></div>
+    <% if (showWarning) { const warnings = [['bn', '⚠️ সতর্কতা:', 'ফোন নম্বর, ইমেইল ঠিকানা বা বাইরের লিংকসহ ব্যক্তিগত যোগাযোগের কোনো তথ্য শেয়ার করা কঠোরভাবে নিষেধ। অন্যরা শুধু আপনার নাম দেখতে পাবে।'], ['en', '⚠️ Warning:', 'Sharing personal contact information, including phone numbers, email addresses, or external links, is strictly prohibited. Only your name will be visible to others.']]; if (isEn) warnings.reverse(); %>
+      <dialog class="mt-popup" open aria-label="<%= L('Warning', 'সতর্কতা') %>">
+        <% warnings.forEach(function (w, n) { %><% if (n) { %><hr><% } %><p class="mb-0" lang="<%= w[0] %>"><strong><%= w[1] %></strong> <%= w[2] %></p><% }) %>
+        <form method="dialog" class="text-center mt-3"><button class="btn btn-success px-4" autofocus><%= L('I understand', 'বুঝেছি') %></button></form>
+      </dialog>
+    <% } %>
     <section class="mb-4">
       <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
         <h2 class="h6 fw-bold mb-0"><%= L('My posts', 'আমার লেখা') %></h2>

@@ -425,7 +425,6 @@ body {
 /* The language switch sits on a light pill, so its labels need dark text inside the green bar. */
 .store-utility-bar a.mt-lang-switch__item { color:#103c27; min-height:30px; }
 .store-utility-bar a.mt-lang-switch__item.is-active { color:#fff; }
-.store-utility-hotline { white-space:nowrap; }
 .store-utility-bar .lang-switch,.store-utility-bar .dropdown-toggle { color:#fff; }
 .store-account-button { color:var(--store-ink); display:inline-flex; align-items:center; gap:7px; text-decoration:none; font-size:13px; font-weight:700; padding:8px 10px; border-radius:999px; }
 .store-account-button:hover { background:#f0fdf4; color:#166534; }
@@ -585,7 +584,6 @@ body {
 @media (max-width: 767px) {
   body { padding-bottom:calc(66px + env(safe-area-inset-bottom)); }
   .store-utility-bar { font-size:11px; }
-  .store-utility-hotline { max-width:55vw;overflow:hidden;text-overflow:ellipsis; }
   .store-utility-bar .container { padding-left:12px;padding-right:12px; }
   .store-utility-bar .container > div { gap:9px!important; }
   .store-utility-bar .container > div > a:first-child { display:none; }
@@ -804,3 +802,6 @@ body {
   .deal-strip > a { margin-left: auto; font-size: 13px; }
   .deal-strip .cd-pill { min-width: 38px; }
 }
+
+/* One-time warning after a member opens the blog. A plain <dialog>, so it closes without any script. */
+.mt-popup[open] { position:fixed; inset:0; margin:auto; z-index:2000; width:min(420px, calc(100vw - 32px)); height:fit-content; max-height:calc(100vh - 32px); overflow:auto; border:0; border-radius:18px; padding:20px; box-shadow:0 0 0 100vmax rgba(7,38,24,.62); }

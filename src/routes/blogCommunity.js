@@ -32,13 +32,17 @@ router.get('/customer/account/blog', ...memberOnly, asyncHandler(async (req, res
   const [mine, latest, approvalRequired] = state.subscribed
     ? await Promise.all([community.listMine(id), storefrontRepo.listBlogs({ locale: req.locale, page: 1, perPage: 10 }), community.approvalRequired()])
     : [[], { items: [] }, true];
-  return res.render('customer/blog', { isEn: isEn(req), state, mine, latest: latest.items, approvalRequired });
+  // Shown once, on the first page after subscribing.
+  const showWarning = state.subscribed && Boolean(req.session.showBlogWarning);
+  delete req.session.showBlogWarning;
+  return res.render('customer/blog', { isEn: isEn(req), state, mine, latest: latest.items, approvalRequired, showWarning });
 }));
 // Subscribes the signed-in account's own number; no other number can be given here.
 router.post('/customer/account/blog/subscribe', ...memberPost, asyncHandler(async (req, res) => {
   const state = await community.membership(req.session.customerUser.id);
   if (state.phone) {
     await storefrontRepo.subscribeNewsletter(state.phone);
+    req.session.showBlogWarning = true;
     req.flash('success', say(req, 'ব্লগ চালু হয়েছে।', 'Blog is now open.'));
   } else req.flash('error', say(req, 'অ্যাকাউন্টে সঠিক মোবাইল নম্বর নেই।', 'Your account has no valid mobile number.'));
   return res.redirect('/customer/account/blog');

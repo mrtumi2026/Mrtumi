@@ -55,3 +55,25 @@ test('footer links the customer care pages and has no category column', () => {
   assert.doesNotMatch(footer, /footerCategories/);
   for (const item of NAV) assert.ok(footer.includes(`'${item.url}'`), item.url);
 });
+
+test('the customer care number is in the footer, not in the top bar', () => {
+  const fs = require('node:fs');
+  const read = (file) => fs.readFileSync(require('node:path').join(__dirname, '..', file), 'utf8');
+  assert.doesNotMatch(read('views/store/partials/header.ejs'), /store-utility-hotline/);
+  assert.match(read('views/store/partials/footer.ejs'), /pb-footer-phone[^>]+href="tel:<%= siteSettings\.site_phone %>"/);
+});
+
+test('the blog rule is a one-time pop-up in both languages after subscribing', async () => {
+  const ejs = require('ejs');
+  const path = require('node:path');
+  const fs = require('node:fs');
+  const blog = fs.readFileSync(path.join(__dirname, '..', 'views/customer/blog.ejs'), 'utf8')
+    .replace(/<%- include\([^%]+%>/g, '');
+  const data = { isEn: false, state: { subscribed: true, blocked: false, phone: '' }, mine: [], latest: [], approvalRequired: true, csrfToken: 'x', fmt: { date: String } };
+  const shown = ejs.render(blog, { ...data, showWarning: true });
+  assert.match(shown, /<dialog class="mt-popup" open/);
+  assert.match(shown, /অন্যরা শুধু আপনার নাম দেখতে পাবে/);
+  assert.match(shown, /Only your name will be visible to others\./);
+  const later = ejs.render(blog, { ...data, showWarning: false });
+  assert.doesNotMatch(later, /mt-popup|নিয়ম:|Rule:/);
+});

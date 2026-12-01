@@ -51,7 +51,7 @@
               <%= t('store.footerTagline') %>
             </p>
             <div class="small mb-1">📍 <%= siteSettings.site_address %></div>
-            <div class="small mb-1">📞 <%= t('common.hotline') %>: <strong><%= siteSettings.site_phone %></strong></div>
+            <% if (siteSettings.site_phone) { %><div class="small mb-1">📞 <%= typeof locale !== 'undefined' && locale === 'en' ? 'Customer care' : 'কাস্টমার কেয়ার' %>: <a class="pb-footer-phone fw-bold text-white" href="tel:<%= siteSettings.site_phone %>"><%= siteSettings.site_phone %></a></div><% } %>
             <div class="small mb-3">✉️ <%= siteSettings.site_email %></div>
 
             <% if (typeof socialLinks !== 'undefined' && socialLinks && socialLinks.length) { %>
