@@ -419,7 +419,24 @@
             </div>
 
           <% } else if (section === 'social_login') { %>
-            <div class="col-12"><div class="alert alert-warning mb-0"><%= L('Not connected yet: saving here does not change anything on the website.', 'এই সুবিধাটি এখনো চালু হয়নি। এখানে সেভ করলেও ওয়েবসাইটে কিছু বদলাবে না।') %></div></div>
+            <div class="col-12"><div class="alert alert-info mb-0 small">
+              <%= L('Customers can sign in with Google or Facebook. A button appears only when it is switched on here and both its keys are saved. The first time, a customer must still sign in with phone and password (or create an account) to join it.', 'কাস্টমার Google বা Facebook দিয়ে লগইন করতে পারবেন। এখানে চালু থাকলে এবং দুটি key সেভ থাকলেই কেবল বোতাম দেখা যাবে। প্রথমবার কাস্টমারকে ফোন ও পাসওয়ার্ড দিয়ে লগইন করে (বা অ্যাকাউন্ট খুলে) যুক্ত করতে হবে।') %>
+              <div class="mt-2"><%= L('Paste these addresses exactly into the provider:', 'নিচের ঠিকানাগুলো হুবহু Google ও Meta-তে বসান:') %></div>
+              <div>Google redirect URI: <code style="word-break:break-all"><%= socialUrls.google %></code></div>
+              <div>Facebook redirect URI: <code style="word-break:break-all"><%= socialUrls.facebook %></code></div>
+              <div>Privacy policy: <code style="word-break:break-all"><%= socialUrls.privacy %></code></div>
+              <div>Data deletion instructions: <code style="word-break:break-all"><%= socialUrls.deletion %></code></div>
+              <div class="mt-2"><%= L('Never send a client secret or app secret to anyone.', 'Client secret বা App secret কাউকে পাঠাবেন না।') %></div>
+            </div></div>
+            <% [['google_login_enabled', L('Google sign-in', 'Google লগইন')], ['facebook_login_enabled', L('Facebook sign-in', 'Facebook লগইন')]].forEach(function (field) { %>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="<%= field[0] %>"><%= field[1] %></label>
+              <select name="<%= field[0] %>" id="<%= field[0] %>" class="form-select">
+                <option value="0" <%= siteSettings[field[0]] !== '1' ? 'selected' : '' %>><%= L('Off', 'বন্ধ') %></option>
+                <option value="1" <%= siteSettings[field[0]] === '1' ? 'selected' : '' %>><%= L('On', 'চালু') %></option>
+              </select>
+            </div>
+            <% }) %>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Google Client ID</label>
               <input type="text" name="google_client_id" value="<%= siteSettings.google_client_id || '' %>" class="form-control" />

@@ -161,6 +161,7 @@ async function finishRecoveryTx(tx, row, passwordHash) {
   const customer=await tx.queryOne('SELECT id FROM customers WHERE id=? AND status=1 AND is_blocked=0 FOR UPDATE',[row.customer_id]);
   if(!customer)throw new ValidationError('Recovery link is invalid or expired.');
   await tx.execute('UPDATE customers SET password_hash=? WHERE id=?',[passwordHash,row.customer_id]);
+  await require('./customerSocialRepository').removeAllTx(tx,row.customer_id);
   if(row.channel==='phone')await tx.execute('UPDATE customers SET phone_verified_at=COALESCE(phone_verified_at,UTC_TIMESTAMP()) WHERE id=?',[row.customer_id]);
   await tx.execute('UPDATE customer_recovery_tokens SET consumed_at=CURRENT_TIMESTAMP WHERE id=?',[row.id]);
   await tx.execute('UPDATE customer_recovery_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE customer_id=? AND id<>? AND consumed_at IS NULL AND revoked_at IS NULL',[row.customer_id,row.id]);

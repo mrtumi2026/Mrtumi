@@ -21,14 +21,105 @@ const fs = require('node:fs');
 const path = require('node:path');
 const phase08 = require('../repositories/phase08Repository');
 const { privacyRequestReference } = require('../utils/privacyReference');
+const social = require('../repositories/customerSocialRepository');
+const socialLogin = require('../services/socialLoginService');
+const { logger } = require('../utils/logger');
 const router = express.Router();
+const PENDING_SOCIAL_MS = 10 * 60 * 1000;
+const socialLimiter = createRateLimiter({ keyPrefix: 'customer-social-login', windowMs: 15 * 60 * 1000, max: 40 });
 const customerLoginLimiters = createLoginRateLimiters({ keyPrefix: 'customer-login', identifierFields: ['phone'], windowMs: 15 * 60 * 1000, maxPerIp: 2000, maxPerIpAccount: 10 });
 const registerLimiter = createRateLimiter({ keyPrefix: 'customer-register', windowMs: 60 * 60 * 1000, max: 5 });
 const isEn = (req) => req.locale === 'en';
 const { orderStatusLabel: statusLabel, paymentMethodLabel, paymentStatusLabel } = require('../utils/orderLabels');
-function formPage(req, res, title, error = '', extras = {}) { return res.status(error ? 400 : 200).render('customer/account-form', { title, error: error ? localizeError(error, req.locale) : '', isEn: isEn(req), customer: req.session.customerUser || null, ...extras }); }
+function formPage(req, res, title, error = '', extras = {}) { return res.status(error ? 400 : 200).render('customer/account-form', { title, error: error ? localizeError(error, req.locale) : '', isEn: isEn(req), customer: req.session.customerUser || null, socialProviders: socialLogin.readyProviders(res.locals.siteSettings || {}), pendingSocial: pendingSocial(req), ...extras }); }
+// A Google or Facebook sign-in waiting for the customer to prove which account is theirs.
+function pendingSocial(req) {
+  const pending = req.session?.pendingSocial;
+  return pending && Date.now() - Number(pending.at) < PENDING_SOCIAL_MS ? pending : null;
+}
+// Joined only when the form that showed the notice is the one submitted.
+function socialToJoin(req) {
+  const pending = pendingSocial(req);
+  return pending && req.body.link_social === pending.provider ? pending : null;
+}
+async function joinSocial(req, customer, pending) {
+  if (!pending) return;
+  const label = pending.provider === 'google' ? 'Google' : 'Facebook';
+  try {
+    await social.link(customer.id, pending.provider, pending.id, auditEvidence(req));
+    req.flash('success', isEn(req) ? `${label} sign-in is now joined to your account.` : `${label} লগইন আপনার অ্যাকাউন্টে যুক্ত হয়েছে।`);
+  } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) throw error;
+    req.flash('error', isEn(req) ? `${label} could not be joined: it is already in use.` : `${label} যুক্ত করা যায়নি: এটি আগে থেকেই ব্যবহার হচ্ছে।`);
+  }
+}
+async function signInCustomer(req, customer) {
+  const guestCart = Array.isArray(req.session.cart) ? req.session.cart : [];
+  const cartUnselected = req.session.cartUnselected || [];
+  const locale = req.session.locale;
+  await new Promise((resolve, reject) => req.session.regenerate((err) => err ? reject(err) : resolve()));
+  req.session.customerUser = customer;
+  delete req.session.pendingSocial;
+  delete req.session.socialFlow;
+  if (locale) req.session.locale = locale;
+  req.session.cartUnselected = cartUnselected;
+  const consentState = env.db.client === 'mysql' ? await privacy.listConsents(customer.id) : [];
+  const analyticsConsent = consentState.find((item) => item.consent_key === 'analytics');
+  req.session.analyticsConsent = Number(analyticsConsent?.granted) === 1;
+  req.session.analyticsConsentChoice = req.session.analyticsConsent ? 'accepted' : 'rejected';
+  await customers.mergeCart(customer.id, guestCart);
+  req.session.cart = await customers.listCart(customer.id, req.locale);
+}
 function evidenceDate(value, locale) { return dateLabel(value, locale); }
 function auditEvidence(req) { return { ip: req.ip || '', userAgent: req.get('user-agent') || '' }; }
+// ─── Google / Facebook sign-in ───
+router.get('/auth/:provider/start', socialLimiter, asyncHandler(async (req, res, next) => {
+  const config = socialLogin.readConfig(req.params.provider, res.locals.siteSettings || {});
+  if (!config?.ready) return next();
+  if (req.session.customerUser?.id) return res.redirect('/customer/account');
+  const { flow, url } = socialLogin.begin(config);
+  req.session.socialFlow = flow;
+  delete req.session.pendingSocial;
+  return res.redirect(url);
+}));
+router.get('/auth/:provider/callback', socialLimiter, asyncHandler(async (req, res, next) => {
+  const config = socialLogin.readConfig(req.params.provider, res.locals.siteSettings || {});
+  if (!config?.ready) return next();
+  if (req.session.customerUser?.id) return res.redirect('/customer/account');
+  const flow = req.session.socialFlow;
+  delete req.session.socialFlow;
+  const failed = () => {
+    req.flash('error', isEn(req) ? `${config.label} sign-in did not finish. Try again, or use your phone number and password.` : `${config.label} দিয়ে লগইন সম্পন্ন হয়নি। আবার চেষ্টা করুন, অথবা ফোন নম্বর ও পাসওয়ার্ড দিন।`);
+    return res.redirect('/customer/login');
+  };
+  if (!socialLogin.stateMatches(flow, config.provider, req.query.state) || req.query.error) return failed();
+  let identity;
+  try {
+    identity = await socialLogin.identify(config, req.query.code, flow);
+  } catch (error) {
+    logger.warn('Social sign-in failed', { provider: config.provider, message: String(error.message).slice(0, 160) });
+    return failed();
+  }
+  const customer = await social.findCustomer(config.provider, identity.id);
+  if (customer) {
+    await signInCustomer(req, customer);
+    return res.redirect('/customer/account');
+  }
+  // An email match is never enough to open an account: the password proves who owns it.
+  req.session.pendingSocial = { provider: config.provider, id: identity.id, name: identity.name, email: identity.email, at: Date.now() };
+  return res.redirect('/customer/login');
+}));
+router.get('/auth/cancel', (req, res) => {
+  delete req.session.pendingSocial;
+  return res.redirect('/customer/login');
+});
+router.post('/customer/account/social/unlink', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {
+  if (await social.unlink(req.session.customerUser.id, String(req.body.provider || ''), auditEvidence(req))) {
+    req.flash('success', isEn(req) ? 'That sign-in was removed. Use your phone number and password.' : 'লগইন সংযোগটি সরানো হয়েছে। ফোন নম্বর ও পাসওয়ার্ড দিয়ে লগইন করবেন।');
+  }
+  return res.redirect('/customer/account');
+}));
+router.get('/data-deletion', (req, res) => res.render('store/data-deletion', { title: isEn(req) ? 'How to delete your data' : 'আপনার তথ্য কীভাবে মুছবেন', isEn: isEn(req) }));
 router.get('/customer/register', asyncHandler(async (req, res) => {
   const policy = env.db.client === 'mysql' ? await privacy.getCurrentPolicy(req.locale) : { version: 'legacy' };
   return formPage(req, res, isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন', '', { policyVersion: policy.version });
@@ -38,6 +129,7 @@ router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsr
     const policy = await privacy.getCurrentPolicy(req.locale);
     return formPage(req, res, isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন', isEn(req) ? 'Review and acknowledge the privacy notice to continue.' : 'চালিয়ে যেতে গোপনীয়তা নীতিটি পড়ে সম্মতি নিশ্চিত করুন।', { policyVersion: policy.version });
   }
+  const joining = socialToJoin(req);
   const guestCart = Array.isArray(req.session.cart) ? req.session.cart : [];
   const cartUnselected = req.session.cartUnselected || [];
   const title = isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন';
@@ -55,6 +147,7 @@ router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsr
   req.session.analyticsConsentChoice = '';
   await customers.mergeCart(account.id, guestCart);
   req.session.cart = await customers.listCart(account.id, req.locale);
+  await joinSocial(req, account, joining);
   return res.redirect('/customer/account');
 }));
 router.get('/customer/login', (req, res) => {
@@ -66,17 +159,9 @@ router.post('/customer/login', ...customerLoginLimiters, requireCsrf, asyncHandl
   let customer = null;
   try { customer = await customers.authenticateCustomer(req.body.phone, req.body.password); } catch (err) { if (err.code !== 'VALIDATION_ERROR') throw err; }
   if (!customer) return formPage(req, res, isEn(req) ? 'Customer login' : 'কাস্টমার লগইন', isEn(req) ? 'Phone or password is incorrect.' : 'ফোন নম্বর অথবা পাসওয়ার্ড সঠিক নয়।');
-  const guestCart = Array.isArray(req.session.cart) ? req.session.cart : [];
-  const cartUnselected = req.session.cartUnselected || [];
-  await new Promise((resolve, reject) => req.session.regenerate((err) => err ? reject(err) : resolve()));
-  req.session.customerUser = customer;
-  req.session.cartUnselected = cartUnselected;
-  const consentState = env.db.client === 'mysql' ? await privacy.listConsents(customer.id) : [];
-  const analyticsConsent = consentState.find((item) => item.consent_key === 'analytics');
-  req.session.analyticsConsent = Number(analyticsConsent?.granted) === 1;
-  req.session.analyticsConsentChoice = req.session.analyticsConsent ? 'accepted' : 'rejected';
-  await customers.mergeCart(customer.id, guestCart);
-  req.session.cart = await customers.listCart(customer.id, req.locale);
+  const social = socialToJoin(req);
+  await signInCustomer(req, customer);
+  await joinSocial(req, customer, social);
   return res.redirect('/customer/account');
 }));
 router.post('/customer/logout', requireCsrf, asyncHandler(async (req, res) => {
@@ -131,7 +216,8 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
   const latestOrder = mysqlMode
     ? (await require('../services/customerOrderTracking').listTrackedOrders(id, { locale: req.locale, limit: 1 }).catch(() => []))[0] || null
     : null;
-  return res.render('customer/account', { latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
+  const socialLinks = await social.listForCustomer(id);
+  return res.render('customer/account', { socialLinks, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
 }));
 
 router.post('/customer/account/set-password', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

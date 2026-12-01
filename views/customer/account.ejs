@@ -85,6 +85,23 @@
     </script>
   <% } %>
 
+  <% if (typeof socialLinks !== 'undefined' && socialLinks.length) { %>
+  <section class="mt-4" aria-labelledby="social-title">
+    <h2 id="social-title" class="mtp-title"><%= isEn ? 'Quick sign-in' : 'সহজ লগইন' %></h2>
+    <ul class="list-group">
+      <% socialLinks.forEach(function (item) { const label = item.provider === 'google' ? 'Google' : 'Facebook'; %>
+      <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+        <span><strong><%= label %></strong> · <%= isEn ? 'joined' : 'যুক্ত আছে' %></span>
+        <form method="post" action="/customer/account/social/unlink">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="provider" value="<%= item.provider %>">
+          <button class="btn btn-sm btn-outline-danger" type="submit"><%= isEn ? 'Remove' : 'সরান' %></button>
+        </form>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
+
   <% if (!needsPassword) { %>
   <section class="mt-4" aria-labelledby="settings-title">
     <h2 id="settings-title" class="mtp-title"><%= isEn ? 'Account settings' : 'অ্যাকাউন্ট সেটিংস' %></h2>

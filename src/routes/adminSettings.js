@@ -14,6 +14,7 @@ const mailService = require('../services/mailService');
 const { encryptProviderToken } = require('../utils/providerTokenSecurity');
 const bdCourierFraudService = require('../services/bdCourierFraudService');
 const facebookPage = require('../services/facebookPageService');
+const socialLogin = require('../services/socialLoginService');
 const storeAssistant = require('../services/storeAssistantService');
 const adminFinanceReadRepository = require('../repositories/adminFinanceReadRepository');
 const adminPaymentGatewayRepository = require('../repositories/adminPaymentGatewayRepository');
@@ -224,6 +225,9 @@ router.post('/admin/settings/save', upload.single('logo_file'), requireCsrfAndCl
   if (changes.brevo_api_key) changes.brevo_api_key = encryptProviderToken(String(changes.brevo_api_key).trim().slice(0, 300));
   if (changes.gemini_api_key) changes.gemini_api_key = encryptProviderToken(String(changes.gemini_api_key).trim().slice(0, 300));
   if (changes.fb_page_access_token) changes.fb_page_access_token = encryptProviderToken(String(changes.fb_page_access_token).trim().slice(0, 1000));
+  for (const key of ['google_client_secret', 'facebook_app_secret']) {
+    if (changes[key]) changes[key] = encryptProviderToken(String(changes[key]).trim().slice(0, 500));
+  }
   // The balance field is read-only information from the provider.
   delete changes.bulksms_balance;
   const deliveryChargeUpdates = env.db.client === 'mysql' ? getDeliveryLocationChargeUpdates(changes) : [];
@@ -321,6 +325,10 @@ for (const [routePath, cfg] of Object.entries(settingsPageMap)) {
       if (locals.smsBalance.success) {
         locals.siteSettings = { ...res.locals.siteSettings, bulksms_balance: locals.smsBalance.balance };
       }
+    }
+    if (cfg.section === 'social_login') {
+      const origin = String(env.appUrl).replace(/\/+$/, '');
+      locals.socialUrls = { google: socialLogin.redirectUri('google'), facebook: socialLogin.redirectUri('facebook'), privacy: `${origin}/privacy-policy`, deletion: `${origin}/data-deletion` };
     }
     if (cfg.section === 'fb_page') locals.facebookAttempts = await facebookPage.recentAttempts();
     res.render('admin/settings', locals);

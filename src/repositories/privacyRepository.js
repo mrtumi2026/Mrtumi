@@ -333,6 +333,7 @@ async function anonymizeCustomer(requestId, reason, actor, pool) {
     await tx.execute('UPDATE customers SET name=?,phone=?,email=NULL,password_hash=?,address=NULL,district=\'\',last_ip=\'\',status=0,is_blocked=1 WHERE id=?', [`Removed customer ${customerId}`, `removed-${customerId}`, await require('bcryptjs').hash(crypto.randomBytes(48).toString('hex'), 12), customerId]);
     await tx.execute("UPDATE customer_addresses SET label='Removed',recipient_name='Removed',recipient_phone='removed',division='',district='',upazila='',street_address='Removed',is_default=0 WHERE customer_id=?", [customerId]);
     await tx.execute("DELETE FROM web_sessions WHERE actor_type='customer' AND actor_id=?", [customerId]);
+    await require('./customerSocialRepository').removeAllTx(tx, customerId);
     await tx.execute('UPDATE customer_recovery_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE customer_id=? AND revoked_at IS NULL AND consumed_at IS NULL',[customerId]);
     await tx.execute("UPDATE customer_privacy_requests SET status='completed',decision_reason=?,completed_at=CURRENT_TIMESTAMP WHERE id=?", [note, id]);
     await tx.execute('INSERT INTO customer_privacy_request_events(request_id,actor_type,actor_id,from_status,to_status,reason) VALUES(?,?,?,?,?,?)', [id, 'admin', actor.id, 'approved', 'completed', note]);
