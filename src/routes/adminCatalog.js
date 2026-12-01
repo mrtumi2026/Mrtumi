@@ -15,6 +15,7 @@ const { asyncHandler } = require('../utils/asyncHandler');
 const { ConflictError } = require('../utils/errors');
 const { generateSafeProductSlug } = require('../utils/slug');
 
+const facebookPage = require('../services/facebookPageService');
 const router = express.Router();
 const mysqlMode = () => env.db.client === 'mysql';
 const actor = (req) => ({ id:req.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||'' });
@@ -282,7 +283,9 @@ router.post('/admin/products/toggle/:id', asyncHandler(async (req, res) => {
 
 router.post('/admin/products/approve/:id', asyncHandler(async (req, res) => {
   if(mysqlMode()){
-    await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req),{reviewVersion:req.body.review_version,offerInput:req.body});req.adminDomainAudit=true;
+    const approved=await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req),{reviewVersion:req.body.review_version,offerInput:req.body});req.adminDomainAudit=true;
+    // Not awaited: a slow or failing Facebook must not delay the approval.
+    facebookPage.announceProduct(approved.id,{settings:res.locals.siteSettings||{},actor:actor(req)});
   }else db.run("UPDATE products SET approval_status='approved',status=1 WHERE id=?",req.params.id);
   req.flash('success','প্রোডাক্ট সফলভাবে Approve করা হয়েছে!');
   res.redirect(req.get('Referrer')||'/admin/products/pending');

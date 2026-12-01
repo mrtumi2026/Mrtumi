@@ -398,7 +398,10 @@
             </div>
 
           <% } else if (section === 'fb_page') { %>
-            <div class="col-12"><div class="alert alert-warning mb-0"><%= L('Not connected yet: saving here does not change anything on the website.', 'এই সুবিধাটি এখনো চালু হয়নি। এখানে সেভ করলেও ওয়েবসাইটে কিছু বদলাবে না।') %></div></div>
+            <div class="col-12"><div class="alert alert-info mb-0 small">
+              <%= L('When this is on, a product is posted to your Facebook Page as soon as you add it, or approve a new vendor product. The post is public and shows the name, price and product link. Edits and CSV imports are not posted. Check the product before saving or approving.', 'এটি চালু থাকলে আপনি নতুন পণ্য যোগ করলে বা ভেন্ডরের পণ্য অনুমোদন করলে সঙ্গে সঙ্গে আপনার Facebook পেজে পোস্ট হবে। পোস্ট সবাই দেখবে; এতে নাম, দাম ও পণ্যের লিংক থাকে। পণ্য সম্পাদনা বা CSV আমদানিতে পোস্ট হয় না। সেভ বা অনুমোদনের আগে পণ্যটি দেখে নিন।') %>
+              <div class="mt-2"><%= L('You need a Page access token with permission to publish to your own Page (pages_manage_posts), made from a Meta developer app where you are the admin. Use a long-lived token, or posting stops when it expires. Never send the token to anyone.', 'নিজের পেজে পোস্ট করার অনুমতিসহ (pages_manage_posts) একটি Page access token লাগবে, যা আপনি অ্যাডমিন এমন একটি Meta developer app থেকে বানাবেন। দীর্ঘমেয়াদি token ব্যবহার করুন, নইলে মেয়াদ শেষে পোস্ট বন্ধ হবে। token কাউকে পাঠাবেন না।') %> <a href="https://developers.facebook.com/documentation/pages-api/getting-started" target="_blank" rel="noopener noreferrer">developers.facebook.com</a></div>
+            </div></div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Facebook Page ID</label>
               <input type="text" name="fb_page_id" value="<%= siteSettings.fb_page_id || '' %>" class="form-control" placeholder="1029384756..." />
@@ -517,6 +520,25 @@
         <p class="small text-muted mb-2"><%= L('Save first, then test. The test sends only the word "Test" to Google.', 'আগে সেভ করুন, তারপর পরীক্ষা করুন। পরীক্ষায় Google-এ শুধু "Test" শব্দটি যায়।') %></p>
         <button type="submit" class="btn btn-outline-success"><%= L('Test the connection', 'সংযোগ পরীক্ষা করুন') %></button>
       </form>
+      <% } %>
+      <% if (section === 'fb_page') { %>
+      <form action="/admin/facebook-page/test" method="POST" class="tbl-card p-4 mt-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <p class="small text-muted mb-2"><%= L('Save first, then test. The test only reads the Page name; nothing is posted.', 'আগে সেভ করুন, তারপর পরীক্ষা করুন। পরীক্ষায় শুধু পেজের নাম পড়া হয়, কিছু পোস্ট হয় না।') %></p>
+        <button type="submit" class="btn btn-outline-success"><%= L('Test the connection', 'সংযোগ পরীক্ষা করুন') %></button>
+      </form>
+      <div class="tbl-card p-4 mt-3">
+        <h2 class="h6 fw-bold"><%= L('Latest posts', 'সাম্প্রতিক পোস্ট') %></h2>
+        <% if (typeof facebookAttempts === 'undefined' || !facebookAttempts.length) { %>
+          <p class="small text-muted mb-0"><%= L('Nothing has been posted yet.', 'এখনো কিছু পোস্ট হয়নি।') %></p>
+        <% } else { %>
+          <ul class="small mb-0">
+            <% facebookAttempts.forEach(function(row) { %>
+              <li><%= row.ok ? '✅' : '❌' %> <%= row.name || ('#' + row.productId) %> — <%= row.ok ? L('posted', 'পোস্ট হয়েছে') : L('not posted', 'পোস্ট হয়নি') %><% if (row.problem) { %> (<%= row.problem %>)<% } %></li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </div>
       <% } %>
       <% if (section === 'sms_gateway') { %>
       <form action="/admin/smsgeteway/test" method="POST" class="tbl-card p-4 mt-3">

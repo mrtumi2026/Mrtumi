@@ -13,6 +13,7 @@ const smsService = require('../services/smsService');
 const mailService = require('../services/mailService');
 const { encryptProviderToken } = require('../utils/providerTokenSecurity');
 const bdCourierFraudService = require('../services/bdCourierFraudService');
+const facebookPage = require('../services/facebookPageService');
 const storeAssistant = require('../services/storeAssistantService');
 const adminFinanceReadRepository = require('../repositories/adminFinanceReadRepository');
 const adminPaymentGatewayRepository = require('../repositories/adminPaymentGatewayRepository');
@@ -222,6 +223,7 @@ router.post('/admin/settings/save', upload.single('logo_file'), requireCsrfAndCl
   // The mail API key is stored encrypted.
   if (changes.brevo_api_key) changes.brevo_api_key = encryptProviderToken(String(changes.brevo_api_key).trim().slice(0, 300));
   if (changes.gemini_api_key) changes.gemini_api_key = encryptProviderToken(String(changes.gemini_api_key).trim().slice(0, 300));
+  if (changes.fb_page_access_token) changes.fb_page_access_token = encryptProviderToken(String(changes.fb_page_access_token).trim().slice(0, 1000));
   // The balance field is read-only information from the provider.
   delete changes.bulksms_balance;
   const deliveryChargeUpdates = env.db.client === 'mysql' ? getDeliveryLocationChargeUpdates(changes) : [];
@@ -251,6 +253,15 @@ router.post('/admin/gemini-ai/test', requireCsrf, asyncHandler(async (req, res) 
     req.flash('error', bn ? `Gemini কাজ করেনি: ${detail} (মডেল ${result.model})। key ও মডেলের নাম মিলিয়ে দেখুন।` : `Gemini did not work: ${detail} (model ${result.model}). Check the key and model name.`);
   }
   res.redirect('/admin/gemini-ai/settings');
+}));
+
+router.post('/admin/facebook-page/test', requireCsrf, asyncHandler(async (req, res) => {
+  const bn = req.locale === 'bn';
+  const result = await facebookPage.testConnection(res.locals.siteSettings || {});
+  if (result.ok) req.flash('success', bn ? `Facebook সংযোগ ঠিক আছে। পেজ: ${result.name}। কোনো পোস্ট করা হয়নি।` : `Facebook connection works. Page: ${result.name}. Nothing was posted.`);
+  else if (result.problem === 'missing') req.flash('error', bn ? 'আগে Page ID ও Page access token বসিয়ে সেভ করুন।' : 'Save the Page ID and Page access token first.');
+  else req.flash('error', `${bn ? 'Facebook সংযোগ হয়নি' : 'Facebook did not connect'}: ${result.problem === 'no-answer' ? (bn ? 'কোনো উত্তর আসেনি' : 'no answer') : result.problem}`);
+  res.redirect('/admin/facebook-page/settings');
 }));
 
 router.post('/admin/smsgeteway/test', requireCsrf, asyncHandler(async (req, res) => {
@@ -311,6 +322,7 @@ for (const [routePath, cfg] of Object.entries(settingsPageMap)) {
         locals.siteSettings = { ...res.locals.siteSettings, bulksms_balance: locals.smsBalance.balance };
       }
     }
+    if (cfg.section === 'fb_page') locals.facebookAttempts = await facebookPage.recentAttempts();
     res.render('admin/settings', locals);
   }));
 }

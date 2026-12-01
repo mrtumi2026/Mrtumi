@@ -12,6 +12,7 @@ const csvRepo = require('../repositories/phase06ProductCsvRepository');
 const { recordAuditLog } = require('../repositories/auditLogRepository');
 const { ConflictError, ValidationError } = require('../utils/errors');
 const adminDelete = require('../repositories/adminDeleteRepository');
+const facebookPage = require('../services/facebookPageService');
 const router = express.Router();
 router.use('/admin/phase06', requireAdmin);
 
@@ -210,6 +211,8 @@ router.post('/admin/phase06/products', withProductPhotos('image_file'), asyncRou
     discardUploads(req);
     throw err;
   }
+  // Not awaited: a slow or failing Facebook must not delay saving the product.
+  facebookPage.announceProduct(created.id,{settings:res.locals.siteSettings||{},actor:actor(req)});
   if (wantsJson(req)) return res.status(201).json({ success:true, product:created });
   req.flash('success', req.locale === 'en' ? `Product ${created.product.sku} created.` : `পণ্য ${created.product.sku} তৈরি হয়েছে।`);
   return res.redirect('/admin/phase06');
