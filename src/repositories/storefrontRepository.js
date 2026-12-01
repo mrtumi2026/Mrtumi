@@ -11,6 +11,7 @@
 const { env } = require('../config/env');
 const { getPool, createQueryClient } = require('../db/mysqlPool');
 const sqliteDb = require('../db/database');
+const homePage = require('./homePageRepository');
 const { bdtToPaisa, paisaToBdtString } = require('../utils/money');
 const { replaceLegacyBrandTokens } = require('../i18n/brand');
 
@@ -426,6 +427,9 @@ const SQLITE_ACTIVE_PRODUCT_WHERE = `
   AND (p.vendor_id IS NULL OR (COALESCE(v.status, 1) = 1 AND COALESCE(v.verified, 1) = 1 AND COALESCE(v.store_status, 1) = 1))
 `;
 
+const MYSQL_IN_STOCK_SQL =
+  'IF(EXISTS(SELECT 1 FROM `product_variants` pv WHERE pv.`product_id` = p.`id` AND pv.`status` = 1), EXISTS(SELECT 1 FROM `product_variants` pv WHERE pv.`product_id` = p.`id` AND pv.`status` = 1 AND (pv.`stock_on_hand` - pv.`stock_reserved`) > 0), (p.`vendor_id` IS NULL AND (p.`stock_on_hand` - p.`stock_reserved`) > 0) OR (p.`vendor_id` IS NOT NULL AND (p.`vendor_stock_on_hand` - p.`vendor_stock_reserved`) > 0))';
+
 async function attachVariantsMysql(rows, client, locale) {
   if (!rows.length) return [];
   const productIds = rows.map((r) => Number(r.id));
@@ -775,7 +779,7 @@ async function listStorefrontProducts(filters = {}, poolOverride = null, config 
   }
   if (inStockOnly) {
     clauses.push(
-      'IF(EXISTS(SELECT 1 FROM `product_variants` pv WHERE pv.`product_id` = p.`id` AND pv.`status` = 1), EXISTS(SELECT 1 FROM `product_variants` pv WHERE pv.`product_id` = p.`id` AND pv.`status` = 1 AND (pv.`stock_on_hand` - pv.`stock_reserved`) > 0), (p.`vendor_id` IS NULL AND (p.`stock_on_hand` - p.`stock_reserved`) > 0) OR (p.`vendor_id` IS NOT NULL AND (p.`vendor_stock_on_hand` - p.`vendor_stock_reserved`) > 0))'
+      MYSQL_IN_STOCK_SQL
     );
   }
   if (dealType === 'flash') {
@@ -922,19 +926,32 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       hotCountdownIso: hotProducts.length > 0 ? hotWindow.countdownIso : null,
       giftProducts: [],
       categorySections,
+      categoryIcons: featuredCategories,
+      shopRow: [],
       allProducts,
       recentBlogs,
     };
   }
 
   const client = getClient(poolOverride);
+  const choices = homePage.readChoices(siteSettings);
+  const rawForYou = async (ids) => {
+    if (!ids.length) return [];
+    const rows = await client.queryAll(
+      `${MYSQL_PRODUCT_SELECT} WHERE p.\`id\` IN (${ids.map(() => '?').join(',')})`,
+      ids
+    );
+    const byId = new Map(rows.map((row) => [Number(row.id), row]));
+    return ids.map((id) => byId.get(id)).filter(Boolean);
+  };
   const [
     rawHeroBanners,
     rawPromoBanners,
     rawFlashRows,
     rawHotRows,
     rawGiftRows,
-    rawAllRows,
+    forYouIds,
+    rawShops,
     facets,
     rawBlogs,
   ] = await Promise.all([
@@ -957,13 +974,18 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
     client.queryAll(
       `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_gift_eligible\` = 1 ORDER BY p.\`id\` DESC LIMIT 8`
     ),
-    client.queryAll(
-      `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} ORDER BY p.\`id\` DESC LIMIT 12`
-    ),
+    homePage.pickForYouIds(client, {
+      activeWhere: MYSQL_ACTIVE_PRODUCT_WHERE,
+      inStockSql: MYSQL_IN_STOCK_SQL,
+      vendorIds: choices.pickVendorIds,
+      day: homePage.dhakaDay(nowMs),
+    }),
+    homePage.listPublicShops(client, MYSQL_ACTIVE_PRODUCT_WHERE),
     getCatalogFacets({ locale }, poolOverride, config),
     client.queryAll(`SELECT * FROM \`blogs\` WHERE ${PUBLIC_BLOG} ORDER BY \`id\` DESC LIMIT 3`),
   ]);
 
+  const rawAllRows = await rawForYou(forYouIds);
   const [flashProducts, hotProducts, giftProducts, allProducts] = await Promise.all([
     attachVariantsMysql(rawFlashRows, client, locale),
     attachVariantsMysql(rawHotRows, client, locale),
@@ -973,8 +995,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
 
   const featuredCategories = facets.categories.filter((c) => c.front_view);
   const categorySections = [];
-  for (const cat of featuredCategories) {
-    if (cat.product_count <= 0) continue;
+  for (const cat of homePage.arrangeSections(facets.categories, choices.sectionIds)) {
     const catRows = await client.queryAll(
       `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`category_id\` = ? ORDER BY p.\`id\` DESC LIMIT 4`,
       [cat.id]
@@ -984,6 +1005,14 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       categorySections.push({ category: cat, products });
     }
   }
+  const shopRow = homePage.arrangeShops(rawShops, choices.shopOrderIds, nowMs).map((shop) => ({
+    id: Number(shop.id),
+    name: String(shop.shop_name || ''),
+    slug: String(shop.slug),
+    logo: shop.logo_url ? sanitizeImagePath(shop.logo_url, '') : '',
+    product_count: Number(shop.product_count),
+    is_new: shop.is_new,
+  }));
 
   return {
     heroBanners: rawHeroBanners.map((b) => ({
@@ -1007,6 +1036,8 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
     hotCountdownIso: hotProducts.length > 0 ? hotWindow.countdownIso : null,
     giftProducts,
     categorySections,
+    categoryIcons: homePage.arrangeIcons(facets.categories, choices),
+    shopRow,
     allProducts,
     recentBlogs: rawBlogs.map((b) => normalizeBlogRow(b, locale)),
   };
@@ -1574,6 +1605,7 @@ module.exports = {
   getSearchSuggestions,
   getRecentOrderNotice,
   getHomepageData,
+  getHomePageAdminData: () => homePage.getAdminPage(MYSQL_ACTIVE_PRODUCT_WHERE),
   getStorefrontProductDetail,
   getStorefrontVendorStore,
   findProductForCart,

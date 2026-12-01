@@ -20,8 +20,8 @@ test('storefront refresh keeps localized customer navigation, category search an
   assert.equal(en.store.allProductsTitle, 'Featured Products');
   assert.equal(bn.store.allProductsSub, 'আমাদের সেরা বাছাইকৃত কোয়ালিটি পণ্য সামগ্রী');
   assert.equal(en.store.allProductsSub, 'Browse our handpicked quality collection');
-  assert.match(home, /t\('store\.allProductsTitle'\)/);
-  assert.match(home, /t\('store\.allProductsSub'\)/);
+  assert.match(home, /t\('store\.forYouTitle'\)/);
+  assert.match(home, /t\('store\.forYouSub'\)/);
   assert.match(home, /href="\/all-products" class="btn btn-outline-success btn-sm rounded-pill px-3"/);
   assert.equal(bn.store.searchPlaceholder, 'পছন্দের পণ্য খুঁজুন...');
   assert.equal(en.store.searchPlaceholder, 'Search products...');

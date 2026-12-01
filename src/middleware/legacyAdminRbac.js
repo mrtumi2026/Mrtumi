@@ -60,7 +60,7 @@ function policyForAdminRoute(method, pathname) {
     return { key:/withdraw|deposit|reseller-tx/.test(path)?viewOrManage('finance.view','finance.manage'):'resellers.manage', audit:write };
   if (has(path,'/admin/orders') || has(path,'/admin/order') || has(path,'/admin/orderstatus') || has(path,'/admin/fulfillment') || has(path,'/admin/courier')) return { key:'orders.manage', audit:write };
 
-  if (has(path,'/admin/deals') || has(path,'/admin/products') || has(path,'/admin/inhouse-products') || has(path,'/admin/categories') || has(path,'/admin/subcategories') || has(path,'/admin/childcategories') || has(path,'/admin/brands') || has(path,'/admin/color') || has(path,'/admin/size') || has(path,'/admin/coupon') || has(path,'/admin/reviews') || has(path,'/admin/review'))
+  if (has(path,'/admin/home-page') || has(path,'/admin/deals') || has(path,'/admin/products') || has(path,'/admin/inhouse-products') || has(path,'/admin/categories') || has(path,'/admin/subcategories') || has(path,'/admin/childcategories') || has(path,'/admin/brands') || has(path,'/admin/color') || has(path,'/admin/size') || has(path,'/admin/coupon') || has(path,'/admin/reviews') || has(path,'/admin/review'))
     return { key:viewOrManage('catalog.view','catalog.manage'), audit:write };
 
   if (has(path,'/admin/suppliers') || has(path,'/admin/purchases')) return { key:write?'inventory.manage':'inventory.manage', audit:write };

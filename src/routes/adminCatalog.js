@@ -8,6 +8,8 @@ const catalogRepo = require('../repositories/adminCatalogRepository');
 const phase06Repo = require('../repositories/phase06Repository');
 const couponRepo = require('../repositories/adminCouponRepository');
 const dealsRepo = require('../repositories/adminDealsRepository');
+const homePageRepo = require('../repositories/homePageRepository');
+const { getHomePageAdminData } = require('../repositories/storefrontRepository');
 const { offerFormValues } = require('../services/commissionRules');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { ConflictError } = require('../utils/errors');
@@ -48,6 +50,25 @@ function parseAndValidateProductImage(req,res,next) {
 
 // The product pages show the saved affiliate and reseller offer.
 router.use('/admin/products', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
+
+// ─── Home Page Layout ───
+router.get('/admin/home-page', asyncHandler(async (req, res) => {
+  const supported = mysqlMode();
+  const data = supported ? await getHomePageAdminData() : { pickAll: true, ownStore: {}, shops: [], categories: [], sectionLimit: 6 };
+  res.render('admin/home-page', { ...data, supported, pageTitle: req.locale === 'en' ? 'Home Page Layout' : 'হোম পেজ সাজানো', csrfToken: req.csrfToken() });
+}));
+
+router.post('/admin/home-page', requireCsrf, asyncHandler(async (req, res) => {
+  if (!mysqlMode()) return res.redirect('/admin/home-page');
+  try {
+    await homePageRepo.saveChoices(req.body, actor(req));
+    req.flash('success', 'হোম পেজের পছন্দ সেভ হয়েছে।');
+  } catch (error) {
+    if (error.statusCode !== 400) throw error;
+    req.flash('error', error.message);
+  }
+  return res.redirect('/admin/home-page');
+}));
 
 // ─── Flash Sale & Hot Deal ───
 router.get('/admin/deals', asyncHandler(async (req, res) => {

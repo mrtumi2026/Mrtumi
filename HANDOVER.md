@@ -37,6 +37,8 @@ The signed release ticket used by `deploy.sh` is paused by the owner until the f
 
 - Partner password recovery (not yet on live; no schema change): `/vendor/forgot`, `/reseller/forgot`, `/affiliate/forgot` send a 6-digit SMS code (10 minutes, 3 codes and 10 tries per hour per account type and number); a reset signs out that account's sessions. The reply is the same whether the account exists or not. SMS only; if SMS recovery is off the page shows the hotline. Browser-tested locally with a mocked SMS sender; real SMS delivery not tested. Vendor registration now says separately whether the mobile number or the email is already used.
 
+- Home page (not yet on live; no schema change): small category icons at the top; "For you" shows 24 products, one per shop before any second, in-stock first, reshuffled each Bangladesh day; a row of up to 12 shops (new and best-selling by turns); at most 6 large category sections. The administrator can limit which vendors rotate, set which shops come first, choose the sections and hide icons at `/admin/home-page` (settings keys `home_*`; empty means automatic). "For you" replaces the newest-12 block. Product card size is unchanged. The save form is limited by Express's 1000-field default, reached at roughly 400 shops.
+
 ## Rules
 - Keep every super admin option. Repair broken ones; do not remove them.
 - No secrets in Git or chat. No production deploy, migration or deletion without the owner's approval.

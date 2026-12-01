@@ -99,6 +99,16 @@
     </div>
   </section>
 
+  <% if (typeof categoryIcons !== 'undefined' && categoryIcons && categoryIcons.length) { %>
+    <nav class="home-cat-icons" aria-label="<%= t('store.browseCategories') %>">
+      <ul>
+        <% categoryIcons.forEach(function(cat) { %>
+          <li><a href="/category/<%= cat.slug %>"><span class="home-cat-icon" aria-hidden="true"><%= cat.icon || '🛒' %></span><span class="home-cat-name"><%= cat.name %></span></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+  <% } %>
+
   <section class="store-trust-row" aria-label="<%= locale === 'en' ? 'Shopping benefits' : 'কেন আমাদের থেকে কিনবেন' %>">
     <% if (typeof storeFeatures !== 'undefined' && storeFeatures && storeFeatures.length) { %>
       <%# Items from Admin → Feature Bar replace the built-in ones. %>
@@ -199,29 +209,12 @@
     </section>
   <% } %>
 
-  <!-- Category Sections -->
-  <% (categorySections || []).forEach(function(sec) { %>
-    <section class="mb-5" aria-label="<%= sec.category.name %>">
-      <div class="sec-head">
-        <h2 class="fw-bold mb-0 fs-4"><span aria-hidden="true"><%= sec.category.icon || '🛒' %></span> <%= sec.category.name %></h2>
-        <a href="/category/<%= sec.category.slug %>" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
-      </div>
-      <div class="row g-3">
-        <% sec.products.slice(0, 4).forEach(function(p) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <%- include('partials/product-card', { p: p, showStockMeta: false }) %>
-          </div>
-        <% }) %>
-      </div>
-    </section>
-  <% }) %>
-
-  <!-- Featured / Latest Products -->
-  <section class="mb-5" aria-label="<%= t('store.allProductsTitle') %>">
+  <!-- For you: today's mix from many shops -->
+  <section class="mb-5 home-for-you" aria-label="<%= t('store.forYouTitle') %>">
     <div class="sec-head">
       <div>
-        <h2 class="fw-bold mb-0 fs-4">🛒 <%= t('store.allProductsTitle') %></h2>
-        <small class="text-muted"><%= t('store.allProductsSub') %></small>
+        <h2 class="fw-bold mb-0 fs-4">✨ <%= t('store.forYouTitle') %></h2>
+        <small class="text-muted"><%= t('store.forYouSub') %></small>
       </div>
       <a href="/all-products" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
     </div>
@@ -240,7 +233,48 @@
         <% }) %>
       </div>
     <% } %>
+    <% if (allProducts && allProducts.length) { %>
+      <div class="text-center mt-4"><a href="/all-products" class="btn btn-success rounded-pill px-4 fw-bold"><%= t('store.seeMore') %> →</a></div>
+    <% } %>
   </section>
+
+  <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
+    <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">
+      <div class="sec-head">
+        <h2 class="fw-bold mb-0 fs-4">🏪 <%= t('store.shopRowTitle') %></h2>
+      </div>
+      <ul class="home-shop-row">
+        <% shopRow.forEach(function(shop) { %>
+          <li>
+            <a href="/<%= shop.slug %>">
+              <% if (shop.logo) { %><img class="home-shop-logo" src="<%= shop.logo %>" alt="" loading="lazy">
+              <% } else { %><span class="home-shop-logo" aria-hidden="true"><%= Array.from(shop.name.trim())[0] || '🏪' %></span><% } %>
+              <strong><%= shop.name %></strong>
+              <small><%= fmt.number(shop.product_count) %><%= locale === 'en' ? ' ' : '' %><%= t('store.shopProducts') %></small>
+              <% if (shop.is_new) { %><span class="home-shop-new"><%= t('store.shopNew') %></span><% } %>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+  <!-- Category Sections -->
+  <% (categorySections || []).forEach(function(sec) { %>
+    <section class="mb-5" aria-label="<%= sec.category.name %>">
+      <div class="sec-head">
+        <h2 class="fw-bold mb-0 fs-4"><span aria-hidden="true"><%= sec.category.icon || '🛒' %></span> <%= sec.category.name %></h2>
+        <a href="/category/<%= sec.category.slug %>" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
+      </div>
+      <div class="row g-3">
+        <% sec.products.slice(0, 4).forEach(function(p) { %>
+          <div class="col-6 col-md-4 col-lg-3">
+            <%- include('partials/product-card', { p: p, showStockMeta: false }) %>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+  <% }) %>
 
   <!-- Recent Blog & Guides (Shown when published blog posts exist) -->
   <% if (typeof recentBlogs !== 'undefined' && recentBlogs && recentBlogs.length) { %>

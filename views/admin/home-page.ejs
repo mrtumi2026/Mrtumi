@@ -1,0 +1,96 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/head', { title: pageTitle }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<style>.home-choice-table th,.home-choice-table td{white-space:normal!important;overflow-wrap:break-word;padding-left:.3rem;padding-right:.3rem}@media (max-width:575px){.home-choice-table th{font-size:12px}}</style>
+<div class="content-page">
+  <div class="content container-fluid py-3">
+    <h4 class="fw-bold mb-1">🏠 <%= L('Home Page Layout', 'হোম পেজ সাজানো') %></h4>
+    <p class="text-muted mb-3"><%= L('If you change nothing, the home page arranges itself. Only shops that are approved, switched on and have a product on sale are listed here.', 'কিছু না বদলালে হোম পেজ নিজে থেকেই সাজে। এখানে শুধু অনুমোদিত, চালু এবং বিক্রির পণ্য আছে এমন দোকান দেখায়।') %></p>
+
+    <% if (!supported) { %>
+      <div class="alert alert-warning"><%= L('This page needs the MySQL database.', 'এই পাতার জন্য MySQL ডাটাবেজ লাগবে।') %></div>
+    <% } else { %>
+    <form method="POST" action="/admin/home-page">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="shown_shop_ids" value="<%= shops.map(function(s) { return s.id; }).join(',') %>">
+      <input type="hidden" name="shown_category_ids" value="<%= categories.map(function(c) { return c.id; }).join(',') %>">
+
+      <div class="card"><div class="card-body">
+        <h5 class="fw-bold mb-1"><%= L('Shops', 'দোকান') %></h5>
+        <p class="small text-muted mb-2"><%= L('"For you" shows 24 products and changes every day. Each shop gives one product before any shop gives a second.', '"আপনার জন্য" অংশে ২৪টি পণ্য থাকে এবং প্রতিদিন বদলায়। কোনো দোকানের দ্বিতীয় পণ্য আসার আগে সব দোকানের একটি করে আসে।') %></p>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="pick_mode" value="all" id="pick-all" <%= pickAll ? 'checked' : '' %>>
+          <label class="form-check-label" for="pick-all"><%= L('All shops rotate (new shops join by themselves)', 'সব দোকানের পণ্য ঘুরবে (নতুন দোকান নিজে থেকে যোগ হবে)') %></label>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="radio" name="pick_mode" value="selected" id="pick-selected" <%= pickAll ? '' : 'checked' %>>
+          <label class="form-check-label" for="pick-selected"><%= L('Only the shops ticked below rotate', 'শুধু নিচে টিক দেওয়া দোকানের পণ্য ঘুরবে') %></label>
+        </div>
+
+        <p class="small text-muted mb-2"><%= L('The "New and popular shops" row holds 12 shops. To put a shop first, type 1, 2, 3… Shops with an empty box are arranged by themselves.', '"নতুন ও জনপ্রিয় দোকান" সারিতে ১২টি দোকান থাকে। কোনো দোকান আগে রাখতে ১, ২, ৩… লিখুন। ঘর খালি থাকলে নিজে থেকে সাজবে।') %></p>
+        <input type="search" id="shopSearch" class="form-control mb-2" style="max-width:260px" placeholder="<%= L('Search a shop by name', 'দোকানের নাম দিয়ে খুঁজুন') %>" aria-label="<%= L('Search shops', 'দোকান খুঁজুন') %>">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 mt-no-cards home-choice-table">
+            <thead><tr><th><%= L('Shop', 'দোকান') %></th><th><%= L('Products', 'পণ্য') %></th><th class="text-center text-wrap"><%= L('In "For you"', '"আপনার জন্য"-তে') %></th><th style="width:90px"><%= L('Place in row', 'সারিতে ক্রম') %></th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="fw-semibold text-wrap"><%= L('Own store products', 'নিজের দোকানের পণ্য') %></td>
+                <td><%= fmt.number(ownStore.product_count) %></td>
+                <td class="text-center"><input class="form-check-input" type="checkbox" name="pick_vendor" value="0" <%= ownStore.picked ? 'checked' : '' %> aria-label="<%= L('Own store in For you', 'নিজের দোকান আপনার জন্য-তে') %>"></td>
+                <td class="text-muted">—</td>
+              </tr>
+              <% shops.forEach(function(shop) { %>
+                <tr class="shop-row" data-search="<%= String(shop.shop_name || '').toLowerCase() %>">
+                  <td class="fw-semibold text-wrap text-break"><%= shop.shop_name %></td>
+                  <td><%= fmt.number(shop.product_count) %></td>
+                  <td class="text-center"><input class="form-check-input" type="checkbox" name="pick_vendor" value="<%= shop.id %>" <%= shop.picked ? 'checked' : '' %> aria-label="<%= shop.shop_name %> — <%= L('For you', 'আপনার জন্য') %>"></td>
+                  <td><input class="form-control form-control-sm" style="min-width:56px;max-width:76px" type="number" min="1" max="999" inputmode="numeric" name="shop_position_<%= shop.id %>" value="<%= shop.position %>" aria-label="<%= shop.shop_name %> — <%= L('place in row', 'সারিতে ক্রম') %>"></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div></div>
+
+      <div class="card"><div class="card-body">
+        <h5 class="fw-bold mb-1"><%= L('Categories', 'ক্যাটাগরি') %></h5>
+        <p class="small text-muted mb-2"><%= L(`Small icons sit at the top. For the large sections below, type 1 to ${sectionLimit}. If every box is empty, featured categories are used. A category with no product is never shown.`, 'উপরে ছোট আইকন থাকে। নিচের বড় অংশের জন্য ১ থেকে ৬ পর্যন্ত ক্রম লিখুন। সব ঘর খালি থাকলে ফিচার্ড ক্যাটাগরি আসবে। পণ্য নেই এমন ক্যাটাগরি দেখায় না।') %></p>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 mt-no-cards home-choice-table">
+            <thead><tr><th><%= L('Category', 'ক্যাটাগরি') %></th><th><%= L('Products', 'পণ্য') %></th><th class="text-center"><%= L('Top icon', 'উপরে আইকন') %></th><th style="width:90px"><%= L('Large section', 'নিচের বড় অংশ') %></th></tr></thead>
+            <tbody>
+              <% categories.forEach(function(cat) { const name = L(cat.name_en || cat.name_bn, cat.name_bn || cat.name_en); %>
+                <tr>
+                  <td class="fw-semibold"><span aria-hidden="true"><%= cat.icon || '🛒' %></span> <%= name %></td>
+                  <td><%= fmt.number(cat.product_count) %></td>
+                  <td class="text-center"><input class="form-check-input" type="checkbox" name="show_icon" value="<%= cat.id %>" <%= cat.showIcon ? 'checked' : '' %> aria-label="<%= name %> — <%= L('top icon', 'উপরে আইকন') %>"></td>
+                  <td><input class="form-control form-control-sm" style="min-width:56px;max-width:76px" type="number" min="1" max="999" inputmode="numeric" name="section_<%= cat.id %>" value="<%= cat.position %>" aria-label="<%= name %> — <%= L('large section order', 'বড় অংশের ক্রম') %>"></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div></div>
+
+      <button type="submit" class="btn btn-success fw-bold px-4"><%= L('Save', 'সেভ করুন') %></button>
+      <a href="/" target="_blank" rel="noopener" class="btn btn-outline-secondary ms-2"><%= L('View home page', 'হোম পেজ দেখুন') %></a>
+    </form>
+    <% } %>
+  </div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('shopSearch');
+  if (!box) return;
+  box.addEventListener('input', function () {
+    var q = box.value.trim().toLowerCase();
+    document.querySelectorAll('.shop-row').forEach(function (row) {
+      row.classList.toggle('d-none', q !== '' && row.getAttribute('data-search').indexOf(q) === -1);
+    });
+  });
+  // Enter in the search box must not save the whole form.
+  box.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+})();
+</script>
+<%- include('partials/footer') %>
