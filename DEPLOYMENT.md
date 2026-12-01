@@ -1,5 +1,7 @@
 # Production Hosting & Deployment Runbook — Preparation Only
 
+> **2026-12-01:** the site is live on mrtumi.com. For the update steps in use now, read [HANDOVER.md](HANDOVER.md). The text below is the earlier preparation runbook, kept as background; its status lines are out of date.
+
 **Project:** Mr. Tumi Grocery & Gift
 **Status:** **NOT READY / NOT AUTHORIZED.** This is a conditional preparation runbook, not deployment approval. No production cPanel account, domain, database or customer data was accessed. No production code upload, DNS change, migration, provider operation or destructive command was performed.
 **Canonical phase:** Hosting and release gates are tracked under **Phase 20** (`P20-03`), not Phase 19. The master backlog defines Phase 19 as the customer/admin Android WebView apps; it remains `NOT STARTED`.

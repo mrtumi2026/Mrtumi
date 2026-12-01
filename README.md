@@ -34,4 +34,4 @@ Portals: `/` store, `/admin/login`, `/vendor/login`, `/reseller/login`, `/affili
 - `main` is the only long-lived branch. Work on a short branch, then merge when CI passes.
 - Never commit secrets, `.env`, database dumps or customer files.
 - Do not edit a migration that has already run. Add a new one.
-- Production deploy needs the owner's approval and a signed release ticket.
+- Production deploy needs the owner's approval every time. The signed release ticket is paused by the owner until the final version. See HANDOVER.md for the steps.
