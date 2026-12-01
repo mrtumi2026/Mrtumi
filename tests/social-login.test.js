@@ -75,14 +75,32 @@ test('a Facebook token must belong to this app and the same person', async () =>
   await assert.rejects(run(good, '56'));
 });
 
-test('an account is joined only after a password sign-in, never by matching email', () => {
+test('one click opens an account, and an email address never opens someone else\u2019s', () => {
   const routes = read('src/routes/customerAccount.js');
-  const callback = routes.slice(routes.indexOf("router.get('/auth/:provider/callback'"), routes.indexOf("router.get('/auth/cancel'"));
+  const callback = routes.slice(routes.indexOf("router.get('/auth/:provider/callback'"), routes.indexOf("router.post('/customer/account/social/join'"));
   assert.match(callback, /social\.findCustomer\(config\.provider, identity\.id\)/);
-  assert.doesNotMatch(callback, /social\.link\(|WHERE email|findByEmail/);
-  assert.match(routes, /req\.body\.link_social === pending\.provider/);
+  assert.match(callback, /social\.createAccount\(config\.provider, identity/);
+  assert.doesNotMatch(callback, /joinOlderAccount|WHERE email|findByEmail/);
+  // The older account is joined only after its own password is checked, with the login limits.
+  assert.match(routes, /router\.post\('\/customer\/account\/social\/join', requireCustomer, \.\.\.customerLoginLimiters, requireCsrf/);
+  const join = routes.slice(routes.indexOf("router.post('/customer/account/social/join'"), routes.indexOf("router.post('/customer/account/social/unlink'"));
+  assert.ok(join.indexOf('authenticateCustomer(req.body.phone, req.body.password)') < join.indexOf('joinOlderAccount('));
   assert.match(routes, /router\.post\('\/customer\/account\/social\/unlink', requireCustomer, requireCsrf/);
+  // Only a known page can be named as the place to return to.
+  assert.match(routes, /if \(req\.query\.next === 'checkout'\) flow\.next = 'checkout';/);
   assert.match(read('src/repositories/customerRepository.js'), /customerSocialRepository'\)\.removeAllTx/);
   assert.match(read('src/repositories/privacyRepository.js'), /customerSocialRepository'\)\.removeAllTx/);
   assert.match(read('src/routes/adminSettings.js'), /\['google_client_secret', 'facebook_app_secret'\]/);
+});
+
+test('the stand-in for a mobile number can never be typed or shown', () => {
+  const { newSocialPhone, isSocialPhone, visiblePhone, withVisiblePhone } = require('../src/utils/socialPhone');
+  const { normalizeBdPhone } = require('../src/repositories/customerRepository');
+  const marker = newSocialPhone();
+  assert.ok(marker.length <= 32 && isSocialPhone(marker) && marker !== newSocialPhone());
+  assert.throws(() => normalizeBdPhone(marker));
+  assert.equal(isSocialPhone('01712345678'), false);
+  assert.equal(visiblePhone(marker), '');
+  assert.deepEqual(withVisiblePhone({ id: 1, phone: marker }), { id: 1, phone: '', socialOnly: true });
+  assert.deepEqual(withVisiblePhone({ id: 1, phone: '01712345678' }), { id: 1, phone: '01712345678' });
 });

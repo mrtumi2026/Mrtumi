@@ -5,6 +5,10 @@ const { BN_TO_EN, EN_TO_BN, PATTERNS: MESSAGE_PATTERNS } = require('./messagePai
 // Bangla wording for the messages that customers, vendors, resellers and shop staff meet in normal use.
 // A message with no entry is shown unchanged, so nothing is ever hidden or replaced by a guess.
 const EXACT = new Map(Object.entries({
+  'This mobile number already has an account. Open My account and join your older account first.': 'এই মোবাইল নম্বরে আগে থেকে অ্যাকাউন্ট আছে। আগে “আমার অ্যাকাউন্ট” থেকে পুরোনো অ্যাকাউন্টটি যুক্ত করুন।',
+  'This account already has orders or wallet money. Call customer care to join the accounts.': 'এই অ্যাকাউন্টে আগে থেকেই অর্ডার বা ওয়ালেটের টাকা আছে। অ্যাকাউন্ট দুটি যুক্ত করতে কাস্টমার কেয়ারে ফোন করুন।',
+  'Another sign-in of this kind is already joined to this account.': 'এই অ্যাকাউন্টে এ ধরনের আরেকটি লগইন আগে থেকেই যুক্ত আছে।',
+  'This customer signs in with Google or Facebook and has no password to reset.': 'এই কাস্টমার Google বা Facebook দিয়ে লগইন করেন, তাই রিসেট করার কোনো পাসওয়ার্ড নেই।',
   'This mobile number already has an account. Enter its password to place the order.': 'এই মোবাইল নম্বরে আগে থেকে অ্যাকাউন্ট আছে। অর্ডার করতে অ্যাকাউন্টের পাসওয়ার্ড দিন।',
   'Enter your account password to confirm this order.': 'অর্ডার নিশ্চিত করতে আপনার অ্যাকাউন্টের পাসওয়ার্ড দিন।',
   'The account password does not match. Try again, or use Forgot password.': 'অ্যাকাউন্টের পাসওয়ার্ড মেলেনি। আবার চেষ্টা করুন, অথবা "পাসওয়ার্ড ভুলে গেছেন?" ব্যবহার করুন।',

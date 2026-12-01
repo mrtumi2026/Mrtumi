@@ -1320,7 +1320,7 @@ router.get('/customer/checkout', asyncHandler(async (req, res) => {
     const [locations, methods, savedAddresses] = await Promise.all([
       checkoutRepo.listDeliveryLocations(),
       checkoutRepo.listCheckoutMethods(),
-      req.customerUser?.id ? customerRepo.listAddresses(req.customerUser.id).then((rows) => rows.map((row) => ({ ...row, checkoutPhoneMatches: customerRepo.normalizeBdPhone(row.recipient_phone) === customerRepo.normalizeBdPhone(req.customerUser.phone) }))) : Promise.resolve([]),
+      req.customerUser?.id ? customerRepo.listAddresses(req.customerUser.id).then((rows) => rows.map((row) => ({ ...row, checkoutPhoneMatches: !req.customerUser.phone || customerRepo.normalizeBdPhone(row.recipient_phone) === customerRepo.normalizeBdPhone(req.customerUser.phone) }))) : Promise.resolve([]),
     ]);
     let checkoutWallet = null;
     if (req.customerUser?.id) {
@@ -1334,6 +1334,7 @@ router.get('/customer/checkout', asyncHandler(async (req, res) => {
       cart, cartCount: quote.count, cartSubtotal: quote.subtotalPaisa / 100, discount,
       appliedCoupon: req.session.appliedCoupon || null, gateways: methods,
       deliveryLocations: locations, savedAddresses, checkoutCustomer: req.customerUser || null,
+      socialProviders: req.customerUser ? [] : require('../services/socialLoginService').readyProviders(res.locals.siteSettings || {}),
       checkoutAvailable: Boolean(locations.length && methods.length), canonicalMysqlCheckout: true, checkoutRequestKey: req.session.checkoutRequestKey,
       csrfToken: req.csrfToken(), siteSettings: { ...res.locals.siteSettings, free_shipping_min: 0 }, isEn: req.locale === 'en',
     });
@@ -1365,8 +1366,8 @@ router.post('/customer/checkout', requireCsrf, asyncHandler(async (req, res) => 
       const savedAddress = await customerRepo.getAddressForCheckout(req.customerUser.id, Number(savedAddressId));
       if (!savedAddress) throw new (require('../utils/errors').NotFoundError)('Saved address not found.');
       const selectedPhone = customerRepo.normalizeBdPhone(savedAddress.recipient_phone);
-      const accountPhone = customerRepo.normalizeBdPhone(req.customerUser.phone);
-      if (selectedPhone !== accountPhone) throw new ValidationError('To use a saved address, its recipient phone must match your signed-in account phone.');
+      // A Google or Facebook account has no number of its own to compare with.
+      if (req.customerUser.phone && selectedPhone !== customerRepo.normalizeBdPhone(req.customerUser.phone)) throw new ValidationError('To use a saved address, its recipient phone must match your signed-in account phone.');
       checkoutInput.customer_name = savedAddress.recipient_name;
       checkoutInput.phone = selectedPhone;
       checkoutInput.address = [savedAddress.street_address, savedAddress.upazila, savedAddress.district, savedAddress.division].filter(v=>v&&String(v).toLowerCase()!=='all').join(', ');

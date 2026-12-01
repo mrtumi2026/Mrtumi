@@ -5,6 +5,7 @@ const { env } = require('../config/env');
 const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool');
 const { ValidationError, ConflictError, NotFoundError } = require('../utils/errors');
 const { requirePositiveInt } = require('../utils/validator');
+const { withVisiblePhone } = require('../utils/socialPhone');
 
 function normalizeBdPhone(value) {
   let digits = String(value || '').trim().replace(/[\s()-]/g, '');
@@ -79,7 +80,7 @@ async function claimUnusedAccountTx(tx, customerId, orderInvoice, evidence = {})
 // An account created by a first order has no password until its owner chooses one.
 async function getPasswordlessAccount(customerId, db = null) {
   const q = db || mysqlClient();
-  const row = await q.queryOne("SELECT id,name,phone FROM customers WHERE id=? AND password_hash='' AND status=1 AND is_blocked=0", [requirePositiveInt(customerId, 'customer ID')]);
+  const row = await q.queryOne("SELECT id,name,phone FROM customers WHERE id=? AND password_hash='' AND phone NOT LIKE 'social-%' AND status=1 AND is_blocked=0", [requirePositiveInt(customerId, 'customer ID')]);
   return row ? { id: Number(row.id), name: row.name, phone: row.phone } : null;
 }
 async function setInitialPassword(customerId, { password, confirmation, policyVersion = '', evidence = {} } = {}) {
@@ -205,7 +206,7 @@ async function getProfile(customerId) {
   const id = requirePositiveInt(customerId, 'customer ID');
   const profile = await mysqlClient().queryOne('SELECT `id`, `name`, `phone`, `email`, `created_at` FROM `customers` WHERE `id` = ? AND `status` = 1 AND `is_blocked` = 0 LIMIT 1', [id]);
   if (!profile) throw new NotFoundError('Customer account not found.');
-  return profile;
+  return withVisiblePhone(profile);
 }
 async function updateProfile(customerId, input = {}, evidence = {}) {
   const owner = requirePositiveInt(customerId, 'customer ID');

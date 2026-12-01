@@ -7,23 +7,31 @@
   .acct-body label{font-weight:600;font-size:.9rem}
   .acct-body .form-control{margin-top:6px;min-height:46px;border-radius:10px}
   .acct-body .btn{min-height:48px;border-radius:10px;font-weight:700}
+  .acct-body .social-btn{min-height:52px;font-size:1rem}
+  .social-google{background:#fff;border:2px solid #cfd8d3;color:#1f2933}
+  .social-google:hover,.social-google:focus{border-color:#15803d;color:#0d3b26}
+  .social-facebook{background:#0866ff;border:2px solid #0866ff;color:#fff}
+  .social-facebook:hover,.social-facebook:focus{background:#0553d1;color:#fff}
+  .social-or{display:flex;align-items:center;gap:10px;margin:18px 0;color:#5b6b62;font-size:.85rem}
+  .social-or::before,.social-or::after{content:"";flex:1;height:1px;background:#dde5e0}
 </style>
 <% const isLoginForm = title.toLowerCase().includes('login') || title.includes('লগইন'); %>
 <main class="container py-4" style="max-width:500px">
 <div class="acct-card"><div class="acct-head"><h1><%= title %></h1><p><%= isLoginForm ? (isEn ? 'See your orders, wallet and returns' : 'আপনার অর্ডার, ওয়ালেট ও রিটার্ন দেখুন') : (isEn ? 'One account for all your orders' : 'একটি অ্যাকাউন্টেই সব অর্ডার') %></p></div>
 <div class="p-3 p-sm-4 acct-body">
 <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
-<% const waiting = typeof pendingSocial !== 'undefined' && pendingSocial ? pendingSocial : null; const waitingLabel = waiting ? (waiting.provider === 'google' ? 'Google' : 'Facebook') : ''; %>
-<% if (waiting) { %><div class="alert alert-info" role="status">
-  <strong><%= isEn ? `One more step to use ${waitingLabel}` : `${waitingLabel} ব্যবহার করতে আর একটি ধাপ` %></strong>
-  <div class="small mt-1"><%= waiting.name %><%= waiting.email ? ` (${waiting.email})` : '' %></div>
-  <div class="small mt-1"><%= isLoginForm ? (isEn ? 'Sign in once with your mobile number and password to join it to your account. No account yet? Create one below.' : 'অ্যাকাউন্টে যুক্ত করতে একবার মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন। অ্যাকাউন্ট না থাকলে নিচে থেকে খুলুন।') : (isEn ? 'Enter your mobile number for delivery and choose a password. It will be joined to the new account.' : 'ডেলিভারির জন্য মোবাইল নম্বর দিন এবং একটি পাসওয়ার্ড ঠিক করুন। নতুন অ্যাকাউন্টে এটি যুক্ত হবে।') %></div>
-  <a class="small" href="/auth/cancel"><%= isEn ? 'Not you? Cancel' : 'এটি আপনি নন? বাতিল করুন' %></a>
-</div><% } %>
+<% if (typeof socialProviders !== 'undefined' && socialProviders.length) { %>
+<div class="d-flex flex-column gap-2" id="socialSignIn">
+  <% socialProviders.forEach(function (item) { %>
+  <a class="btn social-btn social-<%= item.provider %> d-flex align-items-center justify-content-center gap-2" href="/auth/<%= item.provider %>/start" rel="nofollow"><i class="fab fa-<%= item.provider === 'google' ? 'google' : 'facebook' %>" aria-hidden="true"></i><%= isEn ? `Continue with ${item.label}` : `${item.label} দিয়ে চালিয়ে যান` %></a>
+  <% }) %>
+  <p class="small text-muted text-center mb-0"><%= isEn ? 'One tap. No form or password. By continuing you accept the' : 'এক চাপেই লগইন। কোনো ফর্ম বা পাসওয়ার্ড লাগবে না। চালিয়ে গেলে আপনি আমাদের' %> <a href="/privacy-policy" target="_blank" rel="noopener"><%= isEn ? 'privacy notice' : 'গোপনীয়তা নীতিতে' %></a><%= isEn ? '.' : ' সম্মত হচ্ছেন।' %></p>
+</div>
+<div class="social-or" aria-hidden="true"><span><%= isEn ? 'or use your mobile number' : 'অথবা মোবাইল নম্বর দিয়ে' %></span></div>
+<% } %>
 <form method="post" action="<%= title.toLowerCase().includes('login') || title.includes('লগইন') ? '/customer/login' : '/customer/register' %>" class="d-flex flex-column gap-3">
 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-<% if (waiting) { %><input type="hidden" name="link_social" value="<%= waiting.provider %>"><% } %>
-<% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><label><%= isEn ? 'Full name' : 'পূর্ণ নাম' %><input class="form-control" name="name" required minlength="2" maxlength="191" autocomplete="name" value="<%= waiting ? waiting.name : '' %>"></label><label><%= isEn ? 'Email (optional)' : 'ইমেইল (ঐচ্ছিক)' %><input class="form-control" name="email" type="email" maxlength="191" autocomplete="email" value="<%= waiting ? waiting.email : '' %>"></label><input type="hidden" name="privacy_policy_version" value="<%= policyVersion || '' %>"><% } %>
+<% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><label><%= isEn ? 'Full name' : 'পূর্ণ নাম' %><input class="form-control" name="name" required minlength="2" maxlength="191" autocomplete="name" ></label><label><%= isEn ? 'Email (optional)' : 'ইমেইল (ঐচ্ছিক)' %><input class="form-control" name="email" type="email" maxlength="191" autocomplete="email"></label><input type="hidden" name="privacy_policy_version" value="<%= policyVersion || '' %>"><% } %>
 <label><%= isEn ? 'Bangladesh mobile number' : 'বাংলাদেশি মোবাইল নম্বর' %><input class="form-control" name="phone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX"></label>
 <div>
   <div class="d-flex justify-content-between align-items-center mb-1">
@@ -37,14 +45,6 @@
 <% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><label><%= isEn ? 'Old order number (optional)' : 'আগের অর্ডার নম্বর (ঐচ্ছিক)' %><input class="form-control" name="orderInvoice" maxlength="40" autocomplete="off" placeholder="MT-XXXXXXXX"><span class="small text-muted"><%= isEn ? 'If you ordered before without a password, enter an invoice number to keep that order history.' : 'আগে পাসওয়ার্ড ছাড়া অর্ডার করে থাকলে, সেই অর্ডার history রাখতে ইনভয়েস নম্বর দিন।' %></span></label><% } %>
 <% if (!title.toLowerCase().includes('login') && !title.includes('লগইন')) { %><div class="form-check"><input class="form-check-input" type="checkbox" id="privacyNotice" name="privacy_notice_acknowledged" value="yes" required><label class="form-check-label" for="privacyNotice"><%= isEn ? 'I have read the privacy notice' : 'আমি গোপনীয়তা নীতিটি পড়েছি' %> · <a href="/privacy-policy" target="_blank" rel="noopener"><%= isEn ? 'View policy' : 'নীতি দেখুন' %></a></label></div><% } %>
 <button class="btn btn-success" type="submit"><%= title %></button></form>
-<% if (!waiting && typeof socialProviders !== 'undefined' && socialProviders.length) { %>
-<div class="text-center small text-muted my-3"><%= isEn ? 'or' : 'অথবা' %></div>
-<div class="d-flex flex-column gap-2">
-  <% socialProviders.forEach(function (item) { %>
-  <a class="btn btn-outline-dark d-flex align-items-center justify-content-center gap-2" href="/auth/<%= item.provider %>/start" rel="nofollow"><i class="fab fa-<%= item.provider === 'google' ? 'google' : 'facebook' %>" aria-hidden="true"></i><%= isEn ? `Continue with ${item.label}` : `${item.label} দিয়ে চালিয়ে যান` %></a>
-  <% }) %>
-</div>
-<% } %>
 <p class="mt-3 mb-0 d-flex justify-content-between flex-wrap gap-2">
   <a href="<%= title.toLowerCase().includes('login') || title.includes('লগইন') ? '/customer/register' : '/customer/login' %>"><%= isLoginForm ? (isEn ? 'New here? Create an account' : 'নতুন? অ্যাকাউন্ট খুলুন') : (isEn ? 'Have an account? Sign in' : 'অ্যাকাউন্ট আছে? লগইন করুন') %></a>
   <% if (title.toLowerCase().includes('login') || title.includes('লগইন')) { %>

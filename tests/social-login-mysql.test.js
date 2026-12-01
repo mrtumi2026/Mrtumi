@@ -20,33 +20,58 @@ describe('Google and Facebook sign-in links', () => {
   after(async () => { if (MYSQL_HOST) await closePool(); });
   const customer = async (phone) => Number((await db.execute("INSERT INTO customers (name,phone,password_hash) VALUES ('ক্রেতা',?,'x')", [phone])).insertId);
 
-  test('one sign-in belongs to one account, ids are case-sensitive, and it can be removed', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
-    const first = await customer('01810000001');
-    const second = await customer('01810000002');
+  test('the first sign-in makes one account, and the next one opens the same account', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
     assert.equal(await social.findCustomer('google', 'AbC123'), null);
-    await social.link(first, 'google', 'AbC123');
-    await social.link(first, 'google', 'AbC123');
-    assert.equal(Number((await social.findCustomer('google', 'AbC123')).id), first);
+    const made = await social.createAccount('google', { id: 'AbC123', name: 'রহিম', email: 'a@example.com' });
+    assert.equal(made.phone, '');
+    const row = await db.queryOne('SELECT phone,password_hash,email,email_verified_at,status FROM customers WHERE id=?', [made.id]);
+    assert.match(row.phone, /^social-[a-f0-9]{24}$/);
+    assert.equal(row.password_hash, '');
+    assert.equal(row.email_verified_at, null);
+    assert.equal(Number((await social.findCustomer('google', 'AbC123')).id), made.id);
+    assert.equal(Number((await social.createAccount('google', { id: 'AbC123', name: 'রহিম' })).id), made.id);
     assert.equal(await social.findCustomer('google', 'abc123'), null);
     assert.equal(await social.findCustomer('facebook', 'AbC123'), null);
-    await assert.rejects(social.link(second, 'google', 'AbC123'), /another account/);
-    await assert.rejects(social.link(first, 'google', 'other-id'), /already joined/);
-    await assert.rejects(social.link(first, 'twitter', 'x'));
-    assert.deepEqual((await social.listForCustomer(first)).map((row) => row.provider), ['google']);
+    // It is not mistaken for an order-made account that still needs a password.
+    assert.equal(await require('../src/repositories/customerRepository').getPasswordlessAccount(made.id, db), null);
+    // The only way in cannot be removed.
+    assert.equal(await social.unlink(made.id, 'google'), false);
 
-    await db.execute('UPDATE customers SET is_blocked=1 WHERE id=?', [first]);
+    await db.execute('UPDATE customers SET is_blocked=1 WHERE id=?', [made.id]);
     assert.equal(await social.findCustomer('google', 'AbC123'), null);
-    await db.execute('UPDATE customers SET is_blocked=0 WHERE id=?', [first]);
+    await assert.rejects(social.createAccount('google', { id: 'AbC123', name: 'রহিম' }), /could not be used/);
+    await assert.rejects(social.createAccount('twitter', { id: 'x' }));
+  });
 
-    assert.equal(await social.unlink(second, 'google'), false);
-    assert.equal(await social.unlink(first, 'google'), true);
-    assert.equal(await social.findCustomer('google', 'AbC123'), null);
+  test('an empty new account can be folded into the older one, without deleting anything', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+    const older = await customer('01810000001');
+    const fresh = await social.createAccount('google', { id: 'join-1', name: 'করিম' });
+    assert.equal(await social.canJoinOlderAccount(fresh.id), true);
+    assert.equal(await social.canJoinOlderAccount(older), false);
+    await social.joinOlderAccount(fresh.id, older);
+    assert.equal(Number((await social.findCustomer('google', 'join-1')).id), older);
+    assert.equal(Number((await db.queryOne('SELECT status FROM customers WHERE id=?', [fresh.id])).status), 0);
+    // An account can have one sign-in of each kind.
+    const second = await social.createAccount('google', { id: 'join-2', name: 'করিম' });
+    await assert.rejects(social.joinOlderAccount(second.id, older), /already joined/);
+    assert.equal(Number((await social.findCustomer('google', 'join-2')).id), second.id);
+    // A normal account may remove a sign-in.
+    assert.equal(await social.unlink(older, 'google'), true);
+    assert.equal(await social.findCustomer('google', 'join-1'), null);
+  });
+
+  test('an account holding wallet money is not folded away', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+    const older = await customer('01810000002');
+    const fresh = await social.createAccount('facebook', { id: 'fb-wallet', name: 'সালমা' });
+    await db.execute('INSERT INTO customer_wallets(customer_id,balance_paisa,points_balance) VALUES(?,500,0)', [fresh.id]);
+    assert.equal(await social.canJoinOlderAccount(fresh.id), false);
+    await assert.rejects(social.joinOlderAccount(fresh.id, older), /customer care/);
   });
 
   test('removing a customer removes their sign-in links', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
-    const id = await customer('01810000003');
-    await social.link(id, 'facebook', '998877');
-    await db.execute('DELETE FROM customers WHERE id=?', [id]);
+    const fresh = await social.createAccount('facebook', { id: '998877', name: 'নাম' });
+    await db.execute('DELETE FROM customer_policy_acceptances WHERE customer_id=?', [fresh.id]);
+    await db.execute('DELETE FROM customers WHERE id=?', [fresh.id]);
     assert.equal(Number((await db.queryOne("SELECT COUNT(*) AS n FROM customer_social_logins WHERE provider_user_id='998877'")).n), 0);
   });
 });

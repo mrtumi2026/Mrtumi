@@ -25,41 +25,18 @@ const social = require('../repositories/customerSocialRepository');
 const socialLogin = require('../services/socialLoginService');
 const { logger } = require('../utils/logger');
 const router = express.Router();
-const PENDING_SOCIAL_MS = 10 * 60 * 1000;
 const socialLimiter = createRateLimiter({ keyPrefix: 'customer-social-login', windowMs: 15 * 60 * 1000, max: 40 });
 const customerLoginLimiters = createLoginRateLimiters({ keyPrefix: 'customer-login', identifierFields: ['phone'], windowMs: 15 * 60 * 1000, maxPerIp: 2000, maxPerIpAccount: 10 });
 const registerLimiter = createRateLimiter({ keyPrefix: 'customer-register', windowMs: 60 * 60 * 1000, max: 5 });
 const isEn = (req) => req.locale === 'en';
 const { orderStatusLabel: statusLabel, paymentMethodLabel, paymentStatusLabel } = require('../utils/orderLabels');
-function formPage(req, res, title, error = '', extras = {}) { return res.status(error ? 400 : 200).render('customer/account-form', { title, error: error ? localizeError(error, req.locale) : '', isEn: isEn(req), customer: req.session.customerUser || null, socialProviders: socialLogin.readyProviders(res.locals.siteSettings || {}), pendingSocial: pendingSocial(req), ...extras }); }
-// A Google or Facebook sign-in waiting for the customer to prove which account is theirs.
-function pendingSocial(req) {
-  const pending = req.session?.pendingSocial;
-  return pending && Date.now() - Number(pending.at) < PENDING_SOCIAL_MS ? pending : null;
-}
-// Joined only when the form that showed the notice is the one submitted.
-function socialToJoin(req) {
-  const pending = pendingSocial(req);
-  return pending && req.body.link_social === pending.provider ? pending : null;
-}
-async function joinSocial(req, customer, pending) {
-  if (!pending) return;
-  const label = pending.provider === 'google' ? 'Google' : 'Facebook';
-  try {
-    await social.link(customer.id, pending.provider, pending.id, auditEvidence(req));
-    req.flash('success', isEn(req) ? `${label} sign-in is now joined to your account.` : `${label} লগইন আপনার অ্যাকাউন্টে যুক্ত হয়েছে।`);
-  } catch (error) {
-    if (!error.statusCode || error.statusCode >= 500) throw error;
-    req.flash('error', isEn(req) ? `${label} could not be joined: it is already in use.` : `${label} যুক্ত করা যায়নি: এটি আগে থেকেই ব্যবহার হচ্ছে।`);
-  }
-}
+function formPage(req, res, title, error = '', extras = {}) { return res.status(error ? 400 : 200).render('customer/account-form', { title, error: error ? localizeError(error, req.locale) : '', isEn: isEn(req), customer: req.session.customerUser || null, socialProviders: socialLogin.readyProviders(res.locals.siteSettings || {}), ...extras }); }
 async function signInCustomer(req, customer) {
   const guestCart = Array.isArray(req.session.cart) ? req.session.cart : [];
   const cartUnselected = req.session.cartUnselected || [];
   const locale = req.session.locale;
   await new Promise((resolve, reject) => req.session.regenerate((err) => err ? reject(err) : resolve()));
   req.session.customerUser = customer;
-  delete req.session.pendingSocial;
   delete req.session.socialFlow;
   if (locale) req.session.locale = locale;
   req.session.cartUnselected = cartUnselected;
@@ -78,8 +55,9 @@ router.get('/auth/:provider/start', socialLimiter, asyncHandler(async (req, res,
   if (!config?.ready) return next();
   if (req.session.customerUser?.id) return res.redirect('/customer/account');
   const { flow, url } = socialLogin.begin(config);
+  // Only a known page may be named, so the link can never send anyone to another site.
+  if (req.query.next === 'checkout') flow.next = 'checkout';
   req.session.socialFlow = flow;
-  delete req.session.pendingSocial;
   return res.redirect(url);
 }));
 router.get('/auth/:provider/callback', socialLimiter, asyncHandler(async (req, res, next) => {
@@ -100,19 +78,41 @@ router.get('/auth/:provider/callback', socialLimiter, asyncHandler(async (req, r
     logger.warn('Social sign-in failed', { provider: config.provider, message: String(error.message).slice(0, 160) });
     return failed();
   }
-  const customer = await social.findCustomer(config.provider, identity.id);
-  if (customer) {
-    await signInCustomer(req, customer);
-    return res.redirect('/customer/account');
+  // One click: a known sign-in opens its account, a new one gets an account made for it.
+  // An email address is never used to open an account that already exists.
+  let customer = await social.findCustomer(config.provider, identity.id);
+  const isNew = !customer;
+  if (isNew) {
+    try {
+      customer = await social.createAccount(config.provider, identity, auditEvidence(req));
+    } catch (error) {
+      if (!error.statusCode || error.statusCode >= 500) throw error;
+      return failed();
+    }
   }
-  // An email match is never enough to open an account: the password proves who owns it.
-  req.session.pendingSocial = { provider: config.provider, id: identity.id, name: identity.name, email: identity.email, at: Date.now() };
-  return res.redirect('/customer/login');
+  const destination = flow.next === 'checkout' ? '/customer/checkout' : '/customer/account';
+  await signInCustomer(req, customer);
+  if (isNew) req.flash('success', isEn(req) ? `Welcome! Your account is ready. Next time, just tap ${config.label}.` : `স্বাগতম! আপনার অ্যাকাউন্ট তৈরি হয়েছে। পরেরবার শুধু ${config.label} বাটনে চাপ দিলেই হবে।`);
+  return res.redirect(destination);
 }));
-router.get('/auth/cancel', (req, res) => {
-  delete req.session.pendingSocial;
-  return res.redirect('/customer/login');
-});
+// A new Google or Facebook account whose owner already had one: the old password proves it.
+router.post('/customer/account/social/join', requireCustomer, ...customerLoginLimiters, requireCsrf, asyncHandler(async (req, res) => {
+  const current = req.session.customerUser.id;
+  const back = (message) => { req.flash('error', message); return res.redirect('/customer/account#join-account'); };
+  let older = null;
+  try { older = await customers.authenticateCustomer(req.body.phone, req.body.password); } catch (err) { if (err.code !== 'VALIDATION_ERROR') throw err; }
+  if (!older) return back(isEn(req) ? 'Phone or password is incorrect.' : 'ফোন নম্বর অথবা পাসওয়ার্ড সঠিক নয়।');
+  try {
+    await social.joinOlderAccount(current, older.id, auditEvidence(req));
+  } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) throw error;
+    return back(error.message);
+  }
+  req.session.cartUnselected = req.session.cartUnselected || [];
+  await signInCustomer(req, older);
+  req.flash('success', isEn(req) ? 'Joined. Your older account is open, and one tap will open it from now on.' : 'যুক্ত হয়েছে। আপনার পুরোনো অ্যাকাউন্ট খুলেছে, এখন থেকে এক চাপেই এটি খুলবে।');
+  return res.redirect('/customer/account');
+}));
 router.post('/customer/account/social/unlink', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {
   if (await social.unlink(req.session.customerUser.id, String(req.body.provider || ''), auditEvidence(req))) {
     req.flash('success', isEn(req) ? 'That sign-in was removed. Use your phone number and password.' : 'লগইন সংযোগটি সরানো হয়েছে। ফোন নম্বর ও পাসওয়ার্ড দিয়ে লগইন করবেন।');
@@ -129,7 +129,6 @@ router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsr
     const policy = await privacy.getCurrentPolicy(req.locale);
     return formPage(req, res, isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন', isEn(req) ? 'Review and acknowledge the privacy notice to continue.' : 'চালিয়ে যেতে গোপনীয়তা নীতিটি পড়ে সম্মতি নিশ্চিত করুন।', { policyVersion: policy.version });
   }
-  const joining = socialToJoin(req);
   const guestCart = Array.isArray(req.session.cart) ? req.session.cart : [];
   const cartUnselected = req.session.cartUnselected || [];
   const title = isEn(req) ? 'Create account' : 'অ্যাকাউন্ট তৈরি করুন';
@@ -147,7 +146,6 @@ router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsr
   req.session.analyticsConsentChoice = '';
   await customers.mergeCart(account.id, guestCart);
   req.session.cart = await customers.listCart(account.id, req.locale);
-  await joinSocial(req, account, joining);
   return res.redirect('/customer/account');
 }));
 router.get('/customer/login', (req, res) => {
@@ -159,9 +157,7 @@ router.post('/customer/login', ...customerLoginLimiters, requireCsrf, asyncHandl
   let customer = null;
   try { customer = await customers.authenticateCustomer(req.body.phone, req.body.password); } catch (err) { if (err.code !== 'VALIDATION_ERROR') throw err; }
   if (!customer) return formPage(req, res, isEn(req) ? 'Customer login' : 'কাস্টমার লগইন', isEn(req) ? 'Phone or password is incorrect.' : 'ফোন নম্বর অথবা পাসওয়ার্ড সঠিক নয়।');
-  const social = socialToJoin(req);
   await signInCustomer(req, customer);
-  await joinSocial(req, customer, social);
   return res.redirect('/customer/account');
 }));
 router.post('/customer/logout', requireCsrf, asyncHandler(async (req, res) => {
@@ -217,7 +213,9 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
     ? (await require('../services/customerOrderTracking').listTrackedOrders(id, { locale: req.locale, limit: 1 }).catch(() => []))[0] || null
     : null;
   const socialLinks = await social.listForCustomer(id);
-  return res.render('customer/account', { socialLinks, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
+  const socialOnly = Boolean(profile.socialOnly);
+  const canJoinAccount = socialOnly && await social.canJoinOlderAccount(id);
+  return res.render('customer/account', { socialLinks, socialOnly, canJoinAccount, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
 }));
 
 router.post('/customer/account/set-password', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

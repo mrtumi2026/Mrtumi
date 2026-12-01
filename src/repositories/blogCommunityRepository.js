@@ -195,7 +195,7 @@ async function adminOverview() {
       JOIN customers u ON u.id=c.customer_id JOIN blogs b ON b.id=c.blog_id ORDER BY c.id DESC LIMIT 100`),
     db.queryAll(`SELECT r.id,r.blog_id,r.comment_id,r.reason,r.created_at,b.title,b.slug,c.body AS comment_body,c.status AS comment_status,u.name AS reporter
       FROM blog_reports r JOIN blogs b ON b.id=r.blog_id LEFT JOIN blog_comments c ON c.id=r.comment_id JOIN customers u ON u.id=r.customer_id WHERE r.status='open' ORDER BY r.id DESC LIMIT 100`),
-    db.queryAll('SELECT id,name,phone FROM customers WHERE community_blocked=1 ORDER BY id DESC LIMIT 200'),
+    db.queryAll("SELECT id,name,IF(phone LIKE 'social-%','Google/Facebook',phone) AS phone FROM customers WHERE community_blocked=1 ORDER BY id DESC LIMIT 200"),
     db.queryAll(`SELECT l.id,l.actor_type,l.actor_id,l.surface,l.reason,l.created_at,u.name AS customer_name,u.phone AS customer_phone,v.shop_name
       FROM contact_block_log l LEFT JOIN customers u ON l.actor_type='customer' AND u.id=l.actor_id LEFT JOIN vendors v ON l.actor_type='vendor' AND v.id=l.actor_id ORDER BY l.id DESC LIMIT 100`),
     approvalRequired(db),

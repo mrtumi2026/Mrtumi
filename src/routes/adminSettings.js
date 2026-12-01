@@ -135,7 +135,7 @@ router.get('/admin/sms/custom-send', asyncHandler(async (_req, res) => {
       status: l.delivery_status || l.status,
       created_at: l.created_at || '—'
     }));
-    const custRows = await client.queryAll('SELECT name, phone FROM customers ORDER BY id DESC LIMIT 100');
+    const custRows = await client.queryAll("SELECT name, phone FROM customers WHERE phone NOT LIKE 'social-%' ORDER BY id DESC LIMIT 100");
     customers = custRows;
   } else {
     logs = db.all('SELECT * FROM sms_logs ORDER BY id DESC LIMIT 50');

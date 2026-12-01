@@ -66,6 +66,7 @@ async function createRecoveryLink(customerId, actor = {}) {
   const hash = crypto.createHash('sha256').update(token).digest('hex');
   return withTransaction(async (tx) => {
     const account = await tx.queryOne('SELECT id,name,phone,status,is_blocked FROM customers WHERE id=? FOR UPDATE', [id]);
+    if (account && String(account.phone).startsWith('social-')) throw new ValidationError('This customer signs in with Google or Facebook and has no password to reset.');
     if (!account) throw new NotFoundError('Customer account not found.');
     if (Number(account.status) !== 1 || Number(account.is_blocked) === 1) throw new ConflictError('This account is blocked or inactive.');
     await tx.execute('UPDATE customer_recovery_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE customer_id=? AND consumed_at IS NULL AND revoked_at IS NULL', [id]);

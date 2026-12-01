@@ -7,7 +7,7 @@
       <span class="mtp-avatar is-person" aria-hidden="true"><%= Array.from(String(profile.name || 'A').trim())[0] || 'A' %></span>
       <div>
         <h1><span class="visually-hidden"><%= isEn ? 'My account' : 'আমার অ্যাকাউন্ট' %>: </span><%= profile.name %></h1>
-        <span class="mtp-hero-phone"><%= profile.phone %></span>
+        <span class="mtp-hero-phone"><%= profile.phone || profile.email || (isEn ? 'Google / Facebook account' : 'Google / Facebook অ্যাকাউন্ট') %></span>
       </div>
     </div>
     <div class="mtp-money">
@@ -85,6 +85,22 @@
     </script>
   <% } %>
 
+  <% if (typeof canJoinAccount !== 'undefined' && canJoinAccount) { %>
+  <section class="mt-4">
+    <details class="account-panel" id="join-account">
+      <summary><span class="account-panel-icon" aria-hidden="true"><i class="fas fa-link"></i></span><span class="account-panel-text"><strong><%= isEn ? 'Had an account here before?' : 'আগে থেকে অ্যাকাউন্ট আছে?' %></strong><small><%= isEn ? 'Join it to see your old orders and wallet' : 'পুরোনো অর্ডার ও ওয়ালেট পেতে যুক্ত করুন' %></small></span><i class="fas fa-chevron-down account-panel-caret" aria-hidden="true"></i></summary>
+      <div class="account-panel-body">
+        <form method="post" action="/customer/account/social/join" class="row g-3">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="col-md-6"><label class="form-label" for="joinPhone"><%= isEn ? 'Old mobile number' : 'আগের মোবাইল নম্বর' %></label><input class="form-control" id="joinPhone" name="phone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX"></div>
+          <div class="col-md-6"><label class="form-label" for="joinPassword"><%= isEn ? 'That account’s password' : 'সেই অ্যাকাউন্টের পাসওয়ার্ড' %></label><input class="form-control" id="joinPassword" name="password" type="password" required maxlength="72" autocomplete="current-password"></div>
+          <div class="col-12"><button class="btn btn-success" type="submit"><%= isEn ? 'Join my old account' : 'পুরোনো অ্যাকাউন্ট যুক্ত করুন' %></button> <a class="btn btn-link" href="/customer/recovery"><%= isEn ? 'Forgot password?' : 'পাসওয়ার্ড ভুলে গেছেন?' %></a></div>
+        </form>
+      </div>
+    </details>
+  </section>
+  <% } %>
+
   <% if (typeof socialLinks !== 'undefined' && socialLinks.length) { %>
   <section class="mt-4" aria-labelledby="social-title">
     <h2 id="social-title" class="mtp-title"><%= isEn ? 'Quick sign-in' : 'সহজ লগইন' %></h2>
@@ -92,17 +108,17 @@
       <% socialLinks.forEach(function (item) { const label = item.provider === 'google' ? 'Google' : 'Facebook'; %>
       <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
         <span><strong><%= label %></strong> · <%= isEn ? 'joined' : 'যুক্ত আছে' %></span>
-        <form method="post" action="/customer/account/social/unlink">
+        <% if (!(typeof socialOnly !== 'undefined' && socialOnly)) { %><form method="post" action="/customer/account/social/unlink">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="provider" value="<%= item.provider %>">
           <button class="btn btn-sm btn-outline-danger" type="submit"><%= isEn ? 'Remove' : 'সরান' %></button>
-        </form>
+        </form><% } %>
       </li>
       <% }) %>
     </ul>
   </section>
   <% } %>
 
-  <% if (!needsPassword) { %>
+  <% if (!needsPassword && !(typeof socialOnly !== 'undefined' && socialOnly)) { %>
   <section class="mt-4" aria-labelledby="settings-title">
     <h2 id="settings-title" class="mtp-title"><%= isEn ? 'Account settings' : 'অ্যাকাউন্ট সেটিংস' %></h2>
     <details class="account-panel" id="edit-profile">

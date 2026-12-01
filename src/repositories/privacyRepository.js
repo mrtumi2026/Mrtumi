@@ -266,7 +266,7 @@ async function listAdminRequests({ status = '', type = '', pool } = {}) {
 async function getAdminRequest(requestId, pool) {
   assertMysql();
   const id = requirePositiveInt(requestId, 'Privacy request ID');
-  const row = await client(pool).queryOne('SELECT r.*,c.name AS customer_name,c.phone AS customer_phone,c.email AS customer_email FROM customer_privacy_requests r JOIN customers c ON c.id=r.customer_id WHERE r.id=?', [id]);
+  const row = await client(pool).queryOne("SELECT r.*,c.name AS customer_name,IF(c.phone LIKE 'social-%','',c.phone) AS customer_phone,c.email AS customer_email FROM customer_privacy_requests r JOIN customers c ON c.id=r.customer_id WHERE r.id=?", [id]);
   if (!row) throw new NotFoundError('Privacy request not found.');
   return { ...withReference(row), requested_data: row.requested_data_json ? JSON.parse(row.requested_data_json) : null };
 }

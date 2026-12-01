@@ -1,4 +1,5 @@
 'use strict';
+const { withVisiblePhone } = require('../utils/socialPhone');
 
 const { env } = require('../config/env');
 const { getPool, createQueryClient } = require('../db/mysqlPool');
@@ -154,7 +155,7 @@ async function findCustomerById(id, poolOverride = null, config = env) {
     return sqliteDb.get('SELECT id,name,phone,email,status,is_blocked FROM customers WHERE id = ? AND status = 1 AND is_blocked = 0', id) || null;
   }
   const client = getClient(poolOverride);
-  return client.queryOne('SELECT `id`,`name`,`phone`,`email`,`status`,`is_blocked` FROM `customers` WHERE `id` = ? AND `status`=1 AND `is_blocked`=0 LIMIT 1', [id]);
+  return withVisiblePhone(await client.queryOne('SELECT `id`,`name`,`phone`,`email`,`status`,`is_blocked` FROM `customers` WHERE `id` = ? AND `status`=1 AND `is_blocked`=0 LIMIT 1', [id]));
 }
 
 async function loadLayoutNavigationContext(isAdminPath = false, poolOverride = null, config = env) {

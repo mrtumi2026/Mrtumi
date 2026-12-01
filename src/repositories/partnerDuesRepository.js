@@ -15,7 +15,7 @@ async function listDues() {
     SELECT 'vendor' AS type,v.id,v.shop_name AS name,v.phone,-w.available_balance AS due_paisa FROM vendor_wallets w JOIN vendors v ON v.id=w.vendor_id WHERE w.available_balance<0
     UNION ALL SELECT 'reseller',r.id,r.shop_name,r.phone,-w.available_balance FROM partner_wallets w JOIN resellers r ON r.id=w.reseller_id WHERE w.available_balance<0
     UNION ALL SELECT 'affiliate',a.id,a.name,a.phone,-a.balance_paisa FROM affiliates a WHERE a.balance_paisa<0
-    UNION ALL SELECT 'customer',c.id,c.name,c.phone,-w.balance_paisa FROM customer_wallets w JOIN customers c ON c.id=w.customer_id WHERE w.balance_paisa<0
+    UNION ALL SELECT 'customer',c.id,c.name,IF(c.phone LIKE 'social-%','',c.phone),-w.balance_paisa FROM customer_wallets w JOIN customers c ON c.id=w.customer_id WHERE w.balance_paisa<0
     ORDER BY due_paisa DESC LIMIT 500`);
 }
 

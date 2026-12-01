@@ -21,7 +21,7 @@ async function listCustomers({search=''}={}, {pool=null}={}) {
   const term=String(search||'').trim().slice(0,120);
   const where=term?'WHERE (name LIKE ? OR phone LIKE ?)':'';
   const params=term?[`%${term}%`,`%${term}%`]:[];
-  return customerClient(pool).queryAll(`SELECT id,name,phone,address,total_orders,status
+  return customerClient(pool).queryAll(`SELECT id,name,IF(phone LIKE 'social-%','Google/Facebook',phone) AS phone,address,total_orders,status
     FROM customers ${where} ORDER BY id DESC`,params);
 }
 async function insertAudit(tx,actor,id,after) {

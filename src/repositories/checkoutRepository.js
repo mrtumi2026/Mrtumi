@@ -1,4 +1,5 @@
 'use strict';
+const { isSocialPhone } = require('../utils/socialPhone');
 
 const orderRestriction = require('../services/orderRestrictionService');
 const crypto=require('crypto');
@@ -188,7 +189,10 @@ async function createOrder(input,options={}){
     let coupon={amount:0,code:''};const couponCode=String(input.coupon_code||'').trim().toUpperCase();
     if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);coupon=couponAmount(row,subtotal);}
     let customerId=null;
-    if(sessionCustomer?.id){const customer=await tx.queryOne('SELECT id,phone,status,is_blocked FROM customers WHERE id=? FOR UPDATE',[requirePositiveInt(sessionCustomer.id,'customer ID')]);if(!customer||Number(customer.status)!==1||Number(customer.is_blocked)===1||normalizeBdPhone(customer.phone)!==phone)throw new ConflictError('Sign in with an account matching the delivery phone, or continue as a guest.');customerId=Number(customer.id);}
+    if(sessionCustomer?.id){const customer=await tx.queryOne('SELECT id,phone,status,is_blocked FROM customers WHERE id=? FOR UPDATE',[requirePositiveInt(sessionCustomer.id,'customer ID')]);const socialOnly=Boolean(customer)&&isSocialPhone(customer.phone);if(!customer||Number(customer.status)!==1||Number(customer.is_blocked)===1||(!socialOnly&&normalizeBdPhone(customer.phone)!==phone))throw new ConflictError('Sign in with an account matching the delivery phone, or continue as a guest.');
+      // A Google or Facebook account has no number of its own, but may not use a number that has a password account.
+      if(socialOnly&&await tx.queryOne("SELECT id FROM customers WHERE phone=? AND password_hash<>'' AND status=1 AND is_blocked=0 LIMIT 1",[phone]))throw new ConflictError('This mobile number already has an account. Open My account and join your older account first.');
+      customerId=Number(customer.id);}
     // A number that already has a password account can only be used by someone who knows that password.
     let linkedByPassword=false;
     if(!customerId){

@@ -61,7 +61,7 @@ async function listPosFormData(poolOverride = null) {
                   ORDER BY p.id DESC`),
     db.queryAll(`SELECT id,COALESCE(NULLIF(name_en,''),name_bn) AS name
                    FROM categories WHERE status=1 ORDER BY sort_order ASC,id ASC`),
-    db.queryAll('SELECT id,name,phone,address FROM customers ORDER BY id DESC LIMIT 100'),
+    db.queryAll("SELECT id,name,phone,address FROM customers WHERE phone NOT LIKE 'social-%' ORDER BY id DESC LIMIT 100"),
     db.queryAll('SELECT id,name,code FROM courier_apis WHERE status=1 ORDER BY id ASC'),
   ]);
   return {

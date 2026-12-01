@@ -7,7 +7,7 @@ const { env } = require('../config/env');
 const ENTITY_TABLE = Object.freeze({ customers: 'customers', vendors: 'vendors', products: 'products', categories: 'categories', orders: 'orders' });
 const ENTITY_LABELS = Object.freeze({ customers: 'Customer', vendors: 'Vendor', products: 'Product', categories: 'Category', orders: 'Order' });
 const ENTITY_SEARCH = Object.freeze({
-  customers: "SELECT id,CONCAT(name,' · ',phone) AS label FROM customers WHERE test_data_group_id IS NULL AND (?='' OR name LIKE ? OR phone LIKE ? OR email LIKE ?) ORDER BY id DESC LIMIT 50",
+  customers: "SELECT id,CONCAT(name,' · ',IF(phone LIKE 'social-%','Google/Facebook',phone)) AS label FROM customers WHERE test_data_group_id IS NULL AND (?='' OR name LIKE ? OR phone LIKE ? OR email LIKE ?) ORDER BY id DESC LIMIT 50",
   vendors: "SELECT id,CONCAT(shop_name,' · ',phone) AS label FROM vendors WHERE test_data_group_id IS NULL AND (?='' OR shop_name LIKE ? OR owner_name LIKE ? OR phone LIKE ? OR email LIKE ?) ORDER BY id DESC LIMIT 50",
   products: "SELECT id,CONCAT(name_en,' / ',name_bn,' · ',sku) AS label FROM products WHERE test_data_group_id IS NULL AND (?='' OR name_en LIKE ? OR name_bn LIKE ? OR sku LIKE ?) ORDER BY id DESC LIMIT 50",
   categories: "SELECT id,CONCAT(name_en,' / ',name_bn,' · ',slug) AS label FROM categories WHERE test_data_group_id IS NULL AND (?='' OR name_en LIKE ? OR name_bn LIKE ? OR slug LIKE ?) ORDER BY id DESC LIMIT 50",
@@ -116,7 +116,7 @@ async function groupDetail(groupId,{pool=null}={}){
   const id=positiveId(groupId,'Group'),c=client(pool),group=await c.queryOne('SELECT * FROM test_data_groups WHERE id=?',[id]);if(!group)throw new NotFoundError('Test-data group not found.');
   const counts=await groupCounts(c,id),blockers=await blockersFor(c,id,counts),cleanupRuns=await c.queryAll('SELECT id,actor_user_id,scope_json,result,detail,created_at FROM test_data_cleanup_runs WHERE group_id=? ORDER BY id DESC LIMIT 25',[id]);
   const markedRecords={
-    customers:await c.queryAll("SELECT id,CONCAT(name,' · ',phone) AS label FROM customers WHERE test_data_group_id=? ORDER BY id LIMIT 200",[id]),
+    customers:await c.queryAll("SELECT id,CONCAT(name,' · ',IF(phone LIKE 'social-%','Google/Facebook',phone)) AS label FROM customers WHERE test_data_group_id=? ORDER BY id LIMIT 200",[id]),
     vendors:await c.queryAll("SELECT id,CONCAT(shop_name,' · ',phone) AS label FROM vendors WHERE test_data_group_id=? ORDER BY id LIMIT 200",[id]),
     products:await c.queryAll("SELECT id,CONCAT(name_en,' / ',name_bn,' · ',sku) AS label FROM products WHERE test_data_group_id=? ORDER BY id LIMIT 200",[id]),
     categories:await c.queryAll("SELECT id,CONCAT(name_en,' / ',name_bn,' · ',slug) AS label FROM categories WHERE test_data_group_id=? ORDER BY id LIMIT 200",[id]),

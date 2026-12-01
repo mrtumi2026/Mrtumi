@@ -39,6 +39,16 @@
             <h1 class="h5 fw-bold mb-1"><%= t('store.deliveryInfoTitle') %></h1>
             <p class="text-muted small mb-3"><%= t('store.deliveryInfoSub') %></p>
 
+            <% if (typeof socialProviders !== 'undefined' && socialProviders.length) { %>
+              <div class="border rounded-3 p-3 mb-3" id="checkoutSocial">
+                <p class="small fw-semibold mb-2"><%= checkoutEnglish ? 'Sign in with one tap to follow your order (optional)' : 'অর্ডারের খবর পেতে এক চাপে লগইন করুন (ঐচ্ছিক)' %></p>
+                <div class="d-flex flex-wrap gap-2">
+                  <% socialProviders.forEach(function (item) { %><a class="btn btn-outline-dark flex-fill" href="/auth/<%= item.provider %>/start?next=checkout" rel="nofollow"><i class="fab fa-<%= item.provider === 'google' ? 'google' : 'facebook' %> me-1" aria-hidden="true"></i><%= item.label %></a><% }) %>
+                </div>
+                <p class="small text-muted mb-0 mt-2"><%= checkoutEnglish ? 'By continuing you accept the' : 'চালিয়ে গেলে আপনি' %> <a href="/privacy-policy" target="_blank" rel="noopener"><%= checkoutEnglish ? 'privacy notice' : 'গোপনীয়তা নীতিতে' %></a><%= checkoutEnglish ? '.' : ' সম্মত হচ্ছেন।' %></p>
+              </div>
+            <% } %>
+
             <div class="row g-3">
               <div class="col-md-6">
                 <label for="ckName" class="form-label small fw-semibold"><%= t('store.fullName') %> *</label>

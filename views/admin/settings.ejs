@@ -420,7 +420,7 @@
 
           <% } else if (section === 'social_login') { %>
             <div class="col-12"><div class="alert alert-info mb-0 small">
-              <%= L('Customers can sign in with Google or Facebook. A button appears only when it is switched on here and both its keys are saved. The first time, a customer must still sign in with phone and password (or create an account) to join it.', 'কাস্টমার Google বা Facebook দিয়ে লগইন করতে পারবেন। এখানে চালু থাকলে এবং দুটি key সেভ থাকলেই কেবল বোতাম দেখা যাবে। প্রথমবার কাস্টমারকে ফোন ও পাসওয়ার্ড দিয়ে লগইন করে (বা অ্যাকাউন্ট খুলে) যুক্ত করতে হবে।') %>
+              <%= L('Customers can sign in with Google or Facebook. A button appears only when it is switched on here and both its keys are saved. One tap signs the customer in. The first time, an account is created automatically with no form or password; the mobile number is asked only with an order.', 'কাস্টমার Google বা Facebook দিয়ে লগইন করতে পারবেন। এখানে চালু থাকলে এবং দুটি key সেভ থাকলেই কেবল বোতাম দেখা যাবে। এক চাপেই লগইন হবে। প্রথমবার কোনো ফর্ম বা পাসওয়ার্ড ছাড়াই অ্যাকাউন্ট নিজে খুলবে; মোবাইল নম্বর লাগবে শুধু অর্ডারের সময়।') %>
               <div class="mt-2"><%= L('Paste these addresses exactly into the provider:', 'নিচের ঠিকানাগুলো হুবহু Google ও Meta-তে বসান:') %></div>
               <div>Google redirect URI: <code style="word-break:break-all"><%= socialUrls.google %></code></div>
               <div>Facebook redirect URI: <code style="word-break:break-all"><%= socialUrls.facebook %></code></div>

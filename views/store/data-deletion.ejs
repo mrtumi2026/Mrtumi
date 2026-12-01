@@ -2,15 +2,17 @@
 <main id="mainContent" class="container py-4" style="max-width:760px">
   <h1 class="h3"><%= title %></h1>
   <% if (isEn) { %>
-  <p>If you signed in with Google or Facebook, we keep only the ID number that service gives for you, joined to your account here. Your name and email are saved only when you use them to create or edit your account. We do not keep Google or Facebook access tokens, passwords, photos or friend lists.</p>
+  <p>If you signed in with Google or Facebook, we keep only the ID number that service gives for you, joined to your account here. The first time, we also save the name and email that service gives, to create your account. We do not keep Google or Facebook access tokens, passwords, photos or friend lists.</p>
   <h2 class="h5">Remove the Google or Facebook sign-in</h2>
-  <ol><li><a href="/customer/login">Sign in</a> to your account.</li><li>Under “Quick sign-in”, press “Remove”. The stored ID is deleted at once.</li></ol>
+  <ol><li><a href="/customer/login">Sign in</a> to your account.</li><li>If your account also has a mobile number and password: under “Quick sign-in”, press “Remove”. The stored ID is deleted at once.</li></ol>
+  <p>If Google or Facebook is your only way to sign in, send the deletion request below.</p>
   <h2 class="h5">Ask us to delete your account data</h2>
   <p>Open the <a href="/customer/account/privacy-requests">Privacy &amp; Data Rights Center</a> (sign in needed) and send a deletion request<% if (siteSettings.site_phone) { %>, or call <a href="tel:<%= siteSettings.site_phone %>"><%= siteSettings.site_phone %></a><% } %><% if (siteSettings.site_email) { %> or email <a href="mailto:<%= siteSettings.site_email %>"><%= siteSettings.site_email %></a><% } %>. Records we must keep, such as order history, are explained in our <a href="/privacy-policy">privacy policy</a>.</p>
   <% } else { %>
-  <p>আপনি Google বা Facebook দিয়ে লগইন করলে, সেই সেবা আপনার জন্য যে আইডি নম্বর দেয় শুধু সেটি এখানে আপনার অ্যাকাউন্টের সাথে রাখি। নাম ও ইমেইল কেবল তখনই সেভ হয়, যখন আপনি সেগুলো দিয়ে অ্যাকাউন্ট খোলেন বা বদলান। Google বা Facebook-এর টোকেন, পাসওয়ার্ড, ছবি বা বন্ধু তালিকা আমরা রাখি না।</p>
+  <p>আপনি Google বা Facebook দিয়ে লগইন করলে, সেই সেবা আপনার জন্য যে আইডি নম্বর দেয় শুধু সেটি এখানে আপনার অ্যাকাউন্টের সাথে রাখি। প্রথমবার আপনার অ্যাকাউন্ট খুলতে সেই সেবা থেকে পাওয়া নাম ও ইমেইলও সেভ করি। Google বা Facebook-এর টোকেন, পাসওয়ার্ড, ছবি বা বন্ধু তালিকা আমরা রাখি না।</p>
   <h2 class="h5">Google বা Facebook লগইন সরাতে</h2>
-  <ol><li>অ্যাকাউন্টে <a href="/customer/login">লগইন করুন</a>।</li><li>“সহজ লগইন” অংশে “সরান” চাপুন। সংরক্ষিত আইডি সঙ্গে সঙ্গে মুছে যাবে।</li></ol>
+  <ol><li>অ্যাকাউন্টে <a href="/customer/login">লগইন করুন</a>।</li><li>অ্যাকাউন্টে মোবাইল নম্বর ও পাসওয়ার্ডও থাকলে: “সহজ লগইন” অংশে “সরান” চাপুন। সংরক্ষিত আইডি সঙ্গে সঙ্গে মুছে যাবে।</li></ol>
+  <p>Google বা Facebook-ই আপনার লগইনের একমাত্র উপায় হলে নিচের নিয়মে মোছার অনুরোধ পাঠান।</p>
   <h2 class="h5">অ্যাকাউন্টের তথ্য মোছার অনুরোধ</h2>
   <p><a href="/customer/account/privacy-requests">Privacy &amp; Data Rights Center</a>-এ গিয়ে (লগইন লাগবে) মোছার অনুরোধ পাঠান<% if (siteSettings.site_phone) { %>, অথবা <a href="tel:<%= siteSettings.site_phone %>"><%= siteSettings.site_phone %></a> নম্বরে কল করুন<% } %><% if (siteSettings.site_email) { %> বা <a href="mailto:<%= siteSettings.site_email %>"><%= siteSettings.site_email %></a>-এ ইমেইল করুন<% } %>। অর্ডারের ইতিহাসের মতো যে তথ্য রাখতে হয়, তা <a href="/privacy-policy">গোপনীয়তা নীতিতে</a> বলা আছে।</p>
   <% } %>
