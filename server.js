@@ -163,6 +163,7 @@ app.use(adminSettingsRoutes);
 app.use(phase06Routes);
 app.use(phase08AdminRoutes);
 app.use(d7AdminRoutes);
+app.use(require('./src/routes/partnerRecovery'));
 app.use(vendorOnboardingRoutes);
 app.use(vendorPanelRoutes);
 app.use(resellerPanelRoutes);

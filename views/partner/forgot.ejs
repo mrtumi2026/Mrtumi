@@ -1,0 +1,71 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn);
+   const who = { vendor: L('Vendor', 'ভেন্ডর'), reseller: L('Reseller', 'রিসেলার'), affiliate: L('Affiliate', 'অ্যাফিলিয়েট') }[type]; %>
+<!DOCTYPE html>
+<html lang="<%= typeof htmlLang !== 'undefined' ? htmlLang : 'bn' %>">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="pb-sid" content="<%= typeof sessionToken !== 'undefined' ? sessionToken : '' %>" />
+    <meta name="robots" content="noindex" />
+    <title><%= L('Forgot password', 'পাসওয়ার্ড ভুলে গেছেন') %> — <%= who %> — <%= siteSettings.site_name %></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="shortcut icon" href="<%= siteSettings.favicon || '/uploads/brand/mt-favicon.png' %>" />
+    <script src="/frontEnd/js/pb-session.js?v=<%= locals.assetV || '' %>"></script>
+    <link href="/lib/bootstrap/bootstrap.min.css?v=5.3.3" rel="stylesheet" />
+    <link href="/shared/css/mrtumi-design-system.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
+    <link href="/lib/fontawesome/css/all.min.css?v=6.5.2" rel="stylesheet" />
+    <link href="/shared/css/mt-join.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
+  </head>
+  <body class="mt-join-page">
+    <a href="#mainContent" class="mt-skip-link"><%= t('a11y.skipToContent') %></a>
+    <div class="mt-join mt-join--<%= type %>">
+    <%- include('../partials/join-aside', { kind: type }) %>
+    <main id="mainContent" class="mt-join-main">
+      <div>
+        <div class="mt-join-tools"><%- include('../partials/lang-switch') %></div>
+        <h1 class="h5 fw-bold mb-3"><%= who %>: <%= L('set a new password', 'নতুন পাসওয়ার্ড নিন') %></h1>
+        <%- include('../partials/alert-banner', { type: 'error', message: error }) %>
+
+        <% if (step === 'done') { %>
+          <div class="alert alert-success" role="status"><%= L('Your password has been changed. Sign in with the new password.', 'আপনার পাসওয়ার্ড বদলানো হয়েছে। নতুন পাসওয়ার্ড দিয়ে লগইন করুন।') %></div>
+          <a href="/<%= type %>/login" class="btn mt-join-btn w-100"><%= L('Sign in', 'লগইন করুন') %> →</a>
+        <% } else if (!ready) { %>
+          <div class="alert alert-warning" role="alert"><%= L('Password reset by SMS is not available now. Call our hotline: ', 'এখন SMS দিয়ে পাসওয়ার্ড বদলানো যাচ্ছে না। আমাদের হটলাইনে ফোন করুন: ') %><strong><%= siteSettings.site_phone %></strong></div>
+        <% } else if (step === 'phone') { %>
+          <form action="/<%= type %>/forgot" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <div class="mb-3">
+              <label for="pfPhone" class="form-label small fw-semibold"><%= L('Mobile number of your account *', 'আপনার অ্যাকাউন্টের মোবাইল নম্বর *') %></label>
+              <input type="tel" id="pfPhone" name="phone" class="form-control" placeholder="01XXXXXXXXX" inputmode="numeric" autocomplete="tel" required />
+            </div>
+            <button type="submit" class="btn mt-join-btn w-100"><%= L('Send code by SMS', 'SMS-এ কোড পাঠান') %></button>
+          </form>
+        <% } else { %>
+          <div class="alert alert-info small" role="status"><%= L('If a ' + who.toLowerCase() + ' account uses ' + sentTo + ', a 6-digit code has been sent to it by SMS. The code works for 10 minutes. Keep this page open.',
+            sentTo + ' নম্বরে ' + who + ' অ্যাকাউন্ট থাকলে SMS-এ ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডের মেয়াদ ১০ মিনিট। এই পেজ বন্ধ করবেন না।') %></div>
+          <form action="/<%= type %>/forgot/reset" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <div class="mb-3">
+              <label for="pfCode" class="form-label small fw-semibold"><%= L('6-digit code *', '৬ সংখ্যার কোড *') %></label>
+              <input type="text" id="pfCode" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+            </div>
+            <div class="mb-3">
+              <label for="pfPass" class="form-label small fw-semibold"><%= L('New password (at least 10 characters) *', 'নতুন পাসওয়ার্ড (কমপক্ষে ১০ অক্ষর) *') %></label>
+              <input type="password" id="pfPass" name="password" class="form-control" minlength="10" maxlength="72" autocomplete="new-password" required />
+            </div>
+            <div class="mb-3">
+              <label for="pfPass2" class="form-label small fw-semibold"><%= L('New password again *', 'নতুন পাসওয়ার্ড আবার *') %></label>
+              <input type="password" id="pfPass2" name="confirmation" class="form-control" minlength="10" maxlength="72" autocomplete="new-password" required />
+            </div>
+            <button type="submit" class="btn mt-join-btn w-100"><%= L('Change password', 'পাসওয়ার্ড বদলান') %></button>
+          </form>
+          <p class="small mt-3 mb-0"><a href="/<%= type %>/forgot"><%= L('Get a new code', 'নতুন কোড নিন') %></a></p>
+        <% } %>
+
+        <% if (step !== 'done') { %><p class="small mt-3"><a href="/<%= type %>/login">← <%= L('Back to sign in', 'লগইন পেজে ফিরে যান') %></a></p><% } %>
+      </div>
+    </main>
+    </div>
+    <script src="/shared/js/mrtumi-ui.js?v=<%= locals.assetV || '' %>"></script>
+    <script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
+  </body>
+</html>

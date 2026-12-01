@@ -3,6 +3,11 @@
 // Second language for messages that were written in one language only.
 // BN_TO_EN covers Bangla source text; EN_TO_BN covers English source text.
 const BN_TO_EN = new Map(Object.entries({
+  'এই নম্বরে অনেকবার কোড চাওয়া হয়েছে। এক ঘণ্টা পরে চেষ্টা করুন।': 'Too many codes were asked for this number. Try again in one hour.',
+  'কোডটি সঠিক নয় বা মেয়াদ শেষ। নতুন কোড নিন।': 'The code is wrong or has expired. Get a new code.',
+  'পাসওয়ার্ড কমপক্ষে ১০ অক্ষরের হতে হবে।': 'The password must have at least 10 characters.',
+  'দুই ঘরের পাসওয়ার্ড মেলেনি।': 'The two passwords do not match.',
+  'অনেকবার ভুল কোড দেওয়া হয়েছে। এক ঘণ্টা পরে নতুন কোড নিন।': 'Too many wrong codes. Get a new code in one hour.',
   'IP / মোবাইল নম্বর সফলভাবে ব্লক তালিকায় যুক্ত হয়েছে।': 'The IP / mobile number was added to the block list.',
   'অনুগ্রহ করে আপনার পূর্ণ নাম, ১১ সংখ্যার মোবাইল নম্বর এবং সম্পূর্ণ ঠিকানা সঠিকভাবে দিন।': 'Please enter your full name, 11-digit mobile number and complete address.',
   'অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর প্রদান করুন।': 'Please enter a valid 11-digit mobile number.',

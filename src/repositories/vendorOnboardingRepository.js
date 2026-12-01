@@ -60,8 +60,9 @@ async function register(input,documents,{pool}={}){
   await assertNoContact([shop,category,wantedSlug],{actorType:'vendor',actorId:null,surface:'shop_profile'});
   const passwordHash=await bcrypt.hash(password,12),nidCipher=pii.encryptVendorPii(nid),nidHash=pii.hashVendorPii(nid);
   try{return await mysql.withTransaction(async tx=>{
-    const duplicate=await tx.queryOne('SELECT id FROM vendors WHERE phone=? OR email=? LIMIT 1 FOR UPDATE',[phone,mail]);
-    if(duplicate)throw new ConflictError('A vendor account already exists for this phone or email.');
+    // Say which one is taken: an email already in use must not look like a taken mobile number.
+    if(await tx.queryOne('SELECT id FROM vendors WHERE phone=? LIMIT 1 FOR UPDATE',[phone]))throw new ConflictError('A vendor account already exists for this mobile number.');
+    if(await tx.queryOne('SELECT id FROM vendors WHERE email=? LIMIT 1 FOR UPDATE',[mail]))throw new ConflictError('This email is used by another vendor account. Use a different email.');
     const duplicateNid=await tx.queryOne('SELECT vendor_id FROM vendor_applications WHERE nid_hash=? LIMIT 1 FOR UPDATE',[nidHash]);
     if(duplicateNid)throw new ConflictError('This NID is already associated with a vendor application.');
     const result=await tx.execute("INSERT INTO vendors(shop_name,owner_name,phone,email,address,district,upazila,password_hash,commission_rate_bps,balance_paisa,verified,status,lifecycle_status,trust_level) VALUES(?,?,?,?,?,?,?,?,0,0,0,1,'pending','new')",[shop,owner,phone,mail,address,district,upazila,passwordHash]);

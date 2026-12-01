@@ -81,6 +81,9 @@ function detectSessionActor(sess) {
   if (sess.resellerUser && sess.resellerUser.id) {
     return { actorType: 'reseller', actorId: Number(sess.resellerUser.id) };
   }
+  if (sess.affiliateUser && sess.affiliateUser.id) {
+    return { actorType: 'affiliate', actorId: Number(sess.affiliateUser.id) };
+  }
   if (sess.customerUser && sess.customerUser.id) {
     return { actorType: 'customer', actorId: Number(sess.customerUser.id) };
   }

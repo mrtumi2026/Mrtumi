@@ -121,7 +121,7 @@ async function deleteSession(sid, poolOverride = null, config = env) {
 async function revokeActorSessions(actorType, actorId, exceptSid = '', { pool = null, config = env } = {}) {
   const type = String(actorType || '').trim();
   const id = Number(actorId);
-  if (!['admin', 'vendor', 'reseller', 'customer'].includes(type) || !Number.isSafeInteger(id) || id < 1) return 0;
+  if (!['admin', 'vendor', 'reseller', 'affiliate', 'customer'].includes(type) || !Number.isSafeInteger(id) || id < 1) return 0;
   if (!isMysqlMode(config) && !pool) {
     ensureSqliteSessionTable();
     const sessionKey = `${type}User`;
