@@ -124,15 +124,19 @@
             <div class="cd-pill"><strong class="cd-s">00</strong><span><%= locale === 'bn' ? 'সেকেন্ড' : 'S' %></span></div>
           </div>
         <% } %>
-        <a href="/flash-sales" aria-label="<%= t('common.viewAll') %>: <%= t('store.flashShort') %>"><%= t('store.dealSeeAll') %> →</a>
+        <a class="deal-all" href="/flash-sales" aria-label="<%= t('common.viewAll') %>: <%= t('store.flashShort') %>"><%= t('common.viewAll') %></a>
       </div>
 
-      <div class="row home-cards">
-        <% flashProducts.forEach(function(p) { %>
-          <div class="col-4 col-md-3 col-lg-2">
-            <%- include('partials/product-card', { p: p, showStockMeta: true, compact: true }) %>
-          </div>
-        <% }) %>
+      <div class="home-rail<%= flashProducts.length <= 3 ? ' rail-one' : '' %><%= flashProducts.length <= 6 ? ' rail-one-wide' : '' %>" data-rail>
+        <div class="rail-track home-cards">
+          <% flashProducts.forEach(function(p) { %>
+            <div class="rail-item">
+              <%- include('partials/product-card', { p: p, showStockMeta: true, compact: true }) %>
+            </div>
+          <% }) %>
+        </div>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
       </div>
     </section>
   <% } %>
@@ -150,35 +154,51 @@
             <div class="cd-pill"><strong class="cd-s">00</strong><span><%= locale === 'bn' ? 'সেকেন্ড' : 'S' %></span></div>
           </div>
         <% } %>
-        <a href="/hot-deals" aria-label="<%= t('common.viewAll') %>: <%= t('store.hotShort') %>"><%= t('store.dealSeeAll') %> →</a>
+        <a class="deal-all" href="/hot-deals" aria-label="<%= t('common.viewAll') %>: <%= t('store.hotShort') %>"><%= t('common.viewAll') %></a>
       </div>
 
-      <div class="row home-cards">
-        <% hotProducts.forEach(function(p) { %>
-          <div class="col-4 col-md-3 col-lg-2">
-            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
-          </div>
-        <% }) %>
+      <div class="home-rail<%= hotProducts.length <= 3 ? ' rail-one' : '' %><%= hotProducts.length <= 6 ? ' rail-one-wide' : '' %>" data-rail>
+        <div class="rail-track home-cards">
+          <% hotProducts.forEach(function(p) { %>
+            <div class="rail-item">
+              <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
+            </div>
+          <% }) %>
+        </div>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
       </div>
     </section>
   <% } %>
 
-  <!-- Gift-Eligible Showcase (Shown ONLY when gift-flagged products exist in DB) -->
-  <% if (typeof giftProducts !== 'undefined' && giftProducts && giftProducts.length) { %>
-    <section class="mb-5" aria-label="<%= t('common.giftCorner') %>">
-      <div class="sec-head bg-white p-3 rounded-4 border" style="border-color:#fde68a !important; background:#fffbeb !important;">
-        <div>
-          <h2 class="fw-bold mb-0 fs-4" style="color:#92400e;">🎁 <%= t('common.giftCorner') %></h2>
-          <small class="text-muted"><%= t('store.trustGiftSub') %></small>
-        </div>
-        <a href="/all-products?deal=gift" class="btn btn-warning btn-sm fw-bold rounded-pill px-3"><%= t('common.viewAll') %> →</a>
+  <!-- Middle banner: Admin → Banner & Sliders, placement "home middle" -->
+  <% if (typeof middleBanner !== 'undefined' && middleBanner) { %>
+    <a class="home-mid-banner" href="<%= middleBanner.link %>">
+      <img src="<%= middleBanner.image %>" alt="<%= middleBanner.title || siteSettings.site_name %>" loading="lazy">
+    </a>
+  <% } %>
+
+  <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
+    <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">
+      <div class="sec-head">
+        <h2 class="fw-bold mb-0 fs-4">🏪 <%= t('store.shopRowTitle') %></h2>
       </div>
-      <div class="row home-cards">
-        <% giftProducts.slice(0, 6).forEach(function(p) { %>
-          <div class="col-4 col-md-3 col-lg-2">
-            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
-          </div>
-        <% }) %>
+      <div class="home-rail shop-rail<%= shopRow.length <= 3 ? ' rail-one' : '' %><%= shopRow.length <= 6 ? ' rail-one-wide' : '' %>" data-rail>
+        <ul class="rail-track home-shop-row">
+          <% shopRow.forEach(function(shop) { %>
+          <li>
+            <a href="/<%= shop.slug %>">
+              <% if (shop.logo) { %><img class="home-shop-logo" src="<%= shop.logo %>" alt="" loading="lazy">
+              <% } else { %><span class="home-shop-logo" aria-hidden="true"><%= Array.from(shop.name.trim())[0] || '🏪' %></span><% } %>
+              <strong><%= shop.name %></strong>
+              <small><%= fmt.number(shop.product_count) %><%= locale === 'en' ? ' ' : '' %><%= t('store.shopProducts') %></small>
+              <% if (shop.is_new) { %><span class="home-shop-new"><%= t('store.shopNew') %></span><% } %>
+            </a>
+          </li>
+          <% }) %>
+        </ul>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
       </div>
     </section>
   <% } %>
@@ -212,24 +232,23 @@
     <% } %>
   </section>
 
-  <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
-    <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">
-      <div class="sec-head">
-        <h2 class="fw-bold mb-0 fs-4">🏪 <%= t('store.shopRowTitle') %></h2>
+  <!-- Gift-Eligible Showcase (Shown ONLY when gift-flagged products exist in DB) -->
+  <% if (typeof giftProducts !== 'undefined' && giftProducts && giftProducts.length) { %>
+    <section class="mb-5" aria-label="<%= t('common.giftCorner') %>">
+      <div class="sec-head bg-white p-3 rounded-4 border" style="border-color:#fde68a !important; background:#fffbeb !important;">
+        <div>
+          <h2 class="fw-bold mb-0 fs-4" style="color:#92400e;">🎁 <%= t('common.giftCorner') %></h2>
+          <small class="text-muted"><%= t('store.trustGiftSub') %></small>
+        </div>
+        <a href="/all-products?deal=gift" class="btn btn-warning btn-sm fw-bold rounded-pill px-3"><%= t('common.viewAll') %> →</a>
       </div>
-      <ul class="home-shop-row">
-        <% shopRow.forEach(function(shop) { %>
-          <li>
-            <a href="/<%= shop.slug %>">
-              <% if (shop.logo) { %><img class="home-shop-logo" src="<%= shop.logo %>" alt="" loading="lazy">
-              <% } else { %><span class="home-shop-logo" aria-hidden="true"><%= Array.from(shop.name.trim())[0] || '🏪' %></span><% } %>
-              <strong><%= shop.name %></strong>
-              <small><%= fmt.number(shop.product_count) %><%= locale === 'en' ? ' ' : '' %><%= t('store.shopProducts') %></small>
-              <% if (shop.is_new) { %><span class="home-shop-new"><%= t('store.shopNew') %></span><% } %>
-            </a>
-          </li>
+      <div class="row home-cards">
+        <% giftProducts.slice(0, 6).forEach(function(p) { %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
+          </div>
         <% }) %>
-      </ul>
+      </div>
     </section>
   <% } %>
 

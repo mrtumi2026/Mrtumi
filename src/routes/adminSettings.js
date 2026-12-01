@@ -460,7 +460,7 @@ router.get('/admin/banner/manage', asyncHandler(async (req, res) => {
     createAction: '/admin/banner/create', updatePrefix: '/admin/banner/update', multipartForm: true, deletePrefix: '/admin/banner/delete', autoOpenModal: req.query.create === '1',
     columns: [{key:'id',label:'#'},{key:'image',label:'Preview',type:'image'},{key:'title',label:'Banner Title'},{key:'position',label:'Position',type:'badge'},{key:'link',label:'Target Link'},{key:'status',label:'Active',type:'status'}],
     fields: [{name:'title',label:'Banner Headline',type:'text',required:true},{name:'subtitle',label:'Subtitle',type:'text'},{name:'badge',label:'Badge',type:'text'},
-      {name:'position',label:'Placement',type:'select',options:[{value:'hero',label:'Hero Slider (Top)'},{value:'promo_mid',label:'Middle Promo Banner'}]},
+      {name:'position',label:'Placement',type:'select',options:[{value:'hero',label:'Hero Slider (Top)'},{value:'promo_mid',label:'Middle Promo Banner'},{value:'home_mid',label:'হোম পেজের মাঝের বড় ব্যানার (হট ডিলের নিচে)'}]},
       {name:'image_file',label:'Upload raster image (optional)',type:'file'},{name:'image_url',label:'Image URL / Path fallback',type:'text'},
       {name:'link_url',label:'Target URL',type:'text',value:'/all-products'},{name:'sort_order',label:'Display order',type:'number',value:'0'}], rows,
   });
@@ -474,7 +474,7 @@ router.post('/admin/banner/create', upload.single('image_file'), requireCsrfAndC
     generatedImage = req.file ? null : image;
     if (!image) image = String(req.body.image_url || req.body.image || '').trim();
     if (!validBannerImageUrl(image)) throw new ValidationError('Provide a valid banner image upload or an HTTP(S)/site-relative image URL.');
-    const b=req.body, position=['hero','promo_mid'].includes(b.position)?b.position:'hero';
+    const b=req.body, position=['hero','promo_mid','home_mid'].includes(b.position)?b.position:'hero';
     if (integrationsMysql()) await integrationsClient().execute('INSERT INTO banners (title,subtitle,badge,position,image_url,link_url,sort_order,status) VALUES (?,?,?,?,?,?,?,1)', [cleanBannerText(b.title,191),cleanBannerText(b.subtitle,255),cleanBannerText(b.badge,100),position,image,safeBannerLink(b.link_url||b.link),safeSortOrder(b.sort_order)]);
     else db.run('INSERT INTO banners (title,subtitle,badge,position,image,link,sort_order) VALUES (?,?,?,?,?,?,?)',cleanBannerText(b.title,191),cleanBannerText(b.subtitle,255),cleanBannerText(b.badge,100),position,image,safeBannerLink(b.link_url||b.link),safeSortOrder(b.sort_order));
   } catch (err) {
@@ -503,7 +503,7 @@ router.post('/admin/banner/update/:id', upload.single('image_file'), requireCsrf
    const submittedImage=String(b.image_url||'').trim();
    const image=newImage || (validBannerImageUrl(submittedImage)?submittedImage:oldImage);
    const title=cleanBannerText(b.title,191), subtitle=cleanBannerText(b.subtitle,255), badge=cleanBannerText(b.badge,100);
-   const position=['hero','promo_mid'].includes(b.position)?b.position:'hero';
+   const position=['hero','promo_mid','home_mid'].includes(b.position)?b.position:'hero';
    const link=safeBannerLink(b.link_url||b.link), sortOrder=safeSortOrder(b.sort_order);
    if(integrationsMysql()) await integrationsClient().execute('UPDATE banners SET title=?,subtitle=?,badge=?,position=?,image_url=?,link_url=?,sort_order=? WHERE id=?',[title,subtitle,badge,position,image,link,sortOrder,id]);
    else db.run('UPDATE banners SET title=?,subtitle=?,badge=?,position=?,image=?,link=?,sort_order=? WHERE id=?',title,subtitle,badge,position,image,link,sortOrder,id);

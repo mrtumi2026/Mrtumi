@@ -436,6 +436,44 @@
     });
   }
 
+  // Home page rails: swipe or arrows, and they move on by themselves unless someone is using them.
+  function initRails() {
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('[data-rail]').forEach(function (rail) {
+      var track = rail.querySelector('.rail-track');
+      var arrows = rail.querySelectorAll('[data-rail-step]');
+      if (!track) return;
+      var holdUntil = 0;
+      var visible = !('IntersectionObserver' in window);
+      function overflowing() { return track.scrollWidth - track.clientWidth > 4; }
+      function sync() { arrows.forEach(function (button) { button.hidden = !overflowing(); }); }
+      function move(step) {
+        var atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+        var atStart = track.scrollLeft <= 4;
+        var left = track.scrollLeft + step * (track.clientWidth + 6);
+        if (step > 0 && atEnd) left = 0;
+        if (step < 0 && atStart) left = track.scrollWidth;
+        track.scrollTo({ left: left, behavior: calm ? 'auto' : 'smooth' });
+      }
+      function hold() { holdUntil = Date.now() + 12000; }
+      arrows.forEach(function (button) {
+        button.addEventListener('click', function () { hold(); move(Number(button.getAttribute('data-rail-step'))); });
+      });
+      ['pointerdown', 'touchstart', 'wheel', 'focusin', 'mousemove'].forEach(function (name) {
+        rail.addEventListener(name, hold, { passive: true });
+      });
+      if (!visible) new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.4 }).observe(rail);
+      window.addEventListener('resize', sync);
+      sync();
+      if (!calm) {
+        window.setInterval(function () {
+          if (!visible || document.hidden || Date.now() < holdUntil || !overflowing() || document.querySelector('.modal.show, .offcanvas.show')) return;
+          move(1);
+        }, 4500);
+      }
+    });
+  }
+
   function initProductSearchSuggestions() {
     var input = document.getElementById('storeMainSearch');
     var form = input && input.closest('form');
@@ -517,6 +555,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    initRails();
     initProductSearchSuggestions();
     initCountdowns();
     window.syncCartUI({ cart: window.__INITIAL_CART || [] }, false);

@@ -93,4 +93,17 @@ describe('Home page choices with the database', () => {
     assert.equal(data.allProducts.length, 24);
     assert.ok(!data.shopRow.some((s) => s.id === vendors[1]));
   });
+
+  test('the middle banner appears only when one is uploaded, and a product always has related products', skip, async () => {
+    assert.equal((await load()).middleBanner, null);
+    await db.execute("INSERT INTO banners (title,position,image_url,link_url,sort_order,status) VALUES ('Mid','home_mid','/uploads/custom/mid.jpg','/hot-deals',1,1)");
+    assert.equal((await load()).middleBanner.link, '/hot-deals');
+    const lonely = Number((await db.execute("INSERT INTO categories (name_bn,name_en,slug,status) VALUES ('একা','Lonely','lonely-test',1)")).insertId);
+    const product = await db.queryOne('SELECT id,vendor_id FROM products WHERE vendor_id=? LIMIT 1', [vendors[2]]);
+    await db.execute('UPDATE products SET category_id=? WHERE id=?', [lonely, product.id]);
+    const detail = await storefront.getStorefrontProductDetail(String(product.id), { locale: 'bn' }, pool, { db: { client: 'mysql' } });
+    assert.equal(detail.relatedProducts.length, 12);
+    assert.ok(!detail.relatedProducts.some((p) => p.id === Number(product.id)));
+    assert.deepEqual(detail.relatedProducts.slice(0, 3).map((p) => Number(p.vendor_id)), [vendors[2], vendors[2], vendors[2]], 'the same shop comes first when the category has nothing else');
+  });
 });

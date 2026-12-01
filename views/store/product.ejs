@@ -445,10 +445,10 @@
   <% if (relatedProducts && relatedProducts.length) { %>
     <section aria-label="<%= t('store.relatedProductsHeading') %>">
       <h2 class="h5 fw-bold mb-3">🛒 <%= t('store.relatedProductsHeading') %></h2>
-      <div class="row g-3">
-        <% relatedProducts.slice(0, 4).forEach(function(rp) { %>
-          <div class="col-6 col-md-3">
-            <%- include('partials/product-card', { p: rp, showStockMeta: false }) %>
+      <div class="row home-cards">
+        <% relatedProducts.slice(0, 12).forEach(function(rp) { %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: rp, showStockMeta: false, compact: true }) %>
           </div>
         <% }) %>
       </div>

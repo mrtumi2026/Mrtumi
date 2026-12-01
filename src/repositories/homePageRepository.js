@@ -12,7 +12,7 @@ const KEYS = Object.freeze({
   sections: 'home_section_category_ids',
 });
 const FOR_YOU_COUNT = 24;
-const SHOP_ROW_LIMIT = 12;
+const SHOP_ROW_LIMIT = 24;
 const SECTION_LIMIT = 6;
 const NEW_SHOP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;

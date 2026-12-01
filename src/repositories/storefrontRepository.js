@@ -926,6 +926,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       hotCountdownIso: hotProducts.length > 0 ? hotWindow.countdownIso : null,
       giftProducts: [],
       categorySections,
+      middleBanner: null,
       shopRow: [],
       allProducts,
       recentBlogs,
@@ -946,6 +947,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
   const [
     rawHeroBanners,
     rawPromoBanners,
+    rawMiddleBanner,
     rawFlashRows,
     rawHotRows,
     rawGiftRows,
@@ -960,14 +962,17 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
     client.queryAll(
       "SELECT * FROM `banners` WHERE `position` = 'promo_mid' AND `status` = 1 ORDER BY `sort_order` ASC, `id` ASC"
     ),
+    client.queryOne(
+      "SELECT * FROM `banners` WHERE `position` = 'home_mid' AND `status` = 1 ORDER BY `sort_order` ASC, `id` ASC LIMIT 1"
+    ),
     flashWindow.active
       ? client.queryAll(
-          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_flash_sale\` = 1 ORDER BY p.\`id\` ASC LIMIT 12`
+          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_flash_sale\` = 1 ORDER BY p.\`id\` ASC LIMIT 30`
         )
       : Promise.resolve([]),
     hotWindow.active
       ? client.queryAll(
-          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_hot_deal\` = 1 ORDER BY p.\`id\` DESC LIMIT 12`
+          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_hot_deal\` = 1 ORDER BY p.\`id\` DESC LIMIT 30`
         )
       : Promise.resolve([]),
     client.queryAll(
@@ -1028,6 +1033,13 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       image: sanitizeImagePath(b.image_url, '/uploads/banner/banner-1.jpg'),
       link: String(b.link_url || '/all-products'),
     })),
+    middleBanner: rawMiddleBanner
+      ? {
+          title: replaceLegacyBrandTokens(rawMiddleBanner.title || '', locale),
+          image: sanitizeImagePath(rawMiddleBanner.image_url, '/uploads/banner/banner-1.jpg'),
+          link: String(rawMiddleBanner.link_url || '/all-products'),
+        }
+      : null,
     featuredCategories,
     flashProducts,
     flashCountdownIso: flashProducts.length > 0 ? flashWindow.countdownIso : null,
@@ -1118,12 +1130,13 @@ async function getStorefrontProductDetail(slugOrId, options = {}, poolOverride =
       "SELECT * FROM `reviews` WHERE `product_id` = ? AND `status` = 'approved' ORDER BY `id` DESC",
       [row.id]
     ),
-    row.category_id
-      ? client.queryAll(
-          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`category_id\` = ? AND p.\`id\` != ? ORDER BY p.\`id\` DESC LIMIT 4`,
-          [row.category_id, row.id]
-        )
-      : Promise.resolve([]),
+    client.queryAll(
+      // Same category first, then the same shop, then best sellers, so the list is never nearly empty.
+      `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`id\` != ?
+       ORDER BY (CASE WHEN ${MYSQL_IN_STOCK_SQL} THEN 0 ELSE 1 END), (p.\`category_id\` <=> ?) DESC,
+         (p.\`vendor_id\` <=> ?) DESC, p.\`sold_count\` DESC, p.\`id\` DESC LIMIT 12`,
+      [row.id, row.category_id, row.vendor_id]
+    ),
   ]);
 
   const relatedProducts = await attachVariantsMysql(rawRelated, client, locale);
