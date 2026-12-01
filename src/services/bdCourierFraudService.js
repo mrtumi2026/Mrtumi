@@ -3,6 +3,7 @@
 const { env } = require('../config/env');
 const settingsRepository = require('../repositories/settingsRepository');
 const sqliteDb = require('../db/database');
+const savedResults = require('../repositories/fraudResultRepository');
 const { getPool, createQueryClient } = require('../db/mysqlPool');
 const { logger } = require('../utils/logger');
 
@@ -167,7 +168,36 @@ async function queryBdCourier(phone, apiKey) {
  * kind: 'history' (there is a record to judge), 'new' (no record), 'open' (only unfinished orders),
  * 'unknown' (the store record could not be read).
  */
-async function checkPhoneFraud(rawPhone, { forVendor = false } = {}) {
+function liveResult(base, live, extra) {
+  const successRate = percent(live.totalDelivered, live.totalParcels);
+  return {
+    ...base,
+    ...live,
+    successRate,
+    rating: ratingFor(successRate),
+    kind: live.totalParcels > 0 ? 'history' : 'new',
+    isLiveApi: true,
+    provider: 'bdcourier_live',
+    ...extra
+  };
+}
+
+// Saving is a convenience: if it fails, the check itself still works.
+async function readSaved(phone) {
+  if (!isMysql()) return null;
+  try { return await savedResults.find(phone); } catch (err) { logger.warn(`Saved fraud result could not be read: ${err.message}`); return null; }
+}
+
+async function keepResult(phone, live) {
+  if (!isMysql()) return;
+  try { await savedResults.save(phone, live); } catch (err) { logger.warn(`Fraud result could not be saved: ${err.message}`); }
+}
+
+/**
+ * `credits` limits a vendor: hasCredit() says whether any check is left, reserve() takes one and
+ * returns { allowed, release }. A check stays used only when BD Courier answers.
+ */
+async function checkPhoneFraud(rawPhone, { forVendor = false, credits = null } = {}) {
   const phone = cleanPhone(rawPhone);
   if (!/^01\d{9}$/.test(phone)) {
     return {
@@ -182,29 +212,32 @@ async function checkPhoneFraud(rawPhone, { forVendor = false } = {}) {
   let externalState = 'not_used';
 
   const settings = await getSettings();
+  const outOfChecks = { phone, available: true, limitReached: true };
   if (!forVendor || settings.bdcourier_vendor_enabled !== '0') {
     const apiKey = String(settings.bdcourier_api_key || '').trim();
     externalState = 'off';
     if (apiKey && settings.bdcourier_enabled !== '0') {
+      // A saved answer costs nothing: BD Courier is not asked again.
+      const saved = await readSaved(phone);
+      if (saved) return liveResult(base, saved.live, { externalState: 'saved', savedAt: saved.fetchedAt, checkUsed: false });
+      const hold = credits ? await credits.reserve(phone) : null;
+      if (hold && !hold.allowed) return outOfChecks;
+      let live = null;
       try {
-        const live = await queryBdCourier(phone, apiKey);
-        const successRate = percent(live.totalDelivered, live.totalParcels);
-        return {
-          ...base,
-          ...live,
-          successRate,
-          rating: ratingFor(successRate),
-          kind: live.totalParcels > 0 ? 'history' : 'new',
-          externalState: 'ok',
-          isLiveApi: true,
-          provider: 'bdcourier_live'
-        };
+        live = await queryBdCourier(phone, apiKey);
       } catch (err) {
         externalState = 'failed';
         logger.warn(`BD Courier query failed: ${err.message}`);
+        if (hold) await hold.release();
+      }
+      if (live) {
+        await keepResult(phone, live);
+        return liveResult(base, live, { externalState: 'ok', checkUsed: Boolean(hold) });
       }
     }
   }
+  // Without BD Courier nothing is used, but a vendor with no check left still gets no result.
+  if (externalState !== 'failed' && credits && !(await credits.hasCredit())) return outOfChecks;
 
   const successRate = percent(store.delivered, store.finished);
   let kind = 'history';
@@ -222,6 +255,7 @@ async function checkPhoneFraud(rawPhone, { forVendor = false } = {}) {
     totalReturned: store.returned,
     couriers: [],
     externalState,
+    checkUsed: false,
     isLiveApi: false,
     provider: 'internal_store'
   };

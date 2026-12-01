@@ -10,6 +10,8 @@ if (MYSQL_HOST) { process.env.DB_CLIENT = 'mysql'; process.env.DB_HOST = MYSQL_H
 const { getPool, createQueryClient, closePool } = require('../src/db/mysqlPool');
 const { resetDisposableMysqlDatabase } = require('../scripts/qa/mysql-test-database');
 const quota = require('../src/repositories/vendorFraudCheckRepository');
+const service = require('../src/services/bdCourierFraudService');
+const settings = require('../src/repositories/settingsRepository');
 
 describe('Vendor fraud check limit', () => {
   let db = null; const suffix = String(Date.now()).slice(-6); let counter = 0;
@@ -27,12 +29,15 @@ describe('Vendor fraud check limit', () => {
   };
   let serial = 0;
   const nextPhone = () => { serial += 1; return `0180000${String(serial).padStart(4, '0')}`; };
-  const spend = (vendorId) => quota.useCheck(vendorId, nextPhone());
+  const spend = async (vendorId) => {
+    const hold = await quota.reserveCheck(vendorId, nextPhone());
+    return { ...hold, balance: await quota.getBalance(vendorId) };
+  };
 
   test('five free checks, then nothing until an order arrives', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
     const vendor = await newVendor();
     assert.deepEqual(await quota.getBalance(vendor), { free: 5, fromOrders: 0, total: 5 });
-    for (let i = 0; i < 5; i += 1) assert.equal((await spend(vendor)).charged, true);
+    for (let i = 0; i < 5; i += 1) assert.equal((await spend(vendor)).allowed, true);
     const refused = await spend(vendor);
     assert.deepEqual([refused.allowed, refused.balance.total], [false, 0]);
 
@@ -58,19 +63,89 @@ describe('Vendor fraud check limit', () => {
     assert.deepEqual(await quota.getBalance(vendor), { free: 5, fromOrders: 0, total: 5 });
   });
 
-  test('the same number within a day is free, and another vendor is not affected', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+  test('a released check comes back, and another vendor cannot release it', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
     const vendor = await newVendor();
     const other = await newVendor();
-    await newOrder(other);
-    const phone = nextPhone();
-    assert.equal((await quota.useCheck(vendor, phone)).charged, true);
-    const again = await quota.useCheck(vendor, phone);
-    assert.deepEqual([again.allowed, again.charged, again.balance.total], [true, false, 4]);
-    await db.execute('UPDATE vendor_fraud_check_usage SET created_at = created_at - INTERVAL 25 HOUR WHERE vendor_id=?', [vendor]);
-    assert.equal((await quota.useCheck(vendor, phone)).charged, true);
-    assert.deepEqual(await quota.getBalance(other), { free: 5, fromOrders: 2, total: 7 });
+    const hold = await spend(vendor);
+    assert.equal(hold.balance.total, 4);
+    await quota.releaseCheck(other, hold.id);
+    assert.equal((await quota.getBalance(vendor)).total, 4);
+    await quota.releaseCheck(vendor, hold.id);
+    assert.equal((await quota.getBalance(vendor)).total, 5);
+    await spend(vendor);
     const stored = await db.queryAll('SELECT phone_hash FROM vendor_fraud_check_usage WHERE vendor_id=?', [vendor]);
     assert.ok(stored.every((row) => /^[0-9a-f]{64}$/.test(row.phone_hash)));
+  });
+
+  const creditsFor = (vendorId, phone) => ({
+    hasCredit: async () => (await quota.getBalance(vendorId)).total > 0,
+    reserve: async () => { const hold = await quota.reserveCheck(vendorId, phone); return { allowed: hold.allowed, release: () => quota.releaseCheck(vendorId, hold.id) }; }
+  });
+
+  async function withBdCourier(fetchImpl, run) {
+    const saved = { fetch: globalThis.fetch, all: settings.getAllSettings };
+    settings.getAllSettings = async () => ({ bdcourier_api_key: 'test-key', bdcourier_enabled: '1' });
+    globalThis.fetch = fetchImpl;
+    try { return await run(); } finally { globalThis.fetch = saved.fetch; settings.getAllSettings = saved.all; }
+  }
+  const summary = { total_parcel: 4, success_parcel: 3, cancelled_parcel: 1 };
+  const working = (log) => async () => { log.push(1); return { ok: true, json: async () => ({ status: 'success', data: { summary } }) }; };
+  const broken = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  const check = (vendorId, phone) => service.checkPhoneFraud(phone, { forVendor: true, credits: creditsFor(vendorId, phone) });
+
+  test('a check is used only when BD Courier answers', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+    const vendor = await newVendor();
+    const phone = nextPhone();
+    const failed = await withBdCourier(broken, () => check(vendor, phone));
+    assert.deepEqual([failed.externalState, failed.checkUsed], ['failed', false]);
+    assert.equal((await quota.getBalance(vendor)).total, 5);
+    const calls = [];
+    const answered = await withBdCourier(working(calls), () => check(vendor, phone));
+    assert.deepEqual([answered.externalState, answered.checkUsed, calls.length], ['ok', true, 1]);
+    assert.equal((await quota.getBalance(vendor)).total, 4);
+  });
+
+  test('a saved answer asks BD Courier no more and uses no check, for any vendor, until it expires', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+    const vendor = await newVendor();
+    const other = await newVendor();
+    const phone = nextPhone();
+    const calls = [];
+    await withBdCourier(working(calls), async () => {
+      await check(vendor, phone);
+      for (const who of [vendor, other]) {
+        const again = await check(who, phone);
+        assert.deepEqual([again.externalState, again.checkUsed, again.successRate], ['saved', false, 75]);
+        assert.ok(Math.abs(Date.now() - again.savedAt.getTime()) < 120000);
+      }
+      assert.equal((await service.checkPhoneFraud(phone)).externalState, 'saved');
+      assert.equal(calls.length, 1);
+      assert.equal((await quota.getBalance(vendor)).total, 4);
+      assert.equal((await quota.getBalance(other)).total, 5);
+      const row = await db.queryOne('SELECT phone_hash, result_json FROM fraud_check_results WHERE phone_hash=?', [quota.hashPhone(phone)]);
+      assert.ok(row && !row.result_json.includes(phone));
+      await db.execute('UPDATE fraud_check_results SET fetched_at = fetched_at - INTERVAL 8 DAY WHERE phone_hash=?', [quota.hashPhone(phone)]);
+      const fresh = await check(vendor, phone);
+      assert.deepEqual([fresh.externalState, fresh.checkUsed, calls.length], ['ok', true, 2]);
+    });
+  });
+
+  test('with no check left BD Courier is not asked, but a saved answer can still be opened', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+    const vendor = await newVendor();
+    const calls = [];
+    await withBdCourier(working(calls), async () => {
+      const first = nextPhone();
+      await check(vendor, first);
+      for (let i = 0; i < 4; i += 1) await check(vendor, nextPhone());
+      const refused = await check(vendor, nextPhone());
+      assert.deepEqual([refused.limitReached, refused.couriers, calls.length], [true, undefined, 5]);
+      assert.equal((await check(vendor, first)).externalState, 'saved');
+    });
+  });
+
+  test('requests that fail at the same moment use nothing', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {
+    const vendor = await newVendor();
+    await withBdCourier(broken, () => Promise.all(Array.from({ length: 8 }, () => check(vendor, nextPhone()))));
+    assert.equal((await quota.getBalance(vendor)).total, 5);
   });
 
   test('requests sent at the same moment cannot spend more than what is left', { skip: !MYSQL_HOST ? SKIP_REASON : false }, async () => {

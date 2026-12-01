@@ -479,23 +479,21 @@ async function vendorFraudPage(req, res, next) {
     const phone = submitted ? String(req.body.phone || '').trim().slice(0, 20) : '';
     const cleaned = bdCourierFraudService.cleanPhone(phone);
     const quotaRepository = require('../repositories/vendorFraudCheckRepository');
-    let quota = null;
-    let limitReached = false;
-    let allowed = submitted;
-    // An invalid number is answered with an explanation and uses no check.
-    if (mysqlActive()) {
-      if (submitted && /^01\d{9}$/.test(cleaned)) {
-        const use = await quotaRepository.useCheck(req.session.vendorUser.id, cleaned);
-        allowed = use.allowed;
-        limitReached = !use.allowed;
-        quota = use.balance;
-      } else {
-        quota = await quotaRepository.getBalance(req.session.vendorUser.id);
-      }
-    }
     // BD Courier first (the store has BD Courier's permission for its vendors), then the store's own record.
+    // A vendor's check is used only when BD Courier answers; a saved answer or a failed call costs nothing.
+    const vendorId = req.session.vendorUser.id;
+    const credits = mysqlActive() ? {
+      hasCredit: async () => (await quotaRepository.getBalance(vendorId)).total > 0,
+      reserve: async () => {
+        const hold = await quotaRepository.reserveCheck(vendorId, cleaned);
+        return { allowed: hold.allowed, release: () => quotaRepository.releaseCheck(vendorId, hold.id) };
+      }
+    } : null;
+    const checked = submitted ? await bdCourierFraudService.checkPhoneFraud(phone, { forVendor: true, credits }) : null;
+    const limitReached = Boolean(checked && checked.limitReached);
     // Delivery counts help a vendor judge a risky number; other people's orders and names stay private.
-    const result = allowed ? hideBuyerOrders(await bdCourierFraudService.checkPhoneFraud(phone, { forVendor: true })) : null;
+    const result = checked && !limitReached ? hideBuyerOrders(checked) : null;
+    const quota = mysqlActive() ? await quotaRepository.getBalance(vendorId) : null;
     let vendor = req.session.vendorUser;
     if (mysqlActive()) {
       const sql = require('../db/mysqlPool');
@@ -522,7 +520,7 @@ async function vendorFraudPage(req, res, next) {
     return next(error);
   }
 }
-// Opening a number again is free, so the number of requests is limited too: each one can call BD Courier.
+// Failed calls use no check, so the number of requests is limited too: each one can call BD Courier.
 const vendorFraudLimiter = createRateLimiter({ keyPrefix: 'vendor_fraud_check', windowMs: 60 * 60 * 1000, max: 40, keyGenerator: (req) => String(req.session.vendorUser.id) });
 router.get('/vendor/fraud-check', vendorFraudPage);
 router.post('/vendor/fraud-check', requireCsrf, vendorFraudLimiter, vendorFraudPage);

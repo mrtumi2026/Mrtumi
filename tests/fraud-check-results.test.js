@@ -5,6 +5,10 @@ process.env.NODE_ENV = 'test'; process.env.LOG_SILENT = 'true';
 const service = require('../src/services/bdCourierFraudService');
 const settingsRepository = require('../src/repositories/settingsRepository');
 const sqliteDb = require('../src/db/database');
+// Saving answers is tested with a real database in vendor-fraud-check-quota-mysql.test.js.
+const savedResults = require('../src/repositories/fraudResultRepository');
+savedResults.find = async () => null;
+savedResults.save = async () => {};
 
 // The reply shape published at https://bdcourier.com/api-docs
 const reply = (summary, couriers = {}) => ({ status: 'success', data: { ...couriers, summary }, reports: [] });
@@ -58,4 +62,13 @@ test('a vendor check uses BD Courier too, unless the administrator switches that
 
 test('only a full Bangladeshi mobile number is checked', async () => {
   for (const bad of ['', '12345', '0171234567', 'abcdefghijk']) assert.equal((await service.checkPhoneFraud(bad)).available, false);
+});
+
+test('without BD Courier a vendor uses no check, and with none left sees nothing', async () => {
+  let reserved = 0;
+  const credits = (left) => ({ hasCredit: async () => left > 0, reserve: async () => { reserved += 1; return { allowed: true, release: async () => {} }; } });
+  const open = await withBdCourier(answers(reply(counts(1, 1, 0))), () => service.checkPhoneFraud('01999999906', { forVendor: true, credits: credits(3) }), { bdcourier_api_key: '' });
+  assert.deepEqual([open.externalState, open.checkUsed, reserved], ['off', false, 0]);
+  const closed = await withBdCourier(answers({}), () => service.checkPhoneFraud('01999999906', { forVendor: true, credits: credits(0) }), { bdcourier_vendor_enabled: '0' });
+  assert.deepEqual([closed.limitReached, closed.store], [true, undefined]);
 });

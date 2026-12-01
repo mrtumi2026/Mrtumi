@@ -8,7 +8,6 @@ const mysql = require('../db/mysqlPool');
 
 const FREE_CHECKS = 5;
 const CHECKS_PER_ORDER = 2;
-const REPEAT_FREE_HOURS = 24;
 const FINISHED_SUB_ORDER = ['delivered', 'cancelled', 'returned', 'return_requested'];
 const FINISHED_ORDER = ['delivered', 'completed', 'cancelled', 'failed', 'returned', 'return_requested'];
 const marks = (list) => list.map(() => '?').join(',');
@@ -44,24 +43,22 @@ async function getBalance(vendorId) {
 }
 
 /**
- * Use one check. The same number can be opened again for REPEAT_FREE_HOURS without using another one.
- * The vendor row is locked so two requests at the same moment cannot spend the same check.
+ * Take one check before BD Courier is asked. If BD Courier does not answer, releaseCheck gives it back.
+ * The vendor row is locked so two requests at the same moment cannot take the same check.
  */
-async function useCheck(vendorId, phone) {
-  const phoneHash = hashPhone(phone);
+async function reserveCheck(vendorId, phone) {
   return mysql.withTransaction(async (tx) => {
     await tx.queryOne('SELECT id FROM vendors WHERE id = ? FOR UPDATE', [vendorId]);
     const before = await balanceFrom(tx, vendorId);
-    const repeat = await tx.queryOne(
-      `SELECT id FROM vendor_fraud_check_usage WHERE vendor_id = ? AND phone_hash = ? AND created_at > (NOW() - INTERVAL ${REPEAT_FREE_HOURS} HOUR) LIMIT 1`,
-      [vendorId, phoneHash]
-    );
-    if (repeat) return { allowed: true, charged: false, balance: publicBalance(before) };
-    if (!before.total) return { allowed: false, charged: false, balance: publicBalance(before) };
+    if (!before.total) return { allowed: false, id: null };
     const source = before.nextSubOrderId ? 'order' : 'free';
-    await tx.execute('INSERT INTO vendor_fraud_check_usage (vendor_id, phone_hash, source, vendor_sub_order_id) VALUES (?,?,?,?)', [vendorId, phoneHash, source, before.nextSubOrderId]);
-    return { allowed: true, charged: true, balance: publicBalance(await balanceFrom(tx, vendorId)) };
+    const inserted = await tx.execute('INSERT INTO vendor_fraud_check_usage (vendor_id, phone_hash, source, vendor_sub_order_id) VALUES (?,?,?,?)', [vendorId, hashPhone(phone), source, before.nextSubOrderId]);
+    return { allowed: true, id: Number(inserted.insertId) };
   });
 }
 
-module.exports = { FREE_CHECKS, CHECKS_PER_ORDER, REPEAT_FREE_HOURS, getBalance, useCheck };
+async function releaseCheck(vendorId, id) {
+  await mysql.createQueryClient(mysql.getPool()).execute('DELETE FROM vendor_fraud_check_usage WHERE id = ? AND vendor_id = ?', [id, vendorId]);
+}
+
+module.exports = { FREE_CHECKS, CHECKS_PER_ORDER, hashPhone, getBalance, reserveCheck, releaseCheck };

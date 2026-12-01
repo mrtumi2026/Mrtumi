@@ -16,8 +16,8 @@
   <div class="alert <%= quota.total ? 'alert-success' : 'alert-warning' %> py-2 px-3" role="status">
     <div class="fw-bold"><%= L('Checks left: ', 'চেক বাকি আছে: ') %><%= n(quota.total) %></div>
     <div class="small"><%= L('From your free checks: ', 'ফ্রি চেক থেকে: ') %><%= n(quota.free) %> · <%= L('From open orders: ', 'চলমান অর্ডার থেকে: ') %><%= n(quota.fromOrders) %></div>
-    <div class="small text-muted"><%= L('Every vendor gets ' + freeChecks + ' free checks. Each new order adds ' + checksPerOrder + ' checks, which end when that order is delivered, cancelled or returned. Opening the same number again within 24 hours does not use a check.',
-      'প্রত্যেক ভেন্ডর শুরুতে ' + n(freeChecks) + 'টি ফ্রি চেক পান। প্রতিটি নতুন অর্ডারে ' + n(checksPerOrder) + 'টি চেক যোগ হয়, সেই অর্ডার ডেলিভারড, বাতিল বা ফেরত হলে সেগুলো শেষ হয়ে যায়। ২৪ ঘণ্টার মধ্যে একই নম্বর আবার দেখলে চেক কাটে না।') %></div>
+    <div class="small text-muted"><%= L('Every vendor gets ' + freeChecks + ' free checks. Each new order adds ' + checksPerOrder + ' checks, which end when that order is delivered, cancelled or returned. A check is used only when a new result arrives from BD Courier. A saved result, or a BD Courier failure, uses no check.',
+      'প্রত্যেক ভেন্ডর শুরুতে ' + n(freeChecks) + 'টি ফ্রি চেক পান। প্রতিটি নতুন অর্ডারে ' + n(checksPerOrder) + 'টি চেক যোগ হয়, সেই অর্ডার ডেলিভারড, বাতিল বা ফেরত হলে সেগুলো শেষ হয়ে যায়। BD Courier থেকে নতুন ফল এলেই শুধু চেক কাটে। আগে সেভ করা ফল দেখলে বা BD Courier কাজ না করলে চেক কাটে না।') %></div>
   </div>
 <% } %>
 
@@ -45,11 +45,13 @@
     <div class="alert alert-warning" role="status"><i class="fas fa-exclamation-triangle me-1"></i> <%= L('Enter a correct 11-digit mobile number. No check was used.', result.message + ' কোনো চেক কাটা হয়নি।') %></div>
   <% } else { %>
     <% if (result.externalState === 'ok') { %>
-      <div class="alert alert-success py-2 px-3 small" role="status">🟢 <%= L('Live result from BD Courier.', 'BD Courier থেকে পাওয়া লাইভ ফল।') %></div>
+      <div class="alert alert-success py-2 px-3 small" role="status">🟢 <%= L('Live result from BD Courier.', 'BD Courier থেকে পাওয়া লাইভ ফল।') %><% if (result.checkUsed) { %> <%= L('1 check was used.', '১টি চেক কাটা হয়েছে।') %><% } %></div>
+    <% } else if (result.externalState === 'saved') { %>
+      <%- include('../partials/fraud-saved-note', { result: result, forVendor: true }) %>
     <% } else if (result.externalState === 'not_used') { %>
-      <div class="alert alert-info py-2 px-3 small" role="status"><i class="fas fa-info-circle me-1"></i> <%= L('This result comes only from orders in our own system.', 'এই ফল শুধু আমাদের নিজেদের সিস্টেমের অর্ডার থেকে।') %></div>
+      <div class="alert alert-info py-2 px-3 small" role="status"><i class="fas fa-info-circle me-1"></i> <%= L('This result comes only from orders in our own system. No check was used.', 'এই ফল শুধু আমাদের নিজেদের সিস্টেমের অর্ডার থেকে। কোনো চেক কাটা হয়নি।') %></div>
     <% } else { %>
-      <div class="alert alert-warning py-2 px-3 small" role="status">⚠️ <%= L('BD Courier could not be checked. Only our own system record is shown.', 'BD Courier থেকে যাচাই করা যায়নি। শুধু আমাদের সিস্টেমের হিসাব দেখানো হচ্ছে।') %></div>
+      <div class="alert alert-warning py-2 px-3 small" role="status">⚠️ <%= L('BD Courier could not be checked, so no check was used. Only our own system record is shown.', 'BD Courier থেকে যাচাই করা যায়নি, তাই কোনো চেক কাটা হয়নি। শুধু আমাদের সিস্টেমের হিসাব দেখানো হচ্ছে।') %></div>
     <% } %>
     <div class="row g-3 mb-4">
       <div class="col-lg-5">

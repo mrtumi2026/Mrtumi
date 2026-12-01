@@ -28,6 +28,8 @@
       <% } else { %>
         <% if (result.externalState === 'ok') { %>
           <div class="alert alert-success mb-3 py-2 px-3 small" role="status">🟢 <%= L('Live result from BD Courier.', 'BD Courier থেকে পাওয়া লাইভ ফল।') %></div>
+        <% } else if (result.externalState === 'saved') { %>
+          <%- include('../partials/fraud-saved-note', { result: result, forVendor: false }) %>
         <% } else if (result.externalState === 'failed') { %>
           <div class="alert alert-warning mb-3 py-2 px-3 small" role="status">⚠️ <strong><%= L('BD Courier could not be checked.', 'BD Courier থেকে যাচাই করা যায়নি।') %></strong> <%= L('Only our own store record is shown below. Check the API key and your BD Courier plan.', 'নিচে শুধু আমাদের স্টোরের হিসাব দেখানো হচ্ছে। API Key ও আপনার BD Courier প্ল্যান যাচাই করুন।') %></div>
         <% } else { %>
