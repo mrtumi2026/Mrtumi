@@ -29,6 +29,8 @@ test('the start address carries a fresh state, and Google also gets a nonce and 
   assert.equal(url.searchParams.get('state'), first.flow.state);
   assert.equal(url.searchParams.get('nonce'), first.flow.nonce);
   assert.equal(url.searchParams.get('code_challenge'), crypto.createHash('sha256').update(first.flow.verifier).digest('base64url'));
+  // No forced account chooser, so a returning visitor already signed in to Google can pass straight through.
+  assert.equal(url.searchParams.get('prompt'), null);
   assert.ok(!first.url.includes('gsecret') && !first.url.includes(first.flow.verifier));
   assert.notEqual(social.begin(google).flow.state, first.flow.state);
   const fb = new URL(social.begin(facebook, { appUrl: 'https://shop.example' }).url);

@@ -41,7 +41,6 @@ function begin(config, { appUrl } = {}) {
     query.set('nonce', flow.nonce);
     query.set('code_challenge', crypto.createHash('sha256').update(flow.verifier).digest('base64url'));
     query.set('code_challenge_method', 'S256');
-    query.set('prompt', 'select_account');
     return { flow, url: `https://accounts.google.com/o/oauth2/v2/auth?${query}` };
   }
   query.set('scope', 'public_profile,email');
