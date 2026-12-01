@@ -9,7 +9,7 @@ Updated: 2026-12-01 (Asia/Dhaka). `main` is the maintained branch. This file is 
 
 ## Live update (owner approval required each time)
 1. Owner signs in to cPanel. In Terminal: `source ~/nodevenv/mrtumi/22/bin/activate && cd ~/mrtumi`.
-2. Take a database backup outside the web root (`~/db_backups`, mode 600) and check it with `gzip -t`. A restore of these backups has not been rehearsed.
+2. Take a database backup outside the web root (`~/db_backups`, mode 600) and check it with `gzip -t`. A restore was rehearsed on 2026-12-01: see below.
 3. `git fetch origin main`, then `git merge --ff-only <full commit SHA>`.
 4. Only if there is a new migration the owner approved: `CONFIRM_PRODUCTION_MIGRATION=true node scripts/migrate.js up`.
 5. `touch tmp/restart.txt`, then `node scripts/health-check.js` and check `stderr.log` for new errors.
@@ -23,13 +23,15 @@ The signed release ticket used by `deploy.sh` is paused by the owner until the f
 - Product options can each have a photo; one photo per colour is shared by its sizes.
 - The About page keeps a draft notice until the owner approves the copy in Admin > Settings.
 
+- Restore rehearsal (2026-12-01): `~/db_backups/mt_20261201_b.sql.gz` was restored into the separate database `mrtumico_restoretest`. All 144 tables came back; row counts matched in 137, and the 7 differences were changes made after the backup. Row counts were compared, not row contents. Uploaded files are not in this backup. The test database is kept until the owner says to remove it.
+
 ## Open for the owner
-- Rehearse a database restore; set up regular backups of the database and uploads.
-- Approve the About copy, set the Trusted vendor plan price, have the policy pages reviewed by a lawyer.
+- Set up regular backups of the database and uploads.
+- Approve the About copy, have the policy pages reviewed by a lawyer.
 - Review the delivery charge against courier cost.
 
 ## Not verified
-- Real money movement, a real courier parcel, full password recovery, and a restore of a live backup.
+- Real money movement, a real courier parcel, full password recovery with a real SMS, and a restore of uploaded files.
 - Real devices and browsers other than Chromium-based ones.
 
 ## Known issue
@@ -37,7 +39,7 @@ The signed release ticket used by `deploy.sh` is paused by the owner until the f
 
 - Partner password recovery (not yet on live; no schema change): `/vendor/forgot`, `/reseller/forgot`, `/affiliate/forgot` send a 6-digit SMS code (10 minutes, 3 codes and 10 tries per hour per account type and number); a reset signs out that account's sessions. The reply is the same whether the account exists or not. SMS only; if SMS recovery is off the page shows the hotline. Browser-tested locally with a mocked SMS sender; real SMS delivery not tested. Vendor registration now says separately whether the mobile number or the email is already used.
 
-- Home page (not yet on live; no schema change): three product cards per row on phones (six on desktop; other pages unchanged); Flash Sale and Hot Deal headings are one-line strips whose countdown appears only when an end time is set in Admin → Flash Sale & Hot Deal; no category icon row; the benefit strip shows only items added in Admin → Feature Bar; "For you" shows 24 products, one per shop before any second, in-stock first, reshuffled each Bangladesh day; Flash Sale, Hot Deal (up to 30 each, products ticked in Admin → Flash Sale & Hot Deal) and up to 24 shops (new and best-selling by turns) are two-row rails that slide by themselves and by hand; one optional middle banner (banner placement `home_mid`) sits between the offers and the shops; the product page shows 12 related products (same category, then same shop, then best sellers); at most 6 large category sections. The administrator can limit which vendors rotate, set which shops come first, and choose the sections at `/admin/home-page` (settings keys `home_*`; empty means automatic). "For you" replaces the newest-12 block. Product card size is unchanged. The save form is limited by Express's 1000-field default, reached at roughly 400 shops.
+- Home page (not yet on live; no schema change): three product cards per row on phones (six on desktop; other pages unchanged); Flash Sale and Hot Deal headings are one-line strips whose countdown appears only when an end time is set in Admin → Flash Sale & Hot Deal; no category icon row; the benefit strip shows only items added in Admin → Feature Bar; "For you" shows 24 products, one per shop before any second, in-stock first, reshuffled each Bangladesh day; Flash Sale, Hot Deal (up to 30 each, products ticked in Admin → Flash Sale & Hot Deal) and up to 24 shops (new and best-selling by turns) are two-row rails that slide by themselves and by hand; one optional middle banner (banner placement `home_mid`) sits between the offers and the shops; the product page shows 12 related products (same category, then same shop, then best sellers); at most 6 large category sections. The administrator can limit which vendors rotate, set which shops come first, and choose the sections at `/admin/home-page` (settings keys `home_*`; empty means automatic). "For you" replaces the newest-12 block. The save form is limited by Express's 1000-field default, reached at roughly 400 shops.
 
 ## Rules
 - Keep every super admin option. Repair broken ones; do not remove them.
