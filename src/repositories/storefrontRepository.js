@@ -926,7 +926,6 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       hotCountdownIso: hotProducts.length > 0 ? hotWindow.countdownIso : null,
       giftProducts: [],
       categorySections,
-      categoryIcons: featuredCategories,
       shopRow: [],
       allProducts,
       recentBlogs,
@@ -963,12 +962,12 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
     ),
     flashWindow.active
       ? client.queryAll(
-          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_flash_sale\` = 1 ORDER BY p.\`id\` ASC LIMIT 8`
+          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_flash_sale\` = 1 ORDER BY p.\`id\` ASC LIMIT 12`
         )
       : Promise.resolve([]),
     hotWindow.active
       ? client.queryAll(
-          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_hot_deal\` = 1 ORDER BY p.\`id\` DESC LIMIT 8`
+          `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`is_hot_deal\` = 1 ORDER BY p.\`id\` DESC LIMIT 12`
         )
       : Promise.resolve([]),
     client.queryAll(
@@ -997,7 +996,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
   const categorySections = [];
   for (const cat of homePage.arrangeSections(facets.categories, choices.sectionIds)) {
     const catRows = await client.queryAll(
-      `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`category_id\` = ? ORDER BY p.\`id\` DESC LIMIT 4`,
+      `${MYSQL_PRODUCT_SELECT} WHERE ${MYSQL_ACTIVE_PRODUCT_WHERE} AND p.\`category_id\` = ? ORDER BY p.\`id\` DESC LIMIT 6`,
       [cat.id]
     );
     const products = await attachVariantsMysql(catRows, client, locale);
@@ -1036,7 +1035,6 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
     hotCountdownIso: hotProducts.length > 0 ? hotWindow.countdownIso : null,
     giftProducts,
     categorySections,
-    categoryIcons: homePage.arrangeIcons(facets.categories, choices),
     shopRow,
     allProducts,
     recentBlogs: rawBlogs.map((b) => normalizeBlogRow(b, locale)),

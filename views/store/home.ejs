@@ -99,18 +99,8 @@
     </div>
   </section>
 
-  <% if (typeof categoryIcons !== 'undefined' && categoryIcons && categoryIcons.length) { %>
-    <nav class="home-cat-icons" aria-label="<%= t('store.browseCategories') %>">
-      <ul>
-        <% categoryIcons.forEach(function(cat) { %>
-          <li><a href="/category/<%= cat.slug %>"><span class="home-cat-icon" aria-hidden="true"><%= cat.icon || '🛒' %></span><span class="home-cat-name"><%= cat.name %></span></a></li>
-        <% }) %>
-      </ul>
-    </nav>
-  <% } %>
-
+  <% if (typeof storeFeatures !== 'undefined' && storeFeatures && storeFeatures.length) { %>
   <section class="store-trust-row" aria-label="<%= locale === 'en' ? 'Shopping benefits' : 'কেন আমাদের থেকে কিনবেন' %>">
-    <% if (typeof storeFeatures !== 'undefined' && storeFeatures && storeFeatures.length) { %>
       <%# Items from Admin → Feature Bar replace the built-in ones. %>
       <% storeFeatures.slice(0, 8).forEach(function(ft) {
            const iconText = String(ft.icon || '').trim();
@@ -118,40 +108,29 @@
            const isFontIcon = /^[a-z0-9-]{2,40}$/.test(iconName); %>
         <article><span aria-hidden="true"><% if (isFontIcon) { %><i class="fas fa-<%= iconName %>"></i><% } else { %><%= iconText || '✔' %><% } %></span><div><strong><%= ft.title %></strong><small><%= ft.subtitle %></small></div></article>
       <% }) %>
-    <% } else { %>
-    <article><span aria-hidden="true">🚚</span><div><strong><%= locale === 'en' ? 'Cash on delivery' : 'ক্যাশ অন ডেলিভারি' %></strong><small><%= locale === 'en' ? 'Across Bangladesh' : 'সারা দেশে' %></small></div></article>
-    <article><span aria-hidden="true">🌿</span><div><strong><%= locale === 'en' ? 'Fresh & authentic' : 'খাঁটি ও তাজা পণ্য' %></strong><small><%= locale === 'en' ? 'Carefully selected' : 'যত্নে বাছাই করা' %></small></div></article>
-    <article><span aria-hidden="true">↩</span><div><strong><%= locale === 'en' ? 'Easy returns' : 'সহজ রিটার্ন' %></strong><small><%= locale === 'en' ? 'Simple support' : 'সহজ সহায়তা' %></small></div></article>
-    <article><span aria-hidden="true">🎧</span><div><strong><%= locale === 'en' ? 'Customer support' : 'কাস্টমার সাপোর্ট' %></strong><small><%= locale === 'en' ? 'Here when you need us' : 'আমরা আছি পাশে' %></small></div></article>
-    <% } %>
   </section>
+  <% } %>
 
   <!-- Flash Sale Section (Shown ONLY when active approved Flash Sale products exist) -->
   <% if (flashProducts && flashProducts.length) { %>
     <section class="mb-5" aria-label="<%= t('store.flashSaleTitle') %>">
-      <div class="sec-head bg-white p-3 rounded-4 border">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-          <div>
-            <h2 class="fw-bold mb-0 fs-4 text-danger">⚡ <%= t('store.flashSaleTitle') %></h2>
-            <small class="text-muted"><%= t('store.flashSaleSub') %></small>
+      <div class="deal-strip deal-strip-flash">
+        <h2><span aria-hidden="true">⚡</span> <%= t('store.flashShort') %></h2>
+        <% if (typeof flashCountdownIso !== 'undefined' && flashCountdownIso) { %>
+          <div class="cd-box" data-countdown="<%= flashCountdownIso %>" role="timer" aria-label="<%= t('store.endsIn') %>">
+            <div class="cd-pill"><strong class="cd-d">00</strong><span><%= locale === 'bn' ? 'দিন' : 'D' %></span></div>
+            <div class="cd-pill"><strong class="cd-h">00</strong><span><%= locale === 'bn' ? 'ঘণ্টা' : 'H' %></span></div>
+            <div class="cd-pill"><strong class="cd-m">00</strong><span><%= locale === 'bn' ? 'মিনিট' : 'M' %></span></div>
+            <div class="cd-pill"><strong class="cd-s">00</strong><span><%= locale === 'bn' ? 'সেকেন্ড' : 'S' %></span></div>
           </div>
-          <% if (typeof flashCountdownIso !== 'undefined' && flashCountdownIso) { %>
-            <div class="cd-box" data-countdown="<%= flashCountdownIso %>">
-              <span class="small text-muted me-1"><%= t('store.endsIn') %>:</span>
-              <div class="cd-pill"><strong class="cd-d">00</strong><span><%= locale === 'bn' ? 'দিন' : 'D' %></span></div>
-              <div class="cd-pill"><strong class="cd-h">00</strong><span><%= locale === 'bn' ? 'ঘণ্টা' : 'H' %></span></div>
-              <div class="cd-pill"><strong class="cd-m">00</strong><span><%= locale === 'bn' ? 'মিনিট' : 'M' %></span></div>
-              <div class="cd-pill"><strong class="cd-s">00</strong><span><%= locale === 'bn' ? 'সেকেন্ড' : 'S' %></span></div>
-            </div>
-          <% } %>
-        </div>
-        <a href="/flash-sales" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
+        <% } %>
+        <a href="/flash-sales" aria-label="<%= t('common.viewAll') %>: <%= t('store.flashShort') %>"><%= t('store.dealSeeAll') %> →</a>
       </div>
 
-      <div class="row g-3">
+      <div class="row home-cards">
         <% flashProducts.forEach(function(p) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <%- include('partials/product-card', { p: p, showStockMeta: true }) %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: p, showStockMeta: true, compact: true }) %>
           </div>
         <% }) %>
       </div>
@@ -161,28 +140,23 @@
   <!-- Hot Deal Section (Shown ONLY when active approved Hot Deal products exist) -->
   <% if (hotProducts && hotProducts.length) { %>
     <section class="mb-5" aria-label="<%= t('store.hotDealTitle') %>">
-      <div class="sec-head bg-white p-3 rounded-4 border">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-          <div>
-            <h2 class="fw-bold mb-0 fs-4" style="color:#0d3b26;">🔥 <%= t('store.hotDealTitle') %></h2>
-            <small class="text-muted"><%= t('store.hotDealBadge') %></small>
+      <div class="deal-strip deal-strip-hot">
+        <h2><span aria-hidden="true">🔥</span> <%= t('store.hotShort') %></h2>
+        <% if (typeof hotCountdownIso !== 'undefined' && hotCountdownIso) { %>
+          <div class="cd-box" data-countdown="<%= hotCountdownIso %>" role="timer" aria-label="<%= t('store.endsIn') %>">
+            <div class="cd-pill"><strong class="cd-d">00</strong><span><%= locale === 'bn' ? 'দিন' : 'D' %></span></div>
+            <div class="cd-pill"><strong class="cd-h">00</strong><span><%= locale === 'bn' ? 'ঘণ্টা' : 'H' %></span></div>
+            <div class="cd-pill"><strong class="cd-m">00</strong><span><%= locale === 'bn' ? 'মিনিট' : 'M' %></span></div>
+            <div class="cd-pill"><strong class="cd-s">00</strong><span><%= locale === 'bn' ? 'সেকেন্ড' : 'S' %></span></div>
           </div>
-          <% if (typeof hotCountdownIso !== 'undefined' && hotCountdownIso) { %>
-            <div class="cd-box" data-countdown="<%= hotCountdownIso %>">
-              <div class="cd-pill" style="background:#0d3b26;"><strong class="cd-d">00</strong><span><%= locale === 'bn' ? 'দিন' : 'D' %></span></div>
-              <div class="cd-pill" style="background:#0d3b26;"><strong class="cd-h">00</strong><span><%= locale === 'bn' ? 'ঘণ্টা' : 'H' %></span></div>
-              <div class="cd-pill" style="background:#0d3b26;"><strong class="cd-m">00</strong><span><%= locale === 'bn' ? 'মিনিট' : 'M' %></span></div>
-              <div class="cd-pill" style="background:#0d3b26;"><strong class="cd-s">00</strong><span><%= locale === 'bn' ? 'সেকেন্ড' : 'S' %></span></div>
-            </div>
-          <% } %>
-        </div>
-        <a href="/hot-deals" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
+        <% } %>
+        <a href="/hot-deals" aria-label="<%= t('common.viewAll') %>: <%= t('store.hotShort') %>"><%= t('store.dealSeeAll') %> →</a>
       </div>
 
-      <div class="row g-3">
+      <div class="row home-cards">
         <% hotProducts.forEach(function(p) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <%- include('partials/product-card', { p: p, showStockMeta: false }) %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
           </div>
         <% }) %>
       </div>
@@ -199,10 +173,10 @@
         </div>
         <a href="/all-products?deal=gift" class="btn btn-warning btn-sm fw-bold rounded-pill px-3"><%= t('common.viewAll') %> →</a>
       </div>
-      <div class="row g-3">
-        <% giftProducts.slice(0, 4).forEach(function(p) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <%- include('partials/product-card', { p: p, showStockMeta: false }) %>
+      <div class="row home-cards">
+        <% giftProducts.slice(0, 6).forEach(function(p) { %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
           </div>
         <% }) %>
       </div>
@@ -225,10 +199,10 @@
         description: t('store.emptyProductsSub')
       }) %>
     <% } else { %>
-      <div class="row g-3">
+      <div class="row home-cards">
         <% allProducts.forEach(function(p) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <%- include('partials/product-card', { p: p, showStockMeta: false }) %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
           </div>
         <% }) %>
       </div>
@@ -266,10 +240,10 @@
         <h2 class="fw-bold mb-0 fs-4"><span aria-hidden="true"><%= sec.category.icon || '🛒' %></span> <%= sec.category.name %></h2>
         <a href="/category/<%= sec.category.slug %>" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
       </div>
-      <div class="row g-3">
-        <% sec.products.slice(0, 4).forEach(function(p) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <%- include('partials/product-card', { p: p, showStockMeta: false }) %>
+      <div class="row home-cards">
+        <% sec.products.slice(0, 6).forEach(function(p) { %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
           </div>
         <% }) %>
       </div>

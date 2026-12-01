@@ -6,8 +6,9 @@
   const availStock = typeof p.available_stock === 'number' ? p.available_stock : Number(p.stock || 0);
   const outOfStock = availStock <= 0;
   const requiresOptionModal = Boolean(p.has_required_options);
+  const isCompact = typeof compact !== 'undefined' && compact === true;
 %>
-<article class="pb-card" data-product-id="<%= p.id %>" data-sku="<%= p.sku || p.code || '' %>">
+<article class="pb-card<%= isCompact ? ' pb-card-compact' : '' %>" data-product-id="<%= p.id %>" data-sku="<%= p.sku || p.code || '' %>">
   <a href="/product/<%= (p.slug && !String(p.slug).includes('?') && /^[a-zA-Z0-9_-]+$/.test(String(p.slug))) ? p.slug : p.id %>" class="pb-card-img-wrap d-block">
     <% if (discPct > 0) { %>
       <span class="pb-disc-badge">-<%= fmt.number(discPct) %>%</span>
@@ -15,17 +16,17 @@
     <% if (outOfStock) { %>
       <span class="badge bg-dark position-absolute top-0 end-0 m-2 z-2"><%= t('common.outOfStock') %></span>
     <% } else if (p.is_gift_eligible) { %>
-      <span class="badge position-absolute top-0 end-0 m-2 z-2" style="background:#b45309;color:#fff;">🎁 <%= t('store.giftReadyBadge') %></span>
+      <span class="badge position-absolute top-0 end-0 m-2 z-2" style="background:#b45309;color:#fff;">🎁<span class="pb-gift-label"> <%= t('store.giftReadyBadge') %></span></span>
     <% } %>
     <img src="<%= p.image %>" alt="<%= p.name %>" loading="lazy" />
   </a>
 
   <div class="pb-card-body">
     <% if (p.category_name || p.unit) { %>
-      <div class="d-flex justify-content-between align-items-center gap-1 mb-1" style="font-size:11px;color:#475569;">
-        <span class="text-truncate"><%= p.category_name || '' %></span>
+      <div class="d-flex justify-content-between align-items-center gap-1 mb-1 pb-card-meta" style="font-size:11px;color:#475569;">
+        <span class="text-truncate pb-card-cat"><%= p.category_name || '' %></span>
         <% if (p.unit) { %>
-          <span class="badge bg-light text-dark border fw-normal"><%= p.unit %></span>
+          <span class="badge bg-light text-dark border fw-normal pb-card-unit"><%= p.unit %></span>
         <% } %>
       </div>
     <% } %>
@@ -66,7 +67,7 @@
         </div>
       <% } %>
 
-      <% if (typeof showStockMeta !== 'undefined' && showStockMeta) { %>
+      <% if (!isCompact && typeof showStockMeta !== 'undefined' && showStockMeta) { %>
         <div class="mb-2" style="font-size: 11.5px; color: <%= outOfStock ? '#dc2626' : '#475569' %>;">
           <% if (outOfStock) { %>
             <%= t('common.outOfStock') %>
@@ -129,7 +130,7 @@
           data-stock="<%= availStock %>"
           <%= outOfStock ? 'disabled' : '' %>
         >
-          ⚡ <%= requiresOptionModal ? t('store.selectOption') : t('store.orderNow') %>
+          <% if (isCompact) { %><%= t('store.orderShort') %><% } else { %>⚡ <%= requiresOptionModal ? t('store.selectOption') : t('store.orderNow') %><% } %>
         </button>
       </div>
     </div>

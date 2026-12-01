@@ -10,7 +10,6 @@ const KEYS = Object.freeze({
   pickVendors: 'home_pick_vendor_ids', // 0 stands for the store's own products
   shopOrder: 'home_shop_order_ids',
   sections: 'home_section_category_ids',
-  hiddenIcons: 'home_icon_hidden_category_ids',
 });
 const FOR_YOU_COUNT = 24;
 const SHOP_ROW_LIMIT = 12;
@@ -30,7 +29,6 @@ function readChoices(settings = {}) {
     pickVendorIds: parseIds(settings[KEYS.pickVendors]),
     shopOrderIds: parseIds(settings[KEYS.shopOrder]).filter((id) => id > 0),
     sectionIds: parseIds(settings[KEYS.sections]).filter((id) => id > 0).slice(0, SECTION_LIMIT),
-    hiddenIconIds: parseIds(settings[KEYS.hiddenIcons]).filter((id) => id > 0),
   };
 }
 
@@ -116,17 +114,6 @@ function arrangeSections(categories, sectionIds = []) {
   return (chosen.length ? chosen : stocked.filter((category) => category.front_view)).slice(0, SECTION_LIMIT);
 }
 
-/** Small icons at the top: every category with products that the admin has not hidden. */
-function arrangeIcons(categories, { sectionIds = [], hiddenIconIds = [] } = {}) {
-  const rank = (category) => {
-    const index = sectionIds.indexOf(category.id);
-    return index < 0 ? sectionIds.length : index;
-  };
-  return categories
-    .filter((category) => category.product_count > 0 && !hiddenIconIds.includes(category.id))
-    .sort((a, b) => rank(a) - rank(b));
-}
-
 async function getAdminPage(activeWhere) {
   const settings = await settingsRepository.getAllSettings();
   const choices = readChoices(settings);
@@ -134,7 +121,7 @@ async function getAdminPage(activeWhere) {
   const [shops, categories, own] = await Promise.all([
     listPublicShops(client, activeWhere),
     client.queryAll(
-      `SELECT c.\`id\`, c.\`name_bn\`, c.\`name_en\`, c.\`icon\`, c.\`front_view\`,
+      `SELECT c.\`id\`, c.\`name_bn\`, c.\`name_en\`, c.\`icon\`,
          (SELECT COUNT(*) FROM \`products\` p LEFT JOIN \`vendors\` v ON v.\`id\` = p.\`vendor_id\`
            WHERE p.\`category_id\` = c.\`id\` AND ${activeWhere}) AS product_count
        FROM \`categories\` c WHERE c.\`status\` = 1 ORDER BY c.\`sort_order\` ASC, c.\`id\` ASC`
@@ -160,7 +147,6 @@ async function getAdminPage(activeWhere) {
       name_en: category.name_en,
       icon: category.icon,
       product_count: Number(category.product_count),
-      showIcon: !choices.hiddenIconIds.includes(Number(category.id)),
       position: position(choices.sectionIds, Number(category.id)),
     })),
     sectionLimit: SECTION_LIMIT,
@@ -192,18 +178,16 @@ async function saveChoices(input, actor = {}) {
   const sections = orderedByPosition(input, 'section', shownCategories);
   if (sections.length > SECTION_LIMIT) throw new ValidationError('নিচের বড় অংশে সর্বোচ্চ ৬টি ক্যাটাগরি রাখা যায়।');
   const shopOrder = orderedByPosition(input, 'shop_position', shownShops);
-  const shownIcons = new Set(parseIds([].concat(input.show_icon || []).join(',')));
   await settingsRepository.saveSettings({
     [KEYS.pickVendors]: picks.join(','),
     [KEYS.shopOrder]: shopOrder.join(','),
     [KEYS.sections]: sections.join(','),
-    [KEYS.hiddenIcons]: shownCategories.filter((id) => !shownIcons.has(id)).join(','),
   }, actor);
   return { picks: picks.length, shops: shopOrder.length, sections: sections.length };
 }
 
 module.exports = {
   KEYS, FOR_YOU_COUNT, SHOP_ROW_LIMIT, SECTION_LIMIT,
-  parseIds, readChoices, dhakaDay, pickForYouIds, listPublicShops, arrangeShops, arrangeSections, arrangeIcons,
+  parseIds, readChoices, dhakaDay, pickForYouIds, listPublicShops, arrangeShops, arrangeSections,
   getAdminPage, saveChoices,
 };

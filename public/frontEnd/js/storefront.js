@@ -424,10 +424,12 @@
         var hEl = el.querySelector('.cd-h');
         var mEl = el.querySelector('.cd-m');
         var sEl = el.querySelector('.cd-s');
-        if (dEl) dEl.textContent = d;
-        if (hEl) hEl.textContent = String(h).padStart(2, '0');
-        if (mEl) mEl.textContent = String(m).padStart(2, '0');
-        if (sEl) sEl.textContent = String(s).padStart(2, '0');
+        var bangla = (document.documentElement.lang || '').indexOf('bn') === 0;
+        var show = function (text) { return bangla ? text.replace(/\d/g, function (n) { return '০১২৩৪৫৬৭৮৯'.charAt(n); }) : text; };
+        if (dEl) dEl.textContent = show(String(d));
+        if (hEl) hEl.textContent = show(String(h).padStart(2, '0'));
+        if (mEl) mEl.textContent = show(String(m).padStart(2, '0'));
+        if (sEl) sEl.textContent = show(String(s).padStart(2, '0'));
       }
       tick();
       timer = setInterval(tick, 1000);

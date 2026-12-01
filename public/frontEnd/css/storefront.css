@@ -730,14 +730,8 @@ body {
   body .ls-fab i { font-size:20px;margin:0; }
 }
 
-/* ─── Home: category icons and shop row ─── */
-.home-cat-icons { margin: 0 0 20px; }
-.home-cat-icons ul, .home-shop-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; margin: 0; list-style: none; scroll-snap-type: x proximity; }
-.home-cat-icons li { flex: 0 0 74px; scroll-snap-align: start; }
-.home-cat-icons a { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: #1f3a2b; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.35; }
-.home-cat-icon { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 1px solid #d9e6dd; display: grid; place-items: center; font-size: 26px; }
-.home-cat-icons a:hover .home-cat-icon { border-color: #15803d; background: #f0fdf4; }
-.home-cat-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* ─── Home: shop row ─── */
+.home-shop-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; margin: 0; list-style: none; scroll-snap-type: x proximity; }
 .home-shop-row li { flex: 0 0 140px; scroll-snap-align: start; }
 .home-shop-row a { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; text-decoration: none; color: #0d3b26; text-align: center; }
 .home-shop-row a:hover { border-color: #15803d; }
@@ -745,3 +739,48 @@ body {
 .home-shop-row strong { font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .home-shop-row small { color: #475569; font-size: 11.5px; }
 .home-shop-new { position: absolute; top: 8px; right: 8px; background: #f4b400; color: #3b2a00; border-radius: 999px; padding: 1px 8px; font-size: 10.5px; font-weight: 700; }
+
+/* ─── Home: three product cards per row ─── */
+.home-cards { --bs-gutter-x: 6px; --bs-gutter-y: 8px; }
+.home-cards .pb-card-compact { border-radius: 10px; }
+.home-cards .pb-card-compact .pb-card-body { padding: 5px 5px 6px !important; }
+.home-cards .pb-card-compact .pb-disc-badge { top: 5px; left: 5px; font-size: 10px; padding: 1px 5px; }
+.home-cards .pb-card-compact .pb-card-img-wrap > .badge { font-size: 9px; margin: 5px !important; }
+.home-cards .pb-card-compact .pb-gift-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.home-cards .pb-card-compact .pb-card-meta { margin: 0 0 2px !important; justify-content: flex-start !important; }
+.home-cards .pb-card-compact .pb-card-cat { display: none; }
+.home-cards .pb-card-compact .pb-card-unit { font-size: 9.5px; padding: 2px 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.home-cards .pb-card-compact .pb-card-body > div:not(.pb-card-meta):not(.mt-auto) { font-size: 10px !important; margin-bottom: 2px !important; min-width: 0; overflow: hidden; white-space: nowrap; }
+.home-cards .pb-card-compact .pb-card-body > div > a { max-width: 100%; }
+.home-cards .pb-card-compact .pb-card-body > div > a > span { max-width: 74px !important; }
+.home-cards .pb-card-compact .pb-card-title { font-size: 11.5px !important; line-height: 1.4 !important; min-height: 2.8em !important; overflow-wrap: anywhere; }
+.home-cards .pb-card-compact .pb-price-new { font-size: 14px !important; }
+.home-cards .pb-card-compact .pb-price-old { font-size: 10.5px; margin-right: 0; }
+.home-cards .pb-card-compact .store-card-actions { flex-direction: row; gap: 4px !important; margin-top: 2px !important; }
+.home-cards .pb-card-compact .store-card-actions > button { min-height: 32px !important; height: 32px; padding: 0 3px !important; font-size: 11px !important; border-radius: 7px; white-space: nowrap; }
+.home-cards .pb-card-compact .store-card-actions .btn-add-cart-card { flex: 0 0 30px !important; width: 30px !important; }
+.home-cards .pb-card-compact .store-card-actions .btn-add-cart-card span { display: none; }
+.home-cards .pb-card-compact .store-card-actions .btn-order-now { flex: 1 1 0 !important; width: auto !important; min-width: 0; overflow: hidden; }
+@media (min-width: 768px) {
+  .home-cards { --bs-gutter-x: 12px; --bs-gutter-y: 12px; }
+  .home-cards .pb-card-compact .pb-card-body { padding: 8px 9px 9px !important; }
+  .home-cards .pb-card-compact .pb-card-title { font-size: 13px !important; }
+}
+
+/* ─── Home: one-line offer strip with countdown ─── */
+.deal-strip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 10px; margin-bottom: 10px; background: #fff; border: 1px solid #fecaca; border-radius: 10px; }
+.deal-strip h2 { margin: 0; font-size: 14px; font-weight: 800; color: #b91c1c; white-space: nowrap; }
+.deal-strip > a { font-size: 12px; font-weight: 700; color: #15803d; text-decoration: none; white-space: nowrap; min-height: 32px; display: inline-flex; align-items: center; }
+.deal-strip .cd-box { gap: 3px; }
+.deal-strip .cd-pill { min-width: 29px; padding: 2px 3px; border-radius: 6px; }
+.deal-strip .cd-pill strong { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.deal-strip .cd-pill span { font-size: 8.5px; }
+.deal-strip-hot { border-color: #bbf7d0; }
+.deal-strip-hot h2 { color: #0d3b26; }
+.deal-strip-hot .cd-pill { background: #0d3b26; }
+@media (min-width: 768px) {
+  .deal-strip { justify-content: flex-start; gap: 16px; padding: 7px 14px; }
+  .deal-strip h2 { font-size: 18px; }
+  .deal-strip > a { margin-left: auto; font-size: 13px; }
+  .deal-strip .cd-pill { min-width: 38px; }
+}

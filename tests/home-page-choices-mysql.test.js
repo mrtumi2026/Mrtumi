@@ -23,11 +23,10 @@ test('the shop row puts the admin\'s shops first, then newest and best-selling b
   assert.deepEqual(pinned.map((s) => s.is_new), [false, false, true, false]);
 });
 
-test('large sections follow the admin and never pass six; icons can be hidden', () => {
+test('large sections follow the admin and never pass six', () => {
   const cats = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, front_view: i !== 0, product_count: i === 4 ? 0 : 3 }));
   assert.deepEqual(home.arrangeSections(cats).map((c) => c.id), [2, 3, 4, 6, 7, 8]);
   assert.deepEqual(home.arrangeSections(cats, [9, 1, 5]).map((c) => c.id), [9, 1]);
-  assert.deepEqual(home.arrangeIcons(cats, { sectionIds: [9, 1], hiddenIconIds: [2] }).map((c) => c.id), [9, 1, 3, 4, 6, 7, 8]);
 });
 
 describe('Home page choices with the database', () => {
@@ -83,7 +82,6 @@ describe('Home page choices with the database', () => {
     assert.ok(owners.every((row) => allowed.has(Number(row.vendor_id))));
     assert.deepEqual(data.shopRow.slice(0, 2).map((s) => s.id), [vendors[4], vendors[3]]);
     assert.deepEqual(data.categorySections.map((s) => s.category.id), [category]);
-    assert.deepEqual(data.categoryIcons.map((c) => c.id).filter((id) => id === category), [], 'an unticked icon is hidden');
     const admin = await storefront.getHomePageAdminData();
     assert.equal(admin.pickAll, false);
     assert.equal(admin.shops[0].id, vendors[4]);
