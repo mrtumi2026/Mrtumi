@@ -284,6 +284,8 @@ module.exports = {
   searchWords,
   readPicks,
   takeDailySlot,
+  callGemini,
+  MAX_TURNS,
   answer,
   testConnection,
 };

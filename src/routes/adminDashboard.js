@@ -3,6 +3,7 @@ const db = require('../db/database');
 const { requireAdmin } = require('../middleware/auth');
 const { env } = require('../config/env');
 const dashboardRepository = require('../repositories/adminDashboardRepository');
+const adminAssistant = require('../services/adminAssistantService');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { requireCsrf } = require('../middleware/csrf');
 const { requirePermission } = require('../middleware/rbac');
@@ -262,88 +263,48 @@ router.post('/admin/dashboard/dismiss-new-orders-popup', requirePermission('orde
 }));
 
 // Gemini AI Assistant (Full Page + Slide-over Widget API)
-async function buildSmartAdminReply(message) {
-  const q = String(message || '').toLowerCase();
-  if (env.db.client === 'mysql') {
-    const data = await dashboardRepository.getAssistantSnapshot();
-    const lowTxt = data.lowStock.length
-      ? data.lowStock.map((p) => `${p.name} (${p.stock} pcs)`).join(', ')
-      : 'No low-stock products are currently recorded.';
-    if (q.includes('আজ') || q.includes('today') || q.includes('অর্ডার') || q.includes('order')) {
-      return `📊 বর্তমান অর্ডার রিপোর্ট:\n• আজকের অর্ডার: ${data.todayOrders} টি\n• পেন্ডিং অর্ডার: ${data.pendingOrders} টি\n• সর্বমোট অর্ডার: ${data.totalOrders} টি\n• ডেলিভার্ড রেভিনিউ: ৳${data.totalRevenue.toLocaleString('en-IN')}`;
-    }
-    if (q.includes('প্রোডাক্ট') || q.includes('product') || q.includes('stock') || q.includes('স্টক')) {
-      return `📦 প্রোডাক্ট ও স্টক আপডেট:\n• মোট প্রোডাক্ট: ${data.totalProducts} টি\n• লো-স্টক: ${lowTxt}`;
-    }
-    if (q.includes('হিসাব') || q.includes('রেভিনিউ') || q.includes('fund') || q.includes('expense') || q.includes('লাভ')) {
-      return `💰 ফান্ড ও ফাইন্যান্স সামারি:\n• বর্তমান ফান্ড ব্যালেন্স: ৳${data.fundBalance.toLocaleString('en-IN')}\n• মোট খরচ: ৳${data.totalExpenses.toLocaleString('en-IN')}\n• ডেলিভার্ড সেলস: ৳${data.totalRevenue.toLocaleString('en-IN')}`;
-    }
-    return `🤖 অ্যাডমিন রিপোর্টে ${data.totalProducts} টি পণ্য ও ${data.totalOrders} টি অর্ডার রয়েছে। অর্ডার, স্টক বা খরচ সম্পর্কে জিজ্ঞাসা করুন।`;
-  }
-  const totalOrders = db.get('SELECT COUNT(*) AS c FROM orders').c;
-  const pendingOrders = db.get("SELECT COUNT(*) AS c FROM orders WHERE status = 'pending'").c;
-  const completedRev = db.get("SELECT COALESCE(SUM(amount), 0) AS s FROM orders WHERE status = 'completed'").s;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const todayOrders = db.get('SELECT COUNT(*) AS c FROM orders WHERE substr(created_at, 1, 10) = ?', todayStr).c;
-  const totalProducts = db.get('SELECT COUNT(*) AS c FROM products').c;
-  const lowStock = db.all('SELECT name, stock FROM products WHERE stock < 20 ORDER BY stock ASC LIMIT 5');
+async function readReportData() {
+  if (env.db.client === 'mysql') return dashboardRepository.getAssistantSnapshot();
+  // Legacy local prototype only.
+  const count = (sql, ...args) => db.get(sql, ...args).c;
+  const today = new Date().toISOString().slice(0, 10);
+  const completed = db.get("SELECT COALESCE(SUM(amount), 0) AS c FROM orders WHERE status = 'completed'").c;
+  const expenses = count('SELECT COALESCE(SUM(amount), 0) AS c FROM expenses');
+  const credits = count("SELECT COALESCE(SUM(amount), 0) AS c FROM fund_transactions WHERE type = 'credit'");
+  const debits = count("SELECT COALESCE(SUM(amount), 0) AS c FROM fund_transactions WHERE type = 'debit'");
+  return {
+    todayOrders: count('SELECT COUNT(*) AS c FROM orders WHERE substr(created_at, 1, 10) = ?', today),
+    pendingOrders: count("SELECT COUNT(*) AS c FROM orders WHERE status = 'pending'"),
+    totalOrders: count('SELECT COUNT(*) AS c FROM orders'),
+    totalProducts: count('SELECT COUNT(*) AS c FROM products'),
+    lowStock: db.all('SELECT name, stock FROM products WHERE stock < 20 ORDER BY stock ASC LIMIT 5'),
+    totalRevenue: completed,
+    totalExpenses: expenses,
+    fundBalance: credits - debits + completed,
+  };
+}
 
-  if (q.includes('আজ') || q.includes('today') || q.includes('অর্ডার') || q.includes('order')) {
-    return (
-      `📊 বর্তমান অর্ডার রিপোর্ট:\n` +
-      `• আজকের নতুন অর্ডার: ${todayOrders} টি\n` +
-      `• মোট পেন্ডিং অর্ডার: ${pendingOrders} টি (প্রসেসিংয়ের অপেক্ষায়)\n` +
-      `• সর্বমোট অর্ডার: ${totalOrders} টি\n` +
-      `• ডেলিভার্ড রেভিনিউ: ৳${completedRev.toLocaleString('en-IN')}\n\n` +
-      `টিপস: বাম পাশের "Orders → Pending" মেনু থেকে এক ক্লিকে Steadfast বা Pathao কুরিয়ারে পাঠাতে পারবেন।`
-    );
-  }
-  if (q.includes('approve') || q.includes('প্রোডাক্ট') || q.includes('product') || q.includes('stock') || q.includes('স্টক')) {
-    const lowTxt = lowStock.length
-      ? lowStock.map((p) => `${p.name} (${p.stock} পিস)`).join(', ')
-      : 'কোনো প্রোডাক্টে লো-স্টক নেই (সবগুলোতে পর্যাপ্ত স্টক আছে)।';
-    return (
-      `📦 প্রোডাক্ট ও স্টক আপডেট:\n` +
-      `• মোট প্রোডাক্ট: ${totalProducts} টি\n` +
-      `• লো-স্টক স্ট্যাটাস: ${lowTxt}\n\n` +
-      `Pending Product Approve করতে বাম মেনু থেকে "Products → Pending Products" পেজে গিয়ে Approve বাটনে ক্লিক করুন, অথবা নতুন পণ্য যোগ করতে "Add Product" ব্যবহার করুন।`
-    );
-  }
-  if (q.includes('fraud') || q.includes('ফ্রড') || q.includes('চেক')) {
-    return (
-      `🛡️ ফ্রড চেক করার নিয়ম:\n` +
-      `১. বাম পাশের মেনু থেকে "Manual Fraud Check" পেজে যান।\n` +
-      `২. কাস্টমারের ১১ সংখ্যার মোবাইল নম্বর (যেমন 017...) লিখে "Check Courier Ratio" বাটনে ক্লিক করুন।\n` +
-      `৩. সাথে সাথে Steadfast, Pathao ও RedX কুরিয়ারের মোট ডেলিভারি বনাম রিটার্ন রেশিও দেখতে পাবেন!`
-    );
-  }
-  if (q.includes('হিসাব') || q.includes('রেভিনিউ') || q.includes('fund') || q.includes('expense') || q.includes('লাভ')) {
-    const exp = db.get('SELECT COALESCE(SUM(amount), 0) AS s FROM expenses').s;
-    const credits = db.get("SELECT COALESCE(SUM(amount), 0) AS s FROM fund_transactions WHERE type = 'credit'").s;
-    const debits = db.get("SELECT COALESCE(SUM(amount), 0) AS s FROM fund_transactions WHERE type = 'debit'").s;
-    return (
-      `💰 ফান্ড ও ফাইন্যান্স সামারি:\n` +
-      `• বর্তমান ফান্ড ব্যালেন্স: ৳${(credits - debits + completedRev).toLocaleString('en-IN')}\n` +
-      `• মোট খরচ (Expenses): ৳${exp.toLocaleString('en-IN')}\n` +
-      `• ডেলিভার্ড সেলস: ৳${completedRev.toLocaleString('en-IN')}\n\n` +
-      `বিস্তারিত দেখতে "Reports → Profit & Loss" পেজটি ভিজিট করুন।`
-    );
-  }
-
-  return (
-    `🤖 মি. তুমি গ্রোসারি অ্যান্ড গিফট অ্যাডমিন অ্যাসিস্ট্যান্টে স্বাগতম!\n\n` +
-    `বর্তমানে আপনার স্টোরে ${totalProducts} টি প্রোডাক্ট এবং ${totalOrders} টি অর্ডার (${pendingOrders} টি Pending) রয়েছে।\n` +
-    `আপনি আমাকে জিজ্ঞাসা করতে পারেন:\n` +
-    `• "আজ কতটি অর্ডার হয়েছে?"\n` +
-    `• "স্টক ও প্রোডাক্ট রিপোর্ট দাও"\n` +
-    `• "Fraud check কিভাবে করব?"\n` +
-    `• "ফান্ড ও খরচের হিসাব দেখাও"`
-  );
+// Gemini reads the question; every figure in the answer is added here, on our own server.
+async function buildSmartAdminReply(message, { locale, settings, history }) {
+  const bn = locale !== 'en';
+  const ai = await adminAssistant.ask({ question: message, locale, settings, history });
+  const reports = ai.source === 'ai' ? ai.reports : adminAssistant.reportsByKeyword(message);
+  const figures = reports.length ? adminAssistant.formatReports(reports, await readReportData()) : '';
+  const notes = {
+    privacy: bn ? 'ফোন, ইমেইল, লিংক বা অর্ডার নম্বর থাকায় প্রশ্নটি AI-তে পাঠানো হয়নি।' : 'The question was not sent to the AI because it contains a phone number, email, link or order number.',
+    limit: bn ? 'আজকের AI উত্তরের সীমা শেষ।' : "Today's AI answer limit is used up.",
+    failed: bn ? 'AI এখন উত্তর দিতে পারেনি। সেটিংস পেজ থেকে সংযোগ পরীক্ষা করুন।' : 'The AI could not answer. Test the connection on the settings page.',
+    off: figures ? '' : (bn
+      ? 'AI এখনো বন্ধ আছে। চালু করতে "Gemini AI" সেটিংস পেজে যান। AI ছাড়া শুধু অর্ডার, স্টক, টাকার হিসাব ও অনুমোদনের অপেক্ষার রিপোর্ট দেখানো যায়।'
+      : 'The AI is off. Switch it on in the Gemini AI settings page. Without it only the order, stock, money and waiting reports are available.'),
+  };
+  const text = ai.source === 'ai' ? ai.reply : notes[ai.source];
+  return { reply: [text, figures].filter(Boolean).join('\n\n'), source: ai.source, reports, turns: ai.turns };
 }
 
 router.get('/admin/gemini-chat', requirePermission('assistant.report'), (req, res) => {
   const chatHistory = req.session.geminiHistory || [];
-  res.render('admin/gemini-chat', { chatHistory });
+  res.render('admin/gemini-chat', { chatHistory, aiOn: adminAssistant.isOn(res.locals.siteSettings || {}) });
 });
 
 router.post('/admin/gemini-chat/send', requirePermission('assistant.report'), requireCsrf, asyncHandler(async (req, res) => {
@@ -351,24 +312,26 @@ router.post('/admin/gemini-chat/send', requirePermission('assistant.report'), re
   if (!msg) {
     return res.status(400).json({ success: false, message: 'বার্তা খালি রাখা যাবে না।' });
   }
-  const reply = await buildSmartAdminReply(msg);
-  const query = msg.toLowerCase();
-  const intent = query.includes('order') || query.includes('অর্ডার') || query.includes('today') || query.includes('আজ') ? 'orders'
-    : query.includes('product') || query.includes('stock') || query.includes('স্টক') || query.includes('প্রোডাক্ট') ? 'inventory'
-      : query.includes('fund') || query.includes('expense') || query.includes('হিসাব') ? 'finance' : 'general';
-  await recordAuditLog({actorType:'admin',actorId:req.adminUser?.id,action:'admin.assistant.report',entityType:'dashboard_report',entityId:intent,metadata:{intent},ipAddress:req.ip,userAgent:req.get('user-agent')||''});
+  const { reply, source, reports, turns } = await buildSmartAdminReply(msg, {
+    locale: req.locale, settings: res.locals.siteSettings || {}, history: req.session.adminAssistantTurns || [],
+  });
+  if (turns) req.session.adminAssistantTurns = turns;
+  const intent = reports[0] === 'stock' ? 'inventory' : reports[0] === 'money' ? 'finance' : reports[0] || 'general';
+  await recordAuditLog({actorType:'admin',actorId:req.adminUser?.id,action:'admin.assistant.report',entityType:'dashboard_report',entityId:intent,metadata:{intent,source},ipAddress:req.ip,userAgent:req.get('user-agent')||''});
   if (!Array.isArray(req.session.geminiHistory)) {
     req.session.geminiHistory = [];
   }
-  req.session.geminiHistory.push({ role: 'user', text: msg });
+  req.session.geminiHistory.push({ role: 'user', text: msg.slice(0, 1000) });
   req.session.geminiHistory.push({ role: 'bot', text: reply });
-  return res.json({ success: true, reply });
+  req.session.geminiHistory = req.session.geminiHistory.slice(-40);
+  return res.json({ success: true, reply, source });
 }));
 
 router.post('/admin/gemini-chat/clear', requirePermission('assistant.report'), requireCsrf, asyncHandler(async (req, res) => {
   const clearedCount=Array.isArray(req.session.geminiHistory)?req.session.geminiHistory.length:0;
   await recordAuditLog({actorType:'admin',actorId:req.adminUser?.id,action:'admin.assistant.context.cleared',entityType:'admin_session',entityId:req.sessionID,metadata:{clearedCount},ipAddress:req.ip,userAgent:req.get('user-agent')||''});
   req.session.geminiHistory = [];
+  delete req.session.adminAssistantTurns;
   return res.json({ success: true });
 }));
 

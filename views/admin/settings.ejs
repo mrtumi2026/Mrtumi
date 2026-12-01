@@ -384,6 +384,14 @@
                 <option value="1" <%= siteSettings.gemini_enabled === '1' ? 'selected' : '' %>><%= L('On', 'চালু') %></option>
               </select>
             </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="geminiAdmin"><%= L('AI assistant in the admin panel', 'অ্যাডমিন প্যানেলের AI সহকারী') %></label>
+              <select name="gemini_admin_enabled" id="geminiAdmin" class="form-select">
+                <option value="0" <%= siteSettings.gemini_admin_enabled !== '1' ? 'selected' : '' %>><%= L('Off', 'বন্ধ') %></option>
+                <option value="1" <%= siteSettings.gemini_admin_enabled === '1' ? 'selected' : '' %>><%= L('On', 'চালু') %></option>
+              </select>
+              <div class="form-text"><%= L('Uses the same key and daily limit. Only your typed question goes to Google; shop figures stay on your server.', 'একই key ও দৈনিক সীমা ব্যবহার করে। Google-এ শুধু আপনার লেখা প্রশ্ন যায়; দোকানের হিসাব আপনার সার্ভারেই থাকে।') %></div>
+            </div>
             <div class="col-12">
               <label class="form-label small fw-semibold"><%= L('Selling notes for the agent (public information only)', 'সেলস এজেন্টের জন্য নির্দেশনা (শুধু প্রকাশ্য তথ্য)') %></label>
               <textarea name="gemini_prompt" rows="3" maxlength="1500" class="form-control" placeholder="<%= L('e.g. Address customers politely. We deliver in Dhaka within 2 days.', 'যেমন: কাস্টমারকে "আপনি" বলবে। ঢাকার ভিতরে আমরা ২ দিনের মধ্যে ডেলিভারি দিই।') %>"><%= siteSettings.gemini_prompt || '' %></textarea>

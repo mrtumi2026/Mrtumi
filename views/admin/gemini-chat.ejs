@@ -14,7 +14,11 @@
       <button type="button" id="fullClearBtn" class="btn btn-outline-danger btn-sm">🗑️ Clear Conversation</button>
     </div>
 
-    <div class="alert alert-warning small"><%= L('This is not connected to Gemini AI yet. It only shows a few fixed reports (orders, stock, funds) from your own database.', 'এটি এখনো আসল Gemini AI-এর সাথে যুক্ত নয়। আপনার ডাটাবেস থেকে কয়েকটি নির্দিষ্ট রিপোর্ট (অর্ডার, স্টক, ফান্ড) দেখায় মাত্র।') %></div>
+    <% if (aiOn) { %>
+    <div class="alert alert-info small"><%= L('Gemini AI is on. Google receives only what you type here. Order, stock and money figures are added by your own server and are not sent to Google, so the AI cannot analyse them. Do not type customer details or business secrets.', 'Gemini AI চালু আছে। Google-এ শুধু আপনি এখানে যা লিখবেন তা যায়। অর্ডার, স্টক ও টাকার সংখ্যা আপনার নিজের সার্ভার যোগ করে, Google-এ যায় না; তাই AI সেগুলো বিশ্লেষণ করতে পারে না। কাস্টমারের তথ্য বা ব্যবসার গোপন কথা লিখবেন না।') %></div>
+    <% } else { %>
+    <div class="alert alert-warning small"><%= L('Gemini AI is off. Only the fixed reports (orders, stock, money, waiting for approval) are shown.', 'Gemini AI বন্ধ আছে। শুধু নির্দিষ্ট রিপোর্ট (অর্ডার, স্টক, টাকার হিসাব, অনুমোদনের অপেক্ষা) দেখাবে।') %> <a href="/admin/gemini-ai/settings"><%= L('Switch it on', 'চালু করুন') %></a></div>
+    <% } %>
 
     <div class="tbl-card d-flex flex-column" style="height: 72vh;">
       <div id="fullChatBox" class="p-4 flex-grow-1" style="overflow-y: auto; background: #f8fafc;">
