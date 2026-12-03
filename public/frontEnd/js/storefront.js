@@ -127,6 +127,36 @@
     }
   };
 
+  // A seller's own Meta Pixel hears about an add-to-cart for that seller's product only.
+  // It gets the product id, name and price: nothing about the customer.
+  window.trackSellerPixel = function (info, eventName) {
+    try {
+      if (!info || !/^\d{8,20}$/.test(String(info.id || ''))) return;
+      if (!window.fbq) {
+        (function (f, b, e, v, n, t, s) {
+          n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+          if (!f._fbq) f._fbq = n;
+          n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+          t = b.createElement(e); t.async = true; t.src = v;
+          s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+        })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+      }
+      window.__sellerPixelsInit = window.__sellerPixelsInit || {};
+      if (!window.__sellerPixelsInit[info.id]) {
+        window.fbq('set', 'autoConfig', false, String(info.id));
+        window.fbq('init', String(info.id));
+        window.__sellerPixelsInit[info.id] = true;
+      }
+      window.fbq('trackSingle', String(info.id), eventName, {
+        content_ids: [String(info.product_id)],
+        content_name: String(info.name || ''),
+        content_type: 'product',
+        value: Number(info.value) || 0,
+        currency: 'BDT',
+      });
+    } catch (e) { /* tracking must never block shopping */ }
+  };
+
   window.addToCartAjax = function (payload, opts) {
     opts = opts || {};
     return fetch('/cart/add', {
@@ -142,6 +172,7 @@
         }
         window.syncCartUI(d, Boolean(opts.openDrawer));
         notify('success', d.message);
+        if (d.sellerPixel) window.trackSellerPixel(d.sellerPixel, 'AddToCart');
         if (opts.redirectToCheckout || d.redirect) {
           window.location.href = navUrl(d.redirect || '/customer/checkout');
         }

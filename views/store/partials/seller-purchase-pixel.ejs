@@ -1,0 +1,45 @@
+<%
+  /* Tells each seller's own Meta Pixel about the order lines that are theirs.
+     Only product ids, names, quantities and the money for those lines are sent:
+     never the customer's name, phone, address or the invoice's other lines. */
+  const sellerGroups = {};
+  (typeof items !== 'undefined' && Array.isArray(items) ? items : []).forEach(function (line) {
+    const pixel = String(line.seller_pixel_id || '');
+    if (!/^\d{8,20}$/.test(pixel)) return;
+    const g = sellerGroups[pixel] || (sellerGroups[pixel] = { value: 0, ids: [], qty: 0 });
+    g.value += Number(line.line_total_paisa || 0) / 100;
+    g.qty += Number(line.qty || 0);
+    if (line.product_id) g.ids.push(String(line.product_id));
+  });
+  const pixelList = Object.keys(sellerGroups);
+  const sellersOn = !(typeof siteSettings !== 'undefined' && siteSettings && siteSettings.vendor_pixel_enabled === '0');
+%>
+<% if (pixelList.length && sellersOn && typeof order !== 'undefined' && order) { %>
+<script>
+(function () {
+  var key = 'sp_purchase_<%- JSON.stringify(String(order.invoice_no || '')).slice(1, -1).replace(/[^A-Za-z0-9_-]/g, '') %>';
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { /* still fire once per page view */ }
+  if (!window.fbq) {
+    (function (f, b, e, v, n, t, s) {
+      n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!f._fbq) f._fbq = n;
+      n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+      t = b.createElement(e); t.async = true; t.src = v;
+      s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+    })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+  }
+  var groups = <%- JSON.stringify(pixelList.map(function (id) { return { id: id, value: Number(sellerGroups[id].value.toFixed(2)), ids: sellerGroups[id].ids, qty: sellerGroups[id].qty }; })) %>;
+  groups.forEach(function (g) {
+    fbq('set', 'autoConfig', false, g.id);
+    fbq('init', g.id);
+    fbq('trackSingle', g.id, 'Purchase', {
+      content_ids: g.ids,
+      content_type: 'product',
+      num_items: g.qty,
+      value: g.value,
+      currency: 'BDT'
+    });
+  });
+})();
+</script>
+<% } %>

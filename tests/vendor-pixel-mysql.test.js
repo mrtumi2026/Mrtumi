@@ -44,6 +44,24 @@ describe('Seller Facebook Pixel', () => {
     assert.equal((await onboarding.getVendorProfile(vendor)).fb_pixel_id, null);
   });
 
+
+  test('the purchase snippet sends only that seller\'s own lines and never customer data', async () => {
+    const html = await ejs.renderFile(path.join(__dirname, '../views/store/partials/seller-purchase-pixel.ejs'), {
+      order: { invoice_no: 'MT-ABC123', customer_name: 'Secret Buyer', phone: '01711000000' },
+      items: [
+        { product_id: 1, product_name: 'A', qty: 2, line_total_paisa: 50000, seller_pixel_id: '555500001111' },
+        { product_id: 2, product_name: 'B', qty: 1, line_total_paisa: 10000, seller_pixel_id: null },
+        { product_id: 3, product_name: 'C', qty: 1, line_total_paisa: 25000, seller_pixel_id: '555500001111' },
+      ],
+    });
+    assert.match(html, /autoConfig', false/);
+    assert.match(html, /"value":750/);
+    assert.match(html, /"ids":\["1","3"\]/);
+    assert.ok(!/Secret Buyer|01711000000|"B"/.test(html));
+    const none = await ejs.renderFile(path.join(__dirname, '../views/store/partials/seller-purchase-pixel.ejs'), { order: { invoice_no: 'X' }, items: [{ product_id: 2, qty: 1, line_total_paisa: 10000, seller_pixel_id: null }] });
+    assert.equal(none.trim(), '');
+  });
+
   test('migration 0050 has a matching rollback', () => {
     const dir = path.join(__dirname, '../src/db/migrations');
     assert.ok(fs.existsSync(path.join(dir, '0050_vendor_fb_pixel.up.sql')));

@@ -799,6 +799,13 @@ router.post(
         availabilityAdjusted:cartRefresh.availabilityAdjusted,
         sessionToken: req.sessionID,
         redirect: isBuyNow ? '/customer/checkout' : null,
+        // Only the product, never the customer: used to tell the seller's own pixel about the add.
+        sellerPixel: /^\d{8,20}$/.test(String(prod.vendor_fb_pixel_id || '')) ? {
+          id: String(prod.vendor_fb_pixel_id),
+          product_id: String(prod.id),
+          name: String(prod.name || ''),
+          value: Number((Number(resolveEffectiveUnitPrice(prod, matchedVariant, addQty)) * addQty).toFixed(2)) || 0,
+        } : null,
       });
     }
 

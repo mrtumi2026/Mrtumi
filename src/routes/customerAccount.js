@@ -201,8 +201,11 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
   const policy = needsPassword ? await privacy.getCurrentPolicy(req.locale) : null;
   // The first visit after a first order also confirms that order (and fires the purchase pixel once).
   let welcome = null;
+  let welcomeItems = [];
   if (req.session.welcomeInvoice) {
-    welcome = (await require('../repositories/checkoutRepository').getOrderForSuccess(req.session.welcomeInvoice))?.order || null;
+    const welcomeResult = await require('../repositories/checkoutRepository').getOrderForSuccess(req.session.welcomeInvoice);
+    welcome = welcomeResult?.order || null;
+    welcomeItems = welcomeResult?.items || [];
     delete req.session.welcomeInvoice;
   }
   const walletBalancePaisa = mysqlMode ? await require('../services/customerWalletService').getBalancePaisa(id) : 0;
@@ -215,7 +218,7 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
   const socialLinks = await social.listForCustomer(id);
   const socialOnly = Boolean(profile.socialOnly);
   const canJoinAccount = socialOnly && await social.canJoinOlderAccount(id);
-  return res.render('customer/account', { socialLinks, socialOnly, canJoinAccount, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, policyVersion: policy?.version || '', isEn: isEn(req) });
+  return res.render('customer/account', { socialLinks, socialOnly, canJoinAccount, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, welcomeItems, policyVersion: policy?.version || '', isEn: isEn(req) });
 }));
 
 router.post('/customer/account/set-password', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

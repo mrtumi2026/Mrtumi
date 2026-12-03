@@ -405,6 +405,6 @@ async function getOrderForCancellation(invoiceNo){
 }
 async function getOrderForSuccess(invoiceNo){
   assertMysql();const db=client();const order=await db.queryOne('SELECT id,invoice_no,customer_name,total_paisa,paid_paisa,cod_due_paisa,order_status,payment_status,created_at FROM orders WHERE invoice_no=?',[requireString(invoiceNo,'invoice number',{min:8,max:40})]);
-  if(!order)return null;order.wallet_used_paisa=await require('../services/customerWalletService').getOrderWalletUsedPaisa(order.id,db);const items=await db.queryAll('SELECT product_name,qty,unit_price_paisa,line_total_paisa,size_label,color_label FROM order_items WHERE order_id=? ORDER BY id',[order.id]);return{order,items};
+  if(!order)return null;order.wallet_used_paisa=await require('../services/customerWalletService').getOrderWalletUsedPaisa(order.id,db);const items=await db.queryAll('SELECT oi.product_id,oi.product_name,oi.qty,oi.unit_price_paisa,oi.line_total_paisa,oi.size_label,oi.color_label,v.fb_pixel_id AS seller_pixel_id FROM order_items oi LEFT JOIN vendors v ON v.id=oi.vendor_id WHERE oi.order_id=? ORDER BY oi.id',[order.id]);return{order,items};
 }
 module.exports={normalizeLines,unitPrice,quoteCart,fallbackDeliveryLocations,listDeliveryLocations,listCheckoutMethods,couponAmount,validateCoupon,resolveQuickOrderVariant,quoteQuickOrder,createOrder,getOrderForSuccess,getOrderForCancellation,createCampaignOrder};

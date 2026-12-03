@@ -44,6 +44,7 @@
       <a class="btn btn-sm btn-outline-success" href="/customer/account/orders"><%= isEn ? 'View my order' : 'আমার অর্ডার দেখুন' %></a>
     </div>
     <%- include('../store/partials/purchase-pixel', { order: welcome }) %>
+    <%- include('../store/partials/seller-purchase-pixel', { order: welcome, items: (typeof welcomeItems !== 'undefined' ? welcomeItems : []) }) %>
   <% } %>
 
   <% if (needsPassword) { %>
