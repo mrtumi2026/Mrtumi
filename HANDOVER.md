@@ -53,3 +53,4 @@ The signed release ticket used by `deploy.sh` is paused by the owner until the f
 ## Deploy facts (owner supplied)
 App root `/home/mrtumico/mrtumi`; startup `app.js`; Node 22; DB `mrtumico_Mrtumi`; rehearsal DB `mrtumico_rehearsal`; uploads `/home/mrtumico/uploads`; vendor docs `/home/mrtumico/vendor_docs`; restart `tmp/restart.txt`.
 Run `npm ci` only when `package-lock.json` changed. Back up the database before any migration, and uploads before any file work.
+- Admin menu (`views/admin/partials/sidebar.ejs`): 6 groups with small headings, a search box, a short "Today" list of waiting work and a "Most used" list kept in the browser. It is one data list at the top of the file. Every page of the older menu is still there (checked by `tests/admin-menu.test.js`); only repeated links were merged.

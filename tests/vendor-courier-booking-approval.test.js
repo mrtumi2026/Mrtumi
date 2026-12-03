@@ -645,7 +645,7 @@ test('Routes and views integration verification', () => {
   assert.match(vendorOrdersView, /ol\.courier_request_status/);
 
   const adminSidebar = fs.readFileSync(path.join(root, 'views/admin/partials/sidebar.ejs'), 'utf8');
-  assert.match(adminSidebar, /href="\/admin\/courier\/requests"/);
+  assert.match(adminSidebar, /'\/admin\/courier\/requests'/);
 });
 
 test('Stale booking recovery: carrier success + total DB crash leaves request in booking, recovered to booked', async () => {

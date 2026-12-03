@@ -120,7 +120,7 @@ test('HTTP router gates every write with CSRF, admin permission, audits and is m
   assert.match(route, /const write = \(handler\) => \[requireCsrf, asyncHandler\(handler\)\]/);
   assert.match(route, /settlements\/release-matured/);
   assert.match(read('server.js'), /app\.use\(adminResellerCommerceRoutes\)/);
-  assert.match(read('views/admin/partials/sidebar.ejs'), /href="\/admin\/reseller-commerce"/);
+  assert.match(read('views/admin/partials/sidebar.ejs'), /'\/admin\/reseller-commerce'/);
   assert.match(read('src/middleware/legacyAdminRbac.js'), /has\(path,'\/admin\/reseller-commerce'\)/);
 
   const app = express();

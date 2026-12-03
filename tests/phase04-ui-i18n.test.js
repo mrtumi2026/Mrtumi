@@ -308,7 +308,7 @@ describe('Phase 04 — Branding, Design System, Accessibility & Bilingual UI (`b
     assert.doesNotMatch(policyEn.text, /ফল বাজার/);
   });
 
-  test('6. Accessibility landmarks, mobile navigation, form labels & 43-item Admin sidebar work across all 4 portals', async () => {
+  test('6. Accessibility landmarks, mobile navigation, form labels & grouped Admin sidebar work across all 4 portals', async () => {
     // Storefront Cart & Track Order accessibility checks
     for (const storePath of ['/', '/cart', '/track-order', '/customer/checkout']) {
       const res = await httpRequest(baseUrl, storePath);
@@ -357,7 +357,7 @@ describe('Phase 04 — Branding, Design System, Accessibility & Bilingual UI (`b
 
     // Verify collapsible sidebar triggers carry aria-expanded and aria-controls
     const collapseTriggers = [...dashBn.text.matchAll(/<a\s+[^>]*data-bs-toggle="collapse"[^>]*>/g)].map((m) => m[0]);
-    assert.ok(collapseTriggers.length >= 14, `Expected >= 14 collapsible admin menu groups, found ${collapseTriggers.length}`);
+    assert.ok(collapseTriggers.length >= 6, `Expected >= 6 collapsible admin menu groups, found ${collapseTriggers.length}`);
     for (const tag of collapseTriggers) {
       assert.match(tag, /aria-expanded="false"/, `Missing aria-expanded on ${tag}`);
       assert.match(tag, /aria-controls="[^"]+"/, `Missing aria-controls on ${tag}`);

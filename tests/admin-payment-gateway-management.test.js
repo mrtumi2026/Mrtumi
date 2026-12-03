@@ -32,6 +32,6 @@ test('payment gateway management routes are CSRF-protected, transactional, audit
   assert.match(view, /name="instructions"/);
   assert.match(view, /name="status"/);
   assert.match(view, /Save Changes/);
-  assert.match(read('views/admin/partials/sidebar.ejs'), /href="\/admin\/payment-gateways"[^\n]*credit-card/);
+  assert.match(read('views/admin/partials/sidebar.ejs'), /'\/admin\/payment-gateways'/);
   assert.match(read('src/middleware/legacyAdminRbac.js'), /has\(path,'\/admin\/payment-gateways'\).*integrations\.manage/);
 });

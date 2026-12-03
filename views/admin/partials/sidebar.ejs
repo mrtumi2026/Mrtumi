@@ -1,543 +1,327 @@
-      <!-- ========== Left Sidebar Start (Mr. Tumi Responsive Dark Admin Shell) ========== -->
+<%
+  /* Admin menu: 6 groups, each split under small headings. One entry is [link, label, permission?, count?]. */
+  const isBn = locale === 'bn';
+  const L = (bn, en) => (isBn ? bn : en);
+  const T = (key) => t(key);
+  const can = (permission) => !permission || (Array.isArray(permission) ? permission.some((p) => hasPermission(p)) : hasPermission(permission));
+  const num = (value) => Number(value || 0);
+  const waiting = {
+    orders: num(typeof pendingOrdersCount !== 'undefined' ? pendingOrdersCount : 0),
+    vendorProducts: num(typeof pendingVendorProductsCount !== 'undefined' ? pendingVendorProductsCount : 0),
+    reviews: num(typeof pendingReviewsCount !== 'undefined' ? pendingReviewsCount : 0),
+  };
+  const todayWork = [
+    ['/admin/order/pending', L('নতুন অর্ডার', 'New orders'), null, waiting.orders],
+    ['/admin/products/pending', L('অনুমোদন বাকি পণ্য', 'Products to approve'), null, waiting.vendorProducts],
+    ['/admin/review/pending', L('অপেক্ষমাণ রিভিউ', 'Reviews to approve'), null, waiting.reviews],
+  ].filter((row) => row[3] > 0);
+  const groups = [
+    { id: 'sell', icon: 'shopping-cart', title: L('বিক্রি', 'Sales'), count: waiting.orders, sections: [
+      [L('অর্ডার', 'Orders'), [
+        ['/admin/order/all', T('admin.menu.allOrders')],
+        ['/admin/order/pending', T('admin.menu.pending'), null, waiting.orders],
+        ['/admin/order/processing', T('admin.menu.processing')],
+        ['/admin/order/on-the-way', T('admin.menu.onTheWay')],
+        ['/admin/order/in-courier', T('admin.menu.inCourier')],
+        ['/admin/order/completed', T('admin.menu.completed')],
+        ['/admin/order/unpaid', T('admin.menu.unpaid')],
+        ['/admin/order/cancelled', T('admin.menu.cancelled')],
+        ['/admin/reseller-orders', T('admin.menu.resellerOrders')],
+        ['/admin/phase08/orders', L('অর্ডার লাইফসাইকেল', 'Order Lifecycle'), 'orders.manage'],
+        ['/admin/phase08/incomplete', L('অসম্পূর্ণ অর্ডার', 'Incomplete Orders')],
+      ]],
+      [L('কুরিয়ার ও ডেলিভারি', 'Courier and delivery'), [
+        ['/admin/courier/requests', L('ভেন্ডর কুরিয়ার অনুরোধ', 'Vendor Courier Approvals')],
+        ['/admin/delivery/divisions', L('ডেলিভারি জোন', 'Delivery Locations')],
+        ['/admin/delivery-boys', L('ডেলিভারি রাইডার', 'Delivery Persons')],
+        ['/admin/delivery-withdrawals', L('রাইডার উত্তোলন', 'Rider Withdrawals')],
+      ]],
+      [L('রিটার্ন ও রিফান্ড', 'Returns and refunds'), [
+        ['/admin/refunds', L('সকল রিফান্ড', 'All Refunds')],
+        ['/admin/refunds?status=pending', L('পেন্ডিং রিফান্ড', 'Pending Refunds')],
+        ['/admin/refunds?status=approved', L('অনুমোদিত রিফান্ড', 'Approved Refunds')],
+        ['/admin/refunds?status=succeeded', L('সম্পন্ন রিফান্ড', 'Processed Refunds')],
+        ['/admin/d7/returns', L('রিটার্ন অনুরোধ', 'Return Requests'), 'returns.review'],
+        ['/admin/phase08/refunds', L('রিফান্ড রিভিউ', 'Refund Review'), 'refunds.review'],
+      ]],
+      [L('ভুয়া অর্ডার ঠেকানো', 'Fake order protection'), [
+        ['/admin/manual-fraud-check', T('admin.menu.fraudCheck')],
+        ['/admin/customer/ip-block', T('admin.menu.ipBlock')],
+        ['/admin/order-restriction-settings', L('অর্ডার সীমা নিয়ন্ত্রণ', 'Order Restriction')],
+        ['/admin/phase08/settings', L('OTP ও অগ্রিম নীতি', 'OTP & Advance Policy'), 'settings.manage'],
+        ['/admin/fraud-settings', L('ফ্রড API কনফিগ', 'Manage Fraud API')],
+      ]],
+    ] },
+    { id: 'goods', icon: 'package', title: L('পণ্য', 'Products'), count: waiting.vendorProducts, sections: [
+      [L('পণ্যের তালিকা', 'Product lists'), [
+        ['/admin/products/create', T('admin.menu.productCreate')],
+        ['/admin/inhouse-products/manage', L('ইন-হাউস পণ্য তালিকা', 'All Inhouse Products')],
+        ['/admin/products/manage', L('ভেন্ডর পণ্য তালিকা', 'All Vendor Products')],
+        ['/admin/products/pending', T('admin.menu.vendorProducts'), null, waiting.vendorProducts],
+        ['/admin/products/wholesale', L('পাইকারি পণ্য', 'Wholesale Products')],
+      ]],
+      [L('সাজানো', 'Organise'), [
+        ['/admin/categories/manage', T('admin.menu.categories')],
+        ['/admin/subcategories/manage', T('admin.menu.subcategories')],
+        ['/admin/childcategories/manage', T('admin.menu.childcategories')],
+        ['/admin/brands/manage', T('admin.menu.brands')],
+        ['/admin/color/manage', T('admin.menu.colors')],
+        ['/admin/size/manage', T('admin.menu.sizes')],
+      ]],
+      [L('স্টক ও কেনাকাটা', 'Stock and buying'), [
+        ['/admin/phase06', L('ইনভেন্টরি ও পারচেজ', 'Inventory & Purchasing')],
+        ['/admin/purchases/manage', L('ক্রয় ও স্টক ইন (Purchases)', 'Purchases')],
+        ['/admin/suppliers/manage', L('সরবরাহকারী (Suppliers)', 'Suppliers')],
+      ]],
+    ] },
+    { id: 'people', icon: 'users', title: L('মানুষ', 'People'), count: waiting.reviews, sections: [
+      [L('কাস্টমার', 'Customers'), [
+        ['/admin/customer', T('admin.menu.customers')],
+        ['/admin/customer/recovery', L('ক্রেতার অ্যাকাউন্ট উদ্ধার', 'Customer account recovery')],
+        ['/admin/review/pending', L('অপেক্ষমাণ রিভিউ', 'Pending Reviews'), null, waiting.reviews],
+        ['/admin/reviews', L('সকল রিভিউ', 'All Reviews')],
+        ['/admin/complaints', T('admin.menu.complaints')],
+        ['/admin/contact-messages', T('admin.menu.contacts')],
+        ['/admin/newsletter-subscribers', L('নিউজলেটার গ্রাহক', 'Newsletter Subscribers')],
+      ]],
+      [L('ভেন্ডর', 'Vendors'), [
+        ['/admin/vendors', T('admin.menu.allVendors')],
+        ['/admin/vendor-verifications', T('admin.menu.pendingVendors')],
+        ['/admin/vendor-applications?status=pending', L('ভেন্ডর আবেদন পর্যালোচনা', 'Vendor applications')],
+        ['/admin/vendors/subscriptions', L('Trusted সাবস্ক্রিপশন', 'Trusted Subscriptions')],
+        ['/admin/vendor-withdrawals', T('admin.menu.vendorWithdrawals')],
+        ['/admin/reseller-commerce#orders', L('ভেন্ডর অর্ডার ও সেটেলমেন্ট', 'Vendor orders & settlement')],
+      ]],
+      [L('রিসেলার ও অ্যাফিলিয়েট', 'Resellers and affiliates'), [
+        ['/admin/resellers', T('admin.menu.allResellers')],
+        ['/admin/reseller-deposits', L('রিসেলার ডিপোজিট', 'Reseller Deposits')],
+        ['/admin/reseller-verifications', T('admin.menu.pendingResellers')],
+        ['/admin/reseller-withdrawals', T('admin.menu.resellerWithdrawals')],
+        ['/admin/reseller-commerce', L('রিসেলার কমার্স অপারেশনস', 'Reseller Commerce')],
+        ['/admin/affiliates', L('অ্যাফিলিয়েট ও রেফারেল', 'Affiliate & Referral')],
+      ]],
+      [L('নিজের স্টাফ', 'Your staff'), [
+        ['/admin/users/manage', T('admin.menu.admins'), 'staff.manage'],
+        ['/admin/roles/manage', L('রোলসমূহ (Roles)', 'Roles'), 'roles.manage'],
+        ['/admin/permissions/manage', L('পারমিশনসমূহ', 'Permissions'), 'roles.manage'],
+        ['/admin/employees', T('admin.menu.employees')],
+        ['/admin/attendances', L('হাজিরা (Attendance)', 'Attendance')],
+        ['/admin/leaves', L('ছুটি (Leaves)', 'Leaves')],
+        ['/admin/salaries', T('admin.menu.payroll')],
+        ['/admin/bonuses', L('বোনাস ও ভাতা', 'Bonuses')],
+        ['/admin/salary-payments', L('বেতন পরিশোধ', 'Salary Payments')],
+        ['/admin/account/password', L('পাসওয়ার্ড পরিবর্তন', 'Change password')],
+      ]],
+    ] },
+    { id: 'money', icon: 'credit-card', title: L('টাকা', 'Money'), sections: [
+      [L('আয় ও ব্যয়', 'Income and costs'), [
+        ['/admin/payment-records', L('পেমেন্ট রেকর্ড', 'Payment Records')],
+        ['/admin/fund', T('admin.menu.accounting')],
+        ['/admin/expenses', T('admin.menu.expenses')],
+      ]],
+      [L('কার কত পাওনা', 'Wallet and dues'), [
+        ['/admin/wallet-credit', L('ক্রেতার ওয়ালেট', 'Customer wallet'), ['finance.view', 'finance.manage']],
+        ['/admin/partner-dues', L('বকেয়ার তালিকা', 'Amounts due'), ['finance.view', 'finance.manage']],
+      ]],
+      [L('রিপোর্ট', 'Reports'), [
+        ['/admin/reports/orders', L('অর্ডার রিপোর্ট', 'Order Report')],
+        ['/admin/reports/purchases', L('ক্রয় রিপোর্ট', 'Purchase Report')],
+        ['/admin/reports/expenses', L('ব্যয় রিপোর্ট', 'Expense Report')],
+        ['/admin/reports/stock', L('স্টক রিপোর্ট', 'Stock Report')],
+        ['/admin/reports/profit-loss', L('লাভ-ক্ষতি বিবরণী', 'Profit & Loss')],
+      ]],
+    ] },
+    { id: 'promote', icon: 'tag', title: L('প্রচার ও ওয়েবসাইট', 'Promotion and website'), sections: [
+      [L('অফার', 'Offers'), [
+        ['/admin/coupon/manage', L('সকল কুপন', 'All Coupons')],
+        ['/admin/coupon/create', L('নতুন কুপন', 'Add coupon')],
+        ['/admin/deals', L('ফ্ল্যাশ সেল ও হট ডিল', 'Flash Sale & Hot Deal')],
+        ['/admin/home-page', L('হোম পেজ সাজানো', 'Home Page Layout')],
+        ['/admin/campaign/manage', L('ক্যাম্পেইন তালিকা', 'Campaign')],
+        ['/admin/campaign/create', L('নতুন ক্যাম্পেইন', 'Add campaign')],
+      ]],
+      [L('দোকানের চেহারা', 'Shop look'), [
+        ['/admin/banner/manage', T('admin.menu.banners')],
+        ['/admin/popup', L('পপআপ অফার', 'Popup Offer')],
+        ['/admin/sale-notification', L('সেলস পপআপ নোটিফিকেশন', 'Sales Notification Popup')],
+        ['/admin/features/manage', L('ফিচার বার', 'Feature Bar')],
+        ['/admin/page/manage', T('admin.menu.cmsPages')],
+        ['/admin/blogs', L('সকল ব্লগ', 'All Blogs')],
+        ['/admin/blog/create', L('নতুন ব্লগ লিখুন', 'Add New Blog')],
+        ['/admin/blog/community', L('ব্লগ কমিউনিটি', 'Blog community')],
+      ]],
+      [L('মেসেজ ও সোশ্যাল', 'Messages and social'), [
+        ['/admin/sms/custom-send', T('admin.menu.smsMarketing')],
+        ['/admin/facebook-page/settings', L('ফেসবুক পেজ পোস্ট', 'Facebook Page Post')],
+        ['/admin/social-media/manage', T('admin.menu.socialMedia')],
+      ]],
+      [L('বিজ্ঞাপন ও খোঁজ', 'Ads and search'), [
+        ['/admin/tag-manager/manage', 'Tag Manager'],
+        ['/admin/pixels/manage', 'Pixel Manage'],
+        ['/admin/tiktok-pixels/manage', 'TikTok Pixel'],
+        ['/admin/ads-analytics', L('বিজ্ঞাপনের রিপোর্ট', 'Ads Overview')],
+        ['/admin/ads-analytics/facebook', 'Facebook Ads'],
+        ['/admin/ads-analytics/google', 'Google Ads'],
+        ['/admin/ads-analytics/tiktok', 'TikTok Ads'],
+        ['/admin/facebook-capi/settings', 'Facebook CAPI'],
+        ['/admin/seo-settings', L('SEO সেটিংস', 'SEO Settings')],
+        ['/admin/sitemap', T('admin.menu.sitemap')],
+      ]],
+    ] },
+    { id: 'setup', icon: 'settings', title: L('সেটিংস', 'Settings'), sections: [
+      [L('দোকানের তথ্য', 'Shop details'), [
+        ['/admin/settings/manage', T('admin.menu.generalSettings')],
+        ['/admin/contact/manage', L('যোগাযোগ তথ্য', 'Contact')],
+        ['/admin/privacy/policies', L('গোপনীয়তা নীতি ও সম্মতি', 'Privacy policy & consent'), 'privacy.manage'],
+        ['/admin/privacy/requests', L('তথ্য অধিকার অনুরোধ', 'Privacy requests'), 'privacy.review'],
+      ]],
+      [L('বাইরের সংযোগ (API key)', 'Connections (API keys)'), [
+        ['/admin/payment-gateways', L('পেমেন্ট গেটওয়ে', 'Payment Gateways')],
+        ['/admin/smsgeteway/manage', T('admin.menu.smsGateways')],
+        ['/admin/courierapi/manage', T('admin.menu.courierConfig')],
+        ['/admin/email-setting', L('ইমেইল (SMTP) সেটিংস', 'Email Settings')],
+        ['/admin/gemini-ai/settings', 'Gemini AI'],
+        ['/admin/social-login/settings', L('Google ও Facebook লগইন', 'Social Login')],
+      ]],
+      [L('সিস্টেম', 'System'), [
+        ['/admin/orderstatus/manage', T('admin.menu.orderStatusMaster')],
+        ['/admin/audit-logs', L('অ্যাডমিন অডিট লগ', 'Admin Audit Log'), 'audit_logs.view'],
+        ['/admin/test-data', L('টেস্ট ডেটা ব্যবস্থাপনা', 'Test Data Management'), 'test_data.manage'],
+        ['/admin/cron-jobs', T('admin.menu.cronJobs')],
+        ['/admin/error-log', L('এরর লগ (Error Log)', 'Error Log')],
+        ['/admin/updates', L('সিস্টেম আপডেট', 'System Updates')],
+        ['/admin/license-info', L('প্ল্যাটফর্ম তথ্য', 'Platform Info')],
+        ['#clear-cache', L('ক্যাশ ক্লিয়ার', 'Clear Cache'), 'settings.manage'],
+      ]],
+    ] },
+  ];
+%>
       <aside class="left-side-menu" aria-label="<%= t('a11y.mainNavigation') %>">
         <div class="h-100 pt-2">
+          <div class="px-3 pb-2">
+            <label class="visually-hidden" for="menuSearch"><%= L('মেনু খুঁজুন', 'Find a menu') %></label>
+            <input type="search" id="menuSearch" class="form-control form-control-sm" autocomplete="off" placeholder="<%= L('মেনু খুঁজুন: কুরিয়ার, coupon…', 'Find a menu: courier, coupon…') %>">
+          </div>
           <nav id="sidebar-menu" aria-label="<%= t('a11y.mainNavigation') %>">
+            <ul id="menu-results" class="nav-second-level menu-results" hidden aria-live="polite"></ul>
             <ul id="side-menu">
-              <li class="menu-title px-3 py-1 text-uppercase" style="font-size:10.5px;letter-spacing:0.06em;">
-                <%= t('admin.navigationHeader') %>
-              </li>
-
               <% if (hasPermission('dashboard.view')) { %>
-              <li>
-                <a href="/admin/dashboard">
-                  <i data-feather="airplay"></i>
-                  <span><%= t('admin.menu.dashboard') %></span>
-                </a>
-              </li>
+              <li><a href="/admin/dashboard"><i data-feather="airplay"></i><span><%= t('admin.menu.dashboard') %></span></a></li>
               <% } %>
 
+              <li class="menu-title px-3 py-1" style="font-size:12px;"><%= L('আজকের কাজ', 'Today') %></li>
+              <% if (todayWork.length) { %>
+                <% todayWork.forEach(function (row) { %>
+              <li><a href="<%= row[0] %>"><i data-feather="bell"></i><span><%= row[1] %></span><span class="badge bg-danger ms-auto"><%= fmt.number(row[3]) %></span></a></li>
+                <% }) %>
+              <% } else { %>
+              <li class="px-3 py-1 small text-muted"><%= L('এখন কোনো কাজ বাকি নেই।', 'Nothing is waiting right now.') %></li>
+              <% } %>
+
+              <li id="menu-frequent-box" hidden>
+                <div class="menu-title px-3 py-1" style="font-size:12px;"><%= L('বেশি ব্যবহৃত', 'Most used') %></div>
+                <ul class="nav-second-level" id="menu-frequent"></ul>
+              </li>
+
+              <li><a href="/admin/order/create"><i data-feather="cpu"></i><span><%= T('admin.menu.posCreate') %></span></a></li>
               <% if (hasPermission('assistant.report')) { %>
-              <li>
-                <a href="/admin/gemini-chat">
-                  <i data-feather="message-circle"></i>
-                  <span><%= t('admin.menu.geminiAi') %></span>
-                </a>
-              </li>
+              <li><a href="/admin/gemini-chat"><i data-feather="message-circle"></i><span><%= T('admin.menu.geminiAi') %></span></a></li>
               <% } %>
 
+              <li class="menu-title px-3 py-1" style="font-size:12px;"><%= L('সব মেনু', 'All menus') %></li>
+              <% groups.forEach(function (group) { %>
               <li>
-                <a href="/admin/order/create">
-                  <i data-feather="cpu"></i>
-                  <span><%= t('admin.menu.posCreate') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-orders" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-orders">
-                  <i data-feather="shopping-cart"></i>
-                  <span><%= t('admin.menu.orders') %></span>
+                <a href="#sidebar-<%= group.id %>" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-<%= group.id %>">
+                  <i data-feather="<%= group.icon %>"></i>
+                  <span><%= group.title %></span>
+                  <% if (group.count > 0) { %><span class="badge bg-danger ms-1"><%= fmt.number(group.count) %></span><% } %>
                   <span class="menu-arrow"></span>
                 </a>
-                <div class="collapse" id="sidebar-orders">
+                <div class="collapse" id="sidebar-<%= group.id %>">
                   <ul class="nav-second-level">
-                    <li><a href="/admin/order/all"><i data-feather="file-plus"></i> <%= t('admin.menu.allOrders') %></a></li>
-                    <% if (hasPermission('orders.manage')) { %><li><a href="/admin/phase08/orders"><i data-feather="repeat"></i> <%= locale === 'bn' ? 'অর্ডার লাইফসাইকেল' : 'Order Lifecycle' %></a></li><% } %>
-                    <li><a href="/admin/reseller-orders"><i data-feather="users"></i> <%= t('admin.menu.resellerOrders') %></a></li>
-                    <li><a href="/admin/phase08/incomplete"><i data-feather="file-plus"></i> <%= locale === 'bn' ? 'অসম্পূর্ণ অর্ডার' : 'Incomplete Orders' %></a></li>
-                    <li><a href="/admin/order/pending"><i data-feather="file-plus"></i> <%= t('admin.menu.pending') %> (<%= fmt.number(pendingOrdersCount || 0) %>)</a></li>
-                    <li><a href="/admin/order/processing"><i data-feather="file-plus"></i> <%= t('admin.menu.processing') %></a></li>
-                    <li><a href="/admin/order/on-the-way"><i data-feather="file-plus"></i> <%= t('admin.menu.onTheWay') %></a></li>
-                    <li><a href="/admin/order/in-courier"><i data-feather="file-plus"></i> <%= t('admin.menu.inCourier') %></a></li>
-                    <li><a href="/admin/courier/requests"><i data-feather="truck"></i> <%= locale === 'bn' ? 'ভেন্ডর কুরিয়ার অনুরোধ' : 'Vendor Courier Approvals' %></a></li>
-                    <li><a href="/admin/order/completed"><i data-feather="file-plus"></i> <%= t('admin.menu.completed') %></a></li>
-                    <li><a href="/admin/order/unpaid"><i data-feather="file-plus"></i> <%= t('admin.menu.unpaid') %></a></li>
-                    <li><a href="/admin/order/cancelled"><i data-feather="file-plus"></i> <%= t('admin.menu.cancelled') %></a></li>
-                    <li><a href="/admin/orderstatus/manage"><i data-feather="file-plus"></i> <%= t('admin.menu.orderStatusMaster') %></a></li>
-                    <li><a href="/admin/customer/ip-block"><i data-feather="shield"></i> <%= t('admin.menu.ipBlock') %></a></li>
+                    <% group.sections.forEach(function (section) { %>
+                      <% const shown = section[1].filter(function (item) { return can(item[2]); }); %>
+                      <% if (shown.length) { %>
+                    <li class="menu-subtitle"><%= section[0] %></li>
+                        <% shown.forEach(function (item) { %>
+                          <% if (item[0] === '#clear-cache') { %>
+                    <li>
+                      <form action="/admin/clear-cache" method="POST" onsubmit="return confirm('<%= L('আপনি কি সিস্টেম ক্যাশ ক্লিয়ার করতে চান?', 'Clear application cache now?') %>')">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button class="nav-link border-0 bg-transparent w-100 text-start menu-cache-btn" type="submit" data-menu-label="<%= item[1] %>"><%= item[1] %></button>
+                      </form>
+                    </li>
+                          <% } else { %>
+                    <li><a href="<%= item[0] %>" data-menu-path="<%= group.title %> › <%= section[0] %>"><%= item[1] %><% if (item[3] > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(item[3]) %></span><% } %></a></li>
+                          <% } %>
+                        <% }) %>
+                      <% } %>
+                    <% }) %>
                   </ul>
                 </div>
               </li>
-
-              <li>
-                <a href="#sidebar-refunds" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-refunds">
-                  <i data-feather="rotate-ccw"></i>
-                  <span><%= locale === 'bn' ? 'রিফান্ড ব্যবস্থাপনা' : 'Refunds' %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-refunds">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/refunds"><i data-feather="list"></i> <%= locale === 'bn' ? 'সকল রিফান্ড' : 'All Refunds' %></a></li>
-                    <li><a href="/admin/refunds?status=pending"><i data-feather="clock"></i> <%= locale === 'bn' ? 'পেন্ডিং রিফান্ড' : 'Pending Refunds' %></a></li>
-                    <li><a href="/admin/refunds?status=approved"><i data-feather="check-circle"></i> <%= locale === 'bn' ? 'অনুমোদিত রিফান্ড' : 'Approved Refunds' %></a></li>
-                    <li><a href="/admin/refunds?status=succeeded"><i data-feather="check"></i> <%= locale === 'bn' ? 'সম্পন্ন রিফান্ড' : 'Processed Refunds' %></a></li>
-                    <% if (hasPermission('returns.review')) { %><li><a href="/admin/d7/returns"><i data-feather="corner-up-left"></i> <%= locale === 'bn' ? 'রিটার্ন অনুরোধ' : 'Return Requests' %></a></li><% } %>
-                    <% if (hasPermission('refunds.review')) { %><li><a href="/admin/phase08/refunds"><i data-feather="shield"></i> <%= locale === 'bn' ? 'রিফান্ড রিভিউ' : 'Refund Review' %></a></li><% } %>
-                    <% if (hasPermission('checkout.recovery.view')) { %><li><a href="/admin/phase08/incomplete"><i data-feather="user-check"></i> <%= locale === 'bn' ? 'অসম্পূর্ণ অর্ডার রিকভারি' : 'Incomplete Order Recovery' %></a></li><% } %>
-                    <% if (hasPermission('settings.manage')) { %><li><a href="/admin/phase08/settings"><i data-feather="settings"></i> <%= locale === 'bn' ? 'OTP ও অগ্রিম নীতি' : 'OTP & Advance Policy' %></a></li><% } %>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#siebar-product" data-bs-toggle="collapse" aria-expanded="false" aria-controls="siebar-product">
-                  <i data-feather="database"></i>
-                  <span><%= t('admin.menu.products') %></span><% if (typeof pendingVendorProductsCount !== 'undefined' && pendingVendorProductsCount > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(pendingVendorProductsCount) %></span><% } %>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="siebar-product">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/inhouse-products/manage"><i data-feather="package"></i> <%= locale === 'bn' ? 'ইন-হাউস পণ্য তালিকা' : 'All Inhouse Products' %></a></li>
-                    <li><a href="/admin/products/manage"><i data-feather="shopping-bag"></i> <%= locale === 'bn' ? 'ভেন্ডর পণ্য তালিকা' : 'All Vendor Products' %></a></li>
-                    <li><a href="/admin/products/pending"><i data-feather="clock"></i> <%= t('admin.menu.vendorProducts') %><% if (typeof pendingVendorProductsCount !== 'undefined' && pendingVendorProductsCount > 0) { %> <span class="badge bg-danger ms-1"><%= fmt.number(pendingVendorProductsCount) %></span><% } %></a></li>
-                    <li><a href="/admin/products/wholesale"><i data-feather="layers"></i> <%= locale === 'bn' ? 'পাইকারি পণ্য' : 'Wholesale Products' %></a></li>
-                    <li><a href="/admin/home-page"><i data-feather="home"></i> <%= locale === 'bn' ? 'হোম পেজ সাজানো' : 'Home Page Layout' %></a></li>
-                    <li><a href="/admin/deals"><i data-feather="zap"></i> <%= locale === 'bn' ? 'ফ্ল্যাশ সেল ও হট ডিল' : 'Flash Sale & Hot Deal' %></a></li>
-                    <li><a href="/admin/products/create"><i data-feather="plus-circle"></i> <%= t('admin.menu.productCreate') %></a></li>
-                    <li><a href="/admin/phase06"><i data-feather="layers"></i> <%= locale === 'bn' ? 'ইনভেন্টরি ও পারচেজ' : 'Inventory & Purchasing' %></a></li>
-                    <li><hr class="dropdown-divider my-1" /></li>
-                    <li><a href="/admin/categories/manage"><i data-feather="grid"></i> <%= t('admin.menu.categories') %></a></li>
-                    <li><a href="/admin/subcategories/manage"><i data-feather="file-plus"></i> <%= t('admin.menu.subcategories') %></a></li>
-                    <li><a href="/admin/childcategories/manage"><i data-feather="file-plus"></i> <%= t('admin.menu.childcategories') %></a></li>
-                    <li><a href="/admin/brands/manage"><i data-feather="award"></i> <%= t('admin.menu.brands') %></a></li>
-                    <li><a href="/admin/color/manage"><i data-feather="droplet"></i> <%= t('admin.menu.colors') %></a></li>
-                    <li><a href="/admin/size/manage"><i data-feather="maximize-2"></i> <%= t('admin.menu.sizes') %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-blog" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-blog">
-                  <i data-feather="edit"></i>
-                  <span><%= t('admin.menu.blogs') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-blog">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/blogs"><i data-feather="list"></i> <%= locale === 'bn' ? 'সকল ব্লগ' : 'All Blogs' %></a></li>
-                    <li><a href="/admin/blog/community"><i data-feather="users"></i> <%= locale === 'bn' ? 'ব্লগ কমিউনিটি' : 'Blog community' %></a></li>
-                    <li><a href="/admin/blog/create"><i data-feather="plus-circle"></i> <%= locale === 'bn' ? 'নতুন ব্লগ লিখুন' : 'Add New Blog' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/purchases/manage">
-                  <i data-feather="file-text"></i>
-                  <span><%= locale === 'bn' ? 'ক্রয় ও স্টক ইন (Purchases)' : 'Purchases' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/suppliers/manage">
-                  <i data-feather="truck"></i>
-                  <span><%= locale === 'bn' ? 'সরবরাহকারী (Suppliers)' : 'Suppliers' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-crm" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-crm">
-                  <i data-feather="users"></i>
-                  <span><%= t('admin.menu.hrm') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-crm">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/employees"><i data-feather="user"></i> <%= t('admin.menu.employees') %></a></li>
-                    <li><a href="/admin/attendances"><i data-feather="check-circle"></i> <%= locale === 'bn' ? 'হাজিরা (Attendance)' : 'Attendance' %></a></li>
-                    <li><a href="/admin/leaves"><i data-feather="calendar"></i> <%= locale === 'bn' ? 'ছুটি (Leaves)' : 'Leaves' %></a></li>
-                    <li><a href="/admin/salaries"><i data-feather="dollar-sign"></i> <%= t('admin.menu.payroll') %></a></li>
-                    <li><a href="/admin/bonuses"><i data-feather="gift"></i> <%= locale === 'bn' ? 'বোনাস ও ভাতা' : 'Bonuses' %></a></li>
-                    <li><a href="/admin/salary-payments"><i data-feather="credit-card"></i> <%= locale === 'bn' ? 'বেতন পরিশোধ' : 'Salary Payments' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-coupon" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-coupon">
-                  <i data-feather="gift"></i>
-                  <span><%= t('admin.menu.coupons') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-coupon">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/coupon/manage"><i data-feather="list"></i> <%= locale === 'bn' ? 'সকল কুপন' : 'All Coupons' %></a></li>
-                    <li><a href="/admin/coupon/create"><i data-feather="plus-circle"></i> <%= t('common.addNew') %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-product-review" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-product-review">
-                  <i data-feather="star"></i>
-                  <span><%= t('admin.menu.reviews') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-product-review">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/review/pending"><i data-feather="clock"></i> <%= locale === 'bn' ? 'অপেক্ষমাণ রিভিউ' : 'Pending Reviews' %> (<%= fmt.number(pendingReviewsCount || 0) %>)</a></li>
-                    <li><a href="/admin/reviews"><i data-feather="list"></i> <%= locale === 'bn' ? 'সকল রিভিউ' : 'All Reviews' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-landing-page" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-landing-page">
-                  <i data-feather="layout"></i>
-                  <span><%= t('admin.menu.landingPages') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-landing-page">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/campaign/manage"><i data-feather="list"></i> <%= locale === 'bn' ? 'ক্যাম্পেইন তালিকা' : 'Campaign' %></a></li>
-                    <li><a href="/admin/campaign/create"><i data-feather="plus-circle"></i> <%= t('common.addNew') %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/manual-fraud-check">
-                  <i data-feather="search"></i>
-                  <span><%= t('admin.menu.fraudCheck') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/sms/custom-send">
-                  <i data-feather="send"></i>
-                  <span><%= t('admin.menu.smsMarketing') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/complaints">
-                  <i data-feather="alert-circle"></i>
-                  <span><%= t('admin.menu.complaints') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/contact-messages">
-                  <i data-feather="mail"></i>
-                  <span><%= t('admin.menu.contacts') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/newsletter-subscribers">
-                  <i data-feather="at-sign"></i>
-                  <span><%= locale === 'bn' ? 'নিউজলেটার গ্রাহক' : 'Newsletter Subscribers' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/fund">
-                  <i data-feather="briefcase"></i>
-                  <span><%= t('admin.menu.accounting') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/payment-records">
-                  <i data-feather="credit-card"></i>
-                  <span><%= locale === 'bn' ? 'পেমেন্ট রেকর্ড' : 'Payment Records' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/expenses">
-                  <i data-feather="credit-card"></i>
-                  <span><%= t('admin.menu.expenses') %></span>
-                </a>
-              </li>
-
-              <% if (hasPermission('finance.view') || hasPermission('finance.manage')) { %><li>
-                <a href="/admin/wallet-credit">
-                  <i data-feather="credit-card"></i>
-                  <span><%= locale === 'bn' ? 'ক্রেতার ওয়ালেট' : 'Customer wallet' %></span>
-                </a>
-              </li><li>
-                <a href="/admin/partner-dues">
-                  <i data-feather="alert-circle"></i>
-                  <span><%= locale === 'bn' ? 'বকেয়ার তালিকা' : 'Amounts due' %></span>
-                </a>
-              </li><% } %>
-
-              <li>
-                <a href="/admin/affiliates">
-                  <i data-feather="share-2"></i>
-                  <span><%= locale === 'bn' ? 'অ্যাফিলিয়েট ও রেফারেল' : 'Affiliate & Referral' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-vendors" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-vendors">
-                  <i data-feather="users"></i>
-                  <span><%= t('admin.menu.vendors') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-vendors">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/vendors"><i data-feather="list"></i> <%= t('admin.menu.allVendors') %></a></li>
-                    <li><a href="/admin/vendor-verifications"><i data-feather="shield"></i> <%= t('admin.menu.pendingVendors') %></a></li>
-                    <li><a href="/admin/vendor-applications?status=pending"><i data-feather="file-text"></i> <%= locale === 'bn' ? 'ভেন্ডর আবেদন পর্যালোচনা' : 'Vendor applications' %></a></li>
-                    <li><a href="/admin/vendors/subscriptions"><i data-feather="award"></i> <%= locale === 'bn' ? 'Trusted সাবস্ক্রিপশন' : 'Trusted Subscriptions' %></a></li>
-                    <li><a href="/admin/vendor-withdrawals"><i data-feather="dollar-sign"></i> <%= t('admin.menu.vendorWithdrawals') %></a></li>
-                    <li><a href="/admin/reseller-commerce#orders"><i data-feather="truck"></i> <%= locale === 'bn' ? 'ভেন্ডর অর্ডার ও সেটেলমেন্ট' : 'Vendor orders & settlement' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-resellers" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-resellers">
-                  <i data-feather="user-check"></i>
-                  <span><%= t('admin.menu.resellers') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-resellers">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/resellers"><i data-feather="list"></i> <%= t('admin.menu.allResellers') %></a></li>
-                    <li><a href="/admin/reseller-deposits"><i data-feather="credit-card"></i> <%= locale === 'bn' ? 'রিসেলার ডিপোজিট' : 'Reseller Deposits' %></a></li>
-                    <li><a href="/admin/reseller-verifications"><i data-feather="shield"></i> <%= t('admin.menu.pendingResellers') %></a></li>
-                    <li><a href="/admin/reseller-withdrawals"><i data-feather="dollar-sign"></i> <%= t('admin.menu.resellerWithdrawals') %></a></li>
-                    <li><a href="/admin/reseller-commerce"><i data-feather="shopping-bag"></i> <%= locale === 'bn' ? 'রিসেলার কমার্স অপারেশনস' : 'Reseller Commerce' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-users" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-users">
-                  <i data-feather="user"></i>
-                  <span><%= t('admin.menu.usersRoles') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-users">
-                  <ul class="nav-second-level">
-                    <% if (hasPermission('staff.manage')) { %><li><a href="/admin/users/manage"><i data-feather="user"></i> <%= t('admin.menu.admins') %></a></li><% } %>
-                    <li><a href="/admin/account/password"><i data-feather="lock"></i> <%= locale === 'bn' ? 'পাসওয়ার্ড পরিবর্তন' : 'Change password' %></a></li>
-                    <% if (hasPermission('roles.manage')) { %><li><a href="/admin/roles/manage"><i data-feather="lock"></i> <%= locale === 'bn' ? 'রোলসমূহ (Roles)' : 'Roles' %></a></li>
-                    <li><a href="/admin/permissions/manage"><i data-feather="key"></i> <%= locale === 'bn' ? 'পারমিশনসমূহ' : 'Permissions' %></a></li><% } %>
-                    <li><a href="/admin/customer"><i data-feather="users"></i> <%= t('admin.menu.customers') %></a></li>
-                    <li><a href="/admin/customer/recovery"><i data-feather="unlock"></i> <%= locale === 'bn' ? 'ক্রেতার অ্যাকাউন্ট উদ্ধার' : 'Customer account recovery' %></a></li>
-                    <% if (hasPermission('audit_logs.view')) { %><li><a href="/admin/audit-logs"><i data-feather="clipboard"></i> <%= locale === 'bn' ? 'অ্যাডমিন অডিট লগ' : 'Admin Audit Log' %></a></li><% } %>
-                    <% if (hasPermission('test_data.manage')) { %><li><a href="/admin/test-data"><i data-feather="trash-2"></i> <%= locale === 'bn' ? 'টেস্ট ডেটা ব্যবস্থাপনা' : 'Test Data Management' %></a></li><% } %>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-delivery-module" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-delivery-module">
-                  <i data-feather="truck"></i>
-                  <span><%= locale === 'bn' ? 'ডেলিভারি টিম ও এরিয়া' : 'Delivery' %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-delivery-module">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/delivery-boys"><i data-feather="users"></i> <%= locale === 'bn' ? 'ডেলিভারি রাইডার' : 'Delivery Persons' %></a></li>
-                    <li><a href="/admin/delivery-withdrawals"><i data-feather="dollar-sign"></i> <%= locale === 'bn' ? 'রাইডার উত্তোলন' : 'Rider Withdrawals' %></a></li>
-                    <li><a href="/admin/delivery/divisions"><i data-feather="map-pin"></i> <%= locale === 'bn' ? 'ডেলিভারি জোন' : 'Delivery Locations' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#siebar-sitesetting" data-bs-toggle="collapse" aria-expanded="false" aria-controls="siebar-sitesetting">
-                  <i data-feather="settings"></i>
-                  <span><%= t('admin.menu.siteSettings') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="siebar-sitesetting">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/settings/manage"><i data-feather="sliders"></i> <%= t('admin.menu.generalSettings') %></a></li>
-                    <li><a href="/admin/sale-notification"><i data-feather="bell"></i> <%= locale === 'bn' ? 'সেলস পপআপ নোটিফিকেশন' : 'Sales Notification Popup' %></a></li>
-                    <li><a href="/admin/social-media/manage"><i data-feather="share-2"></i> <%= t('admin.menu.socialMedia') %></a></li>
-                    <li><a href="/admin/features/manage"><i data-feather="grid"></i> <%= locale === 'bn' ? 'ফিচার বার' : 'Feature Bar' %></a></li>
-                    <li><a href="/admin/contact/manage"><i data-feather="phone"></i> <%= locale === 'bn' ? 'যোগাযোগ তথ্য' : 'Contact' %></a></li>
-                    <li><a href="/admin/page/manage"><i data-feather="file-text"></i> <%= t('admin.menu.cmsPages') %></a></li>
-                    <% if(hasPermission('privacy.manage')){ %><li><a href="/admin/privacy/policies"><i data-feather="shield"></i> <%= locale==='bn'?'গোপনীয়তা নীতি ও সম্মতি':'Privacy policy & consent' %></a></li><% } %>
-                    <% if(hasPermission('privacy.review')){ %><li><a href="/admin/privacy/requests"><i data-feather="user-check"></i> <%= locale==='bn'?'তথ্য অধিকার অনুরোধ':'Privacy requests' %></a></li><% } %>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/email-setting">
-                  <i data-feather="mail"></i>
-                  <span><%= locale === 'bn' ? 'ইমেইল (SMTP) সেটিংস' : 'Email Settings' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-fraud" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-fraud">
-                  <i data-feather="shield"></i>
-                  <span><%= locale === 'bn' ? 'ফ্রড API সেটিংস' : 'Fraud API Settings' %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-fraud">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/fraud-settings"><i data-feather="key"></i> <%= locale === 'bn' ? 'ফ্রড API কনফিগ' : 'Manage Fraud API' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/order-restriction-settings">
-                  <i data-feather="clock"></i>
-                  <span><%= locale === 'bn' ? 'অর্ডার সীমা নিয়ন্ত্রণ' : 'Order Restriction' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-api-integration" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-api-integration">
-                  <i data-feather="save"></i>
-                  <span><%= t('admin.menu.apiIntegration') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-api-integration">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/payment-gateways"><i data-feather="credit-card"></i> <%= locale === 'bn' ? 'পেমেন্ট গেটওয়ে' : 'Payment Gateways' %></a></li>
-                    <li><a href="/admin/smsgeteway/manage"><i data-feather="message-square"></i> <%= t('admin.menu.smsGateways') %></a></li>
-                    <li><a href="/admin/courierapi/manage"><i data-feather="truck"></i> <%= t('admin.menu.courierConfig') %></a></li>
-                    <li><a href="/admin/facebook-capi/settings"><i data-feather="facebook"></i> Facebook CAPI</a></li>
-                    <li><a href="/admin/gemini-ai/settings"><i data-feather="cpu"></i> Gemini AI</a></li>
-                    <li><a href="/admin/social-login/settings"><i data-feather="users"></i> Social Login</a></li>
-                    <li><a href="/admin/gemini-chat"><i data-feather="message-circle"></i> <%= t('admin.menu.geminiAi') %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/cron-jobs">
-                  <i data-feather="clock"></i>
-                  <span><%= t('admin.menu.cronJobs') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-pixel-gtm" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-pixel-gtm">
-                  <i data-feather="code"></i>
-                  <span><%= t('admin.menu.marketingTools') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-pixel-gtm">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/tag-manager/manage"><i data-feather="tag"></i> Tag Manager</a></li>
-                    <li><a href="/admin/pixels/manage"><i data-feather="activity"></i> Pixel Manage</a></li>
-                    <li><a href="/admin/tiktok-pixels/manage"><i data-feather="film"></i> TikTok Pixel</a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="#sidebar-ads-analytics" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-ads-analytics">
-                  <i data-feather="trending-up"></i>
-                  <span><%= locale === 'bn' ? 'অ্যাড অ্যানালিটিক্স' : 'Live Ads Result' %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-ads-analytics">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/ads-analytics"><i data-feather="layout"></i> Overview</a></li>
-                    <li><a href="/admin/ads-analytics/facebook"><i data-feather="facebook"></i> Facebook Ads</a></li>
-                    <li><a href="/admin/ads-analytics/google"><i data-feather="globe"></i> Google Ads</a></li>
-                    <li><a href="/admin/ads-analytics/tiktok"><i data-feather="video"></i> TikTok Ads</a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/facebook-page/settings">
-                  <i data-feather="share-2"></i>
-                  <span><%= locale === 'bn' ? 'ফেসবুক পেজ পোস্ট' : 'Facebook Page Post' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/banner/manage">
-                  <i data-feather="image"></i>
-                  <span><%= t('admin.menu.banners') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/popup">
-                  <i data-feather="message-square"></i>
-                  <span><%= locale === 'bn' ? 'পপআপ অফার' : 'Popup Offer' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/sale-notification">
-                  <i data-feather="bell"></i>
-                  <span><%= locale === 'bn' ? 'সেলস পপআপ নোটিফিকেশন' : 'Sales Notification Popup' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="#sidebar-report" data-bs-toggle="collapse" aria-expanded="false" aria-controls="sidebar-report">
-                  <i data-feather="pie-chart"></i>
-                  <span><%= t('admin.menu.reports') %></span>
-                  <span class="menu-arrow"></span>
-                </a>
-                <div class="collapse" id="sidebar-report">
-                  <ul class="nav-second-level">
-                    <li><a href="/admin/reports/orders"><i data-feather="file-text"></i> <%= locale === 'bn' ? 'অর্ডার রিপোর্ট' : 'Order Report' %></a></li>
-                    <li><a href="/admin/reports/purchases"><i data-feather="shopping-bag"></i> <%= locale === 'bn' ? 'ক্রয় রিপোর্ট' : 'Purchase Report' %></a></li>
-                    <li><a href="/admin/reports/expenses"><i data-feather="trending-down"></i> <%= locale === 'bn' ? 'ব্যয় রিপোর্ট' : 'Expense Report' %></a></li>
-                    <li><a href="/admin/reports/stock"><i data-feather="archive"></i> <%= locale === 'bn' ? 'স্টক রিপোর্ট' : 'Stock Report' %></a></li>
-                    <li><a href="/admin/reports/profit-loss"><i data-feather="activity"></i> <%= locale === 'bn' ? 'লাভ-ক্ষতি বিবরণী' : 'Profit & Loss' %></a></li>
-                  </ul>
-                </div>
-              </li>
-
-              <li>
-                <a href="/admin/seo-settings">
-                  <i data-feather="globe"></i>
-                  <span><%= locale === 'bn' ? 'SEO সেটিংস' : 'SEO Settings' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/sitemap">
-                  <i data-feather="map"></i>
-                  <span><%= t('admin.menu.sitemap') %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/license-info">
-                  <i data-feather="key"></i>
-                  <span><%= locale === 'bn' ? 'প্ল্যাটফর্ম তথ্য' : 'Platform Info' %></span>
-                </a>
-              </li>
-
-              <li>
-                <a href="/admin/updates">
-                  <i data-feather="refresh-cw"></i>
-                  <span><%= locale === 'bn' ? 'সিস্টেম আপডেট' : 'System Updates' %></span>
-                </a>
-              </li>
-
-              <% if (hasPermission('settings.manage')) { %>
-              <li>
-                <form action="/admin/clear-cache" method="POST" onsubmit="return confirm('<%= locale === 'bn' ? 'আপনি কি সিস্টেম ক্যাশ ক্লিয়ার করতে চান?' : 'Clear application cache now?' %>')">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <button class="nav-link border-0 bg-transparent w-100 text-start" type="submit"><i data-feather="refresh-cw"></i><span><%= locale === 'bn' ? 'ক্যাশ ক্লিয়ার' : 'Clear Cache' %></span></button>
-                </form>
-              </li>
-              <% } %>
-
-              <li>
-                <a href="/admin/error-log">
-                  <i data-feather="file-text"></i>
-                  <span><%= locale === 'bn' ? 'এরর লগ (Error Log)' : 'Error Log' %></span>
-                </a>
-              </li>
+              <% }) %>
             </ul>
           </nav>
-          <!-- End Sidebar -->
           <div class="clearfix"></div>
         </div>
       </aside>
-      <!-- Mobile Sidebar Backdrop + Main Content Landmark Anchor -->
+      <script>
+      (function () {
+        var box = document.getElementById('menuSearch');
+        var results = document.getElementById('menu-results');
+        var menu = document.getElementById('side-menu');
+        if (!box || !results || !menu) return;
+        var STORE = 'mtAdminMenuUse';
+        var safeHref = /^\/admin\/[A-Za-z0-9\/_\-?=&#.]*$/;
+        function read() { try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; } }
+        function write(data) { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) {} }
+        function link(href, label, note) {
+          var li = document.createElement('li');
+          var a = document.createElement('a');
+          a.href = href;
+          a.appendChild(document.createTextNode(label));
+          if (note) { var small = document.createElement('small'); small.className = 'd-block opacity-75'; small.textContent = note; a.appendChild(small); }
+          li.appendChild(a);
+          return li;
+        }
+        var all = Array.prototype.map.call(menu.querySelectorAll('.collapse a[data-menu-path]'), function (a) {
+          return { href: a.getAttribute('href'), label: a.firstChild ? a.firstChild.textContent.trim() : a.textContent.trim(), path: a.getAttribute('data-menu-path') };
+        });
+        box.addEventListener('input', function () {
+          var q = box.value.trim().toLowerCase();
+          results.textContent = '';
+          if (!q) { results.hidden = true; menu.hidden = false; return; }
+          var hits = all.filter(function (row) { return (row.label + ' ' + row.href + ' ' + row.path).toLowerCase().indexOf(q) !== -1; }).slice(0, 25);
+          if (!hits.length) {
+            var none = document.createElement('li');
+            none.className = 'px-3 py-2 small text-muted';
+            none.textContent = <%- JSON.stringify(L('কিছু পাওয়া যায়নি। অন্য শব্দ লিখে দেখুন।', 'Nothing found. Try another word.')) %>;
+            results.appendChild(none);
+          }
+          hits.forEach(function (row) { results.appendChild(link(row.href, row.label, row.path)); });
+          menu.hidden = true; results.hidden = false;
+        });
+        menu.addEventListener('click', function (event) {
+          var a = event.target.closest ? event.target.closest('a[data-menu-path]') : null;
+          if (!a) return;
+          var href = a.getAttribute('href');
+          if (!safeHref.test(href)) return;
+          var data = read();
+          var row = data[href] || { n: 0, l: '' };
+          row.n = Number(row.n || 0) + 1;
+          row.l = a.firstChild ? a.firstChild.textContent.trim().slice(0, 60) : '';
+          data[href] = row;
+          write(data);
+        });
+        var top = Object.keys(read()).filter(function (href) { return safeHref.test(href) && Number(read()[href].n) >= 2 && read()[href].l; })
+          .sort(function (a, b) { return Number(read()[b].n) - Number(read()[a].n); }).slice(0, 5);
+        if (top.length) {
+          var list = document.getElementById('menu-frequent');
+          top.forEach(function (href) { list.appendChild(link(href, read()[href].l)); });
+          document.getElementById('menu-frequent-box').hidden = false;
+        }
+      })();
+      </script>
       <div class="mt-sidebar-backdrop" id="mtSidebarBackdrop" aria-hidden="true"></div>
       <div id="mainContent" tabindex="-1" class="visually-hidden"></div>
-      <!-- Left Sidebar End -->
