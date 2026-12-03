@@ -38,5 +38,8 @@
   },
   "devDependencies": {
     "playwright": "^1.56.1"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.35.6"
   }
 }
