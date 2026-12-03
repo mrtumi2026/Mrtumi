@@ -834,3 +834,8 @@ body {
   .home-earn-band { grid-template-columns: 1fr 2fr; align-items: center; padding: 26px 30px; }
   .home-earn-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Listing pages: 3 across and 2 down per slide, whatever the width */
+.home-rail.rail-3 .rail-track { grid-template-rows: repeat(2, auto); grid-auto-columns: calc((100% - 12px) / 3); gap: 8px 6px; }
+.home-rail.rail-3.rail-one .rail-track { grid-template-rows: auto; }
+@media (min-width: 768px) { .home-rail.rail-3 .rail-track { grid-auto-columns: calc((100% - 24px) / 3); gap: 12px; } }

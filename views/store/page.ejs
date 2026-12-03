@@ -16,9 +16,10 @@
         actionLabel: t('common.allProducts')
       }) %>
     <% } else { %>
-      <div class="row g-4">
-        <% blogs.forEach(function(b) { %>
-          <div class="col-md-6 col-lg-4">
+      <div class="home-rail blog-rail" data-rail>
+        <div class="rail-track">
+          <% blogs.forEach(function(b) { %>
+            <div class="rail-item">
             <article class="bg-white rounded-4 border overflow-hidden h-100 shadow-xs d-flex flex-column">
               <img src="<%= b.image || '/uploads/banner/banner-1.jpg' %>" class="w-100" style="height: 205px; object-fit: cover;" alt="<%= b.title %>" loading="lazy" />
               <div class="p-4 d-flex flex-column flex-grow-1">
@@ -33,8 +34,11 @@
                 <a href="/blog/<%= b.slug %>" class="btn btn-outline-success btn-sm rounded-pill px-3 align-self-start"><%= t('store.readMore') %> →</a>
               </div>
             </article>
-          </div>
-        <% }) %>
+            </div>
+          <% }) %>
+        </div>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
       </div>
 
       <% if (typeof blogPagination !== 'undefined' && blogPagination && blogPagination.totalPages > 1) { %>

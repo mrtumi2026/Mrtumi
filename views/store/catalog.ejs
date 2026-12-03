@@ -208,12 +208,16 @@
           actionLabel: t('common.allProducts')
         }) %>
       <% } else { %>
-        <div class="row g-3">
-          <% products.forEach(function(p) { %>
-            <div class="col-6 col-md-4">
-              <%- include('partials/product-card', { p: p, showStockMeta: true }) %>
-            </div>
-          <% }) %>
+        <div class="home-rail rail-3<%= products.length <= 3 ? ' rail-one' : '' %>" data-rail>
+          <div class="rail-track home-cards">
+            <% products.forEach(function(p) { %>
+              <div class="rail-item">
+                <%- include('partials/product-card', { p: p, showStockMeta: true }) %>
+              </div>
+            <% }) %>
+          </div>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
         </div>
 
         <% if (typeof totalPages === 'number' && totalPages > 1) { %>
