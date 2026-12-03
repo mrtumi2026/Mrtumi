@@ -148,6 +148,8 @@ router.post('/reseller/register', registerIpCeiling, requireCsrf, async (req, re
 });
 
 router.post('/reseller/logout', requireCsrf, (req, res, next) => {
+  // regenerate() only changes the session id, so the signed-in reseller must be removed first.
+  delete req.session.resellerUser;
   return rotateResellerSession(req, null, error => { if (error) return next(error); return res.redirect('/reseller/login'); });
 });
 

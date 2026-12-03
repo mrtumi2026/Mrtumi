@@ -25,3 +25,9 @@ test('reseller mutations stay CSRF protected and MySQL withdrawals use the trans
  assert.match(source,/resellerPortal\.createDepositRequest\(req\.session\.resellerUser\.id/);
  assert.match(source,/rotateResellerSession\(req, reseller/);assert.match(source,/rotateResellerSession\(req, null/);
 });
+
+test('reseller logout removes the signed-in reseller before the session id is rotated',()=>{
+ const fs=require('node:fs');const source=fs.readFileSync(require.resolve('../src/routes/resellerPanel'),'utf8');
+ const block=source.slice(source.indexOf("router.post('/reseller/logout'"),source.indexOf("// ─── Protected Reseller Portal Routes"));
+ assert.match(block,/delete req\.session\.resellerUser;[\s\S]*rotateResellerSession\(req, null/);
+});
