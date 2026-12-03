@@ -456,4 +456,5 @@
   <% } %>
 </main>
 
+<% if (product.vendor_id && product.vendor_fb_pixel_id) { %><%- include('partials/vendor-pixel', { pixelId: product.vendor_fb_pixel_id, pixelProduct: product }) %><% } %>
 <%- include('partials/footer') %>

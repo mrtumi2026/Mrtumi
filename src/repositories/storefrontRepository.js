@@ -231,6 +231,7 @@ function normalizeMysqlProduct(row, variants = [], locale = 'bn') {
     vendor_logo_url: row.vendor_logo_url ? sanitizeImagePath(row.vendor_logo_url, '') : '',
     vendor_tagline: String(row.vendor_tagline || ''),
     vendor_verified: Boolean(Number(row.vendor_verified || 0)),
+    vendor_fb_pixel_id: /^\d{8,20}$/.test(String(row.vendor_fb_pixel_id || '')) ? String(row.vendor_fb_pixel_id) : '',
     is_returnable: row.is_returnable === undefined || row.is_returnable === null ? null : Boolean(Number(row.is_returnable)),
     old_price_paisa: regularPricePaisa,
     new_price_paisa: salePricePaisa,
@@ -328,6 +329,7 @@ function normalizeSqliteProduct(row, locale = 'bn') {
     vendor_logo_url: row.vendor_logo_url ? sanitizeImagePath(row.vendor_logo_url, '') : '',
     vendor_tagline: String(row.vendor_tagline || ''),
     vendor_verified: Boolean(Number(row.vendor_verified || 0)),
+    vendor_fb_pixel_id: /^\d{8,20}$/.test(String(row.vendor_fb_pixel_id || '')) ? String(row.vendor_fb_pixel_id) : '',
     is_returnable: row.is_returnable === undefined || row.is_returnable === null ? null : Boolean(Number(row.is_returnable)),
     old_price_paisa: oldPricePaisa,
     new_price_paisa: newPricePaisa,
@@ -384,7 +386,8 @@ const MYSQL_PRODUCT_SELECT = `
     v.\`slug\` AS vendor_store_slug,
     v.\`logo_url\` AS vendor_logo_url,
     v.\`tagline\` AS vendor_tagline,
-    v.\`verified\` AS vendor_verified
+    v.\`verified\` AS vendor_verified,
+    v.\`fb_pixel_id\` AS vendor_fb_pixel_id
   FROM \`products\` p
   LEFT JOIN \`categories\` c ON c.\`id\` = p.\`category_id\`
   LEFT JOIN \`subcategories\` sc ON sc.\`id\` = p.\`subcategory_id\`
@@ -1566,6 +1569,7 @@ async function getStorefrontVendorStore(slugInput, options = {}, poolOverride = 
         district: String(vendorRow.district || ''),
         upazila: String(vendorRow.upazila || ''),
         verified: Boolean(Number(vendorRow.verified ?? 1)),
+        fb_pixel_id: /^\d{8,20}$/.test(String(vendorRow.fb_pixel_id || '')) ? String(vendorRow.fb_pixel_id) : '',
         product_count: productsResult.total,
       },
       products: productsResult.items,
@@ -1610,6 +1614,7 @@ async function getStorefrontVendorStore(slugInput, options = {}, poolOverride = 
       district: String(vendorRow.district || ''),
       upazila: String(vendorRow.upazila || ''),
       verified: Boolean(Number(vendorRow.verified || 0)),
+      fb_pixel_id: /^\d{8,20}$/.test(String(vendorRow.fb_pixel_id || '')) ? String(vendorRow.fb_pixel_id) : '',
       product_count: productsResult.total,
     },
     products: productsResult.items,

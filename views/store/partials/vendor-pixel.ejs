@@ -1,0 +1,27 @@
+<%
+  /* A seller's own Meta Pixel. Loaded only on that seller's shop page and product pages.
+     Events carry the product id, name and price only: never a customer's name, phone,
+     address or order. trackSingle sends each event to this seller's pixel alone. */
+  const sellerPixel = String(typeof pixelId !== 'undefined' ? pixelId : '');
+  const sellerProduct = (typeof pixelProduct !== 'undefined' && pixelProduct) ? pixelProduct : null;
+%>
+<% if (/^\d{8,20}$/.test(sellerPixel) && !(typeof siteSettings !== 'undefined' && siteSettings && siteSettings.vendor_pixel_enabled === '0')) { %>
+<script>
+(function(f,b,e,v,n,t,s){
+  if(!f.fbq){n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];
+  t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s);}
+})(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', <%- JSON.stringify(sellerPixel) %>);
+fbq('trackSingle', <%- JSON.stringify(sellerPixel) %>, 'PageView');
+<% if (sellerProduct) { %>
+fbq('trackSingle', <%- JSON.stringify(sellerPixel) %>, 'ViewContent', {
+  content_ids: [<%- JSON.stringify(String(sellerProduct.id)) %>],
+  content_name: <%- JSON.stringify(String(sellerProduct.name || '')) %>,
+  content_type: 'product',
+  value: <%- JSON.stringify(Number(sellerProduct.new_price) || 0) %>,
+  currency: 'BDT'
+});
+<% } %>
+</script>
+<% } %>

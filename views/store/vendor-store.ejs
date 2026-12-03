@@ -162,4 +162,5 @@
   </section>
 </main>
 
+<% if (vendor && vendor.fb_pixel_id) { %><%- include('partials/vendor-pixel', { pixelId: vendor.fb_pixel_id }) %><% } %>
 <%- include('partials/footer') %>

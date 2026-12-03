@@ -205,7 +205,7 @@ async function completeOnboarding(vendorId,termsAccepted,actor={type:'vendor'}, 
 async function getVendorProfile(vendorId, { pool } = {}) {
   assertMysql(pool);
   const row = await mysql.createQueryClient(pool || mysql.getPool()).queryOne(
-    'SELECT id, shop_name, slug, logo_url, banner_url, tagline, description, store_status, owner_name, phone, email, address, district, upazila, lifecycle_status, trust_level, verified FROM vendors WHERE id=?',
+    'SELECT id, shop_name, slug, logo_url, banner_url, tagline, description, fb_pixel_id, store_status, owner_name, phone, email, address, district, upazila, lifecycle_status, trust_level, verified FROM vendors WHERE id=?',
     [requirePositiveInt(vendorId, 'Vendor ID')]
   );
   if (!row) throw new NotFoundError('Vendor profile not found.');
@@ -244,6 +244,16 @@ async function updateVendorProfile(vendorId, input, actor = { type: 'vendor' }, 
   const cleanDescription = input.description !== undefined && input.description !== null ? String(input.description).trim().slice(0, 2000) : undefined;
   const logoUrl = input.logo_url !== undefined && input.logo_url ? String(input.logo_url).trim().slice(0, 500) : undefined;
   const bannerUrl = input.banner_url !== undefined && input.banner_url ? String(input.banner_url).trim().slice(0, 500) : undefined;
+
+  // A seller's Meta Pixel ID: undefined = leave as is, empty = remove, otherwise 8-20 digits.
+  let cleanPixel;
+  if (input.fb_pixel_id !== undefined && input.fb_pixel_id !== null) {
+    const rawPixel = String(input.fb_pixel_id).trim();
+    if (rawPixel && !/^\d{8,20}$/.test(rawPixel)) {
+      throw new ValidationError('Facebook Pixel ID must be 8 to 20 digits only.');
+    }
+    cleanPixel = rawPixel;
+  }
 
   // Everything here is shown on the public shop page.
   await assertNoContact([shop, cleanSlug, cleanTagline, cleanDescription], { actorType: 'vendor', actorId: id, surface: 'shop_profile' });
@@ -284,7 +294,8 @@ async function updateVendorProfile(vendorId, input, actor = { type: 'vendor' }, 
          \`address\` = ?,
          \`district\` = ?,
          \`upazila\` = ?,
-         \`password_hash\` = COALESCE(?, \`password_hash\`)
+         \`password_hash\` = COALESCE(?, \`password_hash\`),
+         \`fb_pixel_id\` = CASE WHEN ? IS NULL THEN \`fb_pixel_id\` WHEN ? = '' THEN NULL ELSE ? END
        WHERE \`id\` = ?`,
       [
         shop,
@@ -299,6 +310,9 @@ async function updateVendorProfile(vendorId, input, actor = { type: 'vendor' }, 
         location.district,
         location.upazila,
         passwordHash,
+        cleanPixel !== undefined ? cleanPixel : null,
+        cleanPixel !== undefined ? cleanPixel : null,
+        cleanPixel !== undefined ? cleanPixel : null,
         id
       ]
     );

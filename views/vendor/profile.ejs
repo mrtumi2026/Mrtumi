@@ -56,6 +56,12 @@
                 <input id="storeTagline" type="text" name="tagline" value="<%= vendor.tagline || '' %>" class="form-control" maxlength="255" placeholder="<%= L('e.g. Fresh grocery and the best quality, guaranteed', 'যেমন: তাজা গ্রোসারি ও সেরা মানের নিশ্চয়তা') %>" />
               </div>
 
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="storePixel"><%= L('Your Facebook Pixel ID (optional)', 'আপনার Facebook Pixel ID (ঐচ্ছিক)') %></label>
+                <input id="storePixel" type="text" name="fb_pixel_id" value="<%= vendor.fb_pixel_id || '' %>" class="form-control" inputmode="numeric" pattern="[0-9]{8,20}" maxlength="20" placeholder="<%= L('e.g. 123456789012345', 'যেমন: 123456789012345') %>" />
+                <div class="form-text" style="font-size: 11px;"><%= L('Works only on your shop and your product pages. Customer name, phone and address are never sent to it. Leave empty to remove.', 'শুধু আপনার শপ ও পণ্যের পেজে কাজ করবে। গ্রাহকের নাম, ফোন, ঠিকানা এতে যায় না। মুছতে ঘর খালি রাখুন।') %></div>
+              </div>
+
               <div class="col-12">
                 <label class="form-label small fw-semibold" for="storeDesc"><%= L('Store description (store story)', 'স্টোর সম্পর্কে বিবরণ (Store Story / Description)') %></label>
                 <textarea id="storeDesc" name="description" class="form-control" rows="3" maxlength="2000" placeholder="<%= L('Write briefly about what makes your store, farm or products special...', 'আপনার স্টোর, খামার বা পণ্যের বিশেষত্ব সম্পর্কে সংক্ষেপে লিখুন...') %>"><%= vendor.description || '' %></textarea>
