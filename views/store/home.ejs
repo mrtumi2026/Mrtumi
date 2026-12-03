@@ -99,18 +99,6 @@
     </div>
   </section>
 
-  <% if (typeof storeFeatures !== 'undefined' && storeFeatures && storeFeatures.length) { %>
-  <section class="store-trust-row" aria-label="<%= locale === 'en' ? 'Shopping benefits' : 'কেন আমাদের থেকে কিনবেন' %>">
-      <%# Items from Admin → Feature Bar replace the built-in ones. %>
-      <% storeFeatures.slice(0, 8).forEach(function(ft) {
-           const iconText = String(ft.icon || '').trim();
-           const iconName = iconText.replace(/^(fas |fa )?fa-/, '');
-           const isFontIcon = /^[a-z0-9-]{2,40}$/.test(iconName); %>
-        <article><span aria-hidden="true"><% if (isFontIcon) { %><i class="fas fa-<%= iconName %>"></i><% } else { %><%= iconText || '✔' %><% } %></span><div><strong><%= ft.title %></strong><small><%= ft.subtitle %></small></div></article>
-      <% }) %>
-  </section>
-  <% } %>
-
   <!-- Flash Sale Section (Shown ONLY when active approved Flash Sale products exist) -->
   <% if (flashProducts && flashProducts.length) { %>
     <section class="mb-5" aria-label="<%= t('store.flashSaleTitle') %>">
