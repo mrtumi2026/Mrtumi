@@ -456,7 +456,7 @@
         if (step < 0 && atStart) left = track.scrollWidth;
         track.scrollTo({ left: left, behavior: calm ? 'auto' : 'smooth' });
       }
-      function hold() { holdUntil = Date.now() + 12000; }
+      function hold() { holdUntil = Date.now() + 8000; }
       arrows.forEach(function (button) {
         button.addEventListener('click', function () { hold(); move(Number(button.getAttribute('data-rail-step'))); });
       });
@@ -466,12 +466,11 @@
       if (!visible) new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.4 }).observe(rail);
       window.addEventListener('resize', sync);
       sync();
-      if (!calm) {
-        window.setInterval(function () {
-          if (!visible || document.hidden || Date.now() < holdUntil || !overflowing() || document.querySelector('.modal.show, .offcanvas.show')) return;
-          move(1);
-        }, 4500);
-      }
+      // The pages move on by themselves for everyone. With "reduce motion" on, the page changes at once, without the glide.
+      window.setInterval(function () {
+        if (!visible || document.hidden || Date.now() < holdUntil || !overflowing() || document.querySelector('.modal.show, .offcanvas.show')) return;
+        move(1);
+      }, 4500);
     });
   }
 
