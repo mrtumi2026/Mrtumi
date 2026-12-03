@@ -1062,6 +1062,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
     hotCountdownIso: hotProducts.length > 0 ? hotWindow.countdownIso : null,
     giftProducts,
     categorySections,
+    categoryChips: facets.categories.map((c) => ({ name: c.name, slug: c.slug, icon: c.icon || '' })),
     shopRow,
     allProducts,
     recentBlogs: rawBlogs.map((b) => normalizeBlogRow(b, locale)),

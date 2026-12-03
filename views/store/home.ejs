@@ -194,6 +194,12 @@
       </div>
       <a href="/all-products" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
     </div>
+    <% if (typeof categoryChips !== 'undefined' && categoryChips && categoryChips.length) { %>
+      <nav class="home-cat-chips" aria-label="<%= locale === 'en' ? 'Shop by category' : 'ক্যাটাগরি অনুযায়ী দেখুন' %>">
+        <a class="active" href="/all-products"><%= locale === 'en' ? 'All' : 'সব' %></a>
+        <% categoryChips.forEach(function(c) { %><a href="/category/<%= c.slug %>"><%= c.icon ? c.icon + ' ' : '' %><%= c.name %></a><% }) %>
+      </nav>
+    <% } %>
     <% if (!allProducts || !allProducts.length) { %>
       <%- include('../partials/empty-state', {
         icon: '🧺',
@@ -240,23 +246,6 @@
       </div>
     </section>
   <% } %>
-
-  <!-- Category Sections -->
-  <% (categorySections || []).forEach(function(sec) { %>
-    <section class="mb-5" aria-label="<%= sec.category.name %>">
-      <div class="sec-head">
-        <h2 class="fw-bold mb-0 fs-4"><span aria-hidden="true"><%= sec.category.icon || '🛒' %></span> <%= sec.category.name %></h2>
-        <a href="/category/<%= sec.category.slug %>" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
-      </div>
-      <div class="row home-cards">
-        <% sec.products.slice(0, 6).forEach(function(p) { %>
-          <div class="col-4 col-md-3 col-lg-2">
-            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
-          </div>
-        <% }) %>
-      </div>
-    </section>
-  <% }) %>
 
   <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
     <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">

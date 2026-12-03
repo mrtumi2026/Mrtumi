@@ -812,3 +812,10 @@ body {
 .ls-card-info { display:flex; flex-direction:column; flex:1; min-width:0; }
 .ls-card-info del { margin-left:6px; font-weight:400; color:#6b7a71; }
 .ls-card-cta { flex:0 0 auto; padding:5px 10px; border-radius:999px; background:#f4b400; color:#10231a; font-weight:700; }
+
+/* Category chips under "For you": one scrolling row, no extra sections */
+.home-cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 14px; margin: 0 -2px; scrollbar-width: none; }
+.home-cat-chips::-webkit-scrollbar { display: none; }
+.home-cat-chips a { flex: 0 0 auto; padding: 7px 14px; border: 1px solid #cfe3d6; border-radius: 999px; background: #fff; color: #0d3b26; font-weight: 600; font-size: .9rem; text-decoration: none; white-space: nowrap; }
+.home-cat-chips a.active, .home-cat-chips a:hover { background: #0d3b26; border-color: #0d3b26; color: #fff; }
+.home-cat-chips a:focus-visible { outline: 3px solid #f4b400; outline-offset: 2px; }
