@@ -822,19 +822,6 @@ body {
 .home-cat-chips a.active, .home-cat-chips a:hover { background: #0d3b26; border-color: #0d3b26; color: #fff; }
 .home-cat-chips a:focus-visible { outline: 3px solid #f4b400; outline-offset: 2px; }
 
-/* Earn with us: the seller, reseller, affiliate and refer links stand out */
-.home-earn-band { background: linear-gradient(135deg, #0d3b26, #15803d); color: #fff; border-radius: 18px; padding: 22px 18px; display: grid; gap: 14px; }
-.home-earn-head h2 { font-size: 1.25rem; font-weight: 700; margin: 0 0 4px; color: #fff; }
-.home-earn-head p { margin: 0; color: #d1fae5; font-size: .92rem; }
-.home-earn-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.home-earn-links a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 10px 12px; border-radius: 12px; background: #f4b400; color: #3b2a00; font-weight: 700; font-size: .95rem; text-decoration: none; text-align: center; }
-.home-earn-links a:hover { background: #ffc933; }
-.home-earn-links a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-@media (min-width: 992px) {
-  .home-earn-band { grid-template-columns: 1fr 2fr; align-items: center; padding: 26px 30px; }
-  .home-earn-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
 /* Listing pages: 3 across and 2 down per slide, whatever the width */
 .home-rail.rail-3 .rail-track { grid-template-rows: repeat(2, auto); grid-auto-columns: calc((100% - 12px) / 3); gap: 8px 6px; }
 .home-rail.rail-3.rail-one .rail-track { grid-template-rows: auto; }
