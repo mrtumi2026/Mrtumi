@@ -450,7 +450,8 @@
       function move(step) {
         var atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
         var atStart = track.scrollLeft <= 4;
-        var left = track.scrollLeft + step * (track.clientWidth + 6);
+        var gap = parseFloat(window.getComputedStyle(track).columnGap) || 6;
+        var left = track.scrollLeft + step * (track.clientWidth + gap);
         if (step > 0 && atEnd) left = 0;
         if (step < 0 && atStart) left = track.scrollWidth;
         track.scrollTo({ left: left, behavior: calm ? 'auto' : 'smooth' });

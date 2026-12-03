@@ -207,12 +207,16 @@
         description: t('store.emptyProductsSub')
       }) %>
     <% } else { %>
-      <div class="row home-cards">
-        <% allProducts.forEach(function(p) { %>
-          <div class="col-4 col-md-3 col-lg-2">
-            <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
-          </div>
-        <% }) %>
+      <div class="home-rail<%= allProducts.length <= 3 ? ' rail-one' : '' %>" data-rail>
+        <div class="rail-track home-cards">
+          <% allProducts.forEach(function(p) { %>
+            <div class="rail-item">
+              <%- include('partials/product-card', { p: p, showStockMeta: false, compact: true }) %>
+            </div>
+          <% }) %>
+        </div>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
       </div>
     <% } %>
     <% if (allProducts && allProducts.length) { %>
@@ -282,38 +286,39 @@
         </div>
         <a href="/blogs" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
       </div>
-      <div class="row g-3">
-        <% recentBlogs.forEach(function(b) { %>
-          <div class="col-md-4">
-            <article class="bg-white rounded-4 border overflow-hidden h-100 d-flex flex-column">
-              <img src="<%= b.image %>" alt="<%= b.title %>" style="height: 175px; object-fit: cover;" loading="lazy" />
-              <div class="p-3 d-flex flex-column flex-grow-1">
-                <div class="small text-muted mb-1"><%= fmt.date(b.created_at) %></div>
-                <h3 class="h6 fw-bold mb-2"><%= b.title %></h3>
-                <p class="small text-muted mb-3 flex-grow-1"><%= b.summary %></p>
-                <a href="/blog/<%= b.slug %>" class="text-success fw-semibold small text-decoration-none"><%= t('store.readMore') %> →</a>
-              </div>
-            </article>
-          </div>
-        <% }) %>
+      <div class="home-rail blog-rail" data-rail>
+        <div class="rail-track">
+          <% recentBlogs.forEach(function(b) { %>
+            <div class="rail-item">
+              <article class="bg-white rounded-4 border overflow-hidden h-100 d-flex flex-column">
+                <img src="<%= b.image %>" alt="<%= b.title %>" style="height: 175px; object-fit: cover;" loading="lazy" />
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                  <div class="small text-muted mb-1"><%= fmt.date(b.created_at) %></div>
+                  <h3 class="h6 fw-bold mb-2"><%= b.title %></h3>
+                  <p class="small text-muted mb-3 flex-grow-1"><%= b.summary %></p>
+                  <a href="/blog/<%= b.slug %>" class="text-success fw-semibold small text-decoration-none"><%= t('store.readMore') %> →</a>
+                </div>
+              </article>
+            </div>
+          <% }) %>
+        </div>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
       </div>
     </section>
   <% } %>
 
-  <!-- Customer Help & Support Quick Entry Strip -->
-  <section class="bg-white rounded-4 border p-4 mb-2" aria-label="<%= t('store.contactPageTitle') %>">
-    <div class="row align-items-center g-3">
-      <div class="col-lg-7">
-        <h2 class="h5 fw-bold mb-1">🎧 <%= t('store.contactPageTitle') %></h2>
-        <p class="small text-muted mb-0">
-          <%= t('store.contactPageSub') %> &bull; <strong><%= t('common.hotline') %>: <%= siteSettings.site_phone %></strong>
-        </p>
-      </div>
-      <div class="col-lg-5 d-flex flex-wrap justify-content-lg-end gap-2">
-        <a href="/faq" class="btn btn-outline-secondary btn-sm rounded-pill px-3">❓ <%= t('store.faqNav') %></a>
-        <a href="/track-order" class="btn btn-outline-success btn-sm rounded-pill px-3">📦 <%= t('common.trackOrder') %></a>
-        <a href="/contact" class="mt-btn mt-btn-primary btn-sm rounded-pill px-3">📞 <%= t('store.contactNav') %></a>
-      </div>
+  <!-- Earn with Mr. Tumi: seller, reseller, affiliate and refer links, highlighted -->
+  <section class="home-earn-band mb-2" aria-label="<%= locale === 'en' ? 'Earn with us' : 'আমাদের সাথে আয় করুন' %>">
+    <div class="home-earn-head">
+      <h2><%= locale === 'en' ? 'Earn with Mr. Tumi' : 'মি. তুমির সাথে আয় করুন' %></h2>
+      <p><%= locale === 'en' ? 'Sell, resell, share a link or refer a friend.' : 'নিজের দোকান খুলুন, রিসেল করুন, লিংক শেয়ার করুন বা বন্ধুকে রেফার করুন।' %></p>
+    </div>
+    <div class="home-earn-links">
+      <a href="/sell-on-mrtumi"><span aria-hidden="true">🏪</span> <%= locale === 'en' ? 'Become a Seller' : 'বিক্রেতা হোন' %></a>
+      <a href="/reseller-program"><span aria-hidden="true">🤝</span> <%= locale === 'en' ? 'Become a Reseller' : 'রিসেলার হোন' %></a>
+      <a href="/affiliate-program"><span aria-hidden="true">🔗</span> <%= locale === 'en' ? 'Affiliate Program' : 'অ্যাফিলিয়েট প্রোগ্রাম' %></a>
+      <a href="/refer-and-earn"><span aria-hidden="true">🎁</span> <%= locale === 'en' ? 'Refer and Earn' : 'রেফার করে বোনাস' %></a>
     </div>
   </section>
 </main>
