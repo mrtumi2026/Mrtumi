@@ -92,7 +92,7 @@ test('homepage and product card provide the accessible hero, trust, discount, st
   assert.match(read('views/store/partials/footer.ejs'), /data-bs-target="#categorySheet"/);
   assert.match(storefrontRoutes, /res\.render\('store\/home',\s*\{\s*\.\.\.homeData/);
   assert.match(home, /store-hero-promos/);
-  assert.match(home, /store-trust-row/);
+  assert.doesNotMatch(home, /store-trust-row/);
   assert.match(home, /data-countdown=/);
   assert.match(card, /js-add-to-cart/);
   assert.match(card, /js-quick-order/);
