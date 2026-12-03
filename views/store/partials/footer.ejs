@@ -36,7 +36,7 @@
     <footer style="background: #072618; color: #e2e8f0;" class="pb-footer pt-5 pb-4" role="contentinfo">
       <div class="container">
         <div class="row g-4">
-          <div class="col-lg-3">
+          <div class="col-lg-2">
             <img
               src="<%= siteSettings.logo_light %>"
               alt="<%= siteSettings.site_name %>"
@@ -76,18 +76,18 @@
             <h6 class="fw-bold text-white mb-3"><%= footEn ? 'Customer Care' : 'গ্রাহক সেবা' %></h6>
             <ul class="list-unstyled small">
               <% [['/how-to-buy', 'How to Buy', 'কীভাবে কিনবেন'], ['/returns-refunds', 'Returns & Refunds', 'রিটার্ন ও রিফান্ড'], ['/contact', 'Contact Us', 'যোগাযোগ করুন'], ['/terms-and-conditions', 'Terms & Conditions', 'শর্তাবলি'], ['/faq', 'FAQ', 'জিজ্ঞাসা (FAQ)'], ['/track-order', 'Track Order', 'অর্ডার ট্র্যাক']].forEach(function(link) { %>
-                <li class="mb-2"><a href="<%= link[0] %>" style="color: #f4b400;" class="text-decoration-none"><%= footEn ? link[1] : link[2] %></a></li>
+                <li class="mb-2"><a href="<%= link[0] %>" style="color: #cbd5e1;" class="text-decoration-none"><%= footEn ? link[1] : link[2] %></a></li>
               <% }) %>
             </ul>
           </div>
 
-          <div class="col-6 col-lg-2">
-            <h6 class="fw-bold text-white mb-3"><%= footEn ? 'Earn with us' : 'আয় করুন' %></h6>
-            <ul class="list-unstyled small">
-              <% [['/earn', 'All ways to earn', 'আয়ের সব পথ'], ['/sell-on-mrtumi', 'Become a Seller', 'বিক্রেতা হোন'], ['/reseller-program', 'Reseller / Dropshipping', 'রিসেলার / ড্রপশিপিং'], ['/affiliate-program', 'Affiliate Program', 'অ্যাফিলিয়েট প্রোগ্রাম'], ['/refer-and-earn', 'Refer & Earn', 'রেফার করে বোনাস']].forEach(function(link) { %>
-                <li class="mb-2"><a href="<%= link[0] %>" style="color: #cbd5e1;" class="text-decoration-none"><%= footEn ? link[1] : link[2] %></a></li>
+          <div class="col-12 col-md-6 col-lg-3">
+            <nav class="footer-earn" aria-label="<%= footEn ? 'Earn with us' : 'আয় করুন' %>">
+              <h6 class="footer-earn-title"><%= footEn ? 'Earn with us' : 'আমাদের সাথে আয় করুন' %></h6>
+              <% [['/earn', 'fa-coins', 'All ways to earn', 'আয়ের সব পথ'], ['/sell-on-mrtumi', 'fa-store', 'Become a Seller', 'বিক্রেতা হোন'], ['/reseller-program', 'fa-handshake', 'Reseller / Dropshipping', 'রিসেলার / ড্রপশিপিং'], ['/affiliate-program', 'fa-link', 'Affiliate Program', 'অ্যাফিলিয়েট প্রোগ্রাম'], ['/refer-and-earn', 'fa-gift', 'Refer & Earn', 'রেফার করে বোনাস']].forEach(function(link) { %>
+                <a href="<%= link[0] %>" class="footer-earn-link"><i class="fas <%= link[1] %>" aria-hidden="true"></i><span><%= footEn ? link[2] : link[3] %></span><b aria-hidden="true">›</b></a>
               <% }) %>
-            </ul>
+            </nav>
           </div>
 
           <div class="col-6 col-lg-2">
