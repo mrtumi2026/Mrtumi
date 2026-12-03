@@ -98,6 +98,11 @@ describe('Home page choices with the database', () => {
     assert.equal((await load()).middleBanner, null);
     await db.execute("INSERT INTO banners (title,position,image_url,link_url,sort_order,status) VALUES ('Mid','home_mid','/uploads/custom/mid.jpg','/hot-deals',1,1)");
     assert.equal((await load()).middleBanner.link, '/hot-deals');
+    assert.equal((await load()).flashBanner, null);
+    await db.execute("INSERT INTO banners (title,position,image_url,link_url,sort_order,status) VALUES ('F','after_flash','/uploads/custom/f.jpg','/flash-sales',1,1),('Y','after_foryou','/uploads/custom/y.jpg','/all-products',1,1)");
+    const withAll = await load();
+    assert.equal(withAll.flashBanner.link, '/flash-sales');
+    assert.equal(withAll.forYouBanner.link, '/all-products');
     const lonely = Number((await db.execute("INSERT INTO categories (name_bn,name_en,slug,status) VALUES ('একা','Lonely','lonely-test',1)")).insertId);
     const product = await db.queryOne('SELECT id,vendor_id FROM products WHERE vendor_id=? LIMIT 1', [vendors[2]]);
     await db.execute('UPDATE products SET category_id=? WHERE id=?', [lonely, product.id]);

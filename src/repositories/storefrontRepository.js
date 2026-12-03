@@ -927,6 +927,8 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       giftProducts: [],
       categorySections,
       middleBanner: null,
+      flashBanner: null,
+      forYouBanner: null,
       shopRow: [],
       allProducts,
       recentBlogs,
@@ -963,7 +965,7 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       "SELECT * FROM `banners` WHERE `position` = 'promo_mid' AND `status` = 1 ORDER BY `sort_order` ASC, `id` ASC"
     ),
     client.queryOne(
-      "SELECT * FROM `banners` WHERE `position` = 'home_mid' AND `status` = 1 ORDER BY `sort_order` ASC, `id` ASC LIMIT 1"
+      "SELECT * FROM `banners` WHERE `position` IN ('after_hot', 'home_mid') AND `status` = 1 ORDER BY `sort_order` ASC, `id` ASC LIMIT 1"
     ),
     flashWindow.active
       ? client.queryAll(
@@ -1009,6 +1011,17 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       categorySections.push({ category: cat, products });
     }
   }
+  const extraBanners = await client.queryAll(
+    "SELECT * FROM `banners` WHERE `position` IN ('after_flash', 'after_foryou') AND `status` = 1 ORDER BY `sort_order` ASC, `id` ASC"
+  );
+  const toSectionBanner = (row) =>
+    row
+      ? {
+          title: replaceLegacyBrandTokens(row.title || '', locale),
+          image: sanitizeImagePath(row.image_url, '/uploads/banner/banner-1.jpg'),
+          link: String(row.link_url || '/all-products'),
+        }
+      : null;
   const shopRow = homePage.arrangeShops(rawShops, choices.shopOrderIds, nowMs).map((shop) => ({
     id: Number(shop.id),
     name: String(shop.shop_name || ''),
@@ -1033,6 +1046,8 @@ async function getHomepageData(options = {}, poolOverride = null, config = env) 
       image: sanitizeImagePath(b.image_url, '/uploads/banner/banner-1.jpg'),
       link: String(b.link_url || '/all-products'),
     })),
+    flashBanner: toSectionBanner(extraBanners.find((b) => b.position === 'after_flash')),
+    forYouBanner: toSectionBanner(extraBanners.find((b) => b.position === 'after_foryou')),
     middleBanner: rawMiddleBanner
       ? {
           title: replaceLegacyBrandTokens(rawMiddleBanner.title || '', locale),

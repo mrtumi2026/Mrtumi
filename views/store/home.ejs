@@ -141,6 +141,13 @@
     </section>
   <% } %>
 
+  <!-- Banner under Flash Sale -->
+  <% if (typeof flashBanner !== 'undefined' && flashBanner) { %>
+    <a class="home-mid-banner" href="<%= flashBanner.link %>">
+      <img src="<%= flashBanner.image %>" alt="<%= flashBanner.title || siteSettings.site_name %>" loading="lazy">
+    </a>
+  <% } %>
+
   <!-- Hot Deal Section (Shown ONLY when active approved Hot Deal products exist) -->
   <% if (hotProducts && hotProducts.length) { %>
     <section class="mb-5" aria-label="<%= t('store.hotDealTitle') %>">
@@ -171,36 +178,11 @@
     </section>
   <% } %>
 
-  <!-- Middle banner: Admin → Banner & Sliders, placement "home middle" -->
+  <!-- Banner under Hot Deal -->
   <% if (typeof middleBanner !== 'undefined' && middleBanner) { %>
     <a class="home-mid-banner" href="<%= middleBanner.link %>">
       <img src="<%= middleBanner.image %>" alt="<%= middleBanner.title || siteSettings.site_name %>" loading="lazy">
     </a>
-  <% } %>
-
-  <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
-    <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">
-      <div class="sec-head">
-        <h2 class="fw-bold mb-0 fs-4">🏪 <%= t('store.shopRowTitle') %></h2>
-      </div>
-      <div class="home-rail shop-rail<%= shopRow.length <= 3 ? ' rail-one' : '' %><%= shopRow.length <= 6 ? ' rail-one-wide' : '' %>" data-rail>
-        <ul class="rail-track home-shop-row">
-          <% shopRow.forEach(function(shop) { %>
-          <li>
-            <a href="/<%= shop.slug %>">
-              <% if (shop.logo) { %><img class="home-shop-logo" src="<%= shop.logo %>" alt="" loading="lazy">
-              <% } else { %><span class="home-shop-logo" aria-hidden="true"><%= Array.from(shop.name.trim())[0] || '🏪' %></span><% } %>
-              <strong><%= shop.name %></strong>
-              <small><%= fmt.number(shop.product_count) %><%= locale === 'en' ? ' ' : '' %><%= t('store.shopProducts') %></small>
-              <% if (shop.is_new) { %><span class="home-shop-new"><%= t('store.shopNew') %></span><% } %>
-            </a>
-          </li>
-          <% }) %>
-        </ul>
-        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
-        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
-      </div>
-    </section>
   <% } %>
 
   <!-- For you: today's mix from many shops -->
@@ -231,6 +213,13 @@
       <div class="text-center mt-4"><a href="/all-products" class="btn btn-success rounded-pill px-4 fw-bold"><%= t('store.seeMore') %> →</a></div>
     <% } %>
   </section>
+
+  <!-- Banner under For you -->
+  <% if (typeof forYouBanner !== 'undefined' && forYouBanner) { %>
+    <a class="home-mid-banner" href="<%= forYouBanner.link %>">
+      <img src="<%= forYouBanner.image %>" alt="<%= forYouBanner.title || siteSettings.site_name %>" loading="lazy">
+    </a>
+  <% } %>
 
   <!-- Gift-Eligible Showcase (Shown ONLY when gift-flagged products exist in DB) -->
   <% if (typeof giftProducts !== 'undefined' && giftProducts && giftProducts.length) { %>
@@ -268,6 +257,31 @@
       </div>
     </section>
   <% }) %>
+
+  <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
+    <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">
+      <div class="sec-head">
+        <h2 class="fw-bold mb-0 fs-4">🏪 <%= t('store.shopRowTitle') %></h2>
+      </div>
+      <div class="home-rail shop-rail<%= shopRow.length <= 3 ? ' rail-one' : '' %><%= shopRow.length <= 6 ? ' rail-one-wide' : '' %>" data-rail>
+        <ul class="rail-track home-shop-row">
+          <% shopRow.forEach(function(shop) { %>
+          <li>
+            <a href="/<%= shop.slug %>">
+              <% if (shop.logo) { %><img class="home-shop-logo" src="<%= shop.logo %>" alt="" loading="lazy">
+              <% } else { %><span class="home-shop-logo" aria-hidden="true"><%= Array.from(shop.name.trim())[0] || '🏪' %></span><% } %>
+              <strong><%= shop.name %></strong>
+              <small><%= fmt.number(shop.product_count) %><%= locale === 'en' ? ' ' : '' %><%= t('store.shopProducts') %></small>
+              <% if (shop.is_new) { %><span class="home-shop-new"><%= t('store.shopNew') %></span><% } %>
+            </a>
+          </li>
+          <% }) %>
+        </ul>
+        <button type="button" class="rail-arrow rail-prev" data-rail-step="-1" aria-label="<%= t('store.railPrev') %>" hidden>‹</button>
+        <button type="button" class="rail-arrow rail-next" data-rail-step="1" aria-label="<%= t('store.railNext') %>" hidden>›</button>
+      </div>
+    </section>
+  <% } %>
 
   <!-- Recent Blog & Guides (Shown when published blog posts exist) -->
   <% if (typeof recentBlogs !== 'undefined' && recentBlogs && recentBlogs.length) { %>
