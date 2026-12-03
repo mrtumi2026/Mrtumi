@@ -323,15 +323,38 @@ function resolveEffectiveUnitPrice(prod, matchedVariant, qty) {
 // PHASE 05 — MYSQL-FIRST STOREFRONT CATALOGUE, DETAIL, CONTENT & SEO ROUTES
 // ============================================================================
 
+// The home page content is the same for every visitor, so it is remembered for a
+// few seconds. This keeps a rush of visitors from repeating the same database
+// queries; a change made by the admin shows up within HOME_CACHE_MS.
+const HOME_CACHE_MS = process.env.NODE_ENV === 'test' ? 0 : 30 * 1000;
+const homeCache = new Map();
+async function cachedHomepageData(locale, load) {
+  if (!HOME_CACHE_MS) return load();
+  const key = String(locale || 'default');
+  const hit = homeCache.get(key);
+  const now = Date.now();
+  if (hit && hit.expires > now) return hit.value;
+  if (hit && hit.pending) return hit.pending;
+  const pending = load().then((value) => {
+    homeCache.set(key, { value, expires: Date.now() + HOME_CACHE_MS });
+    return value;
+  }).catch((error) => {
+    homeCache.delete(key);
+    throw error;
+  });
+  homeCache.set(key, { pending, expires: 0 });
+  return pending;
+}
+
 // ─── Storefront Homepage ───
 router.get(
   '/',
   asyncHandler(async (req, res) => {
     const baseUrl = buildBaseUrl(req);
-    const homeData = await storefrontRepo.getHomepageData({
+    const homeData = await cachedHomepageData(req.locale, () => storefrontRepo.getHomepageData({
       locale: req.locale,
       siteSettings: res.locals.siteSettings,
-    });
+    }));
 
     res.render('store/home', {
       ...homeData,

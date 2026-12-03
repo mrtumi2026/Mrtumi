@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { env } = require('../config/env');
 const { ValidationError } = require('../utils/errors');
+const { optimizeImageFile } = require('../utils/imageOptimizer');
 
 /**
  * Resolves the persistent upload directory (`UPLOAD_DIR` outside release checkout on cPanel
@@ -106,7 +107,7 @@ function validateUploadedImageFile(file) {
   return `/uploads/custom/${path.basename(file.path)}`;
 }
 
-const storage = multer.diskStorage({
+const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     try {
       cb(null, resolveUploadBase());
@@ -122,6 +123,22 @@ const storage = multer.diskStorage({
     cb(null, `${Date.now()}-${rand}${safeExt}`);
   },
 });
+
+// Saves the file, then shrinks it when it is a large picture (see imageOptimizer).
+const storage = {
+  _handleFile(req, file, cb) {
+    diskStorage._handleFile(req, file, (error, info) => {
+      if (error) return cb(error);
+      return optimizeImageFile(info.path).then((result) => {
+        if (result && result.optimized) info.size = result.after;
+        cb(null, info);
+      }).catch(() => cb(null, info));
+    });
+  },
+  _removeFile(req, file, cb) {
+    diskStorage._removeFile(req, file, cb);
+  },
+};
 
 function imageFileFilter(_req, file, cb) {
   const ext = path.extname(String(file.originalname || '')).toLowerCase();
