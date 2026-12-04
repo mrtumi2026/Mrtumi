@@ -4,10 +4,12 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-set -a
-# shellcheck disable=SC1091
-source <(grep -v '^\s*#' .env | grep -v '^\s*$')
-set +a
+# Read single values from .env (works in the restricted cPanel shell).
+envval() {
+  grep -E "^$1=" .env | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//"
+}
+DB_HOST="$(envval DB_HOST)"; DB_PORT="$(envval DB_PORT)"; DB_USER="$(envval DB_USER)"
+DB_PASSWORD="$(envval DB_PASSWORD)"; DB_NAME="$(envval DB_NAME)"
 
 mkdir -p "$HOME/db_backups"
 chmod 700 "$HOME/db_backups"
