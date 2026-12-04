@@ -25,7 +25,7 @@
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2">
               <span class="small text-muted"><%= isEn ? 'Referral Code:' : 'রেফারেল কোড:' %> <strong class="text-dark bg-light px-2 py-0.5 rounded border"><%= referralStats.referralCode %></strong></span>
               <div class="d-flex gap-2">
-                <a href="https://api.whatsapp.com/send?text=<%= encodeURIComponent((isEn ? 'Buy genuine grocery & gifts from Mr. Tumi and get special discount! Click my link: ' : 'মিস্টার তুমি (Mr. Tumi) থেকে সেরা দামে বাজার ও গিফট কিনুন! আমার লিংক থেকে অর্ডার করলেই পাবেন দারুণ অফার: ') + referralStats.referralLink) %>" target="_blank" rel="noopener" class="btn btn-sm btn-success rounded-pill px-3 py-1" style="background:#25D366; border-color:#25D366;">
+                <a href="https://api.whatsapp.com/send?text=<%= encodeURIComponent((isEn ? 'Buy genuine products from Mr. Tumi and get special discount! Click my link: ' : 'মিস্টার তুমি (Mr. Tumi) থেকে সেরা দামে পণ্য কিনুন! আমার লিংক থেকে অর্ডার করলেই পাবেন দারুণ অফার: ') + referralStats.referralLink) %>" target="_blank" rel="noopener" class="btn btn-sm btn-success rounded-pill px-3 py-1" style="background:#25D366; border-color:#25D366;">
                   <i class="fab fa-whatsapp me-1"></i> WhatsApp
                 </a>
                 <a href="https://www.facebook.com/sharer/sharer.php?u=<%= encodeURIComponent(referralStats.referralLink) %>" target="_blank" rel="noopener" class="btn btn-sm btn-primary rounded-pill px-3 py-1" style="background:#1877F2; border-color:#1877F2;">

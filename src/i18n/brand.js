@@ -59,18 +59,18 @@ function whatsappChatUrl(value) {
 
 const BRAND_COPY = {
   bn: {
-    siteName: 'মি. তুমি গ্রোসারি অ্যান্ড গিফট',
-    legalName: 'Mr. Tumi Grocery & Gift',
-    tagline: 'নিত্যপ্রয়োজনীয় গ্রোসারি ও প্রিয়জনের উপহার — বিশ্বস্ত ডেলিভারিতে ঘরে বসেই',
-    marquee: '🛒 মি. তুমি গ্রোসারি অ্যান্ড গিফট-এ স্বাগতম! তাজা গ্রোসারি, উপহার সামগ্রী ও কম্বো প্যাকে দ্রুত হোম ডেলিভারি সারা বাংলাদেশে।',
+    siteName: 'মি. তুমি',
+    legalName: 'Mr. Tumi',
+    tagline: 'বাংলাদেশের বিশ্বস্ত অনলাইন মার্কেটপ্লেস — সেরা বিক্রেতাদের পণ্য ঘরে বসেই',
+    marquee: '🛒 মি. তুমি-তে স্বাগতম! যাচাইকৃত বিক্রেতাদের সেরা পণ্য, সারা বাংলাদেশে হোম ডেলিভারি।',
     address: '85/9 Eid gha mathe, kajla noton rasta, Jatrabari, Dhaka-1362',
     defaultProductBrand: 'মি. তুমি সিলেক্ট',
   },
   en: {
-    siteName: 'Mr. Tumi Grocery & Gift',
-    legalName: 'Mr. Tumi Grocery & Gift',
-    tagline: 'Everyday groceries & thoughtful gifts delivered reliably across Bangladesh',
-    marquee: '🛒 Welcome to Mr. Tumi Grocery & Gift! Fresh groceries, curated gift hampers & combo packs delivered across Bangladesh.',
+    siteName: 'Mr. Tumi',
+    legalName: 'Mr. Tumi',
+    tagline: 'Trusted online marketplace in Bangladesh — verified sellers, delivered to your door',
+    marquee: '🛒 Welcome to Mr. Tumi! Products from verified sellers, delivered across Bangladesh.',
     address: '85/9 Eid gha mathe, kajla noton rasta, Jatrabari, Dhaka-1362',
     defaultProductBrand: 'Mr. Tumi Select',
   },

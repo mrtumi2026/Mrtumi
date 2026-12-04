@@ -23,7 +23,7 @@
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">SMS Message *</label>
-              <textarea name="message" rows="4" class="form-control" required placeholder="<%= L('Dear customer, a special offer is running at Mr. Tumi Grocery and Gift!', 'প্রিয় গ্রাহক, মি. তুমি গ্রোসারি অ্যান্ড গিফট-এ চলছে বিশেষ অফার!') %>"></textarea>
+              <textarea name="message" rows="4" class="form-control" required placeholder="<%= L('Dear customer, a special offer is running at Mr. Tumi!', 'প্রিয় গ্রাহক, মি. তুমি-তে চলছে বিশেষ অফার!') %>"></textarea>
             </div>
             <button type="submit" class="btn btn-forest w-100">📨 Send SMS Now</button>
 
@@ -85,7 +85,7 @@
 
     <% } else if (section === 'license' || section === 'updates') { %>
       <div class="tbl-card p-4">
-        <span class="badge bg-success mb-2">Mr. Tumi Grocery &amp; Gift Platform</span>
+        <span class="badge bg-success mb-2">Mr. Tumi Marketplace Platform</span>
         <h5 class="fw-bold"><%= siteSettings.site_name %> — Node.js + Express + MySQL Ready</h5>
         <p class="text-muted small mb-2">
           <%= L('Full control of all modules, orders, inventory and settings.', 'সকল মডিউল, অর্ডার, ইনভেন্টরি ও সেটিংস পূর্ণ নিয়ন্ত্রণে রয়েছে।') %>

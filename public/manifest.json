@@ -1,7 +1,7 @@
 {
-  "name": "Mr. Tumi Grocery & Gifts",
+  "name": "Mr. Tumi",
   "short_name": "Mr. Tumi",
-  "description": "Nationwide Multi-Vendor Marketplace, Grocery & Gift Platform in Bangladesh",
+  "description": "Nationwide Multi-Vendor Marketplace in Bangladesh",
   "start_url": "/?source=pwa",
   "display": "standalone",
   "orientation": "portrait",

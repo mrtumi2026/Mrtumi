@@ -247,9 +247,9 @@ describe('Phase 03 — Real MySQL 8.0 Schema, Migrations, Constraints, Transacti
     if (!pool) return t.skip(SKIP_REASON);
 
     // Settings, Sessions, Auth/RBAC, Audit Logs against real MySQL
-    await settingsRepo.setSetting('site_name', 'মি. তুমি গ্রোসারি ও গিফট', pool);
+    await settingsRepo.setSetting('site_name', 'মি. তুমি', pool);
     const fetchedName = await settingsRepo.getSetting('site_name', '', pool);
-    assert.equal(fetchedName, 'মি. তুমি গ্রোসারি ও গিফট');
+    assert.equal(fetchedName, 'মি. তুমি');
 
     const sid = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
     await sessionRepo.upsertSession(

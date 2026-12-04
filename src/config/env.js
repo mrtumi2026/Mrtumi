@@ -185,7 +185,7 @@ function buildConfig(overrides = {}) {
     isProduction: nodeEnv === 'production',
     isTest: nodeEnv === 'test',
     isDevelopment: nodeEnv === 'development',
-    appName: String(raw.APP_NAME || 'Mr. Tumi Grocery & Gift'),
+    appName: String(raw.APP_NAME || 'Mr. Tumi'),
     appUrl: String(raw.APP_URL || 'http://localhost:3000'),
     host: String(raw.HOST || '0.0.0.0'),
     port: Number(raw.PORT || 3000),

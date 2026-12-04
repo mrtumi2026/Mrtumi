@@ -189,8 +189,8 @@ function renderStoreNotFound(req, res) {
       slug: '404',
       title: isEn ? '404 — Page or Product Not Found' : '৪০৪ — পেজ বা পণ্যটি খুঁজে পাওয়া যায়নি',
       content: isEn
-        ? 'Sorry, the product or page you requested is unavailable or has moved. Browse our verified grocery and gift catalog below.'
-        : 'দুঃখিত, আপনি যে পণ্য বা পেজটি খুঁজছেন তা বর্তমানে উপলব্ধ নেই। আমাদের যাচাইকৃত গ্রোসারি ও গিফট তালিকা থেকে পছন্দের পণ্য দেখুন।',
+        ? 'Sorry, the product or page you requested is unavailable or has moved. Browse our verified products below.'
+        : 'দুঃখিত, আপনি যে পণ্য বা পেজটি খুঁজছেন তা বর্তমানে উপলব্ধ নেই। আমাদের যাচাইকৃত পণ্য তালিকা থেকে পছন্দের পণ্য দেখুন।',
     },
     pageMeta: {
       title: isEn ? '404 Not Found' : '৪০৪ খুঁজে পাওয়া যায়নি',
@@ -2047,8 +2047,8 @@ router.post(
     return res.json({
       success: true,
       reply: isEn
-        ? 'Welcome to Mr. Tumi Grocery & Gift! 😊\nHow can we help you today?\n• Ask for product prices & availability\n• Sign in to view your own order status\n• Visit /contact or use Feedback & Complaint for support.'
-        : 'স্বাগতম মি. তুমি গ্রোসারি অ্যান্ড গিফট-এ! 😊\nআপনি নিচের যেকোনো বিষয়ে জানতে পারেন:\n• পণ্যের দাম ও স্টক তথ্য জানতে নাম লিখুন\n• নিজের অর্ডার দেখতে অ্যাকাউন্টে সাইন ইন করুন\n• সহায়তা বা অভিযোগের জন্য /contact পেজ দেখুন।',
+        ? 'Welcome to Mr. Tumi! 😊\nHow can we help you today?\n• Ask for product prices & availability\n• Sign in to view your own order status\n• Visit /contact or use Feedback & Complaint for support.'
+        : 'স্বাগতম মি. তুমি-তে! 😊\nআপনি নিচের যেকোনো বিষয়ে জানতে পারেন:\n• পণ্যের দাম ও স্টক তথ্য জানতে নাম লিখুন\n• নিজের অর্ডার দেখতে অ্যাকাউন্টে সাইন ইন করুন\n• সহায়তা বা অভিযোগের জন্য /contact পেজ দেখুন।',
     });
   })
 );

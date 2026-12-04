@@ -5,8 +5,8 @@ const { getPool, createQueryClient, withTransaction } = require('../db/mysqlPool
 const sqliteDb = require('../db/database');
 
 const DEFAULT_SETTINGS = Object.freeze({
-  site_name: 'Mr. Tumi Grocery & Gift',
-  site_tagline: 'তাজা গ্রোসারি ও প্রিমিয়াম গিফট শপ',
+  site_name: 'Mr. Tumi',
+  site_tagline: 'বিশ্বস্ত অনলাইন মার্কেটপ্লেস',
   phone: '01973437395',
   whatsapp: '01973437395',
   email: 'support@mrtumi.com',

@@ -878,10 +878,10 @@ function seedIfEmpty() {
     run('INSERT INTO permissions (name, module) VALUES (?, ?)', name, mod);
   }
 
-  // Default Settings (Mr. Tumi Grocery & Gift)
+  // Default Settings (Mr. Tumi)
   const defaultSettings = {
-    site_name: 'মি. তুমি গ্রোসারি অ্যান্ড গিফট',
-    site_tagline: 'নিত্যপ্রয়োজনীয় গ্রোসারি ও প্রিয়জনের উপহার — বিশ্বস্ত ডেলিভারিতে ঘরে বসেই',
+    site_name: 'মি. তুমি',
+    site_tagline: 'বাংলাদেশের বিশ্বস্ত অনলাইন মার্কেটপ্লেস — সেরা বিক্রেতাদের পণ্য ঘরে বসেই',
     site_phone: '01711-009988',
     site_whatsapp: '8801711009988',
     site_email: 'support@mrtumi.com',
@@ -891,7 +891,7 @@ function seedIfEmpty() {
     outside_dhaka_charge: '120',
     free_shipping_min: '2500',
     special_notice:
-      '🛒 মি. তুমি গ্রোসারি অ্যান্ড গিফট-এ স্বাগতম! তাজা গ্রোসারি, উপহার সামগ্রী ও কম্বো প্যাকে দ্রুত হোম ডেলিভারি সারা বাংলাদেশে।',
+      '🛒 মি. তুমি-তে স্বাগতম! যাচাইকৃত বিক্রেতাদের সেরা পণ্য, সারা বাংলাদেশে হোম ডেলিভারি।',
     flash_sale_end: '2027-06-30T23:59:59',
     hot_deal_end: '2027-07-15T23:59:59',
     logo_dark: '/uploads/brand/mt-logo.png',
@@ -919,13 +919,13 @@ function seedIfEmpty() {
     tiktok_pixel_id: '',
     gemini_enabled: '1',
     gemini_model: 'gemini-2.5-flash',
-    seo_meta_title: 'Mr. Tumi Grocery & Gift | মি. তুমি গ্রোসারি অ্যান্ড গিফট',
-    seo_meta_description: 'নিত্যপ্রয়োজনীয় গ্রোসারি, প্রিমিয়াম গিফট হ্যাম্পার ও কম্বো প্যাক অর্ডার করুন সারা বাংলাদেশে হোম ডেলিভারিতে।',
-    seo_keywords: 'Mr. Tumi Grocery & Gift, মি. তুমি, গ্রোসারি, গিফট বক্স, অনলাইন শপ বাংলাদেশ',
+    seo_meta_title: 'Mr. Tumi | মি. তুমি',
+    seo_meta_description: 'বাংলাদেশের অনলাইন মার্কেটপ্লেসে যাচাইকৃত বিক্রেতাদের পণ্য অর্ডার করুন, সারা দেশে হোম ডেলিভারিতে।',
+    seo_keywords: 'Mr. Tumi, মি. তুমি, অনলাইন মার্কেটপ্লেস, অনলাইন শপ বাংলাদেশ',
     smtp_host: 'smtp.gmail.com',
     smtp_port: '587',
     smtp_user: 'orders@mrtumi.com',
-    smtp_from_name: 'Mr. Tumi Grocery & Gift',
+    smtp_from_name: 'Mr. Tumi',
     fb_ads_spend: '14500',
     fb_ads_roas: '4.6',
     google_ads_spend: '6200',
@@ -1486,10 +1486,10 @@ function seedIfEmpty() {
 
   // CMS Pages (Draft copy — flagged in UI as pending owner legal/editorial review)
   const pages = [
-    ['আমাদের সম্পর্কে', 'about-us', 'মি. তুমি গ্রোসারি অ্যান্ড গিফট বাংলাদেশের পরিবারের জন্য একটি বিশ্বস্ত অনলাইন গ্রোসারি ও উপহার শপ। বাছাইকৃত নিত্যপণ্য ও উপহার সামগ্রী যত্নসহকারে গ্রাহকের ঠিকানায় পৌঁছে দেওয়াই আমাদের লক্ষ্য।'],
+    ['আমাদের সম্পর্কে', 'about-us', 'মি. তুমি বাংলাদেশের একটি বিশ্বস্ত অনলাইন মার্কেটপ্লেস। বাছাইকৃত নিত্যপণ্য ও উপহার সামগ্রী যত্নসহকারে গ্রাহকের ঠিকানায় পৌঁছে দেওয়াই আমাদের লক্ষ্য।'],
     ['রিটার্ন ও রিফান্ড পলিসি', 'return-policy', 'ডেলিভারি গ্রহণের সময় পণ্য যাচাই করে নিন। কোনো পণ্য ক্ষতিগ্রস্ত বা ত্রুটিপূর্ণ থাকলে আমাদের সাপোর্ট টিমে জানালে নীতিমালা অনুযায়ী সমাধান প্রদান করা হয়।'],
     ['গোপনীয়তা নীতি', 'privacy-policy', 'আপনার নাম, মোবাইল নম্বর ও ঠিকানা শুধুমাত্র অর্ডার প্রক্রিয়াকরণ, ডেলিভারি ও গ্রাহক সহায়তার কাজে ব্যবহৃত হয়।'],
-    ['শর্তাবলী', 'terms-conditions', 'মি. তুমি গ্রোসারি অ্যান্ড গিফট থেকে অর্ডার করার মাধ্যমে আপনি আমাদের ডেলিভারি ও পেমেন্ট নীতিমালার সাথে সম্মতি প্রদান করছেন।'],
+    ['শর্তাবলী', 'terms-conditions', 'মি. তুমি থেকে অর্ডার করার মাধ্যমে আপনি আমাদের ডেলিভারি ও পেমেন্ট নীতিমালার সাথে সম্মতি প্রদান করছেন।'],
   ];
   for (const [t, slug, c] of pages) {
     run('INSERT INTO cms_pages (title, slug, content) VALUES (?, ?, ?)', t, slug, c);

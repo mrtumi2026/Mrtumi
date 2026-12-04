@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Mr. Tumi Grocery & Gift — cPanel Production Restore Rehearsal & Migration Drill
+ * Mr. Tumi — cPanel Production Restore Rehearsal & Migration Drill
  *
  * Designed to execute on cPanel hosting environment (/home/mrtumico/mrtumi-rehearsal)
  * or local verification environments.

@@ -196,8 +196,8 @@ app.use((req, res) => {
       title: req.locale === 'en' ? '404 — Page Not Found' : '৪০৪ - পেজটি খুঁজে পাওয়া যায়নি',
       content:
         req.locale === 'en'
-          ? 'Sorry, the page you requested could not be found. Return to the home page to browse our grocery and gift catalog.'
-          : 'দুঃখিত, আপনি যে পেজটি খুঁজছেন তা পাওয়া যায়নি। হোম পেজে ফিরে আমাদের গ্রোসারি ও গিফট পণ্যগুলো দেখুন।',
+          ? 'Sorry, the page you requested could not be found. Return to the home page to browse our products.'
+          : 'দুঃখিত, আপনি যে পেজটি খুঁজছেন তা পাওয়া যায়নি। হোম পেজে ফিরে আমাদের পণ্যগুলো দেখুন।',
     },
   });
 });

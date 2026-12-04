@@ -119,7 +119,7 @@ test('Admin Credential Exposure: secrets and unknown fields never appear in rend
     csrfToken: 'test_csrf_token',
     currentUser: { role: 'Super Admin', name: 'Admin Test' },
     adminUser: { name: 'Admin Test', role: 'Super Admin', avatar: '' },
-    siteSettings: { site_name: 'Mr. Tumi Grocery & Gift', favicon: '' },
+    siteSettings: { site_name: 'Mr. Tumi', favicon: '' },
     pendingOrdersCount: 0,
     pendingOrdersList: [],
     pendingReviewsCount: 0,

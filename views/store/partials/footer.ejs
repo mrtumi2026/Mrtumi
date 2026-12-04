@@ -107,7 +107,7 @@
 
           <div class="col-lg-3">
             <h6 class="fw-bold text-white mb-3"><%= t('store.subscribe') %></h6>
-            <p class="small" style="color: #cbd5e1;"><%= locale === 'bn' ? 'নতুন গ্রোসারি ও গিফট অফারের আপডেট পান:' : 'Get updates on grocery & gift deals:' %></p>
+            <p class="small" style="color: #cbd5e1;"><%= locale === 'bn' ? 'নতুন অফারের আপডেট পান:' : 'Get updates on new deals:' %></p>
             <form action="/api/newsletter" method="POST" class="d-flex gap-2 mb-3">
               <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
               <label for="footerNewsletterInput" class="visually-hidden"><%= t('store.newsletterPlaceholder') %></label>

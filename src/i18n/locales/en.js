@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * PHASE 04: Alternate English (`en`) UI Dictionary — Mr. Tumi Grocery & Gift
+ * PHASE 04: Alternate English (`en`) UI Dictionary — Mr. Tumi
  * Maintains strict 1:1 key parity with `src/i18n/locales/bn.js`.
  */
 
@@ -91,7 +91,7 @@ module.exports = {
   store: {
     specialNotice: 'ANNOUNCEMENT',
     searchPlaceholder: 'Search products...',
-    heroBadge: 'Grocery & Gift Delivery',
+    heroBadge: 'Fast Home Delivery',
     heroTitle: 'Fresh Everyday Groceries & Thoughtful Gifts in One Trusted Store',
     heroSubtitle: 'Quality pantry staples, curated festive gift boxes, and value combo packs — delivered reliably across Bangladesh.',
     shopNowBtn: 'Shop Products',
@@ -115,7 +115,7 @@ module.exports = {
     hotDealBadge: 'Special Offer',
     browseCategories: 'Browse categories',
     categoriesTitle: 'Shop by Category',
-    categoriesSub: 'Browse everyday grocery staples and curated gift collections',
+    categoriesSub: 'Browse products from verified sellers by category',
     allProductsTitle: 'Featured Products',
     allProductsSub: 'Browse our handpicked quality collection',
     forYouTitle: 'For you',
@@ -194,7 +194,7 @@ module.exports = {
     faqNav: 'FAQ',
     contactNav: 'Contact & Support',
     contactPageTitle: 'Customer Support & Contact',
-    contactPageSub: 'Need help with an order, grocery inquiry, or custom gift hamper? Reach our Bangladesh support team.',
+    contactPageSub: 'Need help with an order, a product or a seller? Reach our Bangladesh support team.',
     supportHoursTitle: 'Support Hours (Asia/Dhaka)',
     supportHoursValue: 'Daily 9:00 AM – 10:00 PM',
     addressTitle: 'Store & Dispatch Address',
@@ -209,7 +209,7 @@ module.exports = {
     newsletterSuccessMsg: 'Thank you for subscribing! If this is your account mobile number, Blog is now open in your account.',
     newsletterInvalidMsg: 'Enter a valid mobile number (01XXXXXXXXX) or email address.',
     faqPageTitle: 'Frequently Asked Questions (FAQ)',
-    faqPageSub: 'Clear answers about grocery & gift ordering, delivery zones, Cash on Delivery, and returns.',
+    faqPageSub: 'Clear answers about ordering, delivery zones, Cash on Delivery, and returns.',
     faqQ1: 'How fast does Mr. Tumi deliver inside and outside Dhaka?',
     faqA1: 'Orders inside Dhaka are typically delivered within 24–72 hours, and courier deliveries outside Dhaka typically arrive within 48–96 hours.',
     faqQ2: 'What are the delivery charges?',
@@ -269,7 +269,7 @@ module.exports = {
     subject: 'Subject',
     yourMessage: 'Write your question or feedback...',
     sendMessage: 'Send Message',
-    footerTagline: 'Trusted online grocery and gift destination in Bangladesh — honest pricing, quality essentials, and dependable delivery.',
+    footerTagline: 'Trusted online marketplace in Bangladesh — honest pricing, quality products, and dependable delivery.',
     footerCategories: 'Shop Categories',
     footerPolicies: 'Customer Care & Policies',
     footerPortals: 'Partner & Admin Portals',
@@ -366,7 +366,7 @@ module.exports = {
   admin: {
     controlPanel: 'Admin Control Panel',
     loginTitle: 'Sign In to Admin Panel',
-    loginSub: 'Mr. Tumi Grocery & Gift — Inventory, Orders & Partner Operations',
+    loginSub: 'Mr. Tumi — Inventory, Orders & Partner Operations',
     emailOrUsername: 'Email or Username',
     password: 'Password',
     rememberSession: 'Keep session signed in for 30 days',
@@ -470,7 +470,7 @@ module.exports = {
   },
   vendor: {
     portalName: 'Vendor / Seller Portal',
-    portalSub: 'List and manage your shop inventory on Mr. Tumi Grocery & Gift marketplace',
+    portalSub: 'List and manage your shop inventory on Mr. Tumi marketplace',
     loginTab: 'Vendor Sign In',
     registerTab: 'Register Shop',
     enterDashboard: 'Sign In to Vendor Dashboard',
@@ -539,7 +539,7 @@ module.exports = {
     cancelPurchase: 'Cancel PO',
     poDraftNote: 'Creating a Draft or Ordered PO does NOT increase product stock. Confirm a receipt when goods arrive.',
     suppliersTitle: 'Suppliers & Payable Ledger',
-    suppliersSub: 'Manage grocery & gift suppliers, purchase history, outstanding quantities and ledger-backed payables',
+    suppliersSub: 'Manage suppliers, purchase history, outstanding quantities and ledger-backed payables',
     addSupplier: 'Add Supplier',
     payableBalance: 'Ledger Payable Balance',
   },

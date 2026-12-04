@@ -209,7 +209,7 @@ describe('Phase 04 — Branding, Design System, Accessibility & Bilingual UI (`b
       },
       'bn'
     );
-    assert.equal(legacyBn.siteSettings.site_name, 'মি. তুমি গ্রোসারি অ্যান্ড গিফট');
+    assert.equal(legacyBn.siteSettings.site_name, 'মি. তুমি');
     assert.equal(legacyBn.siteSettings.site_email, 'support@mrtumi.com');
     assert.equal(legacyBn.brand.isDefaultLogo, true);
     assert.equal(legacyBn.siteSettings.logo_dark, '/uploads/brand/mt-logo.png');
@@ -232,11 +232,11 @@ describe('Phase 04 — Branding, Design System, Accessibility & Bilingual UI (`b
     assert.equal(hasLegacyReferenceBrand(legacyBn.siteSettings.site_name), false);
 
     const legacyEn = resolveBrandContext({ site_name: 'ফল বাজার' }, 'en');
-    assert.equal(legacyEn.siteSettings.site_name, 'Mr. Tumi Grocery & Gift');
+    assert.equal(legacyEn.siteSettings.site_name, 'Mr. Tumi');
 
     const customOwnerLogo = resolveBrandContext(
       {
-        site_name: 'Mr. Tumi Grocery & Gift',
+        site_name: 'Mr. Tumi',
         logo_dark: '/uploads/custom/owner-approved-logo.svg',
         logo_light: '/uploads/custom/owner-approved-logo-light.svg',
       },
@@ -258,7 +258,7 @@ describe('Phase 04 — Branding, Design System, Accessibility & Bilingual UI (`b
     assert.equal(homeBn.status, 200);
     assert.equal(homeBn.headers['content-language'], 'bn');
     assert.match(homeBn.text, /<html lang="bn">/);
-    assert.match(homeBn.text, /মি\. তুমি গ্রোসারি অ্যান্ড গিফট/);
+    assert.match(homeBn.text, /মি\. তুমি/);
     assert.match(homeBn.text, /কেনাকাটা শুরু করুন/);
     assert.match(homeBn.text, /data-brand-asset-status="official"/);
     // Asset URLs carry a content fingerprint so updates are not hidden by browser caches.
@@ -279,7 +279,7 @@ describe('Phase 04 — Branding, Design System, Accessibility & Bilingual UI (`b
     assert.equal(catalogEn.status, 200);
     assert.equal(catalogEn.headers['content-language'], 'en');
     assert.match(catalogEn.text, /<html lang="en">/);
-    assert.match(catalogEn.text, /Mr\. Tumi Grocery &amp; Gift|Mr\. Tumi Grocery & Gift/);
+    assert.match(catalogEn.text, /Mr\. Tumi/);
     assert.match(catalogEn.text, /Newest Arrivals/);
     assert.match(catalogEn.text, /Order Now/);
     assert.doesNotMatch(catalogEn.text, /ফল বাজার/);
