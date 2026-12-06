@@ -510,7 +510,7 @@ router.get('/admin/banner/manage', asyncHandler(async (req, res) => {
     fields: [{name:'title',label:'Banner Headline',type:'text',required:true},{name:'subtitle',label:'Subtitle',type:'text'},{name:'badge',label:'Badge',type:'text'},
       {name:'position',label:'Placement',type:'select',options:[{value:'hero',label:'Hero Slider (Top)'},{value:'promo_mid',label:'Middle Promo Banner'},{value:'after_flash',label:'ফ্ল্যাশ সেলের নিচের ব্যানার'},{value:'after_hot',label:'হট ডিলের নিচের ব্যানার'},{value:'after_foryou',label:'For you-এর নিচের ব্যানার'}]},
       {name:'image_file',label:'ছবি আপলোড (ঐচ্ছিক) — হিরো স্লাইডারের জন্য ১৬০০×৯০০ পিক্সেল (১৬:৯), অন্য ব্যানারের জন্য ১৬০০×৪০০ পিক্সেল (৪:১)। লেখা ছবির মাঝের অংশে রাখুন, কিনারা থেকে দূরে।',type:'file'},{name:'image_url',label:'Image URL / Path fallback',type:'text'},
-      {name:'link_url',label:'ক্লিক করলে যে পেজে যাবে (লিংক): যেমন /flash-sales, /open-shop (ফ্রি দোকান খোলার পেজ) বা https://…',type:'text',value:'/all-products'},{name:'sort_order',label:'Display order',type:'number',value:'0'}], rows,
+      {name:'link_url',label:'ক্লিক করলে যে পেজে যাবে (লিংক): যেমন /flash-sales, /demoshop (ফ্রি দোকান খোলার পেজ) বা https://…',type:'text',value:'/all-products'},{name:'sort_order',label:'Display order',type:'number',value:'0'}], rows,
   });
 }));
 router.get('/admin/banner/create', (_req, res) => res.redirect('/admin/banner/manage?create=1'));
