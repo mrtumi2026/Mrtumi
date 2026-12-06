@@ -31,3 +31,23 @@ test('a large picture is shrunk to at most 1400px and gets smaller (when sharp i
   assert.ok(Math.max(meta.width, meta.height) <= 1400);
   assert.ok(fs.statSync(file).size < before);
 });
+
+test('fitImageToBox makes any picture exactly the banner size without cutting it', async (t) => {
+  let sharp;
+  try { sharp = require('sharp'); } catch (_e) { return t.skip('sharp not installed'); }
+  const { fitImageToBox } = require('../src/utils/imageOptimizer');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fit-'));
+  const cases = [['tall.jpg', 600, 900], ['square.png', 800, 800], ['wide.webp', 3000, 500], ['exact.jpg', 1600, 400]];
+  for (const [name, w, h] of cases) {
+    const file = path.join(dir, name);
+    await sharp({ create: { width: w, height: h, channels: 3, background: { r: 200, g: 30, b: 30 } } })
+      .toFormat(path.extname(name).slice(1) === 'jpg' ? 'jpeg' : path.extname(name).slice(1)).toFile(file);
+    const result = await fitImageToBox(file, 1600, 400);
+    assert.equal(result.fitted, true, name);
+    const meta = await sharp(file).metadata();
+    assert.equal(meta.width, 1600, name);
+    assert.equal(meta.height, 400, name);
+  }
+  assert.equal((await fitImageToBox(path.join(dir, 'none.jpg'), 1600, 400)).fitted, false);
+  assert.equal((await fitImageToBox(path.join(dir, 'x.gif'), 1600, 400)).fitted, false);
+});

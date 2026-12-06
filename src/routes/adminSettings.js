@@ -459,6 +459,18 @@ const removeManagedBannerImage = (image) => {
   const candidate = path.resolve(base, path.basename(value));
   if (path.dirname(candidate) === base) upload.safeUnlink(candidate);
 };
+const BANNER_BOX = { hero: [1600, 700] };
+const BANNER_BOX_DEFAULT = [1600, 400];
+// Fits a banner picture that was just uploaded into its exact shape (nothing is cut off).
+async function fitBannerToPosition(image, position) {
+  const value = String(image || '');
+  if (!value.startsWith('/uploads/custom/')) return;
+  const base = path.resolve(upload.resolveUploadBase());
+  const candidate = path.resolve(base, path.basename(value));
+  if (path.dirname(candidate) !== base) return;
+  const [w, h] = BANNER_BOX[position] || BANNER_BOX_DEFAULT;
+  await require('../utils/imageOptimizer').fitImageToBox(candidate, w, h);
+}
 const saveBannerBase64 = async (value) => {
   const dataUrl = String(value || '').trim();
   if (!dataUrl) return null;
@@ -511,6 +523,7 @@ router.post('/admin/banner/create', upload.single('image_file'), requireCsrfAndC
     if (!image) image = String(req.body.image_url || req.body.image || '').trim();
     if (!validBannerImageUrl(image)) throw new ValidationError('Provide a valid banner image upload or an HTTP(S)/site-relative image URL.');
     const b=req.body, position=['hero','promo_mid','home_mid','after_flash','after_hot','after_foryou'].includes(b.position)?b.position:'hero';
+    if (req.file || generatedImage) await fitBannerToPosition(image, position);
     if (integrationsMysql()) await integrationsClient().execute('INSERT INTO banners (title,subtitle,badge,position,image_url,link_url,sort_order,status) VALUES (?,?,?,?,?,?,?,1)', [cleanBannerText(b.title,191),cleanBannerText(b.subtitle,255),cleanBannerText(b.badge,100),position,image,safeBannerLink(b.link_url||b.link),safeSortOrder(b.sort_order)]);
     else db.run('INSERT INTO banners (title,subtitle,badge,position,image,link,sort_order) VALUES (?,?,?,?,?,?,?)',cleanBannerText(b.title,191),cleanBannerText(b.subtitle,255),cleanBannerText(b.badge,100),position,image,safeBannerLink(b.link_url||b.link),safeSortOrder(b.sort_order));
   } catch (err) {
@@ -541,6 +554,7 @@ router.post('/admin/banner/update/:id', upload.single('image_file'), requireCsrf
    const title=cleanBannerText(b.title,191), subtitle=cleanBannerText(b.subtitle,255), badge=cleanBannerText(b.badge,100);
    const position=['hero','promo_mid','home_mid','after_flash','after_hot','after_foryou'].includes(b.position)?b.position:'hero';
    const link=safeBannerLink(b.link_url||b.link), sortOrder=safeSortOrder(b.sort_order);
+   if(newImage) await fitBannerToPosition(newImage, position);
    if(integrationsMysql()) await integrationsClient().execute('UPDATE banners SET title=?,subtitle=?,badge=?,position=?,image_url=?,link_url=?,sort_order=? WHERE id=?',[title,subtitle,badge,position,image,link,sortOrder,id]);
    else db.run('UPDATE banners SET title=?,subtitle=?,badge=?,position=?,image=?,link=?,sort_order=? WHERE id=?',title,subtitle,badge,position,image,link,sortOrder,id);
    if(image!==oldImage) removeManagedBannerImage(oldImage);

@@ -61,4 +61,45 @@ async function optimizeImageFile(filePath) {
   }
 }
 
-module.exports = { optimizeImageFile, MAX_SIDE };
+/**
+ * Fits any picture into an exact box (for example a 1600x700 banner) without cutting it:
+ * the whole picture is shown in the middle, and the empty sides are filled with a blurred,
+ * stretched copy of the same picture. Needs `sharp`; without it the file is left as it is.
+ */
+async function fitImageToBox(filePath, width, height) {
+  const sharp = loadSharp();
+  if (!sharp || !filePath) return { fitted: false, reason: 'unavailable' };
+  const ext = path.extname(filePath).toLowerCase();
+  if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) return { fitted: false, reason: 'unsupported' };
+  const temp = `${filePath}.fit`;
+  try {
+    const input = fs.readFileSync(filePath);
+    const meta = await sharp(input).rotate().metadata();
+    const w = meta.autoOrient ? meta.autoOrient.width : meta.width;
+    const h = meta.autoOrient ? meta.autoOrient.height : meta.height;
+    if (!w || !h) return { fitted: false, reason: 'unreadable' };
+    // Already the right shape: just bring it to the exact size.
+    const sameShape = Math.abs((w / h) - (width / height)) < 0.02;
+    let pipeline;
+    if (sameShape) {
+      pipeline = sharp(input).rotate().resize(width, height, { fit: 'fill' });
+    } else {
+      const background = await sharp(input).rotate()
+        .resize(width, height, { fit: 'cover' }).blur(30).modulate({ brightness: 0.9 }).toBuffer();
+      const foreground = await sharp(input).rotate()
+        .resize(width, height, { fit: 'inside', withoutEnlargement: false }).toBuffer();
+      pipeline = sharp(background).composite([{ input: foreground, gravity: 'centre' }]);
+    }
+    if (ext === '.png') pipeline = pipeline.png({ compressionLevel: 9 });
+    else if (ext === '.webp') pipeline = pipeline.webp({ quality: 82 });
+    else pipeline = pipeline.jpeg({ quality: 82, mozjpeg: true });
+    await pipeline.toFile(temp);
+    fs.renameSync(temp, filePath);
+    return { fitted: true, width, height };
+  } catch (_error) {
+    try { fs.unlinkSync(temp); } catch (_e) { /* nothing to clean */ }
+    return { fitted: false, reason: 'error' };
+  }
+}
+
+module.exports = { optimizeImageFile, fitImageToBox, MAX_SIDE };

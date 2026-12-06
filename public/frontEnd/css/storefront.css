@@ -193,12 +193,12 @@ body {
   position: relative;
   overflow: hidden;
   aspect-ratio: 1 / 1;
-  background: #f8fafc;
+  background: #fff;
 }
 .pb-card-img-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   transition: transform 0.35s ease;
 }
 .pb-card:hover .pb-card-img-wrap img {
@@ -624,7 +624,7 @@ body {
 .store-search-suggestions[hidden] { display:none; }
 .store-search-suggestion { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:58px; padding:6px 8px; border-radius:9px; color:#173b25; text-decoration:none; }
 .store-search-suggestion:hover,.store-search-suggestion:focus-visible { background:#f0fdf4; color:#14532d; }
-.store-search-suggestion img { width:44px; height:44px; object-fit:cover; border-radius:8px; background:#f1f5f2; }
+.store-search-suggestion img { width:44px; height:44px; object-fit:contain; border-radius:8px; background:#f1f5f2; }
 .store-search-suggestion-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:700; }
 .store-search-suggestion strong { color:#15803d; font-size:12px; white-space:nowrap; }
 @media (max-width:767px) { .store-search-suggestions { top:calc(100% + 4px); max-height:55vh; } }
@@ -810,7 +810,7 @@ body {
 
 /* Sales agent: product cards inside the chat. */
 .ls-card { display:flex; align-items:center; gap:8px; padding:8px; margin:0 0 8px; border:1px solid #d9e5dd; border-radius:12px; background:#fff; color:#10231a; text-decoration:none; font-size:12px; }
-.ls-card img { width:44px; height:44px; flex:0 0 44px; object-fit:cover; border-radius:8px; }
+.ls-card img { width:44px; height:44px; flex:0 0 44px; object-fit:contain; border-radius:8px; }
 .ls-card-info { display:flex; flex-direction:column; flex:1; min-width:0; }
 .ls-card-info del { margin-left:6px; font-weight:400; color:#6b7a71; }
 .ls-card-cta { flex:0 0 auto; padding:5px 10px; border-radius:999px; background:#f4b400; color:#10231a; font-weight:700; }

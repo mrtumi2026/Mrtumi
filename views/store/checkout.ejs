@@ -336,7 +336,7 @@
       listEl.innerHTML = state.cart.map(function(it) {
         return '<div class="d-flex align-items-center justify-content-between border-bottom py-2 gap-2">' +
           '<div class="d-flex align-items-center gap-2">' +
-            '<img src="' + esc(it.image || '/uploads/brand/no-photo.svg') + '" style="width:48px;height:48px;border-radius:8px;object-fit:cover;" alt="" />' +
+            '<img src="' + esc(it.image || '/uploads/brand/no-photo.svg') + '" style="width:48px;height:48px;border-radius:8px;object-fit:contain;background:#fff;" alt="" />' +
             '<div>' +
               '<div class="fw-semibold small">' + esc(it.name) + '</div>' +
               '<div class="text-muted" style="font-size:11.5px;">' + esc(it.size) + ' • ৳' + Number(it.price) + '</div>' +
