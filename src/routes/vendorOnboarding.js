@@ -46,7 +46,10 @@ function actor(req,type='admin'){return{type,id:req.adminUser?.id||req.session?.
 router.get('/vendor/register',asyncHandler(async(req,res,next)=>{
   if(!mysqlActive())return next();
   if(req.session?.vendorUser)return res.redirect('/vendor/onboarding');
-  return res.render('vendor/onboarding-register',{application:null,error:null,geoData:geo.getGeoData()});
+  const clean=(v,n)=>String(v||'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
+  const storeSlug=clean(req.query.store_slug,40).toLowerCase().replace(/[^a-z0-9-]/g,'');
+  const prefill=clean(req.query.shop_name,60)||clean(req.query.business_category,100)?{shop_name:clean(req.query.shop_name,60),business_category:clean(req.query.business_category,100)}:null;
+  return res.render('vendor/onboarding-register',{application:prefill,storeSlug,error:null,geoData:geo.getGeoData()});
 }));
 router.post('/vendor/register',vendorRegistrationLimiter,parseApplicationUpload,asyncHandler(async(req,res,next)=>{
   if(!mysqlActive())return next();
