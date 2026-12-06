@@ -214,16 +214,24 @@ action('/admin/delivery-withdrawals/delete/:id', '/admin/delivery-withdrawals', 
 
 page('/admin/delivery/divisions', async () => ({
   pageTitle: 'Delivery Locations (Division → District → Upazila)', subtitle: 'বিভাগ, জেলা ও উপজেলা ভিত্তিক ডেলিভারি চার্জ নির্ধারণ করুন',
-  createAction: '/admin/delivery/divisions/create', deletePrefix: '/admin/delivery/divisions/delete',
+  createAction: '/admin/delivery/divisions/create', updatePrefix: '/admin/delivery/divisions/update', deletePrefix: '/admin/delivery/divisions/delete',
   columns: [col('id', '#'), col('division', 'Division'), col('district', 'District'), col('upazila', 'Upazila / Thana'), col('delivery_charge', 'Delivery Charge', 'currency'), col('status', 'Active', 'status')],
   fields: [field('division', 'Division (বিভাগ)', 'text', { required: true }), field('district', 'District (জেলা)', 'text', { required: true }),
-    field('upazila', 'Upazila (উপজেলা/থানা)', 'text', { required: true }), field('delivery_charge', 'Delivery Charge (৳)', 'number', { value: '120', required: true })],
+    field('upazila', 'Upazila (উপজেলা/থানা)', 'text', { required: true }), field('delivery_charge', 'Delivery Charge (৳)', 'number', { value: '120', required: true }),
+    select('status', 'Status', [{ value: 1, label: 'চালু (Active)' }, { value: 0, label: 'বন্ধ (Inactive)' }])],
   rows: await mysql.queryAll('SELECT id,division,district,upazila,delivery_charge_paisa/100 AS delivery_charge,status FROM delivery_locations ORDER BY id DESC'),
 }));
 action('/admin/delivery/divisions/create', '/admin/delivery/divisions', 'ডেলিভারি লোকেশন যুক্ত হয়েছে।', async (tx, req) => {
   const b = req.body;
   await tx.execute('INSERT INTO delivery_locations(division,district,upazila,delivery_charge_paisa,status) VALUES(?,?,?,?,1)',
     [input.required(b.division, 80, 'Division'), input.required(b.district, 80, 'District'), input.optional(b.upazila, 80), input.taka(b.delivery_charge, 'Delivery charge')]);
+});
+action('/admin/delivery/divisions/update/:id', '/admin/delivery/divisions', 'ডেলিভারি লোকেশন সংরক্ষণ হয়েছে।', async (tx, req) => {
+  const b = req.body;
+  const id = input.id(req.params.id);
+  await requireRow(tx, 'delivery_locations', id, 'লোকেশনটি পাওয়া যায়নি।');
+  await tx.execute('UPDATE delivery_locations SET division=?,district=?,upazila=?,delivery_charge_paisa=?,status=? WHERE id=?',
+    [input.required(b.division, 80, 'Division'), input.required(b.district, 80, 'District'), input.optional(b.upazila, 80), input.taka(b.delivery_charge, 'Delivery charge'), String(b.status) === '0' ? 0 : 1, id]);
 });
 action('/admin/delivery/divisions/delete/:id', '/admin/delivery/divisions', 'মুছে ফেলা হয়েছে।', removeById('delivery_locations'));
 
