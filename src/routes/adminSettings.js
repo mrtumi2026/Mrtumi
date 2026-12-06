@@ -459,7 +459,7 @@ const removeManagedBannerImage = (image) => {
   const candidate = path.resolve(base, path.basename(value));
   if (path.dirname(candidate) === base) upload.safeUnlink(candidate);
 };
-const BANNER_BOX = { hero: [1600, 700] };
+const BANNER_BOX = { hero: [1600, 900] };
 const BANNER_BOX_DEFAULT = [1600, 400];
 // Fits a banner picture that was just uploaded into its exact shape (nothing is cut off).
 async function fitBannerToPosition(image, position) {
@@ -509,7 +509,7 @@ router.get('/admin/banner/manage', asyncHandler(async (req, res) => {
     columns: [{key:'id',label:'#'},{key:'image',label:'Preview',type:'image'},{key:'title',label:'Banner Title'},{key:'position',label:'Position',type:'badge'},{key:'link',label:'Target Link'},{key:'status',label:'Active',type:'status'}],
     fields: [{name:'title',label:'Banner Headline',type:'text',required:true},{name:'subtitle',label:'Subtitle',type:'text'},{name:'badge',label:'Badge',type:'text'},
       {name:'position',label:'Placement',type:'select',options:[{value:'hero',label:'Hero Slider (Top)'},{value:'promo_mid',label:'Middle Promo Banner'},{value:'after_flash',label:'ফ্ল্যাশ সেলের নিচের ব্যানার'},{value:'after_hot',label:'হট ডিলের নিচের ব্যানার'},{value:'after_foryou',label:'For you-এর নিচের ব্যানার'}]},
-      {name:'image_file',label:'ছবি আপলোড (ঐচ্ছিক) — হিরো স্লাইডারের জন্য ১৬০০×৭০০ পিক্সেল (১৬:৭), অন্য ব্যানারের জন্য ১৬০০×৪০০ পিক্সেল (৪:১)। লেখা ছবির মাঝের অংশে রাখুন, কিনারা থেকে দূরে।',type:'file'},{name:'image_url',label:'Image URL / Path fallback',type:'text'},
+      {name:'image_file',label:'ছবি আপলোড (ঐচ্ছিক) — হিরো স্লাইডারের জন্য ১৬০০×৯০০ পিক্সেল (১৬:৯), অন্য ব্যানারের জন্য ১৬০০×৪০০ পিক্সেল (৪:১)। লেখা ছবির মাঝের অংশে রাখুন, কিনারা থেকে দূরে।',type:'file'},{name:'image_url',label:'Image URL / Path fallback',type:'text'},
       {name:'link_url',label:'ক্লিক করলে যে পেজে যাবে (লিংক): যেমন /flash-sales বা https://…',type:'text',value:'/all-products'},{name:'sort_order',label:'Display order',type:'number',value:'0'}], rows,
   });
 }));
