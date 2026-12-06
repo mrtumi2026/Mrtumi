@@ -54,6 +54,7 @@ function policyForAdminRoute(method, pathname) {
 
   if (has(path,'/admin/refunds')) return { key:'refunds.review', audit:true };
   if (has(path,'/admin/payment-records')) return { key:write?'finance.manage':'finance.view', audit:write, auditRead:!write };
+  if (has(path,'/admin/incomplete-registrations')) return { key:write?'vendors.manage':'vendors.manage', audit:write };
   if (has(path,'/admin/incomplete-orders')) return { key:write?'checkout.recovery.manage':'checkout.recovery.view', audit:true };
   if (has(path,'/admin/customer/ip-block')) return { key:'security.manage', audit:true };
   if (has(path,'/admin/reseller-orders') || has(path,'/admin/reseller-deposits') || has(path,'/admin/reseller-withdrawals') || has(path,'/admin/reseller-tx'))

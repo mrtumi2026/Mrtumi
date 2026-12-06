@@ -235,6 +235,37 @@ action('/admin/delivery/divisions/update/:id', '/admin/delivery/divisions', 'ড
 });
 action('/admin/delivery/divisions/delete/:id', '/admin/delivery/divisions', 'মুছে ফেলা হয়েছে।', removeById('delivery_locations'));
 
+// ─── Incomplete sign-ups (seller / reseller / affiliate forms left half-filled) ───
+const LEAD_ROLE_LABEL = { vendor: 'ভেন্ডর', reseller: 'রিসেলার', affiliate: 'অ্যাফিলিয়েট' };
+const LEAD_STATUS = { new: 'নতুন', contacted: 'যোগাযোগ হয়েছে', closed: 'বন্ধ' };
+page('/admin/incomplete-registrations', async () => {
+  const rows = await mysql.queryAll(`SELECT l.id,l.role,l.name,l.phone,l.shop_name,l.email,l.district,l.lead_status,l.note,l.touches,
+      DATE_FORMAT(CONVERT_TZ(l.last_seen_at,'+00:00','+06:00'),'%d %b %Y, %h:%i %p') AS last_seen,l.details_json,
+      (CASE l.role WHEN 'vendor' THEN EXISTS(SELECT 1 FROM vendors x WHERE x.phone=l.phone)
+                   WHEN 'reseller' THEN EXISTS(SELECT 1 FROM resellers x WHERE x.phone=l.phone)
+                   ELSE EXISTS(SELECT 1 FROM affiliates x WHERE x.phone=l.phone) END) AS done
+    FROM signup_leads l ORDER BY l.last_seen_at DESC LIMIT 500`);
+  return {
+    pageTitle: 'Incomplete Registrations', subtitle: 'যারা ফর্ম পুরো করেননি তাদের নম্বর ও দেওয়া তথ্য। কল করে সাহায্য করুন, রেজিস্ট্রেশন শেষ হলে "সম্পন্ন" দেখাবে।',
+    updatePrefix: '/admin/incomplete-registrations/update', deletePrefix: '/admin/incomplete-registrations/delete',
+    columns: [col('id', '#'), col('role_label', 'ধরন'), col('name', 'নাম'), col('phone', 'মোবাইল'), col('shop_name', 'দোকান/পেজ'), col('district', 'জেলা'),
+      col('state', 'অবস্থা'), col('note', 'নোট'), col('last_seen', 'শেষ দেখা')],
+    fields: [select('lead_status', 'Follow-up', Object.entries(LEAD_STATUS).map(([value, label]) => ({ value, label }))), field('note', 'Note', 'text')],
+    rows: rows.map((r) => {
+      let more = '';
+      try { const d = JSON.parse(r.details_json || '{}'); more = [d.email, d.address, d.upazila, d.business_category].filter(Boolean).join(' · '); } catch (_e) { /* ignore */ }
+      return { ...r, role_label: LEAD_ROLE_LABEL[r.role] || r.role, shop_name: r.shop_name || '—', district: r.district || '—', name: r.name || '—',
+        state: Number(r.done) ? 'রেজিস্ট্রেশন সম্পন্ন' : (LEAD_STATUS[r.lead_status] || 'নতুন') + (more ? ` — ${more}` : '') };
+    }),
+  };
+});
+action('/admin/incomplete-registrations/update/:id', '/admin/incomplete-registrations', 'সংরক্ষণ হয়েছে।', async (tx, req) => {
+  const status = Object.hasOwn(LEAD_STATUS, req.body.lead_status) ? req.body.lead_status : 'new';
+  const done = await tx.execute('UPDATE signup_leads SET lead_status=?,note=? WHERE id=?', [status, String(req.body.note || '').trim().slice(0, 500), input.id(req.params.id)]);
+  if (done.affectedRows !== 1) throw new NotFoundError('রেকর্ডটি পাওয়া যায়নি।');
+});
+action('/admin/incomplete-registrations/delete/:id', '/admin/incomplete-registrations', 'মুছে ফেলা হয়েছে।', removeById('signup_leads'));
+
 // ─── Storefront content ───
 page('/admin/social-media/manage', async () => ({
   pageTitle: 'Social Media Links', subtitle: 'ওয়েবসাইটের হেডার ও ফুটারে প্রদর্শিত সোশ্যাল মিডিয়া লিংকসমূহ',

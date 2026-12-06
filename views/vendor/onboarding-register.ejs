@@ -11,15 +11,15 @@
     <% if (!isResubmission) { %><p class="small mt-3 mb-0"><a class="text-warning" href="/sell-on-mrtumi"><%= L('What you need and the rules', 'কী কী লাগবে ও নিয়ম দেখুন') %> →</a> · <a class="text-white" href="/vendor/login"><%= L('Already a seller? Sign in', 'আগেই বিক্রেতা? লগইন করুন') %></a></p><% } %>
   </header>
   <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
-  <form action="<%= isResubmission ? '/vendor/onboarding/resubmit' : '/vendor/register' %>" method="POST" enctype="multipart/form-data" >
+  <form action="<%= isResubmission ? '/vendor/onboarding/resubmit' : '/vendor/register' %>" method="POST" enctype="multipart/form-data" <% if (!isResubmission) { %>data-signup="vendor" data-locale="<%= locale || 'bn' %>"<% } %>>
     <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
     <section class="mt-apply-card">
     <h2><i class="fas fa-store" aria-hidden="true"></i><%= L('Shop and owner', 'দোকান ও মালিক') %></h2>
     <div class="row g-3">
+      <div class="col-md-6"><label class="form-label" for="phone"><%= L('Bangladesh mobile number *', 'মোবাইল নম্বর *') %></label><input class="form-control" id="phone" name="phone" value="<%= application?.phone || '' %>" required autocomplete="tel" inputmode="tel" placeholder="01XXXXXXXXX" <%= isResubmission ? 'readonly' : '' %>></div>
       <div class="col-md-6"><label class="form-label" for="shop_name"><%= L('Shop name *', 'দোকানের নাম *') %></label><input class="form-control" id="shop_name" name="shop_name" value="<%= application?.shop_name || '' %>" required maxlength="191" autocomplete="organization"></div>
       <% if (!isResubmission) { %><div class="col-12"><label class="form-label" for="store_slug"><%= L('Your shop link name (English) *', 'আপনার দোকানের লিংকের নাম (ইংরেজিতে) *') %></label><div class="input-group"><span class="input-group-text">mrtumi.com/</span><input class="form-control" id="store_slug" name="store_slug" value="<%= typeof storeSlug !== 'undefined' ? storeSlug : '' %>" required minlength="3" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-shop" autocapitalize="none" autocomplete="off" aria-describedby="slug-help"></div><div class="form-text" id="slug-help"><%= L('Customers open your shop with this link. Small English letters, numbers and hyphens only.', 'এই লিংকে ক্রেতারা আপনার দোকান দেখবেন। শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও হাইফেন (-)।') %></div></div><% } %>
       <div class="col-md-6"><label class="form-label" for="owner_name"><%= L('Owner\'s full name *', 'মালিকের পুরো নাম *') %></label><input class="form-control" id="owner_name" name="owner_name" value="<%= application?.owner_name || '' %>" required maxlength="191" autocomplete="name"></div>
-      <div class="col-md-6"><label class="form-label" for="phone"><%= L('Bangladesh mobile number *', 'মোবাইল নম্বর *') %></label><input class="form-control" id="phone" name="phone" value="<%= application?.phone || '' %>" required autocomplete="tel" inputmode="tel" placeholder="01XXXXXXXXX" <%= isResubmission ? 'readonly' : '' %>></div>
       <div class="col-md-6"><label class="form-label" for="email"><%= L('Email *', 'ইমেইল *') %></label><input class="form-control" id="email" name="email" type="email" value="<%= application?.email || '' %>" required maxlength="191" autocomplete="email"></div>
       <div class="col-12"><label class="form-label" for="address"><%= L('Shop address *', 'দোকানের ঠিকানা *') %></label><textarea class="form-control" id="address" name="address" required maxlength="1000" autocomplete="street-address"><%= application?.address || '' %></textarea></div>
       <div class="col-md-6"><label class="form-label" for="district"><%= L('District *', 'জেলা *') %></label><select class="form-select" id="district" name="district" required autocomplete="address-level1" data-current="<%= application?.district || '' %>"><option value=""><%= L('Select district', 'জেলা বাছুন') %></option></select></div>
@@ -63,4 +63,5 @@
   if(link){let own=link.value!=='';link.addEventListener('input',()=>{own=link.value!=='';link.value=link.value.toLowerCase().replace(/[^a-z0-9-]+/g,'-');});link.addEventListener('blur',()=>{link.value=link.value.replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');});shopName.addEventListener('input',()=>{if(!own&&/^[\x20-\x7e]*$/.test(shopName.value))link.value=shopName.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,90);});}
 })();
 </script>
+<% if (!isResubmission) { %><script src="/shared/js/signup-assist.js?v=<%= locals.assetV || '' %>"></script><% } %>
 <%- include('partials/layout-bottom') %>

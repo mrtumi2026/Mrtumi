@@ -49,11 +49,15 @@
           <% if (typeof regFee !== 'undefined' && regFee && regFee.enabled) { %>
             <div class="alert alert-info small" role="note"><%= locale === 'en' ? 'Registration fee: ৳' + (regFee.amountPaisa / 100) + '. After creating the account, send it to our wallet and submit the Transaction ID. You can take orders after the payment is checked and the account is verified.' : 'রেজিস্ট্রেশন ফি: ৳' + (regFee.amountPaisa / 100) + '। অ্যাকাউন্ট খোলার পর আমাদের ওয়ালেট নম্বরে টাকা পাঠিয়ে Transaction ID জমা দিন। টাকা মিলিয়ে অ্যাকাউন্ট যাচাই হলে অর্ডার করতে পারবেন।' %></div>
           <% } %>
-          <form action="/reseller/register" method="POST">
+          <form action="/reseller/register" method="POST" data-signup="reseller" data-locale="<%= locale %>">
             <% if (typeof csrfToken !== 'undefined' && csrfToken) { %>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
             <% } %>
             <div class="row g-2">
+              <div class="col-sm-6">
+                <label for="rRegPhone" class="form-label small fw-semibold"><%= t('store.mobileNumber') %> *</label>
+                <input type="tel" id="rRegPhone" name="phone" class="form-control" placeholder="01XXXXXXXXX" required />
+              </div>
               <div class="col-sm-6">
                 <label for="rRegName" class="form-label small fw-semibold"><%= t('store.yourName') %> *</label>
                 <input type="text" id="rRegName" name="name" class="form-control" required />
@@ -61,10 +65,6 @@
               <div class="col-sm-6">
                 <label for="rShopName" class="form-label small fw-semibold"><%= locale === 'bn' ? 'ফেসবুক পেজ / শপের নাম *' : 'Page / Shop Name *' %></label>
                 <input type="text" id="rShopName" name="shop_name" class="form-control" required />
-              </div>
-              <div class="col-sm-6">
-                <label for="rRegPhone" class="form-label small fw-semibold"><%= t('store.mobileNumber') %> *</label>
-                <input type="tel" id="rRegPhone" name="phone" class="form-control" placeholder="01XXXXXXXXX" required />
               </div>
               <div class="col-sm-6">
                 <label for="rRegEmail" class="form-label small fw-semibold"><%= locale === 'bn' ? 'ইমেইল' : 'Email' %></label>
@@ -86,6 +86,7 @@
     </main>
     </div>
     <script src="/shared/js/mrtumi-ui.js?v=<%= locals.assetV || '' %>"></script>
+      <% if (mode === 'register') { %><script src="/shared/js/signup-assist.js?v=<%= locals.assetV || '' %>"></script><% } %>
       <script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
 </body>
 </html>
