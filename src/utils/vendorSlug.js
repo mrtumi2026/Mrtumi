@@ -13,7 +13,7 @@ const RESERVED_SLUGS = Object.freeze(new Set([
   'deal', 'deals', 'sale', 'sales', 'support', 'help', 'help-center',
   'account', 'profile', 'my-account', 'dashboard', 'courier', 'delivery',
   'feed', 'rss', 'atom', 'fulfillment', 'payment', 'payments', 'settings', 'notifications',
-  'earn', 'sell-on-mrtumi', 'reseller-program', 'affiliate-program', 'refer-and-earn', 'how-to-buy', 'returns-refunds', 'terms-and-conditions'
+  'earn', 'open-shop', 'sell-on-mrtumi', 'reseller-program', 'affiliate-program', 'refer-and-earn', 'how-to-buy', 'returns-refunds', 'terms-and-conditions'
 ]));
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

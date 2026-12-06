@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ফ্রি অনলাইন দোকান | Mr. Tumi</title>
+<meta name="description" content="ওয়েবসাইট নেই? Mr. Tumi-তে নিজের অনলাইন দোকান খুলুন। নাম লিখে এখনই দেখুন আপনার দোকান কেমন দেখাবে।">
+<link rel="canonical" href="<%= canonicalUrl %>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="/shared/css/open-shop.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+</head>
+<body>
+<% const logo = logoUrl || ''; %>
+<header class="top"><div class="in">
+  <a class="home" href="/"><% if (logo) { %><img src="<%= logo %>" alt="Mr. Tumi লোগো"><% } %><span>Mr. Tumi</span></a>
+  <nav><a class="ln" href="/sell-on-mrtumi">নিয়ম ও শর্ত</a><a class="ln" href="/vendor/login">বিক্রেতা লগইন</a><a class="pr" id="ctaTop" href="/vendor/register">দোকান খুলুন</a></nav>
+</div></header>
+
+<section class="hero" aria-labelledby="t"><div class="in wrap">
+  <div class="intro">
+    <div class="kick">ওয়েবসাইট নেই? সমস্যা নেই</div>
+    <h1 id="t">আজই ফ্রিতে বানিয়ে ফেলুন <span>নিজের অনলাইন দোকান</span></h1>
+    <p class="lead">দোকানের নাম আর পছন্দমতো স্টোর লিংক লিখুন, সাথে সাথে দেখুন Mr. Tumi-তে আপনার দোকান ক্রেতারা কেমন দেখবেন।</p>
+    <p class="lead second">ফর্মটা পূরণ করে "আমার দোকান দেখুন" চাপুন।</p>
+  </div>
+  <div class="ctrl">
+    <form class="form" id="frm" novalidate>
+      <div class="f">
+        <label class="lb" for="shop">দোকানের নাম <small id="cnt"></small></label>
+        <input class="inp" id="shop" type="text" maxlength="60" autocomplete="off" value="" placeholder="যেমন: রহিমা ফ্যাশন হাউস">
+      </div>
+      <div class="f">
+        <label class="lb" for="slug">দোকানের লিংক <small>ইংরেজিতে</small></label>
+        <div class="slug"><span>mrtumi.com/</span><input class="inp" id="slug" type="text" maxlength="40" autocomplete="off" spellcheck="false" value="" placeholder="rahima-fashion"></div>
+        <div class="hint" id="slugHint">শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা আর হাইফেন (-)।</div>
+      </div>
+      <div class="f">
+        <label class="lb" for="loc">দোকানের এলাকা <small>উপজেলা, জেলা</small></label>
+        <input class="inp" id="loc" type="text" maxlength="60" autocomplete="off" value="" placeholder="যেমন: টেকনাফ, কক্সবাজার">
+      </div>
+      <div class="f">
+        <label class="lb" for="sell">কী বিক্রি করবেন? <small>নিজের ভাষায় লিখুন</small></label>
+        <input class="inp" id="sell" type="text" maxlength="100" autocomplete="off" value="" placeholder="যেমন: খাঁটি মধু আর ঘি">
+        <div class="hint" id="sellHint">ক্যাটাগরি: <b class="catok" id="catOut"></b></div>
+        <div class="chips" id="cats" aria-label="উদাহরণ"></div>
+      </div>
+      <div class="f">
+        <span class="lb">দোকানের লোগো <small>ঐচ্ছিক</small></span>
+        <div class="up"><input id="logoFile" type="file" accept="image/*"><label class="upb" for="logoFile">লোগো বাছুন</label><button type="button" class="rm" id="rm">লোগো সরান</button></div>
+        <div class="hint">ছবিটা শুধু এই প্রিভিউতে দেখায়, কোথাও আপলোড হয় না।</div>
+      </div>
+      <button type="submit" class="cta go">আমার দোকান দেখুন <i>→</i></button>
+    </form>
+  </div>
+</div></section>
+
+<section class="band res" id="result" hidden aria-labelledby="rt"><div class="in rw">
+  <div class="rh"><h2 id="rt">আপনার দোকান Mr. Tumi-তে দেখতে এমন হবে</h2><p>পছন্দ হলে এখনই আবেদন করুন। আবেদনের পর মোবাইল যাচাই আর অ্যাডমিন অনুমোদন হলে দোকান চালু হয়।</p></div>
+  <div class="rc"><a class="cta" id="ctaR1" href="/vendor/register">এই দোকানটা এখনই খুলুন <i>→</i></a></div>
+  <div class="prev">
+    <div class="screen" aria-live="polite" aria-label="দোকানের প্রিভিউ">
+      <div class="bar"><div class="dots"><b></b><b></b><b></b></div><div class="url">mrtumi.com/<b id="pUrl"></b></div></div>
+      <div class="sh"><% if (logo) { %><img src="<%= logo %>" alt=""><% } %><div class="sb">পছন্দের পণ্য খুঁজুন...</div><div class="ct">কার্ট ৳০</div></div>
+      <div class="sbody">
+      <div class="crumb"><a>হোম</a> / <a>সকল পণ্য</a> / <span id="pCrumb"></span></div>
+      <div class="store">
+      <div class="cover"></div>
+      <div class="head">
+        <div class="lg" id="pLogo"></div>
+        <div class="who"><h2 id="pName"></h2><div class="bdg"><span class="v">✓ ভেরিফাইড স্টোর</span><span class="c" id="pCount"></span></div><div class="meta"><span><i>●</i> <span id="pLoc"></span></span><span><u>✓</u> মিস্টার তুমি নিশ্চিন্ত ডেলিভারি</span></div></div>
+      </div>
+      </div>
+      <div class="tools"><div class="q">এই স্টোরে পণ্য খুঁজুন...</div><div class="so">নতুন পণ্য আগে ▾</div></div>
+      <div class="grid" id="grid"></div>
+      </div>
+    </div>
+    <p class="sample">প্রিভিউর পণ্য আর দাম নমুনা। আসল দোকানে আপনি নিজের পণ্য, দাম আর স্টক দেবেন।</p>
+  </div>
+  <div class="rc"><a class="cta" id="ctaR2" href="/vendor/register">এই দোকানটা এখনই খুলুন <i>→</i></a></div>
+  <button type="button" class="back" id="back">← তথ্য বদলান</button>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>চার ধাপে দোকান চালু</h2>
+  <p class="sub">আবেদন থেকে প্রথম বিক্রি পর্যন্ত যেভাবে এগোবে।</p>
+  <ol class="steps">
+    <li><b>আবেদন করুন</b><span>দোকান, মালিক, ঠিকানা ও পরিচয়ের তথ্য দিন।</span></li>
+    <li><b>মোবাইল যাচাই</b><span>যে নম্বরে আবেদন করেছেন সেটি যাচাই করুন।</span></li>
+    <li><b>অনুমোদন</b><span>আমরা আবেদন যাচাই করে ফল জানাব।</span></li>
+    <li><b>বিক্রি শুরু</b><span>পণ্য যোগ করুন, বিক্রেতা প্যানেলে অর্ডার সামলান, আয় ওয়ালেটে দেখুন।</span></li>
+  </ol>
+  <div class="two">
+    <div class="box"><h3>আবেদনে যা লাগবে</h3><ul>
+      <li>দোকানের নাম এবং লিংকের জন্য ইংরেজি নাম</li>
+      <li>মোবাইল নম্বর, ইমেইল ও দোকানের ঠিকানা</li>
+      <li>NID নম্বর এবং সামনের ও পেছনের ছবি</li>
+      <li>ব্যক্তিগত ছাড়া অন্য ব্যবসার জন্য ট্রেড লাইসেন্স</li>
+    </ul></div>
+    <div class="box"><h3>Mr. Tumi-তে দোকান মানে</h3><ul>
+      <li>নিজের লিংক: mrtumi.com/আপনার-দোকান</li>
+      <li>পণ্য, দাম ও স্টক নিজেই ঠিক করবেন</li>
+      <li>নিজের পণ্য আর অফার নিয়ে ব্লগ লিখতে পারবেন</li>
+      <li>কমিশন ও অন্যান্য নিয়ম: <a href="/sell-on-mrtumi">বিস্তারিত দেখুন</a></li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band end"><div class="in">
+  <h2>আপনার দোকানের নাম তো ঠিক হয়েই গেল</h2>
+  <p class="sub">এবার আবেদনটা জমা দিন।</p>
+  <a class="cta" id="cta2" href="/vendor/register">এই দোকানটা এখনই খুলুন <i>→</i></a>
+</div></section>
+<div class="foot">© ২০২৬ Mr. Tumi · কাস্টমার কেয়ার: <%= phone %> · <%= email %></div>
+<script src="/shared/js/open-shop.js?v=<%= locals.assetV || '' %>"></script>
+</body>
+</html>
