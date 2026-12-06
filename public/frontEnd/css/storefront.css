@@ -834,4 +834,11 @@ body {
 .footer-earn-link:hover, .footer-earn-link:focus-visible { color: #fff; }
 .footer-earn-link:focus-visible { outline: 2px solid #f4b400; outline-offset: 2px; }
 
+/* Banner pictures show whole, exactly as uploaded: the slot takes the picture's own shape (no cropping, no bars). */
+.hero-slide-graphic, .store-hero-main .hero-slide-graphic { aspect-ratio:auto; height:auto; min-height:0; max-height:none; background:transparent; }
+.hero-slide-graphic .hero-image-link, .store-hero-main .hero-slide-graphic .hero-image-link { position:static; display:block; }
+.hero-slide-graphic .hero-slide-graphic-image, .store-hero-main .hero-slide-graphic .hero-slide-graphic-image { position:static; display:block; width:100%; height:auto; min-height:0; max-height:none; object-fit:fill; background:transparent; border-radius:18px; }
+@media (max-width:767px) {
+  .hero-slide-graphic, .store-hero-main .hero-slide-graphic { aspect-ratio:auto; height:auto; }
+  .hero-slide-graphic .hero-slide-graphic-image, .store-hero-main .hero-slide-graphic .hero-slide-graphic-image { height:auto; }
 }
