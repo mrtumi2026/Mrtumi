@@ -1933,12 +1933,12 @@ const helpFacts = (res) => {
   };
 };
 
-// Free-shop landing page. Any banner (hero or other slot) can point its link to /open-shop.
-router.get('/open-shop', (req, res) => {
+// Free-shop landing page. Any banner (hero or other slot) can point its link to /demoshop.
+router.get('/demoshop', (req, res) => {
   const settings = res.locals.siteSettings || {};
   res.set('Cache-Control', 'public, max-age=300');
-  return res.render('store/open-shop', {
-    canonicalUrl: `${buildBaseUrl(req)}/open-shop`,
+  return res.render('store/demoshop', {
+    canonicalUrl: `${buildBaseUrl(req)}/demoshop`,
     logoUrl: settings.logo_dark || settings.logo_light || '',
     phone: settings.site_phone || '',
     email: settings.site_email || '',
