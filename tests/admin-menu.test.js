@@ -57,6 +57,7 @@ const OLD_LINKS = [
   "/admin/gemini-ai/settings",
   "/admin/gemini-chat",
   "/admin/home-page",
+  "/admin/incomplete-registrations",
   "/admin/inhouse-products/manage",
   "/admin/leaves",
   "/admin/license-info",

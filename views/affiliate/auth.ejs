@@ -34,7 +34,7 @@
     <% } %>
 
     <% if (mode === 'register') { %>
-      <form action="/affiliate/register" method="POST">
+      <form action="/affiliate/register" method="POST" data-signup="affiliate" data-locale="<%= typeof locale !== 'undefined' ? locale : 'bn' %>">
         <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
         <% if (typeof parentCode !== 'undefined' && parentCode) { %>
           <input type="hidden" name="parent_code" value="<%= parentCode %>">
@@ -44,13 +44,13 @@
         <% } %>
 
         <div class="mb-3">
-          <label class="form-label small text-secondary" for="aff1"><%= L('Full name', 'পূর্ণ নাম') %></label>
-          <input id="aff1" type="text" name="name" class="form-control" placeholder="<%= L('Enter your name', 'আপনার নাম লিখুন') %>" required>
+          <label class="form-label small text-secondary" for="aff2"><%= L('Mobile number (sign-in ID)', 'মোবাইল নম্বর (লগইন আইডি)') %></label>
+          <input id="aff2" type="tel" name="phone" class="form-control" placeholder="০১XXXXXXXXX" required>
         </div>
 
         <div class="mb-3">
-          <label class="form-label small text-secondary" for="aff2"><%= L('Mobile number (sign-in ID)', 'মোবাইল নম্বর (লগইন আইডি)') %></label>
-          <input id="aff2" type="tel" name="phone" class="form-control" placeholder="০১XXXXXXXXX" required>
+          <label class="form-label small text-secondary" for="aff1"><%= L('Full name', 'পূর্ণ নাম') %></label>
+          <input id="aff1" type="text" name="name" class="form-control" placeholder="<%= L('Enter your name', 'আপনার নাম লিখুন') %>" required>
         </div>
 
         <div class="mb-3">
@@ -116,6 +116,7 @@
     </div>
     </main>
   </div>
+    <% if (mode === 'register') { %><script src="/shared/js/signup-assist.js?v=<%= locals.assetV || '' %>"></script><% } %>
     <script src="/js/form-help.js?v=<%= locals.assetV || '' %>"></script>
 </body>
 </html>
