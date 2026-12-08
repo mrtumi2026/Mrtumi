@@ -75,6 +75,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
     await d7.inspectReturnItem(request.id, line.id, 'damaged', actor, options);
     return line;
   }
+  const noSaleFee = () => db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('reseller_bonus_config','{\"saleFeeBps\":[0,0,0,0]}') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
   const release = () => settlement.processMaturedSettlements({ returnWindowDays: 0 });
   const ageDelivery = (id) => db.execute('UPDATE order_status_history SET created_at=DATE_SUB(created_at,INTERVAL 1 DAY) WHERE order_id=?', [id]);
 
@@ -208,6 +209,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   });
 
   test('reseller earning on our own product follows the units that are kept', async () => {
+    await noSaleFee();
     const partly = await makeOrder({ reseller: true });
     await deliver(partly);
     await finishReturn(await askReturn(partly, 1));
@@ -237,6 +239,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   });
 
   test('the administrator can keep the reseller money, with a reason', async () => {
+    await noSaleFee();
     const order = await makeOrder({ reseller: true });
     await deliver(order);
     const request = await askReturn(order, 2);
@@ -251,6 +254,17 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
     const before = await resellerAvailable();
     await release();
     assert.equal(await resellerAvailable(), before + 20000);
+  });
+
+  test('the sale fee is kept from the reseller profit when it is released', async () => {
+    await db.execute("DELETE FROM settings WHERE setting_key='reseller_bonus_config'");
+    const order = await makeOrder({ reseller: true });
+    await deliver(order);
+    await settlement.confirmResellerOrderPayment({ orderId: order.id, reference: 'COD-FEE', actor });
+    await ageDelivery(order.id);
+    await release();
+    const tx = await one("SELECT amount_paisa,metadata_json FROM partner_transactions WHERE idempotency_key=?", [`settle:reseller-order:${order.id}`]);
+    assert.deepEqual([Number(tx.amount_paisa), (typeof tx.metadata_json === 'string' ? JSON.parse(tx.metadata_json) : tx.metadata_json).feePaisa], [8500, 1500], '15% of ৳100 profit is kept');
   });
 
   test('a rejected return puts the order back and does not block the money', async () => {

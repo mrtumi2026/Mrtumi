@@ -36,7 +36,7 @@
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (৳) *', 'উত্তোলন পরিমাণ (৳) *') %></label>
             <input type="number" name="amount" min="500" <% if (Number(reseller.balance || reseller.available_balance || 0) >= 500) { %>max="<%= Number(reseller.balance || reseller.available_balance || 0) + Number(reseller.bonus_balance || 0) %>"<% } %> placeholder="<%= L('Minimum ৳500', 'ন্যূনতম ৳৫০০') %>" class="form-control" required />
           </div>
-        <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+        <% if (typeof withdrawFee !== 'undefined' && withdrawFee && withdrawFee.bps > 0) { %>
           <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
             <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
             <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
@@ -71,7 +71,7 @@
               <input id="depSender" type="tel" name="sender_number" class="form-control" placeholder="01XXXXXXXXX" required></div>
             <div class="mb-3"><label class="form-label small fw-semibold" for="depTrx">Transaction ID (TrxID) *</label>
               <input id="depTrx" type="text" name="trx_id" class="form-control" minlength="6" maxlength="40" pattern="[A-Za-z0-9]+" required></div>
-          <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+          <% if (typeof withdrawFee !== 'undefined' && withdrawFee && withdrawFee.bps > 0) { %>
           <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
             <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
             <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
@@ -124,7 +124,7 @@
             <label class="form-label small fw-semibold"><%= L('Transaction ID (TrxID) *', 'ট্রানজেকশন আইডি (TrxID) *') %></label>
             <input type="text" name="trx_id" class="form-control" placeholder="<%= L('e.g. BGH82KL9M', 'যেমন: BGH82KL9M') %>" required />
           </div>
-        <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+        <% if (typeof withdrawFee !== 'undefined' && withdrawFee && withdrawFee.bps > 0) { %>
           <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
             <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
             <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
@@ -158,7 +158,7 @@
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (৳) *', 'উত্তোলন পরিমাণ (৳) *') %></label>
             <input type="number" name="amount" min="100" max="<%= reseller.balance %>" placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
           </div>
-        <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+        <% if (typeof withdrawFee !== 'undefined' && withdrawFee && withdrawFee.bps > 0) { %>
           <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
             <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
             <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>

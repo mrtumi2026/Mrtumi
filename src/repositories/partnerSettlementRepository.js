@@ -16,6 +16,11 @@ function positivePaisa(value, label, allowZero = true) {
   }
   return amount;
 }
+function feeOfPrior(prior) {
+  try { const m = prior.metadata_json; return Number((typeof m === 'string' ? JSON.parse(m || '{}') : m || {}).feePaisa) || 0; } catch (_e) { return 0; }
+}
+// Lazy require: the bonus repository itself loads this file.
+const saleFeeFor = (...args) => require('./resellerBonusRepository').saleFeeFor(...args);
 function json(value) { return JSON.stringify(value || {}); }
 
 async function settlementAmounts(tx, subOrderId) {
@@ -107,20 +112,22 @@ async function settleOneTx(tx, subOrderId, actor = {}) {
 
   if (row.reseller_id && resellerAmount > 0) {
     const key = `settle:reseller:${id}`;
-    const prior = await tx.queryOne('SELECT id,amount_paisa FROM partner_transactions WHERE idempotency_key=? FOR UPDATE', [key]);
+    const prior = await tx.queryOne('SELECT id,amount_paisa,metadata_json FROM partner_transactions WHERE idempotency_key=? FOR UPDATE', [key]);
     if (!prior) {
       await tx.execute('INSERT IGNORE INTO partner_wallets(reseller_id) VALUES(?)', [row.reseller_id]);
       const wallet = await tx.queryOne('SELECT pending_balance FROM partner_wallets WHERE reseller_id=? FOR UPDATE', [row.reseller_id]);
       if (!wallet || Number(wallet.pending_balance) < resellerAmount) throw new ConflictError('Reseller pending balance is insufficient for settlement release.');
-      await tx.execute('UPDATE partner_wallets SET pending_balance=pending_balance-?,available_balance=available_balance+? WHERE reseller_id=?', [resellerAmount, resellerAmount, row.reseller_id]);
-      await tx.execute('UPDATE resellers SET balance_paisa=balance_paisa+? WHERE id=?', [resellerAmount, row.reseller_id]);
+      const { feePaisa, bps } = await saleFeeFor(row.reseller_id, resellerAmount, tx);
+      const net = resellerAmount - feePaisa;
+      await tx.execute('UPDATE partner_wallets SET pending_balance=pending_balance-?,available_balance=available_balance+? WHERE reseller_id=?', [resellerAmount, net, row.reseller_id]);
+      await tx.execute('UPDATE resellers SET balance_paisa=balance_paisa+? WHERE id=?', [net, row.reseller_id]);
       await tx.execute(
         `INSERT INTO partner_transactions(reseller_id,sub_order_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json)
          VALUES(?,?,?,'settlement_release',?,'available',?)`,
-        [row.reseller_id, id, key, resellerAmount, json({ orderId: Number(row.order_id), actorId: actor?.userId || actor?.id || null })]
+        [row.reseller_id, id, key, net, json({ orderId: Number(row.order_id), actorId: actor?.userId || actor?.id || null, grossPaisa: resellerAmount, feePaisa, feeBps: bps })]
       );
       resellerReleased = true;
-    } else if (Number(prior.amount_paisa) !== resellerAmount) {
+    } else if (Number(prior.amount_paisa) + feeOfPrior(prior) !== resellerAmount) {
       throw new ConflictError('Existing reseller settlement release does not match the order snapshot.');
     }
   }
@@ -243,14 +250,16 @@ async function releaseOwnProductEarningsTx(tx, days, actor = {}) {
       continue;
     }
     released += 1;
-    const amount = positivePaisa(row.amount_paisa, 'Reseller earning', false);
+    const gross = positivePaisa(row.amount_paisa, 'Reseller earning', false);
+    const { feePaisa, bps } = await saleFeeFor(row.reseller_id, gross, tx);
+    const amount = gross - feePaisa;
     await tx.execute('INSERT IGNORE INTO partner_wallets(reseller_id) VALUES(?)', [row.reseller_id]);
     await tx.queryOne('SELECT reseller_id FROM partner_wallets WHERE reseller_id=? FOR UPDATE', [row.reseller_id]);
     // The unique key on partner_transactions makes a second release of the same order impossible.
     await tx.execute(
       `INSERT INTO partner_transactions(reseller_id,sub_order_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json)
        VALUES(?,NULL,?,'settlement_release',?,'available',?)`,
-      [row.reseller_id, `settle:reseller-order:${row.order_id}`, amount, json({ orderId: Number(row.order_id), actorId: actor?.userId || actor?.id || null })]
+      [row.reseller_id, `settle:reseller-order:${row.order_id}`, amount, json({ orderId: Number(row.order_id), actorId: actor?.userId || actor?.id || null, grossPaisa: gross, feePaisa, feeBps: bps })]
     );
     await tx.execute('UPDATE partner_wallets SET available_balance=available_balance+? WHERE reseller_id=?', [amount, row.reseller_id]);
     await tx.execute('UPDATE resellers SET balance_paisa=balance_paisa+? WHERE id=?', [amount, row.reseller_id]);

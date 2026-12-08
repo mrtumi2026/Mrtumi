@@ -193,4 +193,19 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     assert.equal(result.reversed >= 1, true);
     assert.equal(Number((await wallet(r.id)).bonus_balance), 0);
   });
+
+  test('sale fee follows the level, defaults are 15/12/10 and withdrawal fee is 0; level bonus is a share of the fee kept', async () => {
+    const d = bonus.DEFAULTS;
+    assert.deepEqual(d.saleFeeBps, [1500, 1200, 1000, 1000]);
+    assert.deepEqual(d.withdrawFeeBps, [0, 0, 0, 0]);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ sf_base: '10', sf_silver: '12', sf_gold: '10', sf_diamond: '10' }), actor), /বিক্রির ফি/);
+    const r = await reseller(90);
+    await bonus.saveConfig(settingsForm({ sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10', lv_silver_orders: '1', lv_silver_bonus: '0', lv_silver_cashback: '15', lv_gold_orders: '5', lv_diamond_orders: '9', budget_pct: '100' }), actor);
+    assert.deepEqual(await bonus.saleFeeFor(r.id, 20000), { bps: 1500, feePaisa: 3000 });
+    const id = await order(r.id, { revenue: 100000 });
+    await db.execute("INSERT INTO partner_transactions(reseller_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json) VALUES(?,?,'settlement_release',?,'available',?)", [r.id, `settle:reseller-order:${id}`, 17000, JSON.stringify({ orderId: id, grossPaisa: 20000, feePaisa: 2400, feeBps: 1200 })]);
+    await bonus.runCycle({ actor });
+    const row = await db.queryOne("SELECT amount_paisa FROM reseller_bonuses WHERE reseller_id=? AND kind='level' AND order_id=?", [r.id, id]);
+    assert.equal(Number(row.amount_paisa), 360);
+  });
 });

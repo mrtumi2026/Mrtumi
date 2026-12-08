@@ -24,12 +24,12 @@ const MAX_PER_PHONE_MONTH = 3;
 
 const DEFAULTS = Object.freeze({
   enabled: false,
-  budgetPct: 30,
+  budgetPct: 40,
   referralBonusPaisa: 5000,
   levels: [
-    { slug: 'silver', orders: 10, bonusPaisa: 300 },
-    { slug: 'gold', orders: 50, bonusPaisa: 600 },
-    { slug: 'diamond', orders: 100, bonusPaisa: 1000 },
+    { slug: 'silver', orders: 10, bonusPaisa: 0, cashbackBps: 1500 },
+    { slug: 'gold', orders: 50, bonusPaisa: 0, cashbackBps: 3000 },
+    { slug: 'diamond', orders: 100, bonusPaisa: 0, cashbackBps: 4000 },
   ],
   targetOrders: 30,
   targetBonusPaisa: 30000,
@@ -37,7 +37,9 @@ const DEFAULTS = Object.freeze({
   teamTargetOrders: 100,
   teamTargetBonusPaisa: 50000,
   // Withdrawal fee in basis points, by level: no level, silver, gold, diamond.
-  withdrawFeeBps: [500, 450, 400, 300],
+  withdrawFeeBps: [0, 0, 0, 0],
+  // Fee kept from the reseller's profit when the earning is released: no level, silver, gold, diamond.
+  saleFeeBps: [1500, 1200, 1000, 1000],
 });
 
 const LEVEL_NAMES = { silver: ['Silver', 'সিলভার'], gold: ['Gold', 'গোল্ড'], diamond: ['Diamond', 'ডায়মন্ড'] };
@@ -48,7 +50,7 @@ const int = (v, d = 0) => (Number.isSafeInteger(Number(v)) ? Number(v) : d);
 function normalizeConfig(raw = {}) {
   const levels = DEFAULTS.levels.map((base, i) => {
     const src = Array.isArray(raw.levels) ? raw.levels[i] || {} : {};
-    return { slug: base.slug, orders: int(src.orders, base.orders), bonusPaisa: int(src.bonusPaisa, base.bonusPaisa) };
+    return { slug: base.slug, orders: int(src.orders, base.orders), bonusPaisa: int(src.bonusPaisa, base.bonusPaisa), cashbackBps: Math.min(10000, Math.max(0, int(src.cashbackBps, base.cashbackBps))) };
   });
   return {
     enabled: raw.enabled === true,
@@ -60,6 +62,7 @@ function normalizeConfig(raw = {}) {
     teamOrderBonusPaisa: int(raw.teamOrderBonusPaisa, DEFAULTS.teamOrderBonusPaisa),
     teamTargetOrders: int(raw.teamTargetOrders, DEFAULTS.teamTargetOrders),
     teamTargetBonusPaisa: int(raw.teamTargetBonusPaisa, DEFAULTS.teamTargetBonusPaisa),
+    saleFeeBps: DEFAULTS.saleFeeBps.map((base, i) => { const v = Array.isArray(raw.saleFeeBps) ? int(raw.saleFeeBps[i], base) : base; return Math.min(5000, Math.max(0, v)); }),
     withdrawFeeBps: DEFAULTS.withdrawFeeBps.map((base, i) => { const v = Array.isArray(raw.withdrawFeeBps) ? int(raw.withdrawFeeBps[i], base) : base; return Math.min(2000, Math.max(0, v)); }),
   };
 }
@@ -79,9 +82,9 @@ function paisaField(value, label) {
   if (!Number.isSafeInteger(paisa) || paisa < 0 || paisa > MAX_PAISA) throw new ValidationError(`${label}: ৳০ থেকে ৳১০,০০,০০০ এর মধ্যে হতে হবে।`);
   return paisa;
 }
-function percentField(value) {
+function percentField(value, max = 20) {
   const n = Number(String(value ?? '').trim());
-  if (!Number.isFinite(n) || n < 0 || n > 20) throw new ValidationError('উইথড্র ফি ০ থেকে ২০ শতাংশের মধ্যে হতে হবে।');
+  if (!Number.isFinite(n) || n < 0 || n > max) throw new ValidationError(`ফি ০ থেকে ${String(max).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d])} শতাংশের মধ্যে হতে হবে।`);
   return Math.round(n * 100);
 }
 function countField(value, label) {
@@ -95,7 +98,7 @@ async function saveConfig(input = {}, actor = {}) {
   const enabled = String([].concat(input.enabled ?? '0').pop()) === '1';
   const pct = Number(input.budget_pct);
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ValidationError('বোনাস বাজেট ০ থেকে ১০০ শতাংশের মধ্যে হতে হবে।');
-  const levels = DEFAULTS.levels.map((base) => ({ slug: base.slug, orders: countField(input[`lv_${base.slug}_orders`], `${LEVEL_NAMES[base.slug][1]} লেভেলের অর্ডার`), bonusPaisa: paisaField(input[`lv_${base.slug}_bonus`], `${LEVEL_NAMES[base.slug][1]} বোনাস`) }));
+  const levels = DEFAULTS.levels.map((base) => ({ slug: base.slug, orders: countField(input[`lv_${base.slug}_orders`], `${LEVEL_NAMES[base.slug][1]} লেভেলের অর্ডার`), bonusPaisa: paisaField(input[`lv_${base.slug}_bonus`] ?? '0', `${LEVEL_NAMES[base.slug][1]} বোনাস`), cashbackBps: input[`lv_${base.slug}_cashback`] === undefined ? base.cashbackBps : percentField(input[`lv_${base.slug}_cashback`], 100) }));
   if (!(levels[0].orders < levels[1].orders && levels[1].orders < levels[2].orders)) throw new ValidationError('লেভেলের অর্ডার সংখ্যা সিলভার < গোল্ড < ডায়মন্ড হতে হবে।');
   const config = {
     enabled, budgetPct: pct, levels,
@@ -105,8 +108,10 @@ async function saveConfig(input = {}, actor = {}) {
     teamOrderBonusPaisa: paisaField(input.team_order_bonus, 'টিম অর্ডার বোনাস'),
     teamTargetOrders: countField(input.team_target_orders, 'টিম টার্গেট'),
     teamTargetBonusPaisa: paisaField(input.team_target_bonus, 'টিম টার্গেট বোনাস'),
+    saleFeeBps: ['sf_base', 'sf_silver', 'sf_gold', 'sf_diamond'].map((k) => percentField(input[k], 50)),
     withdrawFeeBps: ['wf_base', 'wf_silver', 'wf_gold', 'wf_diamond'].map((k) => percentField(input[k])),
   };
+  if (!(config.saleFeeBps[0] >= config.saleFeeBps[1] && config.saleFeeBps[1] >= config.saleFeeBps[2] && config.saleFeeBps[2] >= config.saleFeeBps[3])) throw new ValidationError('বিক্রির ফি উপরের লেভেলে কমতে হবে: শুরু ≥ সিলভার ≥ গোল্ড ≥ ডায়মন্ড।');
   if (!(config.withdrawFeeBps[0] >= config.withdrawFeeBps[1] && config.withdrawFeeBps[1] >= config.withdrawFeeBps[2] && config.withdrawFeeBps[2] >= config.withdrawFeeBps[3])) throw new ValidationError('উইথড্র ফি উপরের লেভেলে কমতে হবে: শুরু ≥ সিলভার ≥ গোল্ড ≥ ডায়মন্ড।');
   return withTransaction(async (tx) => {
     const before = await getConfig(tx);
@@ -128,6 +133,7 @@ function levelOf(config, monthCount) {
 async function qualifiedOrders(tx, days, { resellerId = null, sinceDays = 400 } = {}) {
   const rows = await dbOf(tx).queryAll(
     `SELECT o.id AS order_id, o.reseller_id, o.customer_phone, DATE_FORMAT(dv.at,'%Y-%m') AS period, dv.at AS delivered_at, r.team_id, r.phone AS reseller_phone,
+            COALESCE((SELECT SUM(CAST(JSON_VALUE(t.metadata_json,'$.feePaisa') AS SIGNED)) FROM partner_transactions t WHERE t.transaction_type='settlement_release' AND CAST(JSON_VALUE(t.metadata_json,'$.orderId') AS SIGNED)=o.id),0) AS fee_paisa,
             COALESCE((SELECT SUM(s.platform_revenue_paisa) FROM reseller_order_price_snapshots s JOIN order_items oi ON oi.id=s.order_item_id WHERE oi.order_id=o.id),0) AS revenue_paisa
        FROM orders o
        JOIN resellers r ON r.id=o.reseller_id
@@ -151,7 +157,7 @@ async function qualifiedOrders(tx, days, { resellerId = null, sinceDays = 400 } 
     const n = (seen.get(key) || 0) + 1;
     seen.set(key, n);
     if (phone && n > MAX_PER_PHONE_MONTH) continue;
-    out.push({ ...row, order_id: Number(row.order_id), reseller_id: Number(row.reseller_id), team_id: row.team_id ? Number(row.team_id) : null, revenue_paisa: Number(row.revenue_paisa) });
+    out.push({ ...row, order_id: Number(row.order_id), reseller_id: Number(row.reseller_id), team_id: row.team_id ? Number(row.team_id) : null, revenue_paisa: Number(row.revenue_paisa), fee_paisa: Number(row.fee_paisa) });
   }
   return out;
 }
@@ -201,6 +207,9 @@ async function runCycle({ actor = {} } = {}) {
     // Fees kept on approved withdrawals count as platform income of the month they were requested.
     const feeRows = await tx.queryAll("SELECT DATE_FORMAT(created_at,'%Y-%m') AS period, COALESCE(SUM(fee_paisa),0) AS s FROM reseller_transactions WHERE tx_type='withdrawal' AND status IN ('approved','paid','completed') GROUP BY period");
     for (const row of feeRows) revenue.set(row.period, (revenue.get(row.period) || 0) + Number(row.s));
+    // Fees kept from reseller profit at release count as platform income too.
+    const saleRows = await tx.queryAll("SELECT DATE_FORMAT(created_at,'%Y-%m') AS period, COALESCE(SUM(CAST(JSON_VALUE(metadata_json,'$.feePaisa') AS SIGNED)),0) AS s FROM partner_transactions WHERE transaction_type='settlement_release' AND JSON_VALUE(metadata_json,'$.feePaisa') IS NOT NULL GROUP BY period");
+    for (const row of saleRows) revenue.set(row.period, (revenue.get(row.period) || 0) + Number(row.s));
     const paidRows = await tx.queryAll("SELECT period, COALESCE(SUM(amount_paisa),0) AS s FROM reseller_bonuses WHERE status='paid' GROUP BY period");
     const budget = new Map();
     for (const period of revenue.keys()) budget.set(period, Math.floor((revenue.get(period) * config.budgetPct) / 100));
@@ -225,7 +234,7 @@ async function runCycle({ actor = {} } = {}) {
     for (const o of orders) {
       if (!active.has(o.reseller_id)) continue;
       const level = levelOf(config, perResellerMonth.get(`${o.reseller_id}|${o.period}`) || 0);
-      if (level) await pay({ resellerId: o.reseller_id, kind: 'level', key: `lvl:order:${o.order_id}`, orderId: o.order_id, period: o.period, amountPaisa: level.bonusPaisa, note: level.slug });
+      if (level) await pay({ resellerId: o.reseller_id, kind: 'level', key: `lvl:order:${o.order_id}`, orderId: o.order_id, period: o.period, amountPaisa: level.bonusPaisa + Math.floor((o.fee_paisa * level.cashbackBps) / 10000), note: level.slug });
     }
     // 2. Team bonus per order of a member, paid to the team leader.
     for (const o of orders) {
@@ -310,6 +319,16 @@ async function withdrawFeeFor(resellerId, tx = null) {
   return { bps: config.withdrawFeeBps[idx], rates: config.withdrawFeeBps, levelSlug: level ? level.slug : null };
 }
 
+// Fee (paisa) kept from a reseller's profit at release, by this month's level.
+async function saleFeeFor(resellerId, grossPaisa, tx = null) {
+  const config = await getConfig(tx);
+  const days = await returnWindowDays(tx);
+  const orders = await qualifiedOrders(tx, days, { resellerId: Number(resellerId), sinceDays: 70 });
+  const level = levelOf(config, orders.filter((o) => o.period === currentPeriod()).length);
+  const bps = config.saleFeeBps[level ? config.levels.indexOf(level) + 1 : 0];
+  return { bps, feePaisa: Math.floor((Number(grossPaisa) * bps) / 10000) };
+}
+
 const makeTeamCode = () => `T${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
 async function createTeam(resellerId, name) {
@@ -371,4 +390,4 @@ async function adminOverview() {
   return { config, byPeriod, recent, teams };
 }
 
-module.exports = { withdrawFeeFor, DEFAULTS, LEVEL_NAMES, getConfig, saveConfig, runCycle, getResellerSummary, createTeam, findTeamByCode, getTeamView, adminOverview, qualifiedOrders, levelOf };
+module.exports = { withdrawFeeFor, saleFeeFor, DEFAULTS, LEVEL_NAMES, getConfig, saveConfig, runCycle, getResellerSummary, createTeam, findTeamByCode, getTeamView, adminOverview, qualifiedOrders, levelOf };
