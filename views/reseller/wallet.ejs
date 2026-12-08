@@ -36,6 +36,13 @@
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (৳) *', 'উত্তোলন পরিমাণ (৳) *') %></label>
             <input type="number" name="amount" min="500" <% if (Number(reseller.balance || reseller.available_balance || 0) >= 500) { %>max="<%= Number(reseller.balance || reseller.available_balance || 0) + Number(reseller.bonus_balance || 0) %>"<% } %> placeholder="<%= L('Minimum ৳500', 'ন্যূনতম ৳৫০০') %>" class="form-control" required />
           </div>
+        <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+          <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
+            <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
+            <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
+          </div>
+          <script src="/shared/js/reseller-withdraw-fee.js"></script>
+        <% } %>
           <button type="submit" class="btn btn-success w-100 py-2 fw-bold" <%= Number(reseller.balance || reseller.available_balance || 0) < 500 ? 'disabled' : '' %>><%= L('Send withdrawal request →', 'উইথড্র রিকোয়েস্ট পাঠান →') %></button>
         </form>
       <% } else if (canonicalWallet && mode === 'deposit') { %>
@@ -64,7 +71,14 @@
               <input id="depSender" type="tel" name="sender_number" class="form-control" placeholder="01XXXXXXXXX" required></div>
             <div class="mb-3"><label class="form-label small fw-semibold" for="depTrx">Transaction ID (TrxID) *</label>
               <input id="depTrx" type="text" name="trx_id" class="form-control" minlength="6" maxlength="40" pattern="[A-Za-z0-9]+" required></div>
-            <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><%= L('Submit deposit →', 'ডিপোজিট জমা দিন →') %></button>
+          <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+          <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
+            <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
+            <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
+          </div>
+          <script src="/shared/js/reseller-withdraw-fee.js"></script>
+        <% } %>
+          <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><%= L('Submit deposit →', 'ডিপোজিট জমা দিন →') %></button>
           </form>
         <% } %>
       <% } else if (canonicalWallet && mode === 'history') { %>
@@ -110,6 +124,13 @@
             <label class="form-label small fw-semibold"><%= L('Transaction ID (TrxID) *', 'ট্রানজেকশন আইডি (TrxID) *') %></label>
             <input type="text" name="trx_id" class="form-control" placeholder="<%= L('e.g. BGH82KL9M', 'যেমন: BGH82KL9M') %>" required />
           </div>
+        <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+          <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
+            <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
+            <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
+          </div>
+          <script src="/shared/js/reseller-withdraw-fee.js"></script>
+        <% } %>
           <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><%= L('Submit deposit →', 'ডিপোজিট সাবমিট করুন →') %></button>
         </form>
       <% } else { %>
@@ -137,6 +158,13 @@
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (৳) *', 'উত্তোলন পরিমাণ (৳) *') %></label>
             <input type="number" name="amount" min="100" max="<%= reseller.balance %>" placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
           </div>
+        <% if (typeof withdrawFee !== 'undefined' && withdrawFee) { %>
+          <div class="alert alert-light border small py-2" id="wfBox" data-fee-bps="<%= withdrawFee.bps %>">
+            <div><%= L('Withdrawal fee for you now: ', 'এখন আপনার উইথড্র ফি: ') %><strong><%= (withdrawFee.bps / 100) %>%</strong> <span class="text-muted"><%= L('(drops as your level rises)', '(লেভেল বাড়লে কমে)') %></span></div>
+            <div id="wfPreview" class="mt-1 text-muted"><%= L('Enter an amount to see what you will receive.', 'টাকার অঙ্ক দিলে কত হাতে পাবেন তা দেখা যাবে।') %></div>
+          </div>
+          <script src="/shared/js/reseller-withdraw-fee.js"></script>
+        <% } %>
           <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><%= L('Send withdrawal request →', 'উইথড্র রিকোয়েস্ট পাঠান →') %></button>
         </form>
       <% } %>
@@ -170,7 +198,7 @@
                 <td>#<%= tx.id %></td>
                 <td><%= canonicalWallet && mode==='history' ? (({deposit:L('Deposit','ডিপোজিট'),withdrawal:L('Withdrawal','টাকা তোলা'),registration_fee:L('Registration fee','রেজিস্ট্রেশন ফি'),earning:L('Earning','আয়'),commission:L('Commission','কমিশন')})[tx.tx_type] || tx.tx_type) : tx.method %></td>
                 <td><code><%= tx.trx_id %></code></td>
-                <td class="fw-bold">৳<%= canonicalWallet ? formatPaisa(tx.amount_paisa) : Number(tx.amount).toLocaleString('en-IN') %></td>
+                <td class="fw-bold">৳<%= canonicalWallet ? formatPaisa(tx.amount_paisa) : Number(tx.amount).toLocaleString('en-IN') %><% if (canonicalWallet && tx.tx_type === 'withdrawal' && Number(tx.fee_paisa) > 0) { %><div class="small fw-normal text-muted"><%= L('Fee', 'ফি') %> ৳<%= formatPaisa(tx.fee_paisa) %> · <%= L('You get', 'আপনি পাবেন') %> ৳<%= formatPaisa(Number(tx.amount_paisa) - Number(tx.fee_paisa)) %></div><% } %></td>
                 <td><span class="sb <%= ['approved','completed'].includes(tx.status) ? 'sb-6' : 'sb-1' %>"><%= ({pending:L('Pending','অপেক্ষমাণ'),approved:L('Approved','অনুমোদিত'),completed:L('Completed','সম্পন্ন'),rejected:L('Rejected','বাতিল')})[tx.status] || tx.status %></span></td>
                 <td class="small text-muted"><%= (isNaN(new Date(tx.created_at)) ? '' : new Date(tx.created_at).toLocaleDateString(typeof locale !== 'undefined' && locale === 'en' ? 'en-GB' : 'bn-BD', { timeZone: 'Asia/Dhaka' })) %></td>
               </tr>

@@ -346,7 +346,7 @@ async function listTransactions(resellerId, type = '', { page: pageInput = 1, pe
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(requestedPage, totalPages);
   const transactions = await db.queryAll(
-    `SELECT id,tx_type,amount_paisa,method,trx_id,status,reference_order_id,created_at FROM reseller_transactions WHERE ${clause} ORDER BY id DESC LIMIT ? OFFSET ?`,
+    `SELECT id,tx_type,amount_paisa,bonus_paisa,fee_paisa,method,trx_id,status,reference_order_id,created_at FROM reseller_transactions WHERE ${clause} ORDER BY id DESC LIMIT ? OFFSET ?`,
     [...args, perPage, (page - 1) * perPage]
   );
   return { transactions, page, perPage, total, totalPages, type: txType };

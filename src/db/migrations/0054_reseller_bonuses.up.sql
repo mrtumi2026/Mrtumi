@@ -38,4 +38,5 @@ ALTER TABLE `resellers` ADD COLUMN `team_id` BIGINT UNSIGNED NULL DEFAULT NULL,
 
 -- Bonus money is kept apart from earnings. It can be withdrawn only together with earnings.
 ALTER TABLE `partner_wallets` ADD COLUMN `bonus_balance` BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE `reseller_transactions` ADD COLUMN `bonus_paisa` BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE `reseller_transactions` ADD COLUMN `bonus_paisa` BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN `fee_paisa` BIGINT NOT NULL DEFAULT 0;

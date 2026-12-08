@@ -1173,7 +1173,7 @@ router.get('/admin/reseller-withdrawals', asyncHandler(async (_req, res) => {
     const pool = mysqlPool.getPool();
     const rows = await pool.query(
       `SELECT rt.id, rt.reseller_id, r.name AS reseller_name, r.shop_name,
-              (rt.amount_paisa / 100) AS amount, rt.method, rt.trx_id, rt.status, rt.created_at
+              (rt.amount_paisa / 100) AS amount, (rt.fee_paisa / 100) AS fee, ((rt.amount_paisa - rt.fee_paisa) / 100) AS send_amount, rt.method, rt.trx_id, rt.status, rt.created_at
        FROM reseller_transactions rt
        LEFT JOIN resellers r ON r.id = rt.reseller_id
        WHERE rt.tx_type = 'withdrawal'
@@ -1191,6 +1191,8 @@ router.get('/admin/reseller-withdrawals', asyncHandler(async (_req, res) => {
         { key: 'id', label: '#' },
         { key: 'reseller_name', label: 'Reseller' },
         { key: 'amount', label: 'Amount', type: 'currency' },
+        { key: 'fee', label: 'Fee kept', type: 'currency' },
+        { key: 'send_amount', label: 'Send to reseller', type: 'currency' },
         { key: 'method', label: 'Method' },
         { key: 'trx_id', label: 'Transaction / Account' },
         { key: 'status', label: 'Status', type: 'badge' },

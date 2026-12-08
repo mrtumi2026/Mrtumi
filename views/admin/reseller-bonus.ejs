@@ -22,6 +22,10 @@
       <div class="col-md-3"><label class="form-label" for="tOb"><%= L('Team: bonus per member order (৳)', 'টিম: সদস্যের প্রতি অর্ডারে বোনাস (৳)') %></label><input class="form-control" id="tOb" name="team_order_bonus" type="number" min="0" step="0.01" value="<%= bdt(config.teamOrderBonusPaisa) %>" required></div>
       <div class="col-md-3"><label class="form-label" for="tTo"><%= L('Team monthly target (orders)', 'টিম মাসিক টার্গেট (অর্ডার)') %></label><input class="form-control" id="tTo" name="team_target_orders" type="number" min="1" value="<%= config.teamTargetOrders %>" required></div>
       <div class="col-md-3"><label class="form-label" for="tTb"><%= L('Team target bonus (৳)', 'টিম টার্গেট বোনাস (৳)') %></label><input class="form-control" id="tTb" name="team_target_bonus" type="number" min="0" step="0.01" value="<%= bdt(config.teamTargetBonusPaisa) %>" required></div>
+      <div class="col-12"><h6 class="fw-bold mb-0"><%= L('Withdrawal fee kept by the platform (%)', 'উইথড্রে প্ল্যাটফর্ম যে ফি রাখবে (%)') %></h6><div class="small text-muted"><%= L('Taken from every withdrawal (bonus part included). Covers the bKash/Nagad cost. Must fall as the level rises.', 'প্রতিটি উইথড্র থেকে কাটা হয় (বোনাস অংশসহ)। bKash/Nagad-এর খরচও এর ভেতরে। লেভেল বাড়লে কমতে হবে।') %></div></div>
+      <% [['wf_base', L('No level', 'শুরু (লেভেল নেই)')], ['wf_silver', 'সিলভার'], ['wf_gold', 'গোল্ড'], ['wf_diamond', 'ডায়মন্ড']].forEach(function (f, i) { %>
+        <div class="col-md-3"><label class="form-label" for="<%= f[0] %>"><%= f[1] %> %</label><input class="form-control" id="<%= f[0] %>" name="<%= f[0] %>" type="number" min="0" max="20" step="0.01" value="<%= config.withdrawFeeBps[i] / 100 %>" required></div>
+      <% }); %>
     </div>
     <div class="mt-3"><button class="btn btn-primary"><%= L('Save', 'সেভ করুন') %></button></div>
   </form>

@@ -46,7 +46,7 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     return id;
   }
   const reseller = async (n, extra = {}) => portal.register({ name: `R${n}`, phone: `0171100${String(n).padStart(4, '0')}`, password, ...extra });
-  const settingsForm = (over = {}) => ({ enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', lv_silver_orders: '2', lv_silver_bonus: '3', lv_gold_orders: '5', lv_gold_bonus: '6', lv_diamond_orders: '9', lv_diamond_bonus: '10', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', ...over });
+  const settingsForm = (over = {}) => ({ enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', lv_silver_orders: '2', lv_silver_bonus: '3', lv_gold_orders: '5', lv_gold_bonus: '6', lv_diamond_orders: '9', lv_diamond_bonus: '10', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', wf_base: '5', wf_silver: '4.5', wf_gold: '4', wf_diamond: '3', ...over });
   let buyerId = null;
   const claim = async (orderId) => {
     if (!buyerId) buyerId = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Buyer','01712345699','x',1)")).insertId;
@@ -61,6 +61,8 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     assert.equal(off.skipped, true);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ budget_pct: '120' }), actor), /বাজেট/);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ lv_gold_orders: '1' }), actor), /সিলভার/);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ wf_gold: '6' }), actor), /লেভেলে কমতে/);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ wf_base: '25' }), actor), /২০ শতাংশ/);
     await bonus.saveConfig(settingsForm(), actor);
     assert.equal((await bonus.getConfig()).enabled, true);
   });
@@ -153,10 +155,30 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     const row = await db.queryOne('SELECT amount_paisa,bonus_paisa FROM reseller_transactions WHERE id=?', [req.id]);
     assert.equal(Number(row.amount_paisa), 60000);
     assert.equal(Number(row.bonus_paisa), 10000, 'the part above the earning comes from the bonus');
+    const fee = await db.queryOne('SELECT fee_paisa FROM reseller_transactions WHERE id=?', [req.id]);
+    assert.equal(Number(fee.fee_paisa), 3000, '5% of ৳600 for a reseller with no level yet');
     await admin.decideWithdrawal({ partnerType: 'reseller', requestId: req.id, decision: 'approve' }, actor);
     const after = await wallet(r.id);
     assert.equal(Number(after.available_balance), 0);
     assert.equal(Number(after.bonus_balance), 5000);
+  });
+
+  test('the withdrawal fee falls as the level rises', async () => {
+    const r = await reseller(80);
+    assert.equal((await bonus.withdrawFeeFor(r.id)).bps, 500);
+    await bonus.saveConfig(settingsForm({ lv_silver_orders: '1', lv_silver_bonus: '0', lv_gold_orders: '5', lv_diamond_orders: '9' }), actor);
+    const config = await bonus.getConfig();
+    assert.deepEqual(config.withdrawFeeBps, [500, 450, 400, 300]);
+    assert.equal(bonus.levelOf(config, 0), null);
+    assert.equal(bonus.levelOf(config, 1).slug, 'silver');
+    assert.equal(bonus.levelOf(config, 9).slug, 'diamond');
+    // The live check needs an order delivered this month and already past the return window.
+    if (new Date().getUTCDate() >= 12) {
+      await db.execute("UPDATE reseller_commerce_settings SET return_window_days=0 WHERE id=1").catch(() => null);
+      const id = await order(r.id, { daysAgo: 0 });
+      await db.execute("UPDATE order_status_history SET created_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE order_id=?", [id]);
+      assert.equal((await bonus.withdrawFeeFor(r.id)).bps, 450);
+    }
   });
 
   test('a bonus is taken back from the bonus balance when its order is returned later', async () => {

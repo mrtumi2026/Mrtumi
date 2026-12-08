@@ -49,6 +49,7 @@ async function requestVendorWithdrawal(vendorId, input, actor = {}, { pool = nul
 async function requestResellerWithdrawal(resellerId, input, actor = {}, { pool = null } = {}) {
   const { amountPaisa, method, accountNumber } = normalizeRequest(input, RESELLER_MIN_PAYOUT_PAISA);
   const activePool = pool || getPool();
+
   return withTransaction(async (tx) => {
     const reseller = await tx.queryOne('SELECT id,balance_paisa FROM resellers WHERE id=? FOR UPDATE', [resellerId]);
     if (!reseller) throw new NotFoundError('Reseller account was not found.');
@@ -60,9 +61,12 @@ async function requestResellerWithdrawal(resellerId, input, actor = {}, { pool =
     // Bonus cannot be withdrawn alone: the earning balance itself must reach the minimum payout.
     if (!wallet || !Number.isSafeInteger(earning) || earning < RESELLER_MIN_PAYOUT_PAISA) throw new ConflictError('আয় কমপক্ষে ৳৫০০ হলে বোনাসসহ টাকা তুলতে পারবেন। শুধু বোনাস তোলা যায় না।');
     if (amountPaisa > earning + bonusFree) throw new ConflictError('এই পরিমাণ টাকা আপনার আয় ও বোনাস মিলিয়েও নেই।');
+    // The fee is fixed now, from the reseller's level this month, and shown to the reseller.
+    const { bps: feeBps } = await require('./resellerBonusRepository').withdrawFeeFor(resellerId, tx);
+    const feePaisa = Math.floor((amountPaisa * feeBps) / 10000);
     const bonusPart = Math.max(0, amountPaisa - earning);
     const before = earning + bonusFree;
-    const result = await tx.execute("INSERT INTO reseller_transactions(reseller_id,tx_type,amount_paisa,bonus_paisa,method,trx_id,status) VALUES(?,'withdrawal',?,?,?,?,'pending')", [resellerId, amountPaisa, bonusPart, method, accountNumber]);
+    const result = await tx.execute("INSERT INTO reseller_transactions(reseller_id,tx_type,amount_paisa,bonus_paisa,fee_paisa,method,trx_id,status) VALUES(?,'withdrawal',?,?,?,?,?,'pending')", [resellerId, amountPaisa, bonusPart, feePaisa, method, accountNumber]);
     await tx.execute(`INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,before_json,after_json,ip_address,user_agent)
       VALUES('reseller',?,'reseller.withdrawal.requested','reseller_transaction',?,?,?, ?,?)`,
       [resellerId, String(result.insertId), JSON.stringify({ balance_paisa: before }), JSON.stringify({ balance_paisa: before - amountPaisa, amount_paisa: amountPaisa, status: 'pending' }), String(actor.ip || '').slice(0,64), String(actor.userAgent || '').slice(0,255)]);

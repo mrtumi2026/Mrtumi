@@ -530,7 +530,7 @@ router.post('/reseller/deposits/create', requireCsrf, depositLimiter, async (req
 });
 
 router.get('/reseller/withdrawals', async (req, res, next) => {
-  if (mysqlActive()) { try { const id=req.session.resellerUser.id; const [reseller,result]=await Promise.all([resellerPortal.getProfile(id),resellerPortal.listTransactions(id,'withdrawal',{page:req.query.page||1})]); return res.render('reseller/wallet',{mode:'withdrawal',reseller,transactions:result.transactions,pagination:result,canonicalWallet:true}); } catch(error) { return next(error); } }
+  if (mysqlActive()) { try { const id=req.session.resellerUser.id; const [reseller,result]=await Promise.all([resellerPortal.getProfile(id),resellerPortal.listTransactions(id,'withdrawal',{page:req.query.page||1})]); const withdrawFee=await require('../repositories/resellerBonusRepository').withdrawFeeFor(id); return res.render('reseller/wallet',{mode:'withdrawal',reseller,transactions:result.transactions,pagination:result,canonicalWallet:true,withdrawFee}); } catch(error) { return next(error); } }
   const reseller = db.get('SELECT * FROM resellers WHERE id = ?', req.session.resellerUser.id);
   const transactions = db.all(
     "SELECT * FROM reseller_transactions WHERE reseller_id = ? AND type = 'withdrawal' ORDER BY id DESC",
