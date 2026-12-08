@@ -301,7 +301,7 @@ async function decideWithdrawal({ partnerType, requestId, decision, reason = '' 
       "SELECT id,vendor_id,amount_paisa,status FROM vendor_withdrawals WHERE id=? AND status='pending' FOR UPDATE", [id]
     );
     else row = await tx.queryOne(
-      "SELECT id,reseller_id,amount_paisa,status,tx_type FROM reseller_transactions WHERE id=? AND tx_type='withdrawal' AND status='pending' FOR UPDATE", [id]
+      "SELECT id,reseller_id,amount_paisa,bonus_paisa,status,tx_type FROM reseller_transactions WHERE id=? AND tx_type='withdrawal' AND status='pending' FOR UPDATE", [id]
     );
     if (!row) throw new NotFoundError('Pending withdrawal request not found.');
     const amount = Number(row.amount_paisa);
@@ -323,18 +323,28 @@ async function decideWithdrawal({ partnerType, requestId, decision, reason = '' 
         await tx.execute("UPDATE vendor_withdrawals SET status='rejected',note=?,processed_by_user_id=? WHERE id=? AND status='pending'", [note, actor.id || null, id]);
       }
     } else {
-      const wallet = await tx.queryOne('SELECT available_balance FROM partner_wallets WHERE reseller_id=? FOR UPDATE', [row.reseller_id]);
+      const wallet = await tx.queryOne('SELECT available_balance,bonus_balance FROM partner_wallets WHERE reseller_id=? FOR UPDATE', [row.reseller_id]);
       if (!wallet) throw new NotFoundError('Reseller wallet not found.');
       if (decision === 'approve') {
-        if (Number(wallet.available_balance) < amount) throw new ConflictError('Withdrawal amount exceeds the reseller available balance.');
-        await tx.execute('UPDATE partner_wallets SET available_balance=available_balance-? WHERE reseller_id=?', [amount, row.reseller_id]);
-        await tx.execute('UPDATE resellers SET balance_paisa=balance_paisa-? WHERE id=?', [amount, row.reseller_id]);
+        const bonusPart = Number(row.bonus_paisa || 0);
+        const earningPart = amount - bonusPart;
+        if (Number(wallet.available_balance) < earningPart) throw new ConflictError('Withdrawal amount exceeds the reseller available balance.');
+        if (Number(wallet.bonus_balance || 0) < bonusPart) throw new ConflictError('The bonus balance is lower than the bonus part of this request (a bonus was taken back).');
+        await tx.execute('UPDATE partner_wallets SET available_balance=available_balance-?, bonus_balance=bonus_balance-? WHERE reseller_id=?', [earningPart, bonusPart, row.reseller_id]);
+        await tx.execute('UPDATE resellers SET balance_paisa=balance_paisa-? WHERE id=?', [earningPart, row.reseller_id]);
         await tx.execute("UPDATE reseller_transactions SET status='completed' WHERE id=? AND tx_type='withdrawal' AND status='pending'", [id]);
         await tx.execute(
           `INSERT INTO partner_transactions(reseller_id,sub_order_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json)
            VALUES(?,NULL,?,'withdrawal',?,'available',?)`,
-          [row.reseller_id, `withdrawal:reseller:${id}`, -amount, JSON.stringify({ approvedBy: actor.id || null })]
+          [row.reseller_id, `withdrawal:reseller:${id}`, -earningPart, JSON.stringify({ approvedBy: actor.id || null, bonusPaisa: bonusPart })]
         );
+        if (bonusPart > 0) {
+          await tx.execute(
+            `INSERT INTO partner_transactions(reseller_id,sub_order_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json)
+             VALUES(?,NULL,?,'bonus_withdrawal',?,'bonus',?)`,
+            [row.reseller_id, `withdrawal-bonus:reseller:${id}`, -bonusPart, JSON.stringify({ approvedBy: actor.id || null })]
+          );
+        }
       } else {
         await tx.execute("UPDATE reseller_transactions SET status='rejected' WHERE id=? AND tx_type='withdrawal' AND status='pending'", [id]);
       }

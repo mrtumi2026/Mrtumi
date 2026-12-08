@@ -53,14 +53,14 @@ test('vendor withdrawal rejects another vendor payout-account ID before insertin
 
 test('reseller withdrawal rejects a foreign reseller identity before wallet mutation', async () => {
   const pool = fakePool(25000, { resellerId: 12 });
-  await assert.rejects(requestResellerWithdrawal(11, { amount: '100', accountNumber: 'synthetic-account' }, {}, { pool }), { code: 'NOT_FOUND' });
+  await assert.rejects(requestResellerWithdrawal(11, { amount: '500', accountNumber: 'synthetic-account' }, {}, { pool }), { code: 'NOT_FOUND' });
   assert.ok(pool.calls.some(([sql, args]) => typeof sql === 'string' && /FROM resellers WHERE id=\? FOR UPDATE/.test(sql) && args[0] === 11));
   assert.equal(pool.calls.some(([sql]) => typeof sql === 'string' && sql.startsWith('INSERT INTO reseller_transactions')), false);
 });
 
 test('reseller withdrawal uses canonical transaction columns and rolls back insufficient balance', async () => {
   const pool = fakePool(9999);
-  await assert.rejects(requestResellerWithdrawal(11, { amount: '100', accountNumber: 'synthetic-account' }, {}, { pool }), { code: 'CONFLICT' });
+  await assert.rejects(requestResellerWithdrawal(11, { amount: '500', accountNumber: 'synthetic-account' }, {}, { pool }), { code: 'CONFLICT' });
   assert.ok(pool.calls.some(([sql]) => typeof sql === 'string' && /SELECT id,balance_paisa FROM resellers WHERE id=\? FOR UPDATE/.test(sql)));
   assert.deepEqual(pool.calls.at(-1), ['rollback']);
   assert.equal(pool.calls.some(([sql]) => typeof sql === 'string' && sql.startsWith('INSERT INTO reseller_transactions')), false);

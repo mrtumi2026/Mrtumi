@@ -112,17 +112,19 @@ async function register(input, pool) {
       const fee = await getRegFeeSettings(tx);
       // A valid reseller referral code means the fee is waived for this sign-up.
       const referrerId = await findReferrerId(tx, input.ref);
-      const feePaisa = fee.enabled && !referrerId ? fee.amountPaisa : 0;
+      // A team link works the same way: the sign-up joins the team and pays no fee.
+      const team = await require('./resellerBonusRepository').findTeamByCode(tx, input.team);
+      const feePaisa = fee.enabled && !referrerId && !team ? fee.amountPaisa : 0;
       const result = await tx.execute(
-        'INSERT INTO resellers(name,shop_name,phone,email,password_hash,verified,status,registration_fee_paisa,referred_by_reseller_id) VALUES(?,?,?,?,?,0,1,?,?)',
-        [name, shop, phone, email || null, passwordHash, feePaisa, referrerId]
+        'INSERT INTO resellers(name,shop_name,phone,email,password_hash,verified,status,registration_fee_paisa,referred_by_reseller_id,team_id) VALUES(?,?,?,?,?,0,1,?,?,?)',
+        [name, shop, phone, email || null, passwordHash, feePaisa, referrerId, team ? team.id : null]
       );
       if (referrerId) await tx.execute("UPDATE referral_codes SET conversions_count = conversions_count + 1 WHERE actor_type='reseller' AND actor_id=?", [referrerId]);
       await tx.execute(
         "INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,before_json,after_json) VALUES('reseller',?,'reseller.account.registered','reseller',?,'{}',?)",
         [result.insertId, String(result.insertId), JSON.stringify({ created: true, verified: false })]
       );
-      return { id: Number(result.insertId), name, shop_name: shop, phone, email, verified: 0, registration_fee_paisa: feePaisa, referred: Boolean(referrerId) };
+      return { id: Number(result.insertId), name, shop_name: shop, phone, email, verified: 0, registration_fee_paisa: feePaisa, referred: Boolean(referrerId || team) };
     }, { pool });
   } catch (error) {
     if (error.code === 'DB_DUPLICATE_ENTRY') {
@@ -138,7 +140,8 @@ async function getProfile(resellerId, pool) {
   const row = await client(pool).queryOne(
     `SELECT r.id, r.name, r.shop_name, r.phone, r.email, r.balance_paisa, r.deposit_paisa, r.verified, r.status, r.created_at,
             COALESCE(w.available_balance, r.balance_paisa, 0) AS available_balance_paisa,
-            COALESCE(w.pending_balance, 0) AS pending_balance_paisa
+            COALESCE(w.pending_balance, 0) AS pending_balance_paisa,
+            COALESCE(w.bonus_balance, 0) AS bonus_balance_paisa
      FROM resellers r
      LEFT JOIN partner_wallets w ON w.reseller_id = r.id
      WHERE r.id = ? AND r.status = 1`,
@@ -154,6 +157,7 @@ async function getProfile(resellerId, pool) {
     balance_paisa: availablePaisa,
     available_balance_paisa: availablePaisa,
     pending_balance_paisa: pendingPaisa,
+    bonus_balance: Number(row.bonus_balance_paisa || 0) / 100,
     balance: availablePaisa / 100,
     available_balance: availablePaisa / 100,
     pending_balance: pendingPaisa / 100,

@@ -1,0 +1,44 @@
+<% const L = (en, bn) => (locale === 'en' ? en : bn); const tk = (p) => '৳' + (Number(p || 0) / 100).toFixed(2); const bdt = (p) => (Number(p || 0) / 100); const kindName = { level: L('Level (per order)', 'লেভেল (প্রতি অর্ডার)'), referral: L('Referral', 'রেফারেল'), target: L('Monthly target', 'মাসিক টার্গেট'), team_order: L('Team order', 'টিম অর্ডার'), team_target: L('Team target', 'টিম টার্গেট') }; %>
+<%- include('partials/head', { title: L('Reseller Bonus & Teams', 'রিসেলার বোনাস ও টিম') }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<div class="content-page"><div class="content container-fluid py-3">
+  <h4 class="fw-bold mb-1"><%= L('Reseller bonus & teams', 'রিসেলার বোনাস ও টিম') %></h4>
+  <p class="text-muted"><%= L('Bonuses count only delivered, paid orders past the return window that were never returned. All bonuses of a month stay under the budget share below, taken from the platform income of that month. Bonus money is held apart and can be withdrawn only together with ৳500+ of earnings.', 'বোনাস শুধু ডেলিভারি হওয়া, টাকা পাওয়া ও ফেরতের সময় পার হওয়া, কখনও ফেরত না হওয়া অর্ডারে যায়। মাসের সব বোনাস মিলিয়ে ওই মাসের প্ল্যাটফর্ম আয়ের নিচের শতাংশের বেশি হবে না। বোনাসের টাকা আলাদা থাকে এবং ৳৫০০+ আয়ের সাথেই তোলা যায়।') %></p>
+  <% if (flash) { %><div class="alert alert-<%= flash.type === 'success' ? 'success' : 'danger' %>"><%= flash.message %></div><% } %>
+  <% if (!config.enabled) { %><div class="alert alert-warning"><%= L('Bonuses are OFF. Nothing is paid until you switch them on.', 'বোনাস এখন বন্ধ। চালু না করলে কিছু দেওয়া হবে না।') %></div><% } %>
+  <form method="post" action="/admin/reseller-bonus/settings" class="card card-body mb-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="row g-3">
+      <div class="col-12 form-check form-switch ms-2"><input type="hidden" name="enabled" value="0"><input class="form-check-input" type="checkbox" name="enabled" value="1" id="bEnabled" <%= config.enabled ? 'checked' : '' %>><label class="form-check-label fw-bold" for="bEnabled"><%= L('Bonuses ON', 'বোনাস চালু') %></label></div>
+      <div class="col-md-3"><label class="form-label" for="bPct"><%= L('Budget: % of platform income', 'বাজেট: প্ল্যাটফর্ম আয়ের %') %></label><input class="form-control" id="bPct" name="budget_pct" type="number" min="0" max="100" step="1" value="<%= config.budgetPct %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="bRef"><%= L('Referral bonus (৳)', 'রেফারেল বোনাস (৳)') %></label><input class="form-control" id="bRef" name="referral_bonus" type="number" min="0" step="0.01" value="<%= bdt(config.referralBonusPaisa) %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="bTo"><%= L('Monthly target (orders)', 'মাসিক টার্গেট (অর্ডার)') %></label><input class="form-control" id="bTo" name="target_orders" type="number" min="1" value="<%= config.targetOrders %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="bTb"><%= L('Target bonus (৳)', 'টার্গেট বোনাস (৳)') %></label><input class="form-control" id="bTb" name="target_bonus" type="number" min="0" step="0.01" value="<%= bdt(config.targetBonusPaisa) %>" required></div>
+      <% config.levels.forEach(function (lv) { %>
+        <div class="col-md-3"><label class="form-label" for="lo<%= lv.slug %>"><%= levelNames[lv.slug][1] %>: <%= L('orders per month', 'মাসে অর্ডার') %></label><input class="form-control" id="lo<%= lv.slug %>" name="lv_<%= lv.slug %>_orders" type="number" min="1" value="<%= lv.orders %>" required></div>
+        <div class="col-md-3"><label class="form-label" for="lb<%= lv.slug %>"><%= levelNames[lv.slug][1] %>: <%= L('bonus per order (৳)', 'প্রতি অর্ডারে বোনাস (৳)') %></label><input class="form-control" id="lb<%= lv.slug %>" name="lv_<%= lv.slug %>_bonus" type="number" min="0" step="0.01" value="<%= bdt(lv.bonusPaisa) %>" required></div>
+      <% }); %>
+      <div class="col-md-3"><label class="form-label" for="tOb"><%= L('Team: bonus per member order (৳)', 'টিম: সদস্যের প্রতি অর্ডারে বোনাস (৳)') %></label><input class="form-control" id="tOb" name="team_order_bonus" type="number" min="0" step="0.01" value="<%= bdt(config.teamOrderBonusPaisa) %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="tTo"><%= L('Team monthly target (orders)', 'টিম মাসিক টার্গেট (অর্ডার)') %></label><input class="form-control" id="tTo" name="team_target_orders" type="number" min="1" value="<%= config.teamTargetOrders %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="tTb"><%= L('Team target bonus (৳)', 'টিম টার্গেট বোনাস (৳)') %></label><input class="form-control" id="tTb" name="team_target_bonus" type="number" min="0" step="0.01" value="<%= bdt(config.teamTargetBonusPaisa) %>" required></div>
+    </div>
+    <div class="mt-3"><button class="btn btn-primary"><%= L('Save', 'সেভ করুন') %></button></div>
+  </form>
+  <form method="post" action="/admin/reseller-bonus/run" class="mb-4"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-warning"><%= L('Pay due bonuses now', 'এখনই পাওনা বোনাস দিন') %></button> <span class="small text-muted"><%= L('Also runs when you release settlements.', 'টাকা ছাড়ার সময়ও নিজে থেকে চলে।') %></span></form>
+  <h5><%= L('Paid by month', 'মাস অনুযায়ী দেওয়া বোনাস') %></h5>
+  <div class="table-responsive mb-4"><table class="table table-sm"><thead><tr><th><%= L('Month', 'মাস') %></th><th><%= L('Kind', 'ধরন') %></th><th><%= L('Count', 'সংখ্যা') %></th><th><%= L('Total', 'মোট') %></th></tr></thead><tbody>
+    <% byPeriod.forEach(function (r) { %><tr><td><%= r.period %></td><td><%= kindName[r.kind] || r.kind %></td><td><%= r.n %></td><td><%= tk(r.total) %></td></tr><% }); %>
+    <% if (!byPeriod.length) { %><tr><td colspan="4" class="text-muted text-center"><%= L('No bonus paid yet.', 'এখনও কোনো বোনাস দেওয়া হয়নি।') %></td></tr><% } %>
+  </tbody></table></div>
+  <h5><%= L('Teams', 'টিম') %></h5>
+  <div class="table-responsive mb-4"><table class="table table-sm"><thead><tr><th><%= L('Team', 'টিম') %></th><th><%= L('Leader', 'লিডার') %></th><th><%= L('Members', 'সদস্য') %></th><th><%= L('Code', 'কোড') %></th></tr></thead><tbody>
+    <% teams.forEach(function (t) { %><tr><td><%= t.name %></td><td><%= t.shop_name || t.leader_name %></td><td><%= t.members %></td><td><code><%= t.code %></code></td></tr><% }); %>
+    <% if (!teams.length) { %><tr><td colspan="4" class="text-muted text-center"><%= L('No team yet.', 'এখনও কোনো টিম নেই।') %></td></tr><% } %>
+  </tbody></table></div>
+  <h5><%= L('Latest bonuses', 'সাম্প্রতিক বোনাস') %></h5>
+  <div class="table-responsive"><table class="table table-sm"><thead><tr><th>#</th><th><%= L('Reseller', 'রিসেলার') %></th><th><%= L('Kind', 'ধরন') %></th><th><%= L('Amount', 'পরিমাণ') %></th><th><%= L('Month', 'মাস') %></th><th><%= L('Status', 'অবস্থা') %></th></tr></thead><tbody>
+    <% recent.forEach(function (b) { %><tr><td><%= b.id %></td><td><%= b.shop_name || b.name %></td><td><%= kindName[b.kind] || b.kind %></td><td><%= tk(b.amount_paisa) %></td><td><%= b.period %></td><td><%= b.status %></td></tr><% }); %>
+  </tbody></table></div>
+</div></div>
+<%- include('partials/footer') %>

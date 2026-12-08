@@ -12,9 +12,12 @@
           <% if (Number(reseller.pending_balance || 0) > 0) { %>
             <div class="small text-muted mt-1"><%= L('Pending balance', 'অপেক্ষমাণ ব্যালেন্স') %>: ৳<%= Number(reseller.pending_balance).toLocaleString('en-IN') %></div>
           <% } %>
+          <% if (Number(reseller.bonus_balance || 0) > 0) { %>
+            <div class="small mt-1">🎁 <%= L('Bonus balance', 'বোনাস ব্যালেন্স') %>: ৳<%= Number(reseller.bonus_balance).toLocaleString('en-IN') %></div>
+          <% } %>
         </div>
         <h6 class="fw-bold mb-3"><%= L('💸 Request a commission withdrawal', '💸 কমিশন লাভ উত্তোলন রিকোয়েস্ট') %></h6>
-        <% if (Number(reseller.balance || reseller.available_balance || 0) < 100) { %><div class="alert alert-info small py-2" role="status"><%= L('You can request a withdrawal once your available balance reaches ৳100.', 'আপনার ব্যালেন্স কমপক্ষে ৳১০০ হলে উত্তোলনের রিকোয়েস্ট পাঠাতে পারবেন।') %></div><% } %>
+        <% if (Number(reseller.balance || reseller.available_balance || 0) < 500) { %><div class="alert alert-info small py-2" role="status"><%= L('You can withdraw once your earning balance reaches ৳500. Your bonus can be taken together with it; bonus alone cannot be withdrawn.', 'আপনার আয় কমপক্ষে ৳৫০০ হলে টাকা তুলতে পারবেন। তখন বোনাসও সাথে তোলা যাবে; শুধু বোনাস তোলা যায় না।') %></div><% } %>
         <form action="/reseller/withdrawals/create" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
           <div class="mb-2">
@@ -31,9 +34,9 @@
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold"><%= L('Withdrawal amount (৳) *', 'উত্তোলন পরিমাণ (৳) *') %></label>
-            <input type="number" name="amount" min="100" <% if (Number(reseller.balance || reseller.available_balance || 0) >= 100) { %>max="<%= reseller.balance || reseller.available_balance %>"<% } %> placeholder="<%= L('Minimum ৳100', 'ন্যূনতম ৳১০০') %>" class="form-control" required />
+            <input type="number" name="amount" min="500" <% if (Number(reseller.balance || reseller.available_balance || 0) >= 500) { %>max="<%= Number(reseller.balance || reseller.available_balance || 0) + Number(reseller.bonus_balance || 0) %>"<% } %> placeholder="<%= L('Minimum ৳500', 'ন্যূনতম ৳৫০০') %>" class="form-control" required />
           </div>
-          <button type="submit" class="btn btn-success w-100 py-2 fw-bold" <%= Number(reseller.balance || reseller.available_balance || 0) < 100 ? 'disabled' : '' %>><%= L('Send withdrawal request →', 'উইথড্র রিকোয়েস্ট পাঠান →') %></button>
+          <button type="submit" class="btn btn-success w-100 py-2 fw-bold" <%= Number(reseller.balance || reseller.available_balance || 0) < 500 ? 'disabled' : '' %>><%= L('Send withdrawal request →', 'উইথড্র রিকোয়েস্ট পাঠান →') %></button>
         </form>
       <% } else if (canonicalWallet && mode === 'deposit') { %>
         <div class="p-3 rounded-3 bg-info bg-opacity-10 border border-info mb-3 text-center">
@@ -115,7 +118,7 @@
           <div class="display-6 fw-bold text-success">৳<%= Number(reseller.balance || 0).toLocaleString('en-IN') %></div>
         </div>
         <h6 class="fw-bold mb-3"><%= L('💸 Request a commission withdrawal', '💸 কমিশন লাভ উত্তোলন রিকোয়েস্ট') %></h6>
-        <% if (Number(reseller.balance || reseller.available_balance || 0) < 100) { %><div class="alert alert-info small py-2" role="status"><%= L('You can request a withdrawal once your available balance reaches ৳100.', 'আপনার ব্যালেন্স কমপক্ষে ৳১০০ হলে উত্তোলনের রিকোয়েস্ট পাঠাতে পারবেন।') %></div><% } %>
+        <% if (Number(reseller.balance || reseller.available_balance || 0) < 500) { %><div class="alert alert-info small py-2" role="status"><%= L('You can withdraw once your earning balance reaches ৳500. Your bonus can be taken together with it; bonus alone cannot be withdrawn.', 'আপনার আয় কমপক্ষে ৳৫০০ হলে টাকা তুলতে পারবেন। তখন বোনাসও সাথে তোলা যাবে; শুধু বোনাস তোলা যায় না।') %></div><% } %>
         <form action="/reseller/withdrawals/create" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
           <div class="mb-2">

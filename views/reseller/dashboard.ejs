@@ -41,6 +41,31 @@
   </div>
 <% } %>
 
+<% if (typeof bonus !== 'undefined' && bonus && bonus.config && bonus.config.enabled) { const tk = v => '৳' + (Number(v||0)/100).toLocaleString('en-IN'); const lvName = l => l ? ({silver:L('Silver','সিলভার'),gold:L('Gold','গোল্ড'),diamond:L('Diamond','ডায়মন্ড')})[l.slug] : L('No level yet','এখনও লেভেল নেই'); const tpct = Math.min(100, Math.round(bonus.monthCount / Math.max(1, bonus.targetOrders) * 100)); %>
+  <div class="card mb-4"><div class="card-body">
+    <div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><h6 class="fw-bold mb-0">🏆 <%= L('Your level and bonus', 'আপনার লেভেল ও বোনাস') %></h6><a href="/reseller/kit" class="btn btn-sm btn-outline-success"><%= L('📣 Free marketing kit', '📣 ফ্রি মার্কেটিং কিট') %></a></div>
+    <div class="row g-3">
+      <div class="col-md-4"><div class="small text-muted"><%= L('Level this month', 'এই মাসের লেভেল') %></div><div class="fs-5 fw-bold"><%= lvName(bonus.level) %></div><div class="small"><%= L('Qualified orders this month: ', 'এই মাসে যোগ্য অর্ডার: ') %><%= bonus.monthCount %><% if (bonus.next) { %> · <%= L('next level at ', 'পরের লেভেল ') %><%= bonus.next.orders %><% } %></div><div class="small text-muted"><%= L('Qualified = delivered, paid and past the return time.', 'যোগ্য = ডেলিভারি হয়েছে, টাকা এসেছে ও ফেরতের সময় পার হয়েছে।') %></div></div>
+      <div class="col-md-4"><div class="small text-muted"><%= L('Monthly target', 'মাসিক টার্গেট') %></div><div class="progress my-1" style="height:12px"><div class="progress-bar bg-success" style="width:<%= tpct %>%"></div></div><div class="small"><%= bonus.monthCount %> / <%= bonus.targetOrders %> <%= L('orders → bonus ', 'অর্ডার → বোনাস ') %><%= tk(bonus.targetBonusPaisa) %></div></div>
+      <div class="col-md-4"><div class="small text-muted"><%= L('Bonus earned so far', 'এ পর্যন্ত বোনাস') %></div><div class="fs-5 fw-bold"><%= tk(bonus.totalPaisa) %></div></div>
+    </div>
+    <hr>
+    <% if (bonus.team) { %>
+      <div class="fw-bold mb-1">👥 <%= L('Team: ', 'টিম: ') %><%= bonus.team.name %></div>
+      <% if (bonus.team.isLeader) { %>
+        <div class="small mb-1"><%= L('Team orders this month: ', 'এই মাসে টিমের যোগ্য অর্ডার: ') %><%= bonus.team.teamCount %> / <%= bonus.team.teamTargetOrders %> · <%= L('you earn ', 'আপনি পান ') %><%= tk(bonus.team.teamOrderBonusPaisa) %><%= L(' per member order, and ', ' প্রতি সদস্যের অর্ডারে, আর ') %><%= tk(bonus.team.teamTargetBonusPaisa) %><%= L(' if the team reaches the target.', ' টিম টার্গেট ছুঁলে।') %></div>
+        <input type="text" readonly class="form-control form-control-sm mb-2" id="teamLink" value="<%= origin %>/reseller/register?team=<%= bonus.team.code %>" onfocus="this.select()"><button type="button" class="btn btn-sm btn-success mb-2" data-copy="1" data-copy-target="#teamLink"><%= L('Copy team link', 'টিমের লিংক কপি') %></button>
+        <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th><%= L('Member', 'সদস্য') %></th><th><%= L('Orders this month', 'এই মাসের অর্ডার') %></th></tr></thead><tbody><% bonus.team.members.forEach(function (m) { %><tr><td><%= m.name %><%= m.isLeader ? L(' (leader)', ' (লিডার)') : '' %></td><td><%= m.orders %></td></tr><% }); %></tbody></table></div>
+      <% } else { %><div class="small text-muted"><%= L('You are a member of this team.', 'আপনি এই টিমের সদস্য।') %></div><% } %>
+    <% } else if (reseller.verified) { %>
+      <form method="post" action="/reseller/team/create" class="row g-2 align-items-end"><input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+        <div class="col-sm-6"><label class="form-label small fw-semibold mb-1" for="teamName">👥 <%= L('Start your own team and become team leader', 'নিজের টিম খুলে টিম লিডার হন') %></label><input id="teamName" name="team_name" class="form-control form-control-sm" minlength="3" maxlength="80" required placeholder="<%= L('Team name', 'টিমের নাম') %>"></div>
+        <div class="col-sm-3"><button class="btn btn-sm btn-dark"><%= L('Create team', 'টিম খুলুন') %></button></div></form>
+    <% } %>
+  </div></div>
+  <script src="/shared/js/reseller-kit.js"></script>
+<% } %>
+
 <div class="stat-grid mb-4">
   <div class="sc">
     <div class="sc-ico" style="background:#f0fdf4;"><i class="fas fa-coins text-success"></i></div>

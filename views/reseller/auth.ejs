@@ -53,6 +53,7 @@
           <% } %>
           <form action="/reseller/register" method="POST" data-signup="reseller" data-locale="<%= locale %>">
             <% if (typeof refCode !== 'undefined' && refCode) { %><input type="hidden" name="ref" value="<%= refCode %>" /><% } %>
+            <% if (typeof teamCode !== 'undefined' && teamCode) { %><input type="hidden" name="team" value="<%= teamCode %>" /><% } %>
             <% if (typeof csrfToken !== 'undefined' && csrfToken) { %>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
             <% } %>

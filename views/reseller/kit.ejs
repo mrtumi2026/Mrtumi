@@ -1,0 +1,22 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { title: 'Marketing Kit' }) %>
+<div class="mb-3">
+  <h4 class="fw-bold mb-1"><%= L('📣 Free marketing kit', '📣 ফ্রি মার্কেটিং কিট') %></h4>
+  <p class="text-muted small mb-0"><%= L('Download the picture, copy the caption, and post it on your Facebook page or group. Add your own price and contact before posting.', 'ছবি ডাউনলোড করুন, ক্যাপশন কপি করুন, আর ফেসবুক পেজ বা গ্রুপে পোস্ট করুন। পোস্ট করার আগে নিজের দাম ও যোগাযোগের তথ্য যোগ করে নিন।') %></p>
+</div>
+<div class="row g-3">
+  <% products.forEach(function (p) { const name = p.name_bn || p.name || p.name_en; const caption = '🔥 ' + name + '\n✅ ' + L('Cash on delivery', 'ক্যাশ অন ডেলিভারি') + '\n🚚 ' + L('Delivery all over Bangladesh', 'সারা বাংলাদেশে হোম ডেলিভারি') + '\n↩️ ' + L('Easy return', 'সহজ রিটার্ন') + '\n📩 ' + L('Message us to order', 'অর্ডার করতে ইনবক্স করুন'); %>
+    <div class="col-6 col-md-4 col-lg-3">
+      <div class="card h-100"><% if (p.image) { %><img src="<%= p.image %>" class="card-img-top" alt="<%= name %>" loading="lazy" style="aspect-ratio:1/1;object-fit:cover"><% } %>
+        <div class="card-body p-2 d-flex flex-column gap-2">
+          <div class="fw-bold small"><%= name %></div>
+          <textarea class="form-control form-control-sm" rows="5" readonly id="cap<%= p.id %>"><%= caption %></textarea>
+          <div class="d-flex gap-1 mt-auto"><button type="button" class="btn btn-sm btn-success flex-fill" data-copy="1" data-copy-target="#cap<%= p.id %>"><%= L('Copy caption', 'ক্যাপশন কপি') %></button><% if (p.image) { %><a class="btn btn-sm btn-outline-dark" href="<%= p.image %>" download><%= L('Photo', 'ছবি') %></a><% } %></div>
+        </div>
+      </div>
+    </div>
+  <% }); %>
+  <% if (!products.length) { %><div class="col-12"><div class="alert alert-info"><%= L('No products are open for resellers yet.', 'রিসেলারদের জন্য এখনও কোনো পণ্য খোলা নেই।') %></div></div><% } %>
+</div>
+<script src="/shared/js/reseller-kit.js"></script>
+<%- include('partials/layout-bottom') %>

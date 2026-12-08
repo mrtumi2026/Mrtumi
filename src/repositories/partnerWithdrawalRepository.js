@@ -6,10 +6,12 @@ const { ConflictError, NotFoundError } = require('../utils/errors');
 const { requirePositiveInt } = require('../utils/validator');
 const vendorPii = require('../utils/vendorPii');
 
-function normalizeRequest({ amount, method, accountNumber }) {
+const RESELLER_MIN_PAYOUT_PAISA = 50000;
+
+function normalizeRequest({ amount, method, accountNumber }, minPaisa = 10000) {
   let amountPaisa;
   try { amountPaisa = bdtToPaisa(amount); } catch (error) { throw new TypeError('Enter a valid withdrawal amount with no more than two decimal places.'); }
-  if (amountPaisa < 10000) throw new RangeError('The minimum withdrawal is ৳100.');
+  if (amountPaisa < minPaisa) throw new RangeError(`The minimum withdrawal is ৳${minPaisa / 100}.`);
   const cleanMethod = String(method || 'bKash').trim().slice(0, 64);
   const cleanAccount = String(accountNumber || '').trim();
   if (!cleanMethod || !cleanAccount || cleanAccount.length > 100) throw new TypeError('A valid payout method and account number are required.');
@@ -45,18 +47,22 @@ async function requestVendorWithdrawal(vendorId, input, actor = {}, { pool = nul
 }
 
 async function requestResellerWithdrawal(resellerId, input, actor = {}, { pool = null } = {}) {
-  const { amountPaisa, method, accountNumber } = normalizeRequest(input);
+  const { amountPaisa, method, accountNumber } = normalizeRequest(input, RESELLER_MIN_PAYOUT_PAISA);
   const activePool = pool || getPool();
   return withTransaction(async (tx) => {
     const reseller = await tx.queryOne('SELECT id,balance_paisa FROM resellers WHERE id=? FOR UPDATE', [resellerId]);
     if (!reseller) throw new NotFoundError('Reseller account was not found.');
     await tx.execute('INSERT IGNORE INTO partner_wallets(reseller_id) VALUES(?)', [resellerId]);
-    const wallet=await tx.queryOne('SELECT available_balance FROM partner_wallets WHERE reseller_id=? FOR UPDATE',[resellerId]);
-    const pending=await tx.queryOne("SELECT COALESCE(SUM(amount_paisa),0) AS reserved_paisa FROM reseller_transactions WHERE reseller_id=? AND tx_type='withdrawal' AND status='pending' FOR UPDATE",[resellerId]);
-    const available=Number(wallet?.available_balance||0),reserved=Number(pending?.reserved_paisa||0);
-    if (!wallet || !Number.isSafeInteger(available-reserved) || available-reserved < amountPaisa) throw new ConflictError('Insufficient unreserved available commission balance.');
-    const before = available-reserved;
-    const result = await tx.execute("INSERT INTO reseller_transactions(reseller_id,tx_type,amount_paisa,method,trx_id,status) VALUES(?,'withdrawal',?,?,?,'pending')", [resellerId, amountPaisa, method, accountNumber]);
+    const wallet=await tx.queryOne('SELECT available_balance,bonus_balance FROM partner_wallets WHERE reseller_id=? FOR UPDATE',[resellerId]);
+    const pending=await tx.queryOne("SELECT COALESCE(SUM(amount_paisa-bonus_paisa),0) AS reserved_paisa, COALESCE(SUM(bonus_paisa),0) AS reserved_bonus FROM reseller_transactions WHERE reseller_id=? AND tx_type='withdrawal' AND status='pending' FOR UPDATE",[resellerId]);
+    const earning=Number(wallet?.available_balance||0)-Number(pending?.reserved_paisa||0);
+    const bonusFree=Math.max(0,Number(wallet?.bonus_balance||0)-Number(pending?.reserved_bonus||0));
+    // Bonus cannot be withdrawn alone: the earning balance itself must reach the minimum payout.
+    if (!wallet || !Number.isSafeInteger(earning) || earning < RESELLER_MIN_PAYOUT_PAISA) throw new ConflictError('আয় কমপক্ষে ৳৫০০ হলে বোনাসসহ টাকা তুলতে পারবেন। শুধু বোনাস তোলা যায় না।');
+    if (amountPaisa > earning + bonusFree) throw new ConflictError('এই পরিমাণ টাকা আপনার আয় ও বোনাস মিলিয়েও নেই।');
+    const bonusPart = Math.max(0, amountPaisa - earning);
+    const before = earning + bonusFree;
+    const result = await tx.execute("INSERT INTO reseller_transactions(reseller_id,tx_type,amount_paisa,bonus_paisa,method,trx_id,status) VALUES(?,'withdrawal',?,?,?,?,'pending')", [resellerId, amountPaisa, bonusPart, method, accountNumber]);
     await tx.execute(`INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,before_json,after_json,ip_address,user_agent)
       VALUES('reseller',?,'reseller.withdrawal.requested','reseller_transaction',?,?,?, ?,?)`,
       [resellerId, String(result.insertId), JSON.stringify({ balance_paisa: before }), JSON.stringify({ balance_paisa: before - amountPaisa, amount_paisa: amountPaisa, status: 'pending' }), String(actor.ip || '').slice(0,64), String(actor.userAgent || '').slice(0,255)]);

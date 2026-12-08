@@ -102,14 +102,16 @@ router.get('/reseller/register', async (req, res, next) => {
   try {
     const regFee = mysqlActive() ? await regFeeRepo.getRegFeeSettings() : null;
     const refCode = typeof req.query.ref === 'string' ? req.query.ref.trim().slice(0, 32) : '';
-    const refValid = Boolean(refCode && mysqlActive() && await resellerPortal.findReferrerId(createQueryClient(getPool()), refCode));
-    return res.render('reseller/auth', { mode: 'register', error: null, regFee, refCode, refValid });
+    const teamCode = typeof req.query.team === 'string' ? req.query.team.trim().slice(0, 16) : '';
+    const bonusRepo = require('../repositories/resellerBonusRepository');
+    const refValid = Boolean(mysqlActive() && ((refCode && await resellerPortal.findReferrerId(createQueryClient(getPool()), refCode)) || (teamCode && await bonusRepo.findTeamByCode(null, teamCode))));
+    return res.render('reseller/auth', { mode: 'register', error: null, regFee, refCode, teamCode, refValid });
   } catch (error) { return next(error); }
 });
 
 router.post('/reseller/register', registerIpCeiling, requireCsrf, async (req, res, next) => {
-  const { name, shop_name, phone, email, password, ref } = req.body;
-  if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password, ref }); const fee = Number(reseller.registration_fee_paisa || 0); delete reseller.registration_fee_paisa; return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', fee ? `রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেজিস্ট্রেশন ফি ৳${fee / 100} জমা দিন; ফি ও যাচাই শেষ হলে অর্ডার করতে পারবেন।` : (reseller.referred ? 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেফারেলের জন্য রেজিস্ট্রেশন ফি লাগবে না। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।' : 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।')); return res.redirect(fee ? '/reseller/registration-fee' : '/reseller/dashboard'); }); } catch (error) { return next(error); } }
+  const { name, shop_name, phone, email, password, ref, team } = req.body;
+  if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password, ref, team }); const fee = Number(reseller.registration_fee_paisa || 0); delete reseller.registration_fee_paisa; return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', fee ? `রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেজিস্ট্রেশন ফি ৳${fee / 100} জমা দিন; ফি ও যাচাই শেষ হলে অর্ডার করতে পারবেন।` : (reseller.referred ? 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেফারেলের জন্য রেজিস্ট্রেশন ফি লাগবে না। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।' : 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।')); return res.redirect(fee ? '/reseller/registration-fee' : '/reseller/dashboard'); }); } catch (error) { return next(error); } }
   if (!name || !phone || !password) {
     return res.render('reseller/auth', {
       mode: 'register',
@@ -180,8 +182,11 @@ router.get('/reseller/dashboard', async (req, res, next) => {
         referralService.getOrCreateReferralCode('reseller', id, origin),
         resellerPortal.countReferred(id)
       ]);
+      const bonus = await require('../repositories/resellerBonusRepository').getResellerSummary(id).catch(() => null);
       return res.render('reseller/dashboard', {
         regFeeStatus,
+        bonus,
+        origin,
         resellerReferral: { link: refInfo.code ? `${origin}/reseller/register?ref=${encodeURIComponent(refInfo.code)}` : '', code: refInfo.code || '', count: referredCount },
         reseller,
         totalOrders: Number(summary.total_orders || 0),
@@ -234,6 +239,26 @@ router.get('/reseller/dashboard', async (req, res, next) => {
 });
 
 // ─── Reseller Wholesale Product Catalog ───
+router.post('/reseller/team/create', requireCsrf, async (req, res, next) => {
+  if (!mysqlActive()) return res.redirect('/reseller/dashboard');
+  try {
+    await require('../repositories/resellerBonusRepository').createTeam(req.session.resellerUser.id, req.body.team_name);
+    req.flash('success', 'টিম তৈরি হয়েছে। এবার টিমের লিংক শেয়ার করুন।');
+  } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) return next(error);
+    req.flash('error', error.message);
+  }
+  return res.redirect('/reseller/dashboard');
+});
+
+router.get('/reseller/kit', async (req, res, next) => {
+  if (!mysqlActive()) return res.redirect('/reseller/dashboard');
+  try {
+    const products = await resellerPortal.listPublicProducts();
+    return res.render('reseller/kit', { products: products.slice(0, 60), origin: `${req.protocol}://${req.get('host')}` });
+  } catch (error) { return next(error); }
+});
+
 router.get('/reseller/products', async (req, res, next) => {
   const q = String(req.query.q || '').trim();
   if (mysqlActive()) { try { const products=await resellerPortal.listPublicProducts(q); return res.render('reseller/products',{products,searchQuery:q,allowOrderCreation:true,canonicalCatalog:true}); } catch(error) { return next(error); } }

@@ -31,7 +31,8 @@ function parseArgs(argv) {
     return;
   }
   const result = await settlementRepository.processMaturedSettlements({ returnWindowDays: options.returnWindowDays, actor: { type: 'system' } });
-  console.log(JSON.stringify({ ...result, mode: 'apply' }));
+  const bonuses = await require('../src/repositories/resellerBonusRepository').runCycle({ actor: { type: 'system' } });
+  console.log(JSON.stringify({ ...result, bonuses, mode: 'apply' }));
 })().catch((error) => {
   console.error(`Matured settlement processing failed: ${error.message}`);
   process.exitCode = 1;

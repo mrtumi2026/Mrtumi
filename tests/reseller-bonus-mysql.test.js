@@ -1,0 +1,174 @@
+'use strict';
+
+/** Reseller referral, team, level, target and bonus withdrawal rules. */
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const MYSQL_HOST = String(process.env.MYSQL_TEST_HOST || '').trim();
+if (process.env.MYSQL_TEST_REQUIRED === 'true' && !MYSQL_HOST) throw new Error('MYSQL_TEST_REQUIRED=true, but MYSQL_TEST_HOST was not provided.');
+process.env.NODE_ENV = 'test';
+process.env.LOG_SILENT = 'true';
+if (MYSQL_HOST) {
+  process.env.DB_CLIENT = 'mysql';
+  process.env.DB_HOST = MYSQL_HOST;
+  process.env.DB_PORT = String(process.env.MYSQL_TEST_PORT || 3306);
+  process.env.DB_NAME = process.env.MYSQL_TEST_DB || 'mrtumi_test';
+  process.env.DB_USER = process.env.MYSQL_TEST_USER || 'mrtumi_test';
+  process.env.DB_PASSWORD = process.env.MYSQL_TEST_PASSWORD || 'mrtumi_test_pw';
+}
+
+describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
+  const { getPool, createQueryClient, closePool } = require('../src/db/mysqlPool');
+  const { resetDisposableMysqlDatabase } = require('../scripts/qa/mysql-test-database');
+  const bonus = require('../src/repositories/resellerBonusRepository');
+  const portal = require('../src/repositories/resellerPortalRepository');
+  const regFee = require('../src/repositories/resellerRegFeeRepository');
+  const withdrawals = require('../src/repositories/partnerWithdrawalRepository');
+  const admin = require('../src/repositories/adminResellerCommerceRepository');
+  const actor = { id: null, ip: '127.0.0.1', userAgent: 'test' };
+  const password = 'Reseller-Test-2026';
+  let db; let category; let product; let seq = 0;
+
+  before(async () => {
+    db = createQueryClient(getPool()); await resetDisposableMysqlDatabase(getPool());
+    category = (await db.execute("INSERT INTO categories (name_bn,name_en,slug,status) VALUES ('পরীক্ষা','Test','bonus-test',1)")).insertId;
+    product = (await db.execute("INSERT INTO products (sku,slug,name_bn,name_en,category_id,regular_price_paisa,sale_price_paisa,stock_on_hand,approval_status,status) VALUES ('BON-1','bon-1','পণ্য','Product',?,100000,100000,500,'approved',1)", [category])).insertId;
+  });
+  after(async () => { if (MYSQL_HOST) await closePool(); });
+
+  // A delivered, paid reseller order whose delivery was `daysAgo` days ago; platform earns `revenue`.
+  async function order(resellerId, { phone, daysAgo = 30, revenue = 10000, paid = true, status = 'delivered' } = {}) {
+    seq += 1;
+    const customerPhone = phone || `0172000${String(1000 + seq)}`;
+    const id = (await db.execute("INSERT INTO orders (invoice_no,reseller_id,customer_name,customer_phone,shipping_address,order_status,payment_status,order_channel) VALUES (?,?,?,?,?,?,?,'reseller')", [`INV-B${seq}`, resellerId, 'Buyer', customerPhone, 'Dhaka', status, paid ? 'paid' : 'unpaid'])).insertId;
+    const item = (await db.execute('INSERT INTO order_items (order_id,product_id,product_name,qty,unit_price_paisa,line_total_paisa) VALUES (?,?,?,?,?,?)', [id, product, 'Product', 1, 100000, 100000])).insertId;
+    await db.execute("INSERT INTO reseller_order_price_snapshots (order_item_id,pricing_mode,quantity,official_unit_price_paisa,customer_unit_price_paisa,vendor_entitlement_unit_paisa,platform_revenue_paisa,snapshot_json) VALUES (?,'reseller',1,100000,100000,80000,?,'{}')", [item, revenue]);
+    await db.execute("INSERT INTO order_status_history (order_id,to_status,created_at) VALUES (?,'delivered',DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY))", [id, daysAgo]);
+    return id;
+  }
+  const reseller = async (n, extra = {}) => portal.register({ name: `R${n}`, phone: `0171100${String(n).padStart(4, '0')}`, password, ...extra });
+  const settingsForm = (over = {}) => ({ enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', lv_silver_orders: '2', lv_silver_bonus: '3', lv_gold_orders: '5', lv_gold_bonus: '6', lv_diamond_orders: '9', lv_diamond_bonus: '10', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', ...over });
+  let buyerId = null;
+  const claim = async (orderId) => {
+    if (!buyerId) buyerId = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Buyer','01712345699','x',1)")).insertId;
+    await db.execute("INSERT INTO customer_return_requests (order_id,customer_id,claim_type,reason,status) VALUES (?,?,'return','test','requested')", [orderId, buyerId]);
+  };
+  const wallet = (id) => db.queryOne('SELECT available_balance,bonus_balance FROM partner_wallets WHERE reseller_id=?', [id]);
+
+  test('bonuses are off until switched on, and the settings are validated', async () => {
+    const a = await reseller(1);
+    await order(a.id);
+    const off = await bonus.runCycle({ actor });
+    assert.equal(off.skipped, true);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ budget_pct: '120' }), actor), /বাজেট/);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ lv_gold_orders: '1' }), actor), /সিলভার/);
+    await bonus.saveConfig(settingsForm(), actor);
+    assert.equal((await bonus.getConfig()).enabled, true);
+  });
+
+  test('a referral link or team link waives the fee; a plain sign-up pays ৳1000', async () => {
+    await regFee.saveRegFeeSettings({ enabled: '1', amount_bdt: '1000' }, actor);
+    const leader = await reseller(10);
+    await db.execute('UPDATE resellers SET verified=1 WHERE id=?', [leader.id]);
+    assert.equal(leader.registration_fee_paisa, 100000);
+    const { code } = await require('../src/services/referralService').getOrCreateReferralCode('reseller', leader.id);
+    const invited = await reseller(11, { ref: code });
+    assert.equal(invited.registration_fee_paisa, 0);
+    const team = await bonus.createTeam(leader.id, 'Dhaka Stars');
+    const member = await reseller(12, { team: team.code });
+    assert.equal(member.registration_fee_paisa, 0);
+    assert.equal((await db.queryOne('SELECT team_id FROM resellers WHERE id=?', [member.id])).team_id, team.id);
+    const plain = await reseller(13, { ref: 'MT-RNOPE-0000', team: 'TNOPE' });
+    assert.equal(plain.registration_fee_paisa, 100000);
+    await db.execute('UPDATE resellers SET verified=1 WHERE id=?', [member.id]);
+    await assert.rejects(() => bonus.createTeam(member.id, 'Second Team'), /সদস্য/);
+    await regFee.saveRegFeeSettings({ enabled: '0', amount_bdt: '' }, actor);
+  });
+
+  test('only delivered, paid, past-window, never-returned orders earn a bonus', async () => {
+    const r = await reseller(20);
+    const early = await order(r.id, { daysAgo: 1 });
+    const unpaid = await order(r.id, { paid: false });
+    const returned = await order(r.id);
+    await claim(returned);
+    const good1 = await order(r.id);
+    const good2 = await order(r.id);
+    await bonus.runCycle({ actor });
+    const rows = await db.queryAll("SELECT order_id FROM reseller_bonuses WHERE reseller_id=? AND kind='level'", [r.id]);
+    const ids = rows.map((x) => Number(x.order_id));
+    assert.ok(ids.includes(good1) && ids.includes(good2));
+    assert.ok(!ids.includes(early) && !ids.includes(unpaid) && !ids.includes(returned));
+  });
+
+  test('the monthly budget caps every bonus and an order with no platform income earns nothing', async () => {
+    const r = await reseller(30);
+    await bonus.saveConfig(settingsForm({ budget_pct: '10', lv_silver_orders: '1', lv_silver_bonus: '50', lv_gold_orders: '2', lv_gold_bonus: '50', lv_diamond_orders: '3', lv_diamond_bonus: '50' }), actor);
+    await order(r.id, { revenue: 0 });
+    await bonus.runCycle({ actor });
+    assert.equal((await db.queryOne('SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=?', [r.id])).n, 0);
+    // revenue ৳100 -> 10% = ৳10 budget this month; a ৳50 bonus does not fit.
+    await order(r.id, { revenue: 10000 });
+    await bonus.runCycle({ actor });
+    assert.equal((await db.queryOne('SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=?', [r.id])).n, 0);
+    await bonus.saveConfig(settingsForm(), actor);
+  });
+
+  test('the referral bonus is paid on the invited reseller\'s first qualified order', async () => {
+    const inviter = await reseller(40);
+    const invited = await reseller(41, { ref: (await require('../src/services/referralService').getOrCreateReferralCode('reseller', inviter.id)).code });
+    await bonus.runCycle({ actor });
+    assert.equal((await db.queryOne("SELECT COUNT(*) AS n FROM reseller_bonuses WHERE kind='referral' AND referee_id=?", [invited.id])).n, 0, 'no bonus before an order');
+    await order(invited.id, { revenue: 100000 });
+    await bonus.runCycle({ actor });
+    await bonus.runCycle({ actor });
+    const rows = await db.queryAll("SELECT reseller_id,amount_paisa FROM reseller_bonuses WHERE kind='referral' AND referee_id=?", [invited.id]);
+    assert.equal(rows.length, 1);
+    assert.equal(Number(rows[0].reseller_id), inviter.id);
+    assert.equal(Number(rows[0].amount_paisa), 5000);
+  });
+
+  test('a team leader earns on member orders; own phone and a fourth order from one phone do not count', async () => {
+    const leader = await reseller(50);
+    await db.execute('UPDATE resellers SET verified=1 WHERE id=?', [leader.id]);
+    const team = await bonus.createTeam(leader.id, 'Team Fifty');
+    const member = await reseller(51, { team: team.code });
+    const own = await order(member.id, { phone: member.phone });
+    const same = [];
+    for (let i = 0; i < 4; i += 1) same.push(await order(member.id, { phone: '01733333333', revenue: 100000 }));
+    await bonus.runCycle({ actor });
+    const lead = await db.queryAll("SELECT order_id FROM reseller_bonuses WHERE reseller_id=? AND kind='team_order'", [leader.id]);
+    const ids = lead.map((x) => Number(x.order_id));
+    assert.ok(!ids.includes(own), 'own phone is not counted');
+    assert.equal(ids.length, 3, 'only three orders per customer phone per month');
+  });
+
+  test('bonus money stays apart and cannot be withdrawn alone; with ৳500 earning the bonus comes too', async () => {
+    const r = await reseller(60);
+    await db.execute('INSERT IGNORE INTO partner_wallets(reseller_id,available_balance,bonus_balance) VALUES(?,?,?)', [r.id, 20000, 15000]);
+    await assert.rejects(() => withdrawals.requestResellerWithdrawal(r.id, { amount: '500', accountNumber: '01711111111' }), /৫০০/);
+    await db.execute('UPDATE partner_wallets SET available_balance=50000 WHERE reseller_id=?', [r.id]);
+    await db.execute('UPDATE resellers SET balance_paisa=50000 WHERE id=?', [r.id]);
+    await assert.rejects(() => withdrawals.requestResellerWithdrawal(r.id, { amount: '100', accountNumber: '01711111111' }), /minimum/i);
+    await assert.rejects(() => withdrawals.requestResellerWithdrawal(r.id, { amount: '700', accountNumber: '01711111111' }), /মিলিয়েও/);
+    const req = await withdrawals.requestResellerWithdrawal(r.id, { amount: '600', accountNumber: '01711111111' });
+    const row = await db.queryOne('SELECT amount_paisa,bonus_paisa FROM reseller_transactions WHERE id=?', [req.id]);
+    assert.equal(Number(row.amount_paisa), 60000);
+    assert.equal(Number(row.bonus_paisa), 10000, 'the part above the earning comes from the bonus');
+    await admin.decideWithdrawal({ partnerType: 'reseller', requestId: req.id, decision: 'approve' }, actor);
+    const after = await wallet(r.id);
+    assert.equal(Number(after.available_balance), 0);
+    assert.equal(Number(after.bonus_balance), 5000);
+  });
+
+  test('a bonus is taken back from the bonus balance when its order is returned later', async () => {
+    const r = await reseller(70);
+    await bonus.saveConfig(settingsForm({ lv_silver_orders: '1', lv_silver_bonus: '3', lv_gold_orders: '5', lv_diamond_orders: '9' }), actor);
+    const id = await order(r.id, { revenue: 100000 });
+    await bonus.runCycle({ actor });
+    const before = Number((await wallet(r.id)).bonus_balance);
+    assert.equal(before, 300);
+    await claim(id);
+    const result = await bonus.runCycle({ actor });
+    assert.equal(result.reversed >= 1, true);
+    assert.equal(Number((await wallet(r.id)).bonus_balance), 0);
+  });
+});

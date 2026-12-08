@@ -16,6 +16,7 @@ const actor = (req) => ({ id: req.adminUser?.id || null, ip: req.ip || '', userA
 router.use('/admin/reseller-commerce', requireAdmin, requirePermission('resellers.manage'));
 // The product pages show the saved affiliate and reseller offer.
 router.use('/admin/reseller-commerce', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
+router.use('/admin/reseller-bonus', requireAdmin, requirePermission('resellers.manage'));
 const write = (handler) => [requireCsrf, asyncHandler(handler)];
 
 router.get('/admin/reseller-commerce', asyncHandler(async (req, res) => {
@@ -61,6 +62,7 @@ router.post('/admin/reseller-commerce/resellers/:id/branding', ...write(async (r
 router.post('/admin/reseller-commerce/settlements/release-matured', ...write(async (req, res) => {
   const settings = await repo.getCommerceSettings();
   const result = await settlementRepo.processMaturedSettlements({ returnWindowDays: await settlementRepo.releaseWaitDays(settings.return_window_days), actor: actor(req) });
+  try { await require('../repositories/resellerBonusRepository').runCycle({ actor: actor(req) }); } catch (_bonusError) { /* bonuses are retried on the next release */ }
   req.session.flash = { type: 'success', message: req.locale === 'en'
     ? `Released ${result.releasedCount} matured sub-orders (${result.maturedCount} eligible) and ${result.ownOrderReleasedCount} own-product reseller earnings.`
     : `টাকা ছাড় হয়েছে: ভেন্ডর সাব-অর্ডার ${result.releasedCount}টি (যোগ্য ছিল ${result.maturedCount}টি), রিসেলারের নিজস্ব পণ্যের আয় ${result.ownOrderReleasedCount}টি।` };
@@ -79,6 +81,28 @@ router.post('/admin/reseller-commerce/reseller-orders/:id/confirm-payment', ...w
 router.post('/admin/reseller-commerce/withdrawals/:type/:id', ...write(async (req, res) => {
   await repo.decideWithdrawal({ partnerType: req.params.type, requestId: req.params.id, decision: req.body.decision, reason: req.body.reason }, actor(req));
   req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Withdrawal decision recorded.' : 'টাকা তোলার সিদ্ধান্ত সংরক্ষণ হয়েছে।' }; res.redirect('/admin/reseller-commerce#wallets');
+}));
+
+router.get('/admin/reseller-bonus', asyncHandler(async (req, res) => {
+  if (env.db.client !== 'mysql') return res.status(503).render('admin/error', { message: 'Reseller bonuses require MySQL.' });
+  const overview = await require('../repositories/resellerBonusRepository').adminOverview();
+  const flash = req.session.flash || null; delete req.session.flash;
+  res.render('admin/reseller-bonus', { ...overview, flash, levelNames: require('../repositories/resellerBonusRepository').LEVEL_NAMES });
+}));
+router.post('/admin/reseller-bonus/settings', ...write(async (req, res) => {
+  try {
+    await require('../repositories/resellerBonusRepository').saveConfig(req.body, actor(req));
+    req.session.flash = { type: 'success', message: 'বোনাস সেটিংস সেভ হয়েছে।' };
+  } catch (error) {
+    if (!error.statusCode || error.statusCode >= 500) throw error;
+    req.session.flash = { type: 'error', message: error.message };
+  }
+  res.redirect('/admin/reseller-bonus');
+}));
+router.post('/admin/reseller-bonus/run', ...write(async (req, res) => {
+  const r = await require('../repositories/resellerBonusRepository').runCycle({ actor: actor(req) });
+  req.session.flash = { type: 'success', message: r.skipped ? 'বোনাস বন্ধ আছে, তাই কিছু দেওয়া হয়নি।' : `বোনাস দেওয়া হয়েছে ${r.paid}টি (মোট ৳${(r.paidPaisa / 100).toFixed(2)}), ফেরত নেওয়া ${r.reversed}টি।` };
+  res.redirect('/admin/reseller-bonus');
 }));
 
 module.exports = router;
