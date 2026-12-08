@@ -222,6 +222,22 @@ describe('Per-product commission — MySQL', { skip: !MYSQL_HOST && 'SKIPPED loc
     await assert.rejects(() => resellerOrders.quote({ productId: owned, mode: 'marketplace_official', quantity: 1 }), 'a product with variants needs one chosen');
   });
 
+  test('a reseller referral link waives the registration fee; without it the fee applies', async () => {
+    const password = 'Reseller-Test-2026';
+    const referral = require('../src/services/referralService');
+    await regFee.saveRegFeeSettings({ enabled: '1', amount_bdt: '1000' }, actor);
+    const inviter = await portal.register({ name: 'Inviter', phone: '01711220041', password });
+    assert.equal(inviter.registration_fee_paisa, 100000);
+    const { code } = await referral.getOrCreateReferralCode('reseller', inviter.id);
+    const invited = await portal.register({ name: 'Invited', phone: '01711220042', password, ref: code });
+    assert.equal(invited.registration_fee_paisa, 0);
+    assert.equal(invited.referred, true);
+    const bad = await portal.register({ name: 'NoRef', phone: '01711220043', password, ref: 'MT-RXXXX-0000' });
+    assert.equal(bad.registration_fee_paisa, 100000);
+    assert.equal(await portal.countReferred(inviter.id), 1);
+    await regFee.saveRegFeeSettings({ enabled: '0', amount_bdt: '' }, actor);
+  });
+
   test('the registration fee is off at first, then blocks verification until it is settled', async () => {
     const methods = [{ code: 'bkash_manual', name: 'bKash' }];
     const password = 'Reseller-Test-2026';

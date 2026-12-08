@@ -13,6 +13,8 @@ const { registerIpCeiling } = require('../middleware/publicSubmitGuard');
 const { revokeActorSessions } = require('../repositories/sessionRepository');
 const { env } = require('../config/env');
 const resellerPortal = require('../repositories/resellerPortalRepository');
+const { getPool, createQueryClient } = require('../db/mysqlPool');
+const referralService = require('../services/referralService');
 const regFeeRepo = require('../repositories/resellerRegFeeRepository');
 const partnerWithdrawalRepository = require('../repositories/partnerWithdrawalRepository');
 const phase08Repository = require('../repositories/phase08Repository');
@@ -99,13 +101,15 @@ router.get('/reseller/register', async (req, res, next) => {
   if (req.session) delete req.session.resellerUser;
   try {
     const regFee = mysqlActive() ? await regFeeRepo.getRegFeeSettings() : null;
-    return res.render('reseller/auth', { mode: 'register', error: null, regFee });
+    const refCode = typeof req.query.ref === 'string' ? req.query.ref.trim().slice(0, 32) : '';
+    const refValid = Boolean(refCode && mysqlActive() && await resellerPortal.findReferrerId(createQueryClient(getPool()), refCode));
+    return res.render('reseller/auth', { mode: 'register', error: null, regFee, refCode, refValid });
   } catch (error) { return next(error); }
 });
 
 router.post('/reseller/register', registerIpCeiling, requireCsrf, async (req, res, next) => {
-  const { name, shop_name, phone, email, password } = req.body;
-  if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password }); const fee = Number(reseller.registration_fee_paisa || 0); delete reseller.registration_fee_paisa; return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', fee ? `রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেজিস্ট্রেশন ফি ৳${fee / 100} জমা দিন; ফি ও যাচাই শেষ হলে অর্ডার করতে পারবেন।` : 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।'); return res.redirect(fee ? '/reseller/registration-fee' : '/reseller/dashboard'); }); } catch (error) { return next(error); } }
+  const { name, shop_name, phone, email, password, ref } = req.body;
+  if (mysqlActive()) { try { const reseller = await resellerPortal.register({ name, shop_name, phone, email, password, ref }); const fee = Number(reseller.registration_fee_paisa || 0); delete reseller.registration_fee_paisa; return rotateResellerSession(req, reseller, error => { if (error) return next(error); req.flash('success', fee ? `রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেজিস্ট্রেশন ফি ৳${fee / 100} জমা দিন; ফি ও যাচাই শেষ হলে অর্ডার করতে পারবেন।` : (reseller.referred ? 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। রেফারেলের জন্য রেজিস্ট্রেশন ফি লাগবে না। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।' : 'রিসেলার অ্যাকাউন্ট তৈরি হয়েছে। যাচাইকরণের পর আর্থিক সুবিধা চালু হবে।')); return res.redirect(fee ? '/reseller/registration-fee' : '/reseller/dashboard'); }); } catch (error) { return next(error); } }
   if (!name || !phone || !password) {
     return res.render('reseller/auth', {
       mode: 'register',
@@ -166,15 +170,19 @@ router.get('/reseller/dashboard', async (req, res, next) => {
   if (mysqlActive()) {
     try {
       const id = req.session.resellerUser.id;
-      const [reseller, summary, orders, hotProducts, regFeeStatus] = await Promise.all([
+      const origin = `${req.protocol}://${req.get('host')}`;
+      const [reseller, summary, orders, hotProducts, regFeeStatus, refInfo, referredCount] = await Promise.all([
         resellerPortal.getProfile(id),
         resellerPortal.getDashboardSummary(id),
         resellerPortal.listOrders(id, { page: 1, perPage: 8 }),
         resellerPortal.listPublicProducts(),
-        regFeeRepo.getRegFeeStatus(id)
+        regFeeRepo.getRegFeeStatus(id),
+        referralService.getOrCreateReferralCode('reseller', id, origin),
+        resellerPortal.countReferred(id)
       ]);
       return res.render('reseller/dashboard', {
         regFeeStatus,
+        resellerReferral: { link: refInfo.code ? `${origin}/reseller/register?ref=${encodeURIComponent(refInfo.code)}` : '', code: refInfo.code || '', count: referredCount },
         reseller,
         totalOrders: Number(summary.total_orders || 0),
         deliveredCount: Number(summary.delivered_orders || 0),

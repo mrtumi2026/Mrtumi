@@ -82,6 +82,22 @@ async function authenticate(identifier, password, pool) {
   };
 }
 
+// The id of the active reseller who owns this referral code, or null.
+async function findReferrerId(tx, rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (code.length < 4 || code.length > 32) return null;
+  const row = await tx.queryOne(
+    "SELECT rc.actor_id FROM referral_codes rc JOIN resellers r ON r.id=rc.actor_id AND r.status=1 WHERE rc.code=? AND rc.actor_type='reseller' AND rc.is_active=1 LIMIT 1",
+    [code]
+  );
+  return row ? Number(row.actor_id) : null;
+}
+
+async function countReferred(resellerId, pool) {
+  const row = await client(pool).queryOne('SELECT COUNT(*) AS n FROM resellers WHERE referred_by_reseller_id=?', [requirePositiveInt(resellerId, 'Reseller ID')]);
+  return Number(row?.n || 0);
+}
+
 async function register(input, pool) {
   assertMysql();
   const name = text(input.name, 'Name', 191, { required: true });
@@ -94,16 +110,19 @@ async function register(input, pool) {
     return await withTransaction(async (tx) => {
       // The fee in force now is stored with the account, so a later change does not affect it.
       const fee = await getRegFeeSettings(tx);
-      const feePaisa = fee.enabled ? fee.amountPaisa : 0;
+      // A valid reseller referral code means the fee is waived for this sign-up.
+      const referrerId = await findReferrerId(tx, input.ref);
+      const feePaisa = fee.enabled && !referrerId ? fee.amountPaisa : 0;
       const result = await tx.execute(
-        'INSERT INTO resellers(name,shop_name,phone,email,password_hash,verified,status,registration_fee_paisa) VALUES(?,?,?,?,?,0,1,?)',
-        [name, shop, phone, email || null, passwordHash, feePaisa]
+        'INSERT INTO resellers(name,shop_name,phone,email,password_hash,verified,status,registration_fee_paisa,referred_by_reseller_id) VALUES(?,?,?,?,?,0,1,?,?)',
+        [name, shop, phone, email || null, passwordHash, feePaisa, referrerId]
       );
+      if (referrerId) await tx.execute("UPDATE referral_codes SET conversions_count = conversions_count + 1 WHERE actor_type='reseller' AND actor_id=?", [referrerId]);
       await tx.execute(
         "INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,before_json,after_json) VALUES('reseller',?,'reseller.account.registered','reseller',?,'{}',?)",
         [result.insertId, String(result.insertId), JSON.stringify({ created: true, verified: false })]
       );
-      return { id: Number(result.insertId), name, shop_name: shop, phone, email, verified: 0, registration_fee_paisa: feePaisa };
+      return { id: Number(result.insertId), name, shop_name: shop, phone, email, verified: 0, registration_fee_paisa: feePaisa, referred: Boolean(referrerId) };
     }, { pool });
   } catch (error) {
     if (error.code === 'DB_DUPLICATE_ENTRY') {
@@ -395,6 +414,8 @@ module.exports = {
   createDepositRequest, createRegFeePayment,
   authenticate,
   register,
+  findReferrerId,
+  countReferred,
   getProfile,
   updateProfile,
   getDashboardSummary,
