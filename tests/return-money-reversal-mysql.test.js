@@ -264,7 +264,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
     await ageDelivery(order.id);
     await release();
     const tx = await one("SELECT amount_paisa,metadata_json FROM partner_transactions WHERE idempotency_key=?", [`settle:reseller-order:${order.id}`]);
-    assert.deepEqual([Number(tx.amount_paisa), (typeof tx.metadata_json === 'string' ? JSON.parse(tx.metadata_json) : tx.metadata_json).feePaisa], [8500, 1500], '15% of ৳100 profit is kept');
+    assert.deepEqual([Number(tx.amount_paisa), (typeof tx.metadata_json === 'string' ? JSON.parse(tx.metadata_json) : tx.metadata_json).feePaisa], [17000, 3000], '15% of ৳200 profit is kept');
   });
 
   test('a rejected return puts the order back and does not block the money', async () => {
