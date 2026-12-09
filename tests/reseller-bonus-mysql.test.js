@@ -1,6 +1,6 @@
 'use strict';
 
-/** Reseller referral, team, level, target and bonus withdrawal rules. */
+/** Reseller referral, team, target, fee-step status and bonus withdrawal rules. */
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const MYSQL_HOST = String(process.env.MYSQL_TEST_HOST || '').trim();
@@ -46,7 +46,15 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     return id;
   }
   const reseller = async (n, extra = {}) => portal.register({ name: `R${n}`, phone: `0171100${String(n).padStart(4, '0')}`, password, ...extra });
-  const settingsForm = (over = {}) => ({ enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', lv_silver_orders: '2', lv_silver_bonus: '3', lv_gold_orders: '5', lv_gold_bonus: '6', lv_diamond_orders: '9', lv_diamond_bonus: '10', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', wf_base: '5', wf_silver: '4.5', wf_gold: '4', wf_diamond: '3', ...over });
+  // A team leader plus a member: the member's qualified orders earn the leader a team-order bonus.
+  const teamOf = async (n) => {
+    const leader = await reseller(n);
+    await db.execute('UPDATE resellers SET verified=1 WHERE id=?', [leader.id]);
+    const team = await bonus.createTeam(leader.id, `Team ${n}`);
+    const member = await reseller(n + 1, { team: team.code });
+    return { leader, member };
+  };
+  const settingsForm = (over = {}) => ({ enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', wf_base: '5', wf_silver: '4.5', wf_gold: '4', wf_diamond: '3', ...over });
   let buyerId = null;
   const claim = async (orderId) => {
     if (!buyerId) buyerId = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Buyer','01712345699','x',1)")).insertId;
@@ -60,8 +68,7 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     const off = await bonus.runCycle({ actor });
     assert.equal(off.skipped, true);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ budget_pct: '120' }), actor), /বাজেট/);
-    await assert.rejects(() => bonus.saveConfig(settingsForm({ lv_gold_orders: '1' }), actor), /সিলভার/);
-    await assert.rejects(() => bonus.saveConfig(settingsForm({ wf_gold: '6' }), actor), /লেভেলে কমতে/);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ wf_gold: '6' }), actor), /স্টেটাসে কমতে/);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ wf_base: '25' }), actor), /২০ শতাংশ/);
     await bonus.saveConfig(settingsForm(), actor);
     assert.equal((await bonus.getConfig()).enabled, true);
@@ -87,30 +94,30 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
   });
 
   test('only delivered, paid, past-window, never-returned orders earn a bonus', async () => {
-    const r = await reseller(20);
-    const early = await order(r.id, { daysAgo: 1 });
-    const unpaid = await order(r.id, { paid: false });
-    const returned = await order(r.id);
+    const { leader, member } = await teamOf(20);
+    const early = await order(member.id, { daysAgo: 1 });
+    const unpaid = await order(member.id, { paid: false });
+    const returned = await order(member.id);
     await claim(returned);
-    const good1 = await order(r.id);
-    const good2 = await order(r.id);
+    const good1 = await order(member.id);
+    const good2 = await order(member.id);
     await bonus.runCycle({ actor });
-    const rows = await db.queryAll("SELECT order_id FROM reseller_bonuses WHERE reseller_id=? AND kind='level'", [r.id]);
+    const rows = await db.queryAll("SELECT order_id FROM reseller_bonuses WHERE reseller_id=? AND kind='team_order'", [leader.id]);
     const ids = rows.map((x) => Number(x.order_id));
     assert.ok(ids.includes(good1) && ids.includes(good2));
     assert.ok(!ids.includes(early) && !ids.includes(unpaid) && !ids.includes(returned));
   });
 
   test('the monthly budget caps every bonus and an order with no platform income earns nothing', async () => {
-    const r = await reseller(30);
-    await bonus.saveConfig(settingsForm({ budget_pct: '10', lv_silver_orders: '1', lv_silver_bonus: '50', lv_gold_orders: '2', lv_gold_bonus: '50', lv_diamond_orders: '3', lv_diamond_bonus: '50' }), actor);
-    await order(r.id, { revenue: 0 });
+    const { leader, member } = await teamOf(30);
+    await bonus.saveConfig(settingsForm({ budget_pct: '10', team_order_bonus: '50' }), actor);
+    await order(member.id, { revenue: 0 });
     await bonus.runCycle({ actor });
-    assert.equal((await db.queryOne('SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=?', [r.id])).n, 0);
+    assert.equal((await db.queryOne('SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=?', [leader.id])).n, 0);
     // revenue ৳100 -> 10% = ৳10 budget this month; a ৳50 bonus does not fit.
-    await order(r.id, { revenue: 10000 });
+    await order(member.id, { revenue: 10000 });
     await bonus.runCycle({ actor });
-    assert.equal((await db.queryOne('SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=?', [r.id])).n, 0);
+    assert.equal((await db.queryOne('SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=?', [leader.id])).n, 0);
     await bonus.saveConfig(settingsForm(), actor);
   });
 
@@ -156,58 +163,52 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     assert.equal(Number(row.amount_paisa), 60000);
     assert.equal(Number(row.bonus_paisa), 10000, 'the part above the earning comes from the bonus');
     const fee = await db.queryOne('SELECT fee_paisa FROM reseller_transactions WHERE id=?', [req.id]);
-    assert.equal(Number(fee.fee_paisa), 3000, '5% of ৳600 for a reseller with no level yet');
+    assert.equal(Number(fee.fee_paisa), 3000, '5% of ৳600 for a reseller on the Start status');
     await admin.decideWithdrawal({ partnerType: 'reseller', requestId: req.id, decision: 'approve' }, actor);
     const after = await wallet(r.id);
     assert.equal(Number(after.available_balance), 0);
     assert.equal(Number(after.bonus_balance), 5000);
   });
 
-  test('the withdrawal fee falls as the level rises', async () => {
+  test('the withdrawal fee falls as the status (profit of the month) rises', async () => {
     const r = await reseller(80);
     assert.equal((await bonus.withdrawFeeFor(r.id)).bps, 500);
-    await bonus.saveConfig(settingsForm({ lv_silver_orders: '1', lv_silver_bonus: '0', lv_gold_orders: '5', lv_diamond_orders: '9' }), actor);
     const config = await bonus.getConfig();
     assert.deepEqual(config.withdrawFeeBps, [500, 450, 400, 300]);
-    assert.equal(bonus.levelOf(config, 0), null);
-    assert.equal(bonus.levelOf(config, 1).slug, 'silver');
-    assert.equal(bonus.levelOf(config, 9).slug, 'diamond');
-    // The live check needs an order delivered this month and already past the return window.
-    if (new Date().getUTCDate() >= 12) {
-      await db.execute("UPDATE reseller_commerce_settings SET return_window_days=0 WHERE id=1").catch(() => null);
-      const id = await order(r.id, { daysAgo: 0 });
-      await db.execute("UPDATE order_status_history SET created_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE order_id=?", [id]);
-      assert.equal((await bonus.withdrawFeeFor(r.id)).bps, 450);
-    }
+    const rel = (key, gross) => db.execute("INSERT INTO partner_transactions(reseller_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json) VALUES(?,?,'settlement_release',?,'available',?)", [r.id, key, gross, JSON.stringify({ orderId: 1, grossPaisa: gross, feePaisa: 0, feeBps: 0 })]);
+    await rel('wf:1', 299999);
+    assert.deepEqual([(await bonus.withdrawFeeFor(r.id)).bps, (await bonus.withdrawFeeFor(r.id)).statusKey], [500, 'start']);
+    await rel('wf:2', 1);
+    assert.deepEqual([(await bonus.withdrawFeeFor(r.id)).bps, (await bonus.withdrawFeeFor(r.id)).statusKey], [450, 'silver']);
+    await rel('wf:3', 500000);
+    assert.equal((await bonus.withdrawFeeFor(r.id)).statusKey, 'gold');
+    await rel('wf:4', 1200000);
+    assert.deepEqual([(await bonus.withdrawFeeFor(r.id)).bps, (await bonus.withdrawFeeFor(r.id)).statusKey], [300, 'diamond']);
   });
 
   test('a bonus is taken back from the bonus balance when its order is returned later', async () => {
-    const r = await reseller(70);
-    await bonus.saveConfig(settingsForm({ lv_silver_orders: '1', lv_silver_bonus: '3', lv_gold_orders: '5', lv_diamond_orders: '9' }), actor);
-    const id = await order(r.id, { revenue: 100000 });
+    const { leader, member } = await teamOf(70);
+    await bonus.saveConfig(settingsForm({ team_order_bonus: '3' }), actor);
+    const id = await order(member.id, { revenue: 100000 });
     await bonus.runCycle({ actor });
-    const before = Number((await wallet(r.id)).bonus_balance);
+    const before = Number((await wallet(leader.id)).bonus_balance);
     assert.equal(before, 300);
     await claim(id);
     const result = await bonus.runCycle({ actor });
     assert.equal(result.reversed >= 1, true);
-    assert.equal(Number((await wallet(r.id)).bonus_balance), 0);
+    assert.equal(Number((await wallet(leader.id)).bonus_balance), 0);
   });
 
-  test('sale fee follows the level, defaults are 15/12/10 and withdrawal fee is 0; level bonus is a share of the fee kept', async () => {
+  test('defaults: sale fee steps 15/12/11/10, withdrawal fee 0, no level bonus or cashback', async () => {
     const d = bonus.DEFAULTS;
     assert.deepEqual(d.saleFeeBps, [1500, 1200, 1100, 1000]);
     assert.deepEqual(d.saleSlabLimitsPaisa, [300000, 800000, 2000000]);
     assert.deepEqual(d.withdrawFeeBps, [0, 0, 0, 0]);
+    assert.equal(d.levels, undefined);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ sf_base: '10', sf_silver: '12', sf_gold: '10', sf_diamond: '10' }), actor), /বিক্রির ফি/);
     const r = await reseller(90);
-    await bonus.saveConfig(settingsForm({ sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10', lv_silver_orders: '1', lv_silver_bonus: '0', lv_silver_cashback: '15', lv_gold_orders: '5', lv_diamond_orders: '9', budget_pct: '100' }), actor);
+    await bonus.saveConfig(settingsForm({ sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10', budget_pct: '100' }), actor);
     assert.deepEqual(await bonus.saleFeeFor(r.id, 20000), { bps: 1500, feePaisa: 3000 });
-    const id = await order(r.id, { revenue: 100000 });
-    await db.execute("INSERT INTO partner_transactions(reseller_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json) VALUES(?,?,'settlement_release',?,'available',?)", [r.id, `settle:reseller-order:${id}`, 17000, JSON.stringify({ orderId: id, grossPaisa: 20000, feePaisa: 2400, feeBps: 1200 })]);
-    await bonus.runCycle({ actor });
-    const row = await db.queryOne("SELECT amount_paisa FROM reseller_bonuses WHERE reseller_id=? AND kind='level' AND order_id=?", [r.id, id]);
-    assert.equal(Number(row.amount_paisa), 360);
   });
 
   test('sale fee is charged in steps on the month\'s released profit and restarts every month', async () => {

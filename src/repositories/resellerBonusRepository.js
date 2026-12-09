@@ -1,6 +1,6 @@
 'use strict';
 
-// Reseller bonuses: referral, monthly level (per order), monthly target and team bonuses.
+// Reseller bonuses: referral, monthly target and team bonuses, plus the fee steps (status) by monthly profit.
 //
 // Safety rules, all enforced here:
 //  1. A bonus counts only orders that were delivered, paid, past the return window and never
@@ -26,26 +26,21 @@ const DEFAULTS = Object.freeze({
   enabled: false,
   budgetPct: 40,
   referralBonusPaisa: 5000,
-  levels: [
-    { slug: 'silver', orders: 10, bonusPaisa: 0, cashbackBps: 0 },
-    { slug: 'gold', orders: 50, bonusPaisa: 0, cashbackBps: 0 },
-    { slug: 'diamond', orders: 100, bonusPaisa: 0, cashbackBps: 0 },
-  ],
   targetOrders: 30,
   targetBonusPaisa: 30000,
   teamOrderBonusPaisa: 200,
   teamTargetOrders: 100,
   teamTargetBonusPaisa: 50000,
-  // Withdrawal fee in basis points, by level: no level, silver, gold, diamond.
+  // Withdrawal fee in basis points, by status (profit of the month): start, silver, gold, diamond.
   withdrawFeeBps: [0, 0, 0, 0],
-  // Fee kept from the reseller's profit when the earning is released: no level, silver, gold, diamond.
+  // Fee kept from the reseller's profit when the earning is released: start, silver, gold, diamond.
   saleFeeBps: [1500, 1200, 1100, 1000],
   // Sale fee is taken in steps, like income-tax slabs: the first part of the month's profit is charged at
   // saleFeeBps[0], the part above limit 1 at [1], above limit 2 at [2], above limit 3 at [3].
   saleSlabLimitsPaisa: [300000, 800000, 2000000],
 });
 
-const LEVEL_NAMES = { silver: ['Silver', 'সিলভার'], gold: ['Gold', 'গোল্ড'], diamond: ['Diamond', 'ডায়মন্ড'] };
+const LEVEL_NAMES = { start: ['Start', 'স্টার্ট'], silver: ['Silver', 'সিলভার'], gold: ['Gold', 'গোল্ড'], diamond: ['Diamond', 'ডায়মন্ড'] };
 
 const dbOf = (tx) => tx || createQueryClient(getPool());
 const int = (v, d = 0) => (Number.isSafeInteger(Number(v)) ? Number(v) : d);
@@ -58,15 +53,10 @@ function normalizeLimits(value) {
 }
 
 function normalizeConfig(raw = {}) {
-  const levels = DEFAULTS.levels.map((base, i) => {
-    const src = Array.isArray(raw.levels) ? raw.levels[i] || {} : {};
-    return { slug: base.slug, orders: int(src.orders, base.orders), bonusPaisa: int(src.bonusPaisa, base.bonusPaisa), cashbackBps: Math.min(10000, Math.max(0, int(src.cashbackBps, base.cashbackBps))) };
-  });
   return {
     enabled: raw.enabled === true,
     budgetPct: int(raw.budgetPct, DEFAULTS.budgetPct),
     referralBonusPaisa: int(raw.referralBonusPaisa, DEFAULTS.referralBonusPaisa),
-    levels,
     targetOrders: int(raw.targetOrders, DEFAULTS.targetOrders),
     targetBonusPaisa: int(raw.targetBonusPaisa, DEFAULTS.targetBonusPaisa),
     teamOrderBonusPaisa: int(raw.teamOrderBonusPaisa, DEFAULTS.teamOrderBonusPaisa),
@@ -109,10 +99,8 @@ async function saveConfig(input = {}, actor = {}) {
   const enabled = String([].concat(input.enabled ?? '0').pop()) === '1';
   const pct = Number(input.budget_pct);
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ValidationError('বোনাস বাজেট ০ থেকে ১০০ শতাংশের মধ্যে হতে হবে।');
-  const levels = DEFAULTS.levels.map((base) => ({ slug: base.slug, orders: countField(input[`lv_${base.slug}_orders`], `${LEVEL_NAMES[base.slug][1]} লেভেলের অর্ডার`), bonusPaisa: paisaField(input[`lv_${base.slug}_bonus`] ?? '0', `${LEVEL_NAMES[base.slug][1]} বোনাস`), cashbackBps: input[`lv_${base.slug}_cashback`] === undefined ? base.cashbackBps : percentField(input[`lv_${base.slug}_cashback`], 100) }));
-  if (!(levels[0].orders < levels[1].orders && levels[1].orders < levels[2].orders)) throw new ValidationError('লেভেলের অর্ডার সংখ্যা সিলভার < গোল্ড < ডায়মন্ড হতে হবে।');
   const config = {
-    enabled, budgetPct: pct, levels,
+    enabled, budgetPct: pct,
     referralBonusPaisa: paisaField(input.referral_bonus, 'রেফারেল বোনাস'),
     targetOrders: countField(input.target_orders, 'মাসিক টার্গেট'),
     targetBonusPaisa: paisaField(input.target_bonus, 'টার্গেট বোনাস'),
@@ -123,9 +111,9 @@ async function saveConfig(input = {}, actor = {}) {
     saleSlabLimitsPaisa: ['sf_limit_1', 'sf_limit_2', 'sf_limit_3'].map((k, i) => paisaField(input[k] ?? String(DEFAULTS.saleSlabLimitsPaisa[i] / 100), `বিক্রির ফি ধাপ ${i + 1} এর সীমা`)),
     withdrawFeeBps: ['wf_base', 'wf_silver', 'wf_gold', 'wf_diamond'].map((k) => percentField(input[k])),
   };
-  if (!(config.saleFeeBps[0] >= config.saleFeeBps[1] && config.saleFeeBps[1] >= config.saleFeeBps[2] && config.saleFeeBps[2] >= config.saleFeeBps[3])) throw new ValidationError('বিক্রির ফি উপরের লেভেলে কমতে হবে: শুরু ≥ সিলভার ≥ গোল্ড ≥ ডায়মন্ড।');
+  if (!(config.saleFeeBps[0] >= config.saleFeeBps[1] && config.saleFeeBps[1] >= config.saleFeeBps[2] && config.saleFeeBps[2] >= config.saleFeeBps[3])) throw new ValidationError('বিক্রির ফি উপরের স্টেটাসে কমতে হবে: শুরু ≥ সিলভার ≥ গোল্ড ≥ ডায়মন্ড।');
   if (!config.saleSlabLimitsPaisa.every((v, i) => v > 0 && (i === 0 || v > config.saleSlabLimitsPaisa[i - 1]))) throw new ValidationError('বিক্রির ফির ধাপের সীমা ছোট থেকে বড় ক্রমে হতে হবে (যেমন ৩,০০০ < ৮,০০০ < ২০,০০০)।');
-  if (!(config.withdrawFeeBps[0] >= config.withdrawFeeBps[1] && config.withdrawFeeBps[1] >= config.withdrawFeeBps[2] && config.withdrawFeeBps[2] >= config.withdrawFeeBps[3])) throw new ValidationError('উইথড্র ফি উপরের লেভেলে কমতে হবে: শুরু ≥ সিলভার ≥ গোল্ড ≥ ডায়মন্ড।');
+  if (!(config.withdrawFeeBps[0] >= config.withdrawFeeBps[1] && config.withdrawFeeBps[1] >= config.withdrawFeeBps[2] && config.withdrawFeeBps[2] >= config.withdrawFeeBps[3])) throw new ValidationError('উইথড্র ফি উপরের স্টেটাসে কমতে হবে: শুরু ≥ সিলভার ≥ গোল্ড ≥ ডায়মন্ড।');
   return withTransaction(async (tx) => {
     const before = await getConfig(tx);
     await tx.execute('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [KEY, JSON.stringify(config)]);
@@ -133,12 +121,6 @@ async function saveConfig(input = {}, actor = {}) {
       beforeState: before, afterState: config, ipAddress: actor.ip || '', userAgent: actor.userAgent || '' }, tx);
     return config;
   });
-}
-
-function levelOf(config, monthCount) {
-  let found = null;
-  for (const level of config.levels) if (monthCount >= level.orders) found = level;
-  return found;
 }
 
 // Orders that count: delivered, paid, past the return window, never returned or refunded, and not
@@ -243,19 +225,13 @@ async function runCycle({ actor = {} } = {}) {
     const active = new Set((await tx.queryAll('SELECT id FROM resellers WHERE status=1')).map((r) => Number(r.id)));
     const teams = new Map((await tx.queryAll('SELECT id,leader_id FROM reseller_teams WHERE is_active=1')).map((t) => [Number(t.id), Number(t.leader_id)]));
 
-    // 1. Level bonus per order, by the reseller's order count in that month.
-    for (const o of orders) {
-      if (!active.has(o.reseller_id)) continue;
-      const level = levelOf(config, perResellerMonth.get(`${o.reseller_id}|${o.period}`) || 0);
-      if (level) await pay({ resellerId: o.reseller_id, kind: 'level', key: `lvl:order:${o.order_id}`, orderId: o.order_id, period: o.period, amountPaisa: level.bonusPaisa + Math.floor((o.fee_paisa * level.cashbackBps) / 10000), note: level.slug });
-    }
-    // 2. Team bonus per order of a member, paid to the team leader.
+    // 1. Team bonus per order of a member, paid to the team leader.
     for (const o of orders) {
       const leader = o.team_id ? teams.get(o.team_id) : null;
       if (!leader || leader === o.reseller_id || !active.has(leader)) continue;
       await pay({ resellerId: leader, kind: 'team_order', key: `tm:order:${o.order_id}`, orderId: o.order_id, period: o.period, amountPaisa: config.teamOrderBonusPaisa, note: `team ${o.team_id}` });
     }
-    // 3. Referral bonus when the invited reseller has a first qualifying order.
+    // 2. Referral bonus when the invited reseller has a first qualifying order.
     const referred = await tx.queryAll('SELECT r.id, r.referred_by_reseller_id AS referrer, r.phone, p.phone AS referrer_phone FROM resellers r JOIN resellers p ON p.id=r.referred_by_reseller_id WHERE r.referred_by_reseller_id IS NOT NULL');
     const firstOrder = new Map();
     for (const o of orders) if (!firstOrder.has(o.reseller_id)) firstOrder.set(o.reseller_id, o);
@@ -265,7 +241,7 @@ async function runCycle({ actor = {} } = {}) {
       if (!first || !active.has(referrer) || referrer === Number(r.id) || String(r.phone) === String(r.referrer_phone)) continue;
       await pay({ resellerId: referrer, kind: 'referral', key: `ref:referee:${r.id}`, refereeId: Number(r.id), period: first.period, amountPaisa: config.referralBonusPaisa, note: 'first order' });
     }
-    // 4. Monthly target, once the month is over.
+    // 3. Monthly target, once the month is over.
     const now = currentPeriod();
     for (const [rk, count] of perResellerMonth) {
       const [rid, period] = rk.split('|');
@@ -279,7 +255,7 @@ async function runCycle({ actor = {} } = {}) {
       await pay({ resellerId: leader, kind: 'team_target', key: `tmt:${tid}:${period}`, period, amountPaisa: config.teamTargetBonusPaisa, note: `${count} team orders` });
     }
 
-    // 5. Take back an order bonus when its order is returned or refunded after the payment.
+    // 4. Take back an order bonus when its order is returned or refunded after the payment.
     const reversible = await tx.queryAll(
       `SELECT b.id,b.reseller_id,b.amount_paisa,b.idem_key FROM reseller_bonuses b
         WHERE b.status='paid' AND b.kind IN ('level','team_order') AND b.order_id IS NOT NULL
@@ -313,8 +289,6 @@ async function getResellerSummary(resellerId) {
   const period = currentPeriod();
   const orders = await qualifiedOrders(null, days, { resellerId: Number(resellerId), sinceDays: 70 });
   const monthCount = orders.filter((o) => o.period === period).length;
-  const level = levelOf(config, monthCount);
-  const next = config.levels.find((l) => monthCount < l.orders) || null;
   const totals = await db.queryOne("SELECT COALESCE(SUM(amount_paisa),0) AS total FROM reseller_bonuses WHERE reseller_id=? AND status='paid'", [resellerId]);
   const recent = await db.queryAll("SELECT kind,amount_paisa,period,status,created_at FROM reseller_bonuses WHERE reseller_id=? ORDER BY id DESC LIMIT 8", [resellerId]);
   const team = await getTeamView(resellerId, { config, orders: null });
@@ -322,18 +296,15 @@ async function getResellerSummary(resellerId) {
   const limits = config.saleSlabLimitsPaisa;
   const step = limits.filter((l) => incomePaisa >= l).length;
   const slab = { step, key: ['start', 'silver', 'gold', 'diamond'][step], incomePaisa, bps: config.saleFeeBps[step], nextLimitPaisa: step < limits.length ? limits[step] : null, nextBps: step < limits.length ? config.saleFeeBps[step + 1] : null };
-  return { config, slab, monthCount, level, next, targetOrders: config.targetOrders, targetBonusPaisa: config.targetBonusPaisa, totalPaisa: Number(totals.total), recent, team, period };
+  return { config, slab, monthCount, targetOrders: config.targetOrders, targetBonusPaisa: config.targetBonusPaisa, totalPaisa: Number(totals.total), recent, team, period };
 }
 
-// The withdrawal fee (basis points) for this reseller, by this month's level.
+// The withdrawal fee (basis points) for this reseller, by this month's status (released profit).
 async function withdrawFeeFor(resellerId, tx = null) {
   const config = await getConfig(tx);
-  const days = await returnWindowDays(tx);
-  const orders = await qualifiedOrders(tx, days, { resellerId: Number(resellerId), sinceDays: 70 });
-  const month = orders.filter((o) => o.period === currentPeriod()).length;
-  const level = levelOf(config, month);
-  const idx = level ? config.levels.indexOf(level) + 1 : 0;
-  return { bps: config.withdrawFeeBps[idx], rates: config.withdrawFeeBps, levelSlug: level ? level.slug : null };
+  const income = await monthIncomeReleased(resellerId, tx);
+  const step = config.saleSlabLimitsPaisa.filter((limit) => income >= limit).length;
+  return { bps: config.withdrawFeeBps[step], rates: config.withdrawFeeBps, statusKey: ['start', 'silver', 'gold', 'diamond'][step] };
 }
 
 // Fee (paisa) on one release, charged in steps on the reseller's profit of the month (like income-tax slabs).
@@ -431,4 +402,4 @@ async function adminOverview() {
   return { config, byPeriod, recent, teams };
 }
 
-module.exports = { withdrawFeeFor, saleFeeFor, slabFee, monthIncomeReleased, DEFAULTS, LEVEL_NAMES, getConfig, saveConfig, runCycle, getResellerSummary, createTeam, findTeamByCode, getTeamView, adminOverview, qualifiedOrders, levelOf };
+module.exports = { withdrawFeeFor, saleFeeFor, slabFee, monthIncomeReleased, DEFAULTS, LEVEL_NAMES, getConfig, saveConfig, runCycle, getResellerSummary, createTeam, findTeamByCode, getTeamView, adminOverview, qualifiedOrders };
