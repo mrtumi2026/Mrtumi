@@ -138,7 +138,9 @@ const OLD_LINKS = [
   "/admin/wallet-credit"
 ];
 
-const listed = new Set([...sidebar.matchAll(/'(\/admin\/[^']+)'/g)].map((match) => match[1]));
+const resellerNav = fs.readFileSync(path.join(__dirname, '..', 'views/admin/partials/reseller-nav.ejs'), 'utf8');
+// Reseller pages now live under one Reseller Center menu entry; its tab bar must still link to each of them.
+const listed = new Set([...(sidebar + resellerNav).matchAll(/'(\/admin\/[^']+)'/g)].map((match) => match[1]));
 const written = new Set([...sidebar.matchAll(/(?:href|action)="(\/admin\/[^"<]+)"/g)].map((match) => match[1]));
 
 test('the new admin menu keeps every page the old menu had', () => {

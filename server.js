@@ -152,6 +152,7 @@ app.use(legacyAdminCsrf);
 app.use(legacyAdminAudit);
 
 // Mount modular portal routes
+app.use(require('./src/middleware/resellerCenterNav'));
 app.use(adminAuthRoutes);
 app.use(adminDashboardRoutes);
 app.use(adminAccessRoutes);

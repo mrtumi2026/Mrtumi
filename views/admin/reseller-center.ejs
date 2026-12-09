@@ -1,0 +1,49 @@
+<% const L = (en, bn) => (locale === 'en' ? en : bn); const tk = (p) => '৳' + (Number(p || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 }); const o = overview;
+const todo = [
+  [o.resellers.waiting, L('Resellers waiting for approval', 'রিসেলার অনুমোদনের অপেক্ষায়'), '/admin/reseller-commerce#partners', 'warning'],
+  [o.regFeeOwing, L('Registration fee to check', 'রেজিস্ট্রেশন ফি যাচাই'), '/admin/reseller-commerce#regfee', 'warning'],
+  [o.brandingPending, L('Shop name / logo to review', 'দোকানের নাম ও লোগো দেখার বাকি'), '/admin/reseller-commerce#branding', 'info'],
+  [o.depositsPending.count, L('Deposits to approve', 'ডিপোজিট অনুমোদনের বাকি') + (o.depositsPending.count ? ' · ' + tk(o.depositsPending.paisa) : ''), '/admin/reseller-deposits', 'danger'],
+  [o.withdrawalsPending.count, L('Withdrawal requests', 'উত্তোলন রিকোয়েস্ট') + (o.withdrawalsPending.count ? ' · ' + tk(o.withdrawalsPending.paisa) : ''), '/admin/reseller-withdrawals', 'danger'],
+  [o.orders.pending, L('Reseller orders waiting', 'রিসেলার অর্ডার অপেক্ষায়'), '/admin/reseller-orders', 'info'],
+]; const open = todo.filter(function (t) { return t[0] > 0; }); %>
+<%- include('partials/head', { title: L('Reseller Center', 'রিসেলার সেন্টার') }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<div class="content-page"><div class="content container-fluid py-3">
+  <h4 class="fw-bold mb-1"><%= L('Reseller Center', 'রিসেলার সেন্টার') %></h4>
+  <p class="text-muted"><%= L('Everything about resellers in one place. Pick a section above.', 'রিসেলারের সবকিছু এক জায়গায়। ওপরের ট্যাব থেকে বেছে নিন।') %></p>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+      <h6 class="fw-bold mb-3"><%= L('Needs your decision', 'আপনার সিদ্ধান্তের অপেক্ষায়') %></h6>
+      <% if (!open.length) { %><div class="text-success fw-semibold"><%= L('Nothing is waiting. All clear.', 'এখন কিছু বাকি নেই।') %></div><% } %>
+      <div class="list-group list-group-flush">
+        <% open.forEach(function (t) { %><a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-0" href="<%= t[2] %>"><span><%= t[1] %></span><span class="badge rounded-pill bg-<%= t[3] %> <%= t[3] === 'warning' ? 'text-dark' : '' %>"><%= t[0] %></span></a><% }); %>
+      </div>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-body">
+      <h6 class="fw-bold mb-3"><%= L('Resellers', 'রিসেলার') %></h6>
+      <div class="row text-center g-2">
+        <div class="col-3"><div class="fs-4 fw-bold"><%= o.resellers.total %></div><div class="small text-muted"><%= L('Total', 'মোট') %></div></div>
+        <div class="col-3"><div class="fs-4 fw-bold text-success"><%= o.resellers.active %></div><div class="small text-muted"><%= L('Active', 'সক্রিয়') %></div></div>
+        <div class="col-3"><div class="fs-4 fw-bold text-warning"><%= o.resellers.waiting %></div><div class="small text-muted"><%= L('Waiting', 'অপেক্ষায়') %></div></div>
+        <div class="col-3"><div class="fs-4 fw-bold text-danger"><%= o.resellers.suspended %></div><div class="small text-muted"><%= L('Suspended', 'স্থগিত') %></div></div>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary mt-3" href="/admin/resellers"><%= L('See all resellers', 'সকল রিসেলার দেখুন') %></a>
+    </div></div></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-md-3 col-6"><div class="card"><div class="card-body"><div class="small text-muted"><%= L('Orders this month', 'এই মাসের অর্ডার') %></div><div class="fs-3 fw-bold"><%= o.orders.month %></div></div></div></div>
+    <div class="col-md-3 col-6"><div class="card"><div class="card-body"><div class="small text-muted"><%= L('Sale fee earned this month', 'এই মাসে বিক্রির ফি আয়') %></div><div class="fs-3 fw-bold"><%= tk(o.feeIncomePaisa) %></div></div></div></div>
+    <div class="col-md-3 col-6"><div class="card"><div class="card-body"><div class="small text-muted"><%= L('Bonus paid this month', 'এই মাসে বোনাস দেওয়া') %></div><div class="fs-3 fw-bold"><%= tk(o.bonusPaidPaisa) %></div></div></div></div>
+    <div class="col-md-3 col-6"><div class="card"><div class="card-body">
+      <div class="small text-muted mb-1"><%= L('Switches', 'সুইচ') %></div>
+      <div><span class="badge bg-<%= o.switches.saleFee ? 'success' : 'secondary' %>"><%= L('Sale fee', 'বিক্রির ফি') %> <%= o.switches.saleFee ? L('ON', 'চালু') : L('OFF', 'বন্ধ') %></span></div>
+      <div class="mt-1"><span class="badge bg-<%= o.switches.bonus ? 'success' : 'secondary' %>"><%= L('Bonus', 'বোনাস') %> <%= o.switches.bonus ? L('ON', 'চালু') : L('OFF', 'বন্ধ') %></span></div>
+      <a class="small" href="/admin/reseller-bonus"><%= L('Change', 'বদলান') %></a>
+    </div></div></div>
+  </div>
+</div></div>
+<%- include('partials/footer') %>

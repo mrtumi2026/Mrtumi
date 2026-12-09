@@ -1,0 +1,73 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn);
+const groups = [
+  { key: 'overview', label: L('Overview', 'ওভারভিউ'), icon: 'fa-gauge', href: '/admin/reseller-center', items: [] },
+  { key: 'people', label: L('Resellers', 'রিসেলার'), icon: 'fa-users', items: [
+    ['/admin/resellers', L('All resellers', 'সকল রিসেলার')],
+    ['/admin/reseller-verifications', L('Waiting for approval', 'অনুমোদনের অপেক্ষায়')],
+    ['/admin/reseller-commerce#partners', L('Approve / suspend', 'অনুমোদন ও স্থগিত')],
+    ['/admin/reseller-commerce#regfee', L('Registration fee', 'রেজিস্ট্রেশন ফি')],
+    ['/admin/reseller-commerce#branding', L('Shop name & logo', 'দোকানের নাম ও লোগো')]] },
+  { key: 'money', label: L('Money', 'টাকা-পয়সা'), icon: 'fa-wallet', items: [
+    ['/admin/reseller-deposits', L('Deposits', 'ডিপোজিট')],
+    ['/admin/reseller-withdrawals', L('Withdrawal requests', 'উত্তোলন রিকোয়েস্ট')],
+    ['/admin/reseller-commerce#wallets', L('Wallets & payouts', 'ওয়ালেট ও পেআউট')],
+    ['/admin/reseller-commerce#ledger', L('Find a transaction', 'লেনদেন খোঁজা')]] },
+  { key: 'orders', label: L('Orders', 'অর্ডার'), icon: 'fa-box', items: [
+    ['/admin/reseller-orders', L('Reseller orders', 'রিসেলার অর্ডার')],
+    ['/admin/reseller-commerce#orders', L('Vendor sub-orders', 'ভেন্ডর সাব-অর্ডার')],
+    ['/admin/reseller-commerce#cod', L('COD cash match', 'COD টাকা মেলানো')]] },
+  { key: 'rules', label: L('Prices & rules', 'দাম ও নিয়ম'), icon: 'fa-sliders', items: [
+    ['/admin/reseller-commerce#pricing', L('Pricing rules', 'দামের নিয়ম')],
+    ['/admin/reseller-bonus', L('Sale fee & bonus', 'বিক্রির ফি ও বোনাস')],
+    ['/admin/reseller-bonus#teams', L('Teams', 'টিম')]] },
+  { key: 'affiliate', label: L('Affiliates', 'অ্যাফিলিয়েট'), icon: 'fa-link', href: '/admin/affiliates', items: [] },
+]; %>
+<nav class="reseller-center-nav mb-3" aria-label="<%= L('Reseller Center', 'রিসেলার সেন্টার') %>" id="rcNav">
+  <div class="rc-row rc-groups d-flex flex-wrap gap-1">
+    <% groups.forEach(function (g) { %><a class="rc-group" data-group="<%= g.key %>" href="<%= g.href || g.items[0][0] %>"><i class="fa <%= g.icon %>" aria-hidden="true"></i> <%= g.label %></a><% }); %>
+  </div>
+  <% groups.filter(function (g) { return g.items.length; }).forEach(function (g) { %>
+  <div class="rc-row rc-items d-none flex-wrap gap-1 mt-2" data-items="<%= g.key %>">
+    <% g.items.forEach(function (it) { %><a class="rc-item" data-href="<%= it[0] %>" href="<%= it[0] %>"><%= it[1] %></a><% }); %>
+  </div>
+  <% }); %>
+</nav>
+<style>
+  .reseller-center-nav { background:#fff; border:1px solid #e3e6ea; border-radius:12px; padding:10px 12px; }
+  .reseller-center-nav a { text-decoration:none; font-size:14px; }
+  .rc-group { padding:7px 14px; border-radius:999px; color:#344054; background:#f2f4f7; font-weight:600; }
+  .rc-group:hover { background:#e4e8ee; color:#101828; }
+  .rc-group.active { background:#12805c; color:#fff; }
+  .rc-item { padding:5px 12px; border-radius:8px; color:#475467; border:1px solid #e3e6ea; }
+  .rc-item:hover { background:#f2f4f7; }
+  .rc-item.active { background:#e7f6ef; border-color:#12805c; color:#0b5b42; font-weight:600; }
+  .rc-items.show-items { display:flex !important; }
+</style>
+<script>
+(function () {
+  var nav = document.getElementById('rcNav'); if (!nav) return;
+  function here() {
+    var p = location.pathname.replace(/\/$/, ''), h = location.hash || '';
+    if (p === '/admin/reseller-commerce' && !h) h = '#pricing';
+    return { p: p, h: h };
+  }
+  function update() {
+    var cur = here(), best = null, bestScore = -1;
+    nav.querySelectorAll('.rc-item').forEach(function (a) {
+      var parts = a.getAttribute('data-href').split('#'), path = parts[0], hash = parts[1] ? '#' + parts[1] : '';
+      var score = path === cur.p ? (hash ? (hash === cur.h ? 2 : -1) : 1) : -1;
+      a.classList.remove('active');
+      if (score > bestScore) { bestScore = score; best = a; }
+    });
+    var group = null;
+    if (best && bestScore > 0) { best.classList.add('active'); group = best.parentNode.getAttribute('data-items'); }
+    if (cur.p === '/admin/reseller-center') group = 'overview';
+    if (cur.p === '/admin/affiliates') group = 'affiliate';
+    nav.querySelectorAll('.rc-group').forEach(function (g) { g.classList.toggle('active', g.getAttribute('data-group') === group); });
+    nav.querySelectorAll('.rc-items').forEach(function (r) { r.classList.toggle('show-items', r.getAttribute('data-items') === group); });
+  }
+  update();
+  window.addEventListener('hashchange', update);
+  document.addEventListener('shown.bs.tab', function () { setTimeout(update, 0); });
+})();
+</script>

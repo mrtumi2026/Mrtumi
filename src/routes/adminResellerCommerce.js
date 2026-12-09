@@ -17,7 +17,13 @@ router.use('/admin/reseller-commerce', requireAdmin, requirePermission('reseller
 // The product pages show the saved affiliate and reseller offer.
 router.use('/admin/reseller-commerce', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
 router.use('/admin/reseller-bonus', requireAdmin, requirePermission('resellers.manage'));
+router.use('/admin/reseller-center', requireAdmin, requirePermission('resellers.manage'));
 const write = (handler) => [requireCsrf, asyncHandler(handler)];
+
+router.get('/admin/reseller-center', asyncHandler(async (req, res) => {
+  if (env.db.client !== 'mysql') return res.status(503).render('admin/error', { message: 'Reseller Center requires MySQL.' });
+  res.render('admin/reseller-center', { overview: await require('../repositories/resellerCenterRepository').getOverview() });
+}));
 
 router.get('/admin/reseller-commerce', asyncHandler(async (req, res) => {
   if (env.db.client !== 'mysql') return res.status(503).render('admin/error', { message: 'Reseller commerce administration requires MySQL.' });

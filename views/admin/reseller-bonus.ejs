@@ -39,7 +39,7 @@
     <% byPeriod.forEach(function (r) { %><tr><td><%= r.period %></td><td><%= kindName[r.kind] || r.kind %></td><td><%= r.n %></td><td><%= tk(r.total) %></td></tr><% }); %>
     <% if (!byPeriod.length) { %><tr><td colspan="4" class="text-muted text-center"><%= L('No bonus paid yet.', 'এখনও কোনো বোনাস দেওয়া হয়নি।') %></td></tr><% } %>
   </tbody></table></div>
-  <h5><%= L('Teams', 'টিম') %></h5>
+  <h5 id="teams"><%= L('Teams', 'টিম') %></h5>
   <div class="table-responsive mb-4"><table class="table table-sm"><thead><tr><th><%= L('Team', 'টিম') %></th><th><%= L('Leader', 'লিডার') %></th><th><%= L('Members', 'সদস্য') %></th><th><%= L('Code', 'কোড') %></th></tr></thead><tbody>
     <% teams.forEach(function (t) { %><tr><td><%= t.name %></td><td><%= t.shop_name || t.leader_name %></td><td><%= t.members %></td><td><code><%= t.code %></code></td></tr><% }); %>
     <% if (!teams.length) { %><tr><td colspan="4" class="text-muted text-center"><%= L('No team yet.', 'এখনও কোনো টিম নেই।') %></td></tr><% } %>
