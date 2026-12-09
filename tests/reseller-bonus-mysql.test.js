@@ -196,7 +196,8 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
 
   test('sale fee follows the level, defaults are 15/12/10 and withdrawal fee is 0; level bonus is a share of the fee kept', async () => {
     const d = bonus.DEFAULTS;
-    assert.deepEqual(d.saleFeeBps, [1500, 1200, 1000, 1000]);
+    assert.deepEqual(d.saleFeeBps, [1500, 1200, 1100, 1000]);
+    assert.deepEqual(d.saleSlabLimitsPaisa, [300000, 800000, 2000000]);
     assert.deepEqual(d.withdrawFeeBps, [0, 0, 0, 0]);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ sf_base: '10', sf_silver: '12', sf_gold: '10', sf_diamond: '10' }), actor), /বিক্রির ফি/);
     const r = await reseller(90);
@@ -207,5 +208,23 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     await bonus.runCycle({ actor });
     const row = await db.queryOne("SELECT amount_paisa FROM reseller_bonuses WHERE reseller_id=? AND kind='level' AND order_id=?", [r.id, id]);
     assert.equal(Number(row.amount_paisa), 360);
+  });
+
+  test('sale fee is charged in steps on the month\'s released profit and restarts every month', async () => {
+    const L = [300000, 800000, 2000000]; const R = [1500, 1200, 1100, 1000];
+    assert.deepEqual(bonus.slabFee(0, 1000000, L, R), { feePaisa: 127000, bps: 1270 });
+    assert.deepEqual(bonus.slabFee(0, 2000000, L, R), { feePaisa: 237000, bps: 1185 });
+    assert.deepEqual(bonus.slabFee(0, 2500000, L, R), { feePaisa: 287000, bps: 1148 });
+    assert.deepEqual(bonus.slabFee(290000, 12000, L, R), { feePaisa: 1740, bps: 1450 });
+    assert.deepEqual(bonus.slabFee(0, 0, L, R), { feePaisa: 0, bps: 1500 });
+    await bonus.saveConfig(settingsForm({ sf_base: '15', sf_silver: '12', sf_gold: '11', sf_diamond: '10', sf_limit_1: '3000', sf_limit_2: '8000', sf_limit_3: '20000' }), actor);
+    await assert.rejects(() => bonus.saveConfig(settingsForm({ sf_limit_1: '8000', sf_limit_2: '3000', sf_limit_3: '20000' }), actor), /ছোট থেকে বড়/);
+    const r = await reseller(91);
+    const rel = (key, gross, when) => db.execute("INSERT INTO partner_transactions(reseller_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json,created_at) VALUES(?,?,'settlement_release',?,'available',?,"+when+")", [r.id, key, gross, JSON.stringify({ orderId: 1, grossPaisa: gross, feePaisa: 0, feeBps: 0 })]);
+    await rel('slab:old', 5000000, "DATE_SUB(UTC_TIMESTAMP(), INTERVAL 40 DAY)");
+    assert.deepEqual(await bonus.saleFeeFor(r.id, 20000), { bps: 1500, feePaisa: 3000 });
+    await rel('slab:now', 290000, 'UTC_TIMESTAMP()');
+    assert.equal(await bonus.monthIncomeReleased(r.id), 290000);
+    assert.deepEqual(await bonus.saleFeeFor(r.id, 12000), { bps: 1450, feePaisa: 1740 });
   });
 });

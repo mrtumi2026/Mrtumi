@@ -41,6 +41,17 @@
   </div>
 <% } %>
 
+<% if (typeof bonus !== 'undefined' && bonus && bonus.slab) { const sk = v => '৳' + (Number(v||0)/100).toLocaleString('en-IN'); %>
+  <div class="card mb-4"><div class="card-body">
+    <h6 class="fw-bold mb-2">💰 <%= L('Your platform fee this month', 'এই মাসে আপনার প্ল্যাটফর্ম ফি') %></h6>
+    <div class="row g-3">
+      <div class="col-md-4"><div class="small text-muted"><%= L('Profit released this month', 'এই মাসে ওয়ালেটে আসা প্রফিট') %></div><div class="fs-5 fw-bold"><%= sk(bonus.slab.incomePaisa) %></div></div>
+      <div class="col-md-4"><div class="small text-muted"><%= L('Fee on your next profit', 'পরের প্রফিটে ফি') %></div><div class="fs-5 fw-bold"><%= (bonus.slab.bps / 100).toFixed(2).replace(/\.?0+$/, '') %>%</div></div>
+      <div class="col-md-4"><div class="small text-muted"><%= L('Next step', 'পরের ধাপ') %></div><div class="small"><% if (bonus.slab.nextLimitPaisa) { %><%= L('After ', 'প্রফিট ') %><%= sk(bonus.slab.nextLimitPaisa) %><%= L(' profit the fee on the rest falls to ', ' ছাড়ালে বাকি অংশে ফি কমে ') %><%= (bonus.slab.nextBps / 100).toFixed(2).replace(/\.?0+$/, '') %>%<% } else { %><%= L('You are on the lowest fee.', 'আপনি সবচেয়ে কম ফিতে আছেন।') %><% } %></div></div>
+    </div>
+    <div class="small text-muted mt-2"><%= L('The fee is charged only on the profit that falls in each step, like income-tax slabs. It starts again from zero every month.', 'ফি শুধু প্রফিটের যে অংশ যে ধাপে পড়ে সেই অংশে লাগে, ট্যাক্স-স্ল্যাবের মতো। প্রতি মাসে আবার শূন্য থেকে শুরু।') %></div>
+  </div></div>
+<% } %>
 <% if (typeof bonus !== 'undefined' && bonus && bonus.config && bonus.config.enabled) { const tk = v => '৳' + (Number(v||0)/100).toLocaleString('en-IN'); const lvName = l => l ? ({silver:L('Silver','সিলভার'),gold:L('Gold','গোল্ড'),diamond:L('Diamond','ডায়মন্ড')})[l.slug] : L('No level yet','এখনও লেভেল নেই'); const tpct = Math.min(100, Math.round(bonus.monthCount / Math.max(1, bonus.targetOrders) * 100)); %>
   <div class="card mb-4"><div class="card-body">
     <div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><h6 class="fw-bold mb-0">🏆 <%= L('Your level and bonus', 'আপনার লেভেল ও বোনাস') %></h6><a href="/reseller/kit" class="btn btn-sm btn-outline-success"><%= L('📣 Free marketing kit', '📣 ফ্রি মার্কেটিং কিট') %></a></div>
