@@ -20,6 +20,7 @@ async function getAdminInvoice(orderId, poolOverride = null) {
             o.payment_method,o.payment_status,
             COALESCE(NULLIF(ca.name,''),o.courier_code,'') AS courier_name,
             o.courier_tracking_id,
+            o.reseller_store_name_snapshot AS reseller_shop_name,o.reseller_logo_snapshot AS reseller_logo,
             o.subtotal_paisa,o.shipping_paisa,o.discount_paisa,o.total_paisa,
             (SELECT -COALESCE(SUM(w.amount_paisa),0) FROM customer_wallet_transactions w WHERE w.customer_id=o.customer_id AND w.tx_type='order_spend' AND w.reference_id=CONCAT('order:',o.id)) AS wallet_used_paisa
        FROM orders o
