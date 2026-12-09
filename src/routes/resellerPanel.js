@@ -583,6 +583,25 @@ router.get('/reseller/profile', async (req, res, next) => {
   res.render('reseller/profile', { reseller });
 });
 
+// Co-branding: the reseller submits the shop name and logo shown on parcels; an admin reviews it.
+const brandingUpload = require('../middleware/upload');
+const dropBrandingFile = (req) => { if (req.file && req.file.path) brandingUpload.safeUnlink(req.file.path); };
+router.post('/reseller/profile/branding', brandingUpload.single('logo_file'),
+  (req, res, next) => requireCsrf(req, res, (error) => { if (error) dropBrandingFile(req); next(error); }),
+  (req, res, next) => (req.file ? brandingUpload.requireRealImage(req, res, (error) => { if (error) dropBrandingFile(req); next(error); }) : next()),
+  async (req, res, next) => {
+    try {
+      if (!mysqlActive()) { dropBrandingFile(req); req.flash('error', 'ব্র্যান্ডিং শুধু MySQL মোডে চলে।'); return res.redirect('/reseller/profile'); }
+      await resellerPortal.submitBranding(req.session.resellerUser.id, { shopName: req.body.shop_name, logoUrl: req.file ? `/uploads/custom/${req.file.filename}` : '' });
+      req.flash('success', 'আপনার দোকানের নাম ও লোগো অনুমোদনের জন্য পাঠানো হয়েছে।');
+      return res.redirect('/reseller/profile');
+    } catch (error) {
+      dropBrandingFile(req);
+      if (['CONFLICT', 'VALIDATION_ERROR'].includes(error.code)) { req.flash('error', error.message); return res.redirect('/reseller/profile'); }
+      return next(error);
+    }
+  });
+
 router.post('/reseller/profile', requireCsrf, async (req, res, next) => {
   const { name, shop_name, phone, email, new_password } = req.body;
   if (mysqlActive()) { try { const updated = await resellerPortal.updateProfile(req.session.resellerUser.id, { name, shop_name, email, new_password }, { sessionId:req.sessionID, currentPassword:req.body.current_password }); const current = await resellerPortal.getProfile(updated.id); const sessionUser = { id: current.id, name: current.name, shop_name: current.shop_name, phone: current.phone, email: current.email }; return rotateResellerSession(req, sessionUser, error => { if (error) return next(error); req.flash('success', 'রিসেলার প্রোফাইল আপডেট হয়েছে।'); return res.redirect('/reseller/profile'); }); } catch (error) { if (['CONFLICT','VALIDATION_ERROR'].includes(error.code)) { req.flash('error',error.message); return res.redirect('/reseller/profile'); } return next(error); } }

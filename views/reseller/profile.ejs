@@ -35,4 +35,29 @@
   </form>
 </div>
 
+<% if (typeof canonicalProfile !== 'undefined' && canonicalProfile) { %>
+<% const bs = reseller.branding_status || 'pending'; const bsText = { pending: L('Waiting for review', 'পর্যালোচনার অপেক্ষায়'), approved: L('Approved', 'অনুমোদিত'), rejected: L('Not approved', 'অনুমোদন হয়নি') }[bs] || bs; const bsCls = { pending: 'bg-warning text-dark', approved: 'bg-success', rejected: 'bg-danger' }[bs] || 'bg-secondary'; %>
+<div class="tbl-card p-4 mt-3" style="max-width: 650px;">
+  <h5 class="fw-bold border-bottom pb-2 mb-2"><%= L('🏷️ Your brand on parcels', '🏷️ পার্সেলে আপনার ব্র্যান্ড') %> <span class="badge <%= bsCls %> ms-1" style="font-size:11px;"><%= bsText %></span></h5>
+  <p class="small text-muted"><%= L('Customers see your shop name and logo on the parcel, not ours. Send them here and the admin will check and approve. Until approved, parcels go without your brand.', 'পার্সেলে কাস্টমার আপনার দোকানের নাম ও লোগো দেখবেন, আমাদের নয়। এখানে পাঠান, অ্যাডমিন দেখে অনুমোদন দেবে। অনুমোদনের আগে পার্সেলে আপনার ব্র্যান্ড যাবে না।') %></p>
+  <% if (bs === 'rejected' && reseller.branding_review_note) { %><div class="alert alert-danger py-2 small"><%= L('Reason: ', 'কারণ: ') %><%= reseller.branding_review_note %></div><% } %>
+  <form action="/reseller/profile/branding" method="POST" enctype="multipart/form-data" class="row g-3 align-items-end">
+    <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+    <div class="col-12 d-flex align-items-center gap-3">
+      <% if (reseller.logo_url) { %><img src="<%= reseller.logo_url %>" alt="<%= L('Your current logo', 'আপনার বর্তমান লোগো') %>" style="width:72px;height:72px;object-fit:contain;border:1px solid #dee2e6;border-radius:8px;background:#fff;"><% } else { %><div class="d-flex align-items-center justify-content-center text-muted small" style="width:72px;height:72px;border:1px dashed #adb5bd;border-radius:8px;"><%= L('No logo', 'লোগো নেই') %></div><% } %>
+      <div class="flex-grow-1">
+        <label class="form-label small fw-semibold mb-1" for="brandShop"><%= L('Shop / page name *', 'দোকান বা পেজের নাম *') %></label>
+        <input id="brandShop" type="text" name="shop_name" maxlength="120" value="<%= reseller.shop_name || '' %>" class="form-control" required>
+      </div>
+    </div>
+    <div class="col-12">
+      <label class="form-label small fw-semibold mb-1" for="brandLogo"><%= L('Logo image (PNG, JPG or WebP, square works best)', 'লোগো ছবি (PNG, JPG বা WebP, চৌকো হলে ভালো)') %></label>
+      <input id="brandLogo" type="file" name="logo_file" accept="image/png,image/jpeg,image/webp" class="form-control">
+      <div class="form-text"><%= L('Leave empty to keep the current logo and only change the name.', 'ছবি না দিলে আগের লোগো থাকবে, শুধু নাম বদলাবে।') %></div>
+    </div>
+    <div class="col-12"><button type="submit" class="btn btn-success px-4 fw-bold"><%= L('Send for approval', 'অনুমোদনের জন্য পাঠান') %></button></div>
+  </form>
+</div>
+<% } %>
+
 <%- include('partials/layout-bottom') %>

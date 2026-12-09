@@ -138,7 +138,7 @@ async function getProfile(resellerId, pool) {
   assertMysql();
   const id = requirePositiveInt(resellerId, 'Reseller ID');
   const row = await client(pool).queryOne(
-    `SELECT r.id, r.name, r.shop_name, r.phone, r.email, r.balance_paisa, r.deposit_paisa, r.verified, r.status, r.created_at,
+    `SELECT r.id, r.name, r.shop_name, r.logo_url, r.branding_status, r.branding_review_note, r.phone, r.email, r.balance_paisa, r.deposit_paisa, r.verified, r.status, r.created_at,
             COALESCE(w.available_balance, r.balance_paisa, 0) AS available_balance_paisa,
             COALESCE(w.pending_balance, 0) AS pending_balance_paisa,
             COALESCE(w.bonus_balance, 0) AS bonus_balance_paisa
@@ -183,8 +183,8 @@ async function updateProfile(resellerId, input, { pool = null, sessionId = null,
     if (password && (!currentPassword || !before.password_hash || !await bcrypt.compare(String(currentPassword), before.password_hash))) throw new ConflictError('Current password is incorrect.');
 
     await tx.execute(
-      'UPDATE resellers SET name=?,shop_name=?,email=? WHERE id=? AND status=1',
-      [name, shop, email || null, id]
+      "UPDATE resellers SET branding_status=IF(shop_name<=>?,branding_status,'pending'),name=?,shop_name=?,email=? WHERE id=? AND status=1",
+      [shop, name, shop, email || null, id]
     );
     if (passwordHash) {
       await tx.execute('UPDATE resellers SET password_hash=? WHERE id=? AND status=1', [passwordHash, id]);
@@ -414,7 +414,29 @@ async function listPublicProducts(search = '', pool) {
   }).filter(Boolean).slice(0, 100);
 }
 
-module.exports = {
+
+// A reseller proposes the shop name and logo that appear on parcels. Nothing is used on orders until an admin approves it.
+async function submitBranding(resellerId, { shopName, logoUrl } = {}) {
+  assertMysql();
+  const id = requirePositiveInt(resellerId, 'Reseller ID');
+  const shop = String(shopName || '').trim().slice(0, 120);
+  if (!shop) throw new ValidationError('দোকান বা পেজের নাম দিন।');
+  const logo = String(logoUrl || '').trim();
+  if (logo && !(/^\/uploads\/[a-zA-Z0-9_./-]+$/.test(logo) && !logo.includes('..'))) throw new ValidationError('লোগো ছবি সঠিক নয়।');
+  return withTransaction(async (tx) => {
+    const before = await tx.queryOne('SELECT id,shop_name,logo_url,branding_status FROM resellers WHERE id=? AND status=1 FOR UPDATE', [id]);
+    if (!before) throw new NotFoundError('Reseller account not found.');
+    const nextLogo = logo || before.logo_url || '';
+    await tx.execute("UPDATE resellers SET shop_name=?,logo_url=?,branding_status='pending',branding_review_note='' WHERE id=?", [shop, nextLogo, id]);
+    await tx.execute(
+      "INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,before_json,after_json) VALUES('reseller',?,'reseller.branding.submitted','reseller',?,?,?)",
+      [id, String(id), JSON.stringify({ shop_name: before.shop_name, logo_url: before.logo_url, status: before.branding_status }), JSON.stringify({ shop_name: shop, logo_url: nextLogo, status: 'pending' })]
+    );
+    return { id, shop_name: shop, logo_url: nextLogo, branding_status: 'pending' };
+  });
+}
+
+module.exports = { submitBranding,
   createDepositRequest, createRegFeePayment,
   authenticate,
   register,
