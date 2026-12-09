@@ -24,6 +24,7 @@ const MAX_PER_PHONE_MONTH = 3;
 
 const DEFAULTS = Object.freeze({
   enabled: false,
+  saleFeeEnabled: false,
   budgetPct: 40,
   referralBonusPaisa: 5000,
   targetOrders: 30,
@@ -55,6 +56,7 @@ function normalizeLimits(value) {
 function normalizeConfig(raw = {}) {
   return {
     enabled: raw.enabled === true,
+    saleFeeEnabled: raw.saleFeeEnabled === true,
     budgetPct: int(raw.budgetPct, DEFAULTS.budgetPct),
     referralBonusPaisa: int(raw.referralBonusPaisa, DEFAULTS.referralBonusPaisa),
     targetOrders: int(raw.targetOrders, DEFAULTS.targetOrders),
@@ -101,6 +103,7 @@ async function saveConfig(input = {}, actor = {}) {
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ValidationError('বোনাস বাজেট ০ থেকে ১০০ শতাংশের মধ্যে হতে হবে।');
   const config = {
     enabled, budgetPct: pct,
+    saleFeeEnabled: String([].concat(input.sale_fee_enabled ?? '0').pop()) === '1',
     referralBonusPaisa: paisaField(input.referral_bonus, 'রেফারেল বোনাস'),
     targetOrders: countField(input.target_orders, 'মাসিক টার্গেট'),
     targetBonusPaisa: paisaField(input.target_bonus, 'টার্গেট বোনাস'),
@@ -337,6 +340,7 @@ async function monthIncomeReleased(resellerId, tx = null) {
 
 async function saleFeeFor(resellerId, grossPaisa, tx = null) {
   const config = await getConfig(tx);
+  if (!config.saleFeeEnabled) return { feePaisa: 0, bps: 0 };
   const prior = await monthIncomeReleased(resellerId, tx);
   return slabFee(prior, grossPaisa, config.saleSlabLimitsPaisa, config.saleFeeBps);
 }

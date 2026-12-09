@@ -207,7 +207,12 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     assert.equal(d.levels, undefined);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ sf_base: '10', sf_silver: '12', sf_gold: '10', sf_diamond: '10' }), actor), /বিক্রির ফি/);
     const r = await reseller(90);
-    await bonus.saveConfig(settingsForm({ sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10', budget_pct: '100' }), actor);
+    await bonus.saveConfig(settingsForm({ sale_fee_enabled: '1', sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10', budget_pct: '100' }), actor);
+    assert.deepEqual(await bonus.saleFeeFor(r.id, 20000), { bps: 1500, feePaisa: 3000 });
+    // The sale-fee switch is separate from the bonus switch: off means no fee at all.
+    await bonus.saveConfig(settingsForm({ enabled: '1', sale_fee_enabled: '0', sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10' }), actor);
+    assert.deepEqual(await bonus.saleFeeFor(r.id, 20000), { bps: 0, feePaisa: 0 });
+    await bonus.saveConfig(settingsForm({ enabled: '0', sale_fee_enabled: '1', sf_base: '15', sf_silver: '12', sf_gold: '10', sf_diamond: '10' }), actor);
     assert.deepEqual(await bonus.saleFeeFor(r.id, 20000), { bps: 1500, feePaisa: 3000 });
   });
 
@@ -218,7 +223,7 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     assert.deepEqual(bonus.slabFee(0, 2500000, L, R), { feePaisa: 287000, bps: 1148 });
     assert.deepEqual(bonus.slabFee(290000, 12000, L, R), { feePaisa: 1740, bps: 1450 });
     assert.deepEqual(bonus.slabFee(0, 0, L, R), { feePaisa: 0, bps: 1500 });
-    await bonus.saveConfig(settingsForm({ sf_base: '15', sf_silver: '12', sf_gold: '11', sf_diamond: '10', sf_limit_1: '3000', sf_limit_2: '8000', sf_limit_3: '20000' }), actor);
+    await bonus.saveConfig(settingsForm({ sale_fee_enabled: '1', sf_base: '15', sf_silver: '12', sf_gold: '11', sf_diamond: '10', sf_limit_1: '3000', sf_limit_2: '8000', sf_limit_3: '20000' }), actor);
     await assert.rejects(() => bonus.saveConfig(settingsForm({ sf_limit_1: '8000', sf_limit_2: '3000', sf_limit_3: '20000' }), actor), /ছোট থেকে বড়/);
     const r = await reseller(91);
     const rel = (key, gross, when) => db.execute("INSERT INTO partner_transactions(reseller_id,idempotency_key,transaction_type,amount_paisa,balance_bucket,metadata_json,created_at) VALUES(?,?,'settlement_release',?,'available',?,"+when+")", [r.id, key, gross, JSON.stringify({ orderId: 1, grossPaisa: gross, feePaisa: 0, feeBps: 0 })]);
