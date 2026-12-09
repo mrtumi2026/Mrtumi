@@ -258,6 +258,14 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
 
   test('the sale fee is kept from the reseller profit when it is released', async () => {
     await db.execute("DELETE FROM settings WHERE setting_key='reseller_bonus_config'");
+    const off = await makeOrder({ reseller: true });
+    await deliver(off);
+    await settlement.confirmResellerOrderPayment({ orderId: off.id, reference: 'COD-OFF', actor });
+    await ageDelivery(off.id);
+    await release();
+    const offTx = await one("SELECT amount_paisa FROM partner_transactions WHERE idempotency_key=?", [`settle:reseller-order:${off.id}`]);
+    assert.equal(Number(offTx.amount_paisa), 20000, 'no fee while the switch is off');
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('reseller_bonus_config','{\"saleFeeEnabled\":true}') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
     const order = await makeOrder({ reseller: true });
     await deliver(order);
     await settlement.confirmResellerOrderPayment({ orderId: order.id, reference: 'COD-FEE', actor });

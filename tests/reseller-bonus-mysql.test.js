@@ -46,7 +46,7 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     return id;
   }
   const reseller = async (n, extra = {}) => portal.register({ name: `R${n}`, phone: `0171100${String(n).padStart(4, '0')}`, password, ...extra });
-  const settingsForm = (over = {}) => ({ enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', lv_silver_orders: '2', lv_silver_bonus: '3', lv_gold_orders: '5', lv_gold_bonus: '6', lv_diamond_orders: '9', lv_diamond_bonus: '10', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', wf_base: '5', wf_silver: '4.5', wf_gold: '4', wf_diamond: '3', ...over });
+  const settingsForm = (over = {}) => ({ enabled: '1', sale_fee_enabled: '1', budget_pct: '50', referral_bonus: '50', target_orders: '3', target_bonus: '30', lv_silver_orders: '2', lv_silver_bonus: '3', lv_gold_orders: '5', lv_gold_bonus: '6', lv_diamond_orders: '9', lv_diamond_bonus: '10', team_order_bonus: '2', team_target_orders: '3', team_target_bonus: '20', wf_base: '5', wf_silver: '4.5', wf_gold: '4', wf_diamond: '3', ...over });
   let buyerId = null;
   const claim = async (orderId) => {
     if (!buyerId) buyerId = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Buyer','01712345699','x',1)")).insertId;

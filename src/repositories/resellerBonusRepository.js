@@ -54,6 +54,7 @@ function normalizeConfig(raw = {}) {
   });
   return {
     enabled: raw.enabled === true,
+    saleFeeEnabled: raw.saleFeeEnabled === true,
     budgetPct: int(raw.budgetPct, DEFAULTS.budgetPct),
     referralBonusPaisa: int(raw.referralBonusPaisa, DEFAULTS.referralBonusPaisa),
     levels,
@@ -101,7 +102,7 @@ async function saveConfig(input = {}, actor = {}) {
   const levels = DEFAULTS.levels.map((base) => ({ slug: base.slug, orders: countField(input[`lv_${base.slug}_orders`], `${LEVEL_NAMES[base.slug][1]} লেভেলের অর্ডার`), bonusPaisa: paisaField(input[`lv_${base.slug}_bonus`] ?? '0', `${LEVEL_NAMES[base.slug][1]} বোনাস`), cashbackBps: input[`lv_${base.slug}_cashback`] === undefined ? base.cashbackBps : percentField(input[`lv_${base.slug}_cashback`], 100) }));
   if (!(levels[0].orders < levels[1].orders && levels[1].orders < levels[2].orders)) throw new ValidationError('লেভেলের অর্ডার সংখ্যা সিলভার < গোল্ড < ডায়মন্ড হতে হবে।');
   const config = {
-    enabled, budgetPct: pct, levels,
+    enabled, saleFeeEnabled: String([].concat(input.sale_fee_enabled ?? '0').pop()) === '1', budgetPct: pct, levels,
     referralBonusPaisa: paisaField(input.referral_bonus, 'রেফারেল বোনাস'),
     targetOrders: countField(input.target_orders, 'মাসিক টার্গেট'),
     targetBonusPaisa: paisaField(input.target_bonus, 'টার্গেট বোনাস'),
@@ -322,6 +323,7 @@ async function withdrawFeeFor(resellerId, tx = null) {
 // Fee (paisa) kept from a reseller's profit at release, by this month's level.
 async function saleFeeFor(resellerId, grossPaisa, tx = null) {
   const config = await getConfig(tx);
+  if (!config.saleFeeEnabled) return { bps: 0, feePaisa: 0 };
   const days = await returnWindowDays(tx);
   const orders = await qualifiedOrders(tx, days, { resellerId: Number(resellerId), sinceDays: 70 });
   const level = levelOf(config, orders.filter((o) => o.period === currentPeriod()).length);
