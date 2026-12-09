@@ -49,3 +49,10 @@ test('D7 settlement list accepts either prepare or approve, while writes remain 
   assert.equal(authorize('POST', '/admin/d7/settlements/prepare', ['settlements.prepare']), null);
   assert.equal(authorize('POST', '/admin/d7/settlements/adjustments/4/decision', ['settlements.approve']), null);
 });
+
+test('the reseller bonus admin pages are mapped to resellers.manage', () => {
+  for (const [method, path] of [['GET', '/admin/reseller-bonus'], ['POST', '/admin/reseller-bonus/settings'], ['POST', '/admin/reseller-bonus/run']]) {
+    assert.notEqual(authorize(method, path, ['resellers.manage']), 'This admin route is blocked pending an explicit permission policy.');
+    assert.ok(authorize(method, path, ['products.view']), `${path} must refuse staff without resellers.manage`);
+  }
+});
