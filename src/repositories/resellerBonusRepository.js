@@ -321,7 +321,7 @@ async function getResellerSummary(resellerId) {
   const incomePaisa = await monthIncomeReleased(resellerId);
   const limits = config.saleSlabLimitsPaisa;
   const step = limits.filter((l) => incomePaisa >= l).length;
-  const slab = { incomePaisa, bps: config.saleFeeBps[step], nextLimitPaisa: step < limits.length ? limits[step] : null, nextBps: step < limits.length ? config.saleFeeBps[step + 1] : null };
+  const slab = { step, key: ['start', 'silver', 'gold', 'diamond'][step], incomePaisa, bps: config.saleFeeBps[step], nextLimitPaisa: step < limits.length ? limits[step] : null, nextBps: step < limits.length ? config.saleFeeBps[step + 1] : null };
   return { config, slab, monthCount, level, next, targetOrders: config.targetOrders, targetBonusPaisa: config.targetBonusPaisa, totalPaisa: Number(totals.total), recent, team, period };
 }
 

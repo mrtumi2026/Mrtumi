@@ -41,11 +41,12 @@
   </div>
 <% } %>
 
-<% if (typeof bonus !== 'undefined' && bonus && bonus.slab) { const sk = v => '৳' + (Number(v||0)/100).toLocaleString('en-IN'); %>
+<% const stName = k => ({start:L('Start','স্টার্ট'),silver:L('Silver','সিলভার'),gold:L('Gold','গোল্ড'),diamond:L('Diamond','ডায়মন্ড')})[k] || ''; %>
+<% if (typeof bonus !== 'undefined' && bonus && bonus.slab) { const sk = v => '৳' + (Number(v||0)/100).toLocaleString('en-IN'); const sp = bonus.slab.nextLimitPaisa ? Math.min(100, Math.round(bonus.slab.incomePaisa / bonus.slab.nextLimitPaisa * 100)) : 100; %>
   <div class="card mb-4"><div class="card-body">
-    <h6 class="fw-bold mb-2">💰 <%= L('Your platform fee this month', 'এই মাসে আপনার প্ল্যাটফর্ম ফি') %></h6>
+    <h6 class="fw-bold mb-2">🏆 <%= L('Your status and platform fee this month', 'এই মাসে আপনার স্টেটাস ও প্ল্যাটফর্ম ফি') %></h6>
     <div class="row g-3">
-      <div class="col-md-4"><div class="small text-muted"><%= L('Profit released this month', 'এই মাসে ওয়ালেটে আসা প্রফিট') %></div><div class="fs-5 fw-bold"><%= sk(bonus.slab.incomePaisa) %></div></div>
+      <div class="col-md-4"><div class="small text-muted"><%= L('Your status', 'আপনার স্টেটাস') %></div><div class="fs-4 fw-bold"><%= stName(bonus.slab.key) %></div><div class="small text-muted"><%= L('Profit released this month: ', 'এই মাসে ওয়ালেটে আসা প্রফিট: ') %><%= sk(bonus.slab.incomePaisa) %></div><% if (bonus.slab.nextLimitPaisa) { %><div class="progress my-1" style="height:10px"><div class="progress-bar bg-success" style="width:<%= sp %>%"></div></div><div class="small"><%= sk(bonus.slab.incomePaisa) %> / <%= sk(bonus.slab.nextLimitPaisa) %></div><% } %></div>
       <div class="col-md-4"><div class="small text-muted"><%= L('Fee on your next profit', 'পরের প্রফিটে ফি') %></div><div class="fs-5 fw-bold"><%= (bonus.slab.bps / 100).toFixed(2).replace(/\.?0+$/, '') %>%</div></div>
       <div class="col-md-4"><div class="small text-muted"><%= L('Next step', 'পরের ধাপ') %></div><div class="small"><% if (bonus.slab.nextLimitPaisa) { %><%= L('After ', 'প্রফিট ') %><%= sk(bonus.slab.nextLimitPaisa) %><%= L(' profit the fee on the rest falls to ', ' ছাড়ালে বাকি অংশে ফি কমে ') %><%= (bonus.slab.nextBps / 100).toFixed(2).replace(/\.?0+$/, '') %>%<% } else { %><%= L('You are on the lowest fee.', 'আপনি সবচেয়ে কম ফিতে আছেন।') %><% } %></div></div>
     </div>
@@ -56,7 +57,7 @@
   <div class="card mb-4"><div class="card-body">
     <div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><h6 class="fw-bold mb-0">🏆 <%= L('Your level and bonus', 'আপনার লেভেল ও বোনাস') %></h6><a href="/reseller/kit" class="btn btn-sm btn-outline-success"><%= L('📣 Free marketing kit', '📣 ফ্রি মার্কেটিং কিট') %></a></div>
     <div class="row g-3">
-      <div class="col-md-4"><div class="small text-muted"><%= L('Level this month', 'এই মাসের লেভেল') %></div><div class="fs-5 fw-bold"><%= lvName(bonus.level) %></div><div class="small"><%= L('Qualified orders this month: ', 'এই মাসে যোগ্য অর্ডার: ') %><%= bonus.monthCount %><% if (bonus.next) { %> · <%= L('next level at ', 'পরের লেভেল ') %><%= bonus.next.orders %><% } %></div><div class="small text-muted"><%= L('Qualified = delivered, paid and past the return time.', 'যোগ্য = ডেলিভারি হয়েছে, টাকা এসেছে ও ফেরতের সময় পার হয়েছে।') %></div></div>
+      <div class="col-md-4"><div class="small text-muted"><%= L('Qualified orders this month', 'এই মাসে যোগ্য অর্ডার') %></div><div class="fs-5 fw-bold"><%= bonus.monthCount %></div><div class="small text-muted"><%= L('Qualified = delivered, paid and past the return time.', 'যোগ্য = ডেলিভারি হয়েছে, টাকা এসেছে ও ফেরতের সময় পার হয়েছে।') %></div></div>
       <div class="col-md-4"><div class="small text-muted"><%= L('Monthly target', 'মাসিক টার্গেট') %></div><div class="progress my-1" style="height:12px"><div class="progress-bar bg-success" style="width:<%= tpct %>%"></div></div><div class="small"><%= bonus.monthCount %> / <%= bonus.targetOrders %> <%= L('orders → bonus ', 'অর্ডার → বোনাস ') %><%= tk(bonus.targetBonusPaisa) %></div></div>
       <div class="col-md-4"><div class="small text-muted"><%= L('Bonus earned so far', 'এ পর্যন্ত বোনাস') %></div><div class="fs-5 fw-bold"><%= tk(bonus.totalPaisa) %></div></div>
     </div>
