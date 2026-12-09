@@ -55,10 +55,20 @@ router.post('/admin/reseller-commerce/resellers/:id/status', ...write(async (req
   await repo.setResellerStatus(req.params.id, req.body.action, actor(req));
   req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Reseller status updated.' : 'রিসেলারের অবস্থা আপডেট হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
 }));
-router.post('/admin/reseller-commerce/resellers/:id/branding', ...write(async (req, res) => {
-  await repo.reviewBranding(req.params.id, req.body, actor(req));
-  req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Co-branding review saved.' : 'কো-ব্র্যান্ডিং সিদ্ধান্ত সেভ হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
-}));
+// Branding review: the form is multipart so the admin can upload the logo file directly.
+// Multer parses the body first, so the CSRF token is checked after it and an unused upload is removed on any failure.
+const brandingUpload = require('../middleware/upload');
+const dropLogoFile = (req) => { if (req.file && req.file.path) brandingUpload.safeUnlink(req.file.path); };
+router.post('/admin/reseller-commerce/resellers/:id/branding', brandingUpload.single('logo_file'),
+  (req, res, next) => requireCsrf(req, res, (error) => { if (error) dropLogoFile(req); next(error); }),
+  (req, res, next) => (req.file ? brandingUpload.requireRealImage(req, res, (error) => { if (error) dropLogoFile(req); next(error); }) : next()),
+  asyncHandler(async (req, res) => {
+    const logoUrl = req.file ? `/uploads/custom/${req.file.filename}` : String(req.body.logo_url || '').trim();
+    try {
+      await repo.reviewBranding(req.params.id, { action: req.body.action, shopName: req.body.shop_name, logoUrl, note: req.body.note }, actor(req));
+    } catch (error) { dropLogoFile(req); throw error; }
+    req.session.flash = { type: 'success', message: req.locale === 'en' ? 'Co-branding review saved.' : 'কো-ব্র্যান্ডিং সিদ্ধান্ত সেভ হয়েছে।' }; res.redirect('/admin/reseller-commerce#partners');
+  }));
 router.post('/admin/reseller-commerce/settlements/release-matured', ...write(async (req, res) => {
   const settings = await repo.getCommerceSettings();
   const result = await settlementRepo.processMaturedSettlements({ returnWindowDays: await settlementRepo.releaseWaitDays(settings.return_window_days), actor: actor(req) });

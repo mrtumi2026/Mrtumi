@@ -149,3 +149,13 @@ test('HTTP router gates every write with CSRF, admin permission, audits and is m
     assert.match(response.body, /CSRF_INVALID/);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
+
+test('branding review reads the form fields (shop_name, logo_url) and accepts an uploaded logo file', () => {
+  const route = read('src/routes/adminResellerCommerce.js');
+  assert.match(route, /shopName: req\.body\.shop_name/);
+  assert.match(route, /upload\.single\('logo_file'\)|brandingUpload\.single\('logo_file'\)/);
+  assert.match(route, /\/uploads\/custom\/\$\{req\.file\.filename\}/);
+  const view = read('views/admin/reseller-commerce.ejs');
+  assert.match(view, /enctype="multipart\/form-data"/);
+  assert.match(view, /name="logo_file"/);
+});
