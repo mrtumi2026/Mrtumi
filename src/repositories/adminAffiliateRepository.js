@@ -49,16 +49,16 @@ async function getOverview() {
 }
 
 async function saveReferralSettings(input, actor = {}) {
-  const type = String(input.referral_reward_type || '');
+  const type = String(input.referral_reward_type || 'cashback');
   if (!['cashback', 'points'].includes(type)) throw new ValidationError('Choose cashback or points.');
-  const points = Number(input.referral_reward_points);
+  const points = Number(input.referral_reward_points || 0);
   if (!Number.isSafeInteger(points) || points < 0 || points > 1000000) throw new ValidationError('Reward points must be a whole number.');
   const values = {
     referral_system_enabled: input.referral_system_enabled === 'on' ? 'on' : 'off',
     referral_reward_type: type,
-    referral_reward_value_paisa: String(takaToPaisa(input.referral_reward_taka, 'Reward amount')),
+    referral_reward_value_paisa: String(takaToPaisa(input.referral_reward_taka || '50', 'Reward amount')),
     referral_reward_points: String(points),
-    referral_min_order_paisa: String(takaToPaisa(input.referral_min_order_taka, 'Minimum order')),
+    referral_min_order_paisa: String(takaToPaisa(input.referral_min_order_taka || '0', 'Minimum order')),
     referral_customer_threshold_paisa: String(takaToPaisa(input.referral_customer_threshold_taka || '2000', 'Shopping target')),
     referral_customer_referrer_paisa: String(takaToPaisa(input.referral_customer_referrer_taka || '50', 'Referrer bonus')),
     referral_customer_referee_paisa: String(takaToPaisa(input.referral_customer_referee_taka || '50', 'New customer bonus')),
