@@ -269,7 +269,8 @@
         (function () { var on = document.querySelector('.store-account-nav .is-active'); if (on) { var box = on.parentNode; box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; } })();
       </script>
       <% } else { %>
-      <!-- Category & Storefront Navigation Strip. On narrow screens it slides sideways; the arrow shows there is more. -->
+      <!-- Category & Storefront Navigation Strip -->
+      <%# On narrow screens the strip slides sideways; the arrow shows there is more. %>
       <div class="store-nav-wrap" id="storeNavWrap">
       <nav class="pb-cat-nav" aria-label="<%= t('a11y.categoryNavigation') %>">
         <div class="container d-flex align-items-center store-nav-inner">
