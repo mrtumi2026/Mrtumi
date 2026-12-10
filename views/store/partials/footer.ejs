@@ -33,7 +33,7 @@
     <% } %>
 
     <!-- Main Footer -->
-    <footer style="background: #072618; color: #e2e8f0;" class="pb-footer pt-5 pb-4" role="contentinfo">
+    <footer style="background: #132B11; color: #DFE6E0;" class="pb-footer pt-5 pb-4" role="contentinfo">
       <div class="container">
         <div class="row g-4">
           <div class="col-lg-2">
@@ -127,7 +127,7 @@
 
     <!-- Slide-Over Mini Cart Offcanvas Drawer -->
     <div class="offcanvas offcanvas-end" tabindex="-1" id="miniCartDrawer" aria-labelledby="miniCartDrawerLabel" style="width: 390px; max-width: 94vw;">
-      <div class="offcanvas-header border-bottom" style="background: #f0fdf4;">
+      <div class="offcanvas-header border-bottom" style="background: #EEF5EC;">
         <h6 class="offcanvas-title fw-bold text-success mb-0" id="miniCartDrawerLabel">
           🛒 <%= t('common.cart') %> (<span class="js-cart-count"><%= cartCount || 0 %></span>)
         </h6>
@@ -141,8 +141,8 @@
             <span class="fs-5 fw-bold text-success">৳<span class="js-cart-subtotal"><%= Number(cartSubtotal || 0).toLocaleString('en-IN') %></span></span>
           </div>
           <div class="d-grid gap-2">
-            <a href="/customer/checkout" class="btn btn-success fw-bold py-2 rounded-3" style="background:#0d3b26;border-color:#0d3b26;">
-              ⚡ <%= t('store.proceedToCheckout') %> →
+            <a href="/customer/checkout" class="btn btn-success fw-bold py-2 rounded-3" style="background:#1B3D18;border-color:#1B3D18;">
+              <%= t('store.proceedToCheckout') %>
             </a>
             <div class="d-flex gap-2">
               <a href="/cart" class="btn btn-outline-success btn-sm flex-grow-1"><%= t('common.cart') %></a>
@@ -157,7 +157,7 @@
     <div class="modal fade" id="quickOptionModal" tabindex="-1" aria-labelledby="qoModalLabel" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 border-0 shadow-lg">
-          <div class="modal-header border-bottom pb-2" style="background:#f0fdf4;">
+          <div class="modal-header border-bottom pb-2" style="background:#EEF5EC;">
             <h6 class="modal-title fw-bold text-success" id="qoModalLabel">🛒 <%= t('store.quickViewTitle') %></h6>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= t('a11y.closeModal') %>"></button>
           </div>
@@ -200,8 +200,8 @@
               <button type="button" id="qoAddToCartBtn" class="btn btn-outline-success fw-bold flex-grow-1">
                 🛒 <%= t('store.addToCart') %>
               </button>
-              <button type="button" id="qoBuyNowCheckoutBtn" class="btn btn-success fw-bold flex-grow-1" style="background:#0d3b26;">
-                ⚡ <%= t('common.checkout') %>
+              <button type="button" id="qoBuyNowCheckoutBtn" class="btn btn-success fw-bold flex-grow-1" style="background:#1B3D18;">
+                <%= t('common.checkout') %>
               </button>
             </div>
 
@@ -334,7 +334,7 @@
     </button>
 
     <div id="lsChatBox" class="ls-box" data-order="<%= L('Order now', 'অর্ডার করুন') %>" data-view="<%= L('See product', 'পণ্য দেখুন') %>" data-wait="<%= L('Writing…', 'লিখছি…') %>" data-fail="<%= L('No answer right now. Please try again or call us.', 'এখন উত্তর দেওয়া যাচ্ছে না। আবার চেষ্টা করুন বা আমাদের কল করুন।') %>" role="dialog" aria-label="<%= t('store.aiAssistantTitle') %>">
-      <div class="p-3 text-white d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #0d3b26, #15803d);">
+      <div class="p-3 text-white d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #1B3D18, #2E6128);">
         <div>
           <div class="fw-bold"><%= t('store.aiAssistantTitle') %></div>
           <div style="font-size:11px;opacity:0.9;"><%= siteSettings.site_name %></div>

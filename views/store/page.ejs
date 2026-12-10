@@ -3,7 +3,7 @@
 <main id="mainContent" class="container py-5">
   <% if (mode === 'blogs') { %>
     <div class="mb-4">
-      <h1 class="fw-bold fs-3 mb-1">📰 <%= t('store.blogHeading') %></h1>
+      <h1 class="fw-bold fs-3 mb-1"><svg class="mt-h-icon mt-h-icon--green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg> <%= t('store.blogHeading') %></h1>
       <p class="text-muted"><%= t('store.blogSub') %></p>
     </div>
 
@@ -76,7 +76,7 @@
 
     <% if (typeof relatedBlogs !== 'undefined' && relatedBlogs && relatedBlogs.length) { %>
       <section class="mx-auto" style="max-width: 840px;" aria-label="Related Articles">
-        <h2 class="h5 fw-bold mb-3">📰 <%= t('common.blogs') %></h2>
+        <h2 class="h5 fw-bold mb-3"><svg class="mt-h-icon mt-h-icon--green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg> <%= t('common.blogs') %></h2>
         <div class="row g-3">
           <% relatedBlogs.forEach(function(rb) { %>
             <div class="col-md-4">
