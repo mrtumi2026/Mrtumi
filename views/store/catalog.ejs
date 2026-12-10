@@ -167,8 +167,8 @@
           <label for="deskFilterDeal" class="form-label small fw-semibold"><%= t('store.filterDealType') %></label>
           <select id="deskFilterDeal" name="deal" class="form-select form-select-sm">
             <option value=""><%= t('store.filterAllDeals') %></option>
-            <option value="flash" <%= fs.deal === 'flash' ? 'selected' : '' %>>⚡ <%= t('common.flashSale') %></option>
-            <option value="hot" <%= fs.deal === 'hot' ? 'selected' : '' %>>🔥 <%= t('common.hotDeal') %></option>
+            <option value="flash" <%= fs.deal === 'flash' ? 'selected' : '' %>><%= t('common.flashSale') %></option>
+            <option value="hot" <%= fs.deal === 'hot' ? 'selected' : '' %>><%= t('common.hotDeal') %></option>
             <option value="gift" <%= fs.deal === 'gift' ? 'selected' : '' %>>🎁 <%= t('store.filterGiftEligible') %></option>
             <option value="wholesale" <%= fs.deal === 'wholesale' ? 'selected' : '' %>>📦 <%= t('store.filterWholesale') %></option>
           </select>
@@ -268,8 +268,8 @@
           <label for="mobFilterDeal" class="form-label small fw-semibold"><%= t('store.filterDealType') %></label>
           <select id="mobFilterDeal" name="deal" class="form-select form-select-sm">
             <option value=""><%= t('store.filterAllDeals') %></option>
-            <option value="flash" <%= fs.deal === 'flash' ? 'selected' : '' %>>⚡ <%= t('common.flashSale') %></option>
-            <option value="hot" <%= fs.deal === 'hot' ? 'selected' : '' %>>🔥 <%= t('common.hotDeal') %></option>
+            <option value="flash" <%= fs.deal === 'flash' ? 'selected' : '' %>><%= t('common.flashSale') %></option>
+            <option value="hot" <%= fs.deal === 'hot' ? 'selected' : '' %>><%= t('common.hotDeal') %></option>
             <option value="gift" <%= fs.deal === 'gift' ? 'selected' : '' %>>🎁 <%= t('store.filterGiftEligible') %></option>
             <option value="wholesale" <%= fs.deal === 'wholesale' ? 'selected' : '' %>>📦 <%= t('store.filterWholesale') %></option>
           </select>

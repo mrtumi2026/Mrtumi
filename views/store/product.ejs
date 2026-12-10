@@ -81,10 +81,10 @@
             <span class="badge rounded-pill" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">🎁 <%= t('store.giftReadyBadge') %></span>
           <% } %>
           <% if (product.is_flash_sale) { %>
-            <span class="badge rounded-pill bg-danger">⚡ <%= t('common.flashSale') %></span>
+            <span class="badge rounded-pill bg-danger"><svg class="mt-h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg> <%= t('common.flashSale') %></span>
           <% } %>
           <% if (product.is_hot_deal) { %>
-            <span class="badge rounded-pill bg-warning text-dark">🔥 <%= t('common.hotDeal') %></span>
+            <span class="badge rounded-pill bg-warning text-dark"><svg class="mt-h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c4 0 7-2.7 7-7 0-4-3-6.5-4-9.5-1.5 2-2 3.5-2 5-1.5-1-2.5-3-2.5-5.5C7.5 7.5 5 11 5 15c0 4.3 3 7 7 7z"/></svg> <%= t('common.hotDeal') %></span>
           <% } %>
         </div>
 
@@ -304,10 +304,10 @@
               name="buy_now"
               value="1"
               class="btn btn-success px-4 py-2 fw-bold rounded-3"
-              style="background:#0d3b26;border-color:#0d3b26;"
+              style="background:#1B3D18;border-color:#1B3D18;"
               <%= !inStock ? 'disabled' : '' %>
             >
-              ⚡ <%= t('store.buyNowCheckout') %>
+              <%= t('store.buyNowCheckout') %>
             </button>
             <button
               type="button"
