@@ -37,7 +37,8 @@
 .pb-header .pb-cat-link.store-nav-home.active { background:#1B3D18; color:#fff; }
 .pb-header .pb-cat-link.store-nav-hot { color:#b4430b; }
 .pb-header .store-nav-flame { color:#e8590c; }
-.pb-header .pb-cat-link.store-nav-earn { background:#fff6da; color:#6b4a00; }
+.pb-header .pb-cat-link.store-nav-earn { background:transparent; color:#346E2D; }
+.pb-header .pb-cat-link.store-nav-earn:hover { background:#EEF5EC; color:#2E6128; }
 
 
 /* The header cart is always in reach, so the side cart shows only where it cannot cover the page. */
