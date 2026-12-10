@@ -24,7 +24,9 @@ const MAX_PER_PHONE_MONTH = 3;
 
 const DEFAULTS = Object.freeze({
   enabled: false,
-  saleFeeEnabled: false,
+  // The sale fee is MR.TUMI's share of every reseller profit, so it is ON unless the administrator turned it
+  // off on purpose. A config saved before the switch existed has no flag, so its fee stays on.
+  saleFeeEnabled: true,
   budgetPct: 40,
   referralBonusPaisa: 5000,
   targetOrders: 30,
@@ -56,7 +58,7 @@ function normalizeLimits(value) {
 function normalizeConfig(raw = {}) {
   return {
     enabled: raw.enabled === true,
-    saleFeeEnabled: raw.saleFeeEnabled === true,
+    saleFeeEnabled: typeof raw.saleFeeEnabled === 'boolean' ? raw.saleFeeEnabled : DEFAULTS.saleFeeEnabled,
     budgetPct: int(raw.budgetPct, DEFAULTS.budgetPct),
     referralBonusPaisa: int(raw.referralBonusPaisa, DEFAULTS.referralBonusPaisa),
     targetOrders: int(raw.targetOrders, DEFAULTS.targetOrders),
@@ -103,7 +105,7 @@ async function saveConfig(input = {}, actor = {}) {
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ValidationError('বোনাস বাজেট ০ থেকে ১০০ শতাংশের মধ্যে হতে হবে।');
   const config = {
     enabled, budgetPct: pct,
-    saleFeeEnabled: String([].concat(input.sale_fee_enabled ?? '0').pop()) === '1',
+    saleFeeEnabled: input.sale_fee_enabled === undefined ? DEFAULTS.saleFeeEnabled : String([].concat(input.sale_fee_enabled).pop()) === '1',
     referralBonusPaisa: paisaField(input.referral_bonus, 'রেফারেল বোনাস'),
     targetOrders: countField(input.target_orders, 'মাসিক টার্গেট'),
     targetBonusPaisa: paisaField(input.target_bonus, 'টার্গেট বোনাস'),
