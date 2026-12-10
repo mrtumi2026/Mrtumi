@@ -39,32 +39,95 @@
     </form>
   </div></div>
 
-  <div class="card" id="referral"><div class="card-body">
-    <h5><%= bn ? 'রেফারেল সেটিংস' : 'Referral settings' %></h5>
-    <form method="post" action="/admin/affiliates/referral-settings" class="row g-2 align-items-end"><input type="hidden" name="_csrf" value="<%= csrf %>">
-      <div class="col-md-2"><label class="form-label" for="refOn"><%= bn ? 'রেফারেল' : 'Referral' %></label><select class="form-select" id="refOn" name="referral_system_enabled"><option value="on" <%= referral.enabled ? 'selected' : '' %>>On</option><option value="off" <%= referral.enabled ? '' : 'selected' %>>Off</option></select></div>
-      <input type="hidden" name="referral_reward_type" value="<%= referral.rewardType || 'cashback' %>"><input type="hidden" name="referral_reward_taka" value="<%= (referral.rewardValuePaisa || 5000) / 100 %>"><input type="hidden" name="referral_reward_points" value="<%= referral.rewardPoints || 0 %>"><input type="hidden" name="referral_min_order_taka" value="<%= (referral.minOrderPaisa || 0) / 100 %>">
-      <div class="col-12"><hr class="my-1"><small class="text-muted"><%= bn ? 'নতুন নিয়ম: কাস্টমার রেফারেল (নির্দিষ্ট কেনাকাটা করলে দুজনেই ওয়ালেট বোনাস) ও সেলার রেফারেল (নতুন সেলারের প্রথম বিক্রি)। উপরের "রেফারেল" সুইচ Off করলে দুটোই বন্ধ। পুরনো প্রতি-অর্ডার পুরস্কার আর চলে না।' : 'Customer milestone and seller first-sale referrals. The Referral switch above turns both off. The old per-order reward is retired.' %></small></div>
-      <div class="col-md-3"><label class="form-label" for="refTarget"><%= bn ? 'কাস্টমার: কেনাকাটার লক্ষ্য (৳)' : 'Customer shopping target (৳)' %></label><input class="form-control" id="refTarget" name="referral_customer_threshold_taka" type="number" step="1" min="0" value="<%= customerReferralSettings.thresholdPaisa / 100 %>" required></div>
-      <div class="col-md-3"><label class="form-label" for="refBonusA"><%= bn ? 'রেফারকারীর বোনাস (৳)' : 'Referrer bonus (৳)' %></label><input class="form-control" id="refBonusA" name="referral_customer_referrer_taka" type="number" step="1" min="0" value="<%= customerReferralSettings.referrerRewardPaisa / 100 %>" required></div>
-      <div class="col-md-3"><label class="form-label" for="refBonusB"><%= bn ? 'নতুন কাস্টমারের বোনাস (৳)' : 'New customer bonus (৳)' %></label><input class="form-control" id="refBonusB" name="referral_customer_referee_taka" type="number" step="1" min="0" value="<%= customerReferralSettings.refereeRewardPaisa / 100 %>" required></div>
-      <div class="col-md-3"><label class="form-label" for="refVBonus"><%= bn ? 'সেলার বোনাস (৳, প্রত্যেকে)' : 'Seller bonus (৳ each)' %></label><input class="form-control" id="refVBonus" name="referral_vendor_bonus_taka" type="number" step="1" min="0" value="<%= vendorReferralSettings.bonusPaisa / 100 %>" required></div>
-      <div class="col-md-3"><label class="form-label" for="refVDays"><%= bn ? 'সেলারের প্রথম বিক্রির সময় (দিন)' : 'Seller first-sale window (days)' %></label><input class="form-control" id="refVDays" name="referral_vendor_window_days" type="number" step="1" min="1" max="365" value="<%= vendorReferralSettings.windowDays %>" required></div>
-      <div class="col-md-2"><button class="btn btn-primary w-100"><%= bn ? 'সেভ' : 'Save' %></button></div>
+  <style>
+    .ref-set{--ref-line:#DFE6E0;--ref-green:#346E2D;--ref-tint:#EEF5EC;--ref-ink:#303B3D;--ref-muted:#5A6668}
+    .ref-set .ref-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-bottom:16px;border-bottom:1px solid var(--ref-line)}
+    .ref-set .ref-head p{margin:2px 0 0;color:var(--ref-muted);font-size:.9rem;max-width:56ch}
+    .ref-set .form-switch{display:flex;align-items:center;gap:10px;padding-left:0;margin:0;min-height:44px}
+    .ref-set .form-switch .form-check-input{width:3rem;height:1.6rem;margin:0;float:none;cursor:pointer}
+    .ref-set .form-switch .form-check-input:checked{background-color:var(--ref-green);border-color:var(--ref-green)}
+    .ref-set .form-switch label{font-weight:600;cursor:pointer}
+    .ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px}
+    .ref-panel{border:1px solid var(--ref-line);border-radius:12px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:14px}
+    .ref-panel h6{margin:0;font-size:1.05rem;color:var(--ref-ink)}
+    .ref-rule{margin:0;padding:10px 12px;border-radius:8px;background:var(--ref-tint);color:var(--ref-ink);font-size:.88rem;line-height:1.6}
+    .ref-field label{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
+    .ref-field .input-group-text{background:var(--ref-tint);border-color:#8C9890;color:var(--ref-ink);min-width:3.2rem;justify-content:center}
+    .ref-field .form-control{border-color:#8C9890;min-height:44px;font-variant-numeric:tabular-nums}
+    .ref-field .form-control:focus{border-color:var(--ref-green);box-shadow:0 0 0 .2rem rgba(52,110,45,.2)}
+    .ref-field small{display:block;color:var(--ref-muted);margin-top:4px;font-size:.8rem}
+    .ref-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--ref-line)}
+    .ref-foot span{color:var(--ref-muted);font-size:.85rem}
+    .ref-foot .btn{min-height:44px;min-width:140px;background:var(--ref-green);border-color:var(--ref-green)}
+    .ref-foot .btn:hover{background:#2E6128;border-color:#2E6128}
+    .ref-badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.78rem;background:var(--ref-tint);color:#2E6128}
+    .ref-badge.is-wait{background:#FFF4DC;color:#8A5A00}.ref-badge.is-stop{background:#FCECEC;color:#A30C0C}
+  </style>
+
+  <div class="card ref-set" id="referral"><div class="card-body">
+    <form method="post" action="/admin/affiliates/referral-settings"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="ref-head">
+        <div>
+          <h5 class="mb-0"><%= bn ? 'রেফারেল সেটিংস' : 'Referral settings' %></h5>
+          <p><%= bn ? 'কে কাকে আনলে কী পাবে, এক জায়গায়। বন্ধ করলে কাস্টমার ও সেলার দুই রেফারেলই বন্ধ হয়ে যায়।' : 'Who gets what for bringing someone in. Switching off stops both customer and seller referrals.' %></p>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="refOn" name="referral_system_enabled" value="on" <%= referral.enabled ? 'checked' : '' %>>
+          <label for="refOn"><%= bn ? 'রেফারেল চালু' : 'Referral on' %></label>
+        </div>
+      </div>
+
+      <div class="ref-grid">
+        <section class="ref-panel" aria-labelledby="refCustHead">
+          <h6 id="refCustHead">🛍️ <%= bn ? 'কাস্টমার রেফারেল' : 'Customer referral' %></h6>
+          <p class="ref-rule"><%= bn ? 'নতুন কাস্টমার রেফার লিংকে সাইন-আপ করে লক্ষ্যের টাকার কেনাকাটা সম্পূর্ণ করলে দুজনেই ওয়ালেটে বোনাস পান।' : 'A new customer who signs up through a link and completes the target amount of shopping: both get a wallet bonus.' %></p>
+          <div class="ref-field"><label for="refTarget"><%= bn ? 'কেনাকাটার লক্ষ্য' : 'Shopping target' %></label>
+            <div class="input-group"><span class="input-group-text">৳</span><input class="form-control" id="refTarget" name="referral_customer_threshold_taka" type="number" inputmode="numeric" step="1" min="0" value="<%= customerReferralSettings.thresholdPaisa / 100 %>" required></div>
+            <small><%= bn ? 'ডেলিভারি ও রিটার্ন সময় পার হওয়া অর্ডার গোনা হয়।' : 'Counts delivered orders past the return period.' %></small></div>
+          <div class="ref-field"><label for="refBonusA"><%= bn ? 'রেফারকারী পান' : 'Referrer gets' %></label>
+            <div class="input-group"><span class="input-group-text">৳</span><input class="form-control" id="refBonusA" name="referral_customer_referrer_taka" type="number" inputmode="numeric" step="1" min="0" value="<%= customerReferralSettings.referrerRewardPaisa / 100 %>" required></div></div>
+          <div class="ref-field"><label for="refBonusB"><%= bn ? 'নতুন কাস্টমার পান' : 'New customer gets' %></label>
+            <div class="input-group"><span class="input-group-text">৳</span><input class="form-control" id="refBonusB" name="referral_customer_referee_taka" type="number" inputmode="numeric" step="1" min="0" value="<%= customerReferralSettings.refereeRewardPaisa / 100 %>" required></div></div>
+        </section>
+
+        <section class="ref-panel" aria-labelledby="refSellHead">
+          <h6 id="refSellHead">🏪 <%= bn ? 'সেলার রেফারেল' : 'Seller referral' %></h6>
+          <p class="ref-rule"><%= bn ? 'নতুন সেলার রেফার লিংকে রেজিস্ট্রেশন করে সময়ের মধ্যে প্রথম বিক্রি ডেলিভারি করলে দুজনেই সেলার ওয়ালেটে বোনাস পান। না পারলে রেফারেল বাতিল।' : 'A new seller who registers through a link and delivers a first sale in time: both get a seller wallet bonus. Otherwise the referral expires.' %></p>
+          <div class="ref-field"><label for="refVBonus"><%= bn ? 'বোনাস (প্রত্যেকে)' : 'Bonus (each)' %></label>
+            <div class="input-group"><span class="input-group-text">৳</span><input class="form-control" id="refVBonus" name="referral_vendor_bonus_taka" type="number" inputmode="numeric" step="1" min="0" value="<%= vendorReferralSettings.bonusPaisa / 100 %>" required></div></div>
+          <div class="ref-field"><label for="refVDays"><%= bn ? 'প্রথম বিক্রির সময়' : 'First-sale window' %></label>
+            <div class="input-group"><input class="form-control" id="refVDays" name="referral_vendor_window_days" type="number" inputmode="numeric" step="1" min="1" max="365" value="<%= vendorReferralSettings.windowDays %>" required><span class="input-group-text"><%= bn ? 'দিন' : 'days' %></span></div>
+            <small><%= bn ? 'রেজিস্ট্রেশনের দিন থেকে গোনা হয়।' : 'Counted from the registration day.' %></small></div>
+        </section>
+
+        <section class="ref-panel" aria-labelledby="refResHead">
+          <h6 id="refResHead">🤝 <%= bn ? 'রিসেলার রেফারেল' : 'Reseller referral' %></h6>
+          <p class="ref-rule"><%= bn ? 'অন্য রিসেলারের কোডে রেজিস্ট্রেশন করলে ফি মাফ। নতুন রিসেলারের প্রথম অর্ডারে রেফারকারী রিসেলার বোনাস পান।' : 'Registering with another reseller\'s code waives the fee; the referrer earns a bonus on the new reseller\'s first order.' %></p>
+          <p class="mb-0 small" style="color:#5A6668"><%= bn ? 'এর অ্যামাউন্ট আলাদা জায়গায় ঠিক হয়।' : 'The amount is set elsewhere.' %></p>
+          <a class="btn btn-outline-secondary mt-auto" href="/admin/reseller-bonus"><%= bn ? 'রিসেলার বোনাস সেটিংসে যান' : 'Open reseller bonus settings' %></a>
+        </section>
+      </div>
+
+      <div class="ref-foot">
+        <span><%= bn ? 'রেফার লিংক ১০ দিন মনে রাখা হয়। নিজের কোডে নিজে কিনলে বা একই ফোন/IP হলে বোনাস পাওয়া যায় না।' : 'A link is remembered for 10 days. No bonus for buying with your own code or from the same phone/IP.' %></span>
+        <button class="btn btn-primary"><%= bn ? 'সেভ করুন' : 'Save' %></button>
+      </div>
     </form>
   </div></div>
 
   <div class="card mt-3"><div class="card-body">
-    <h5><%= bn ? 'কাস্টমার রেফারেল' : 'Customer referrals' %></h5>
-    <div class="table-responsive"><table class="table table-sm"><thead><tr><th><%= bn ? 'রেফারকারী' : 'Referrer' %></th><th><%= bn ? 'নতুন কাস্টমার' : 'New customer' %></th><th><%= bn ? 'অগ্রগতি' : 'Progress' %></th><th><%= bn ? 'অবস্থা' : 'Status' %></th></tr></thead><tbody>
-    <% customerReferrals.forEach(r => { %><tr><td><%= r.referrer_name %> <small><%= r.referrer_phone %></small></td><td><%= r.referee_name %> <small><%= r.referee_phone %></small></td><td><%= taka(r.qualified_paisa) %> / <%= taka(r.threshold_paisa) %></td><td><%= r.status %><%= r.void_reason ? ' (' + r.void_reason + ')' : '' %></td></tr><% }) %>
+    <h5><%= bn ? 'কাস্টমার রেফারেল তালিকা' : 'Customer referrals' %></h5>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th><%= bn ? 'রেফারকারী' : 'Referrer' %></th><th><%= bn ? 'নতুন কাস্টমার' : 'New customer' %></th><th><%= bn ? 'অগ্রগতি' : 'Progress' %></th><th><%= bn ? 'অবস্থা' : 'Status' %></th></tr></thead><tbody>
+    <% customerReferrals.forEach(r => { %><tr><td><%= r.referrer_name %> <small class="text-muted"><%= r.referrer_phone %></small></td><td><%= r.referee_name %> <small class="text-muted"><%= r.referee_phone %></small></td><td><%= taka(r.qualified_paisa) %> / <%= taka(r.threshold_paisa) %></td><td><span class="ref-badge <%= r.status === 'rewarded' ? '' : (r.status === 'active' ? 'is-wait' : 'is-stop') %>"><%= r.status === 'rewarded' ? (bn ? 'বোনাস দেওয়া হয়েছে' : 'Rewarded') : r.status === 'active' ? (bn ? 'চলছে' : 'In progress') : (bn ? 'বাতিল' : 'Void') %></span><% if (r.void_reason) { %> <small class="text-muted"><%= r.void_reason %></small><% } %></td></tr><% }) %>
+    <% if (!customerReferrals.length) { %><tr><td colspan="4" class="text-muted"><%= bn ? 'এখনও কোনো রেফারেল নেই।' : 'No referrals yet.' %></td></tr><% } %>
     </tbody></table></div>
   </div></div>
 
   <div class="card mt-3"><div class="card-body">
-    <h5><%= bn ? 'সেলার রেফারেল (প্রথম বিক্রি)' : 'Seller referrals (first sale)' %></h5>
-    <div class="table-responsive"><table class="table table-sm"><thead><tr><th><%= bn ? 'রেফারকারী' : 'Referrer' %></th><th><%= bn ? 'নতুন সেলার' : 'New seller' %></th><th><%= bn ? 'শেষ তারিখ' : 'Deadline' %></th><th><%= bn ? 'অবস্থা' : 'Status' %></th></tr></thead><tbody>
-    <% vendorReferrals.forEach(r => { %><tr><td><%= r.referrer_shop %> <small><%= r.referrer_phone %></small></td><td><%= r.referee_shop %> <small><%= r.referee_phone %></small></td><td><%= new Date(r.deadline_at).toLocaleDateString('en-GB') %></td><td><%= r.status %><%= r.void_reason ? ' (' + r.void_reason + ')' : '' %></td></tr><% }) %>
+    <h5><%= bn ? 'সেলার রেফারেল তালিকা' : 'Seller referrals' %></h5>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th><%= bn ? 'রেফারকারী' : 'Referrer' %></th><th><%= bn ? 'নতুন সেলার' : 'New seller' %></th><th><%= bn ? 'শেষ তারিখ' : 'Deadline' %></th><th><%= bn ? 'অবস্থা' : 'Status' %></th></tr></thead><tbody>
+    <% vendorReferrals.forEach(r => { %><tr><td><%= r.referrer_shop %> <small class="text-muted"><%= r.referrer_phone %></small></td><td><%= r.referee_shop %> <small class="text-muted"><%= r.referee_phone %></small></td><td><%= new Date(r.deadline_at).toLocaleDateString('en-GB') %></td><td><span class="ref-badge <%= r.status === 'rewarded' ? '' : (r.status === 'active' ? 'is-wait' : 'is-stop') %>"><%= r.status === 'rewarded' ? (bn ? 'বোনাস দেওয়া হয়েছে' : 'Rewarded') : r.status === 'active' ? (bn ? 'প্রথম বিক্রির অপেক্ষায়' : 'Waiting for first sale') : r.status === 'expired' ? (bn ? 'মেয়াদ শেষ' : 'Expired') : (bn ? 'বাতিল' : 'Void') %></span><% if (r.void_reason) { %> <small class="text-muted"><%= r.void_reason %></small><% } %></td></tr><% }) %>
+    <% if (!vendorReferrals.length) { %><tr><td colspan="4" class="text-muted"><%= bn ? 'এখনও কোনো রেফারেল নেই।' : 'No referrals yet.' %></td></tr><% } %>
     </tbody></table></div>
   </div></div>
 
@@ -78,6 +141,5 @@
   </div></div>
 
   <div class="row"><div class="col-lg-6"><div class="card"><div class="card-body"><h5><%= bn ? 'সাম্প্রতিক অ্যাফিলিয়েট কমিশন' : 'Recent affiliate commissions' %></h5><div class="table-responsive"><table class="table table-sm"><tbody><% commissions.forEach(c => { %><tr><td><%= c.invoice_no || c.order_id %></td><td><%= c.affiliate_code %> (T<%= c.tier %>)</td><td><%= taka(c.commission_paisa) %></td><td><%= c.status %></td></tr><% }) %></tbody></table></div></div></div></div>
-  <div class="col-lg-6"><div class="card"><div class="card-body"><h5><%= bn ? 'সাম্প্রতিক রেফারেল পুরস্কার' : 'Recent referral rewards' %></h5><div class="table-responsive"><table class="table table-sm"><tbody><% rewards.forEach(r => { %><tr><td><%= r.invoice_no || r.order_id %></td><td><%= r.referral_code %> (<%= r.referrer_type %>)</td><td><%= taka(r.reward_paisa) %> + <%= r.reward_points %> pt</td><td><%= r.status %></td></tr><% }) %></tbody></table></div></div></div></div></div>
 </div></div>
 <%- include('partials/footer') %>

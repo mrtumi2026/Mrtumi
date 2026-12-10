@@ -27,7 +27,7 @@ function takaToPaisa(value, label) {
 }
 
 async function getOverview() {
-  const [affiliates, withdrawals, commissions, rewards] = await Promise.all([
+  const [affiliates, withdrawals, commissions] = await Promise.all([
     mysql.queryAll(`SELECT id,affiliate_code,name,phone,email,balance_paisa,
       pending_balance_paisa,lifetime_earnings_paisa,status,created_at FROM affiliates ORDER BY (status=2) DESC,id DESC LIMIT 300`),
     mysql.queryAll(`SELECT w.id,w.affiliate_id,w.amount_paisa,w.payout_method,w.payout_account,w.status,w.admin_note,w.processed_at,w.created_at,
@@ -35,8 +35,6 @@ async function getOverview() {
       ORDER BY (w.status='pending') DESC,w.id DESC LIMIT 200`),
     mysql.queryAll(`SELECT c.id,c.order_id,c.tier,c.commission_paisa,c.status,c.created_at,a.affiliate_code,o.invoice_no
       FROM affiliate_commissions c JOIN affiliates a ON a.id=c.affiliate_id LEFT JOIN orders o ON o.id=c.order_id ORDER BY c.id DESC LIMIT 100`),
-    mysql.queryAll(`SELECT r.id,r.order_id,r.referral_code,r.referrer_type,r.referrer_id,r.reward_paisa,r.reward_points,r.status,r.created_at,o.invoice_no
-      FROM referral_rewards r LEFT JOIN orders o ON o.id=r.order_id ORDER BY r.id DESC LIMIT 100`),
   ]);
   const referral = await require('../services/referralService').getReferralSettings();
   const walletMaxPercent = await require('../services/customerWalletService').getMaxPercent();
@@ -45,20 +43,12 @@ async function getOverview() {
   const vendorReferralSettings = await require('../services/vendorReferralService').getSettings();
   const vendorReferrals = await require('../services/vendorReferralService').adminList(100);
   const customerReferrals = await require('../services/customerReferralService').adminList(100);
-  return { affiliates, withdrawals, commissions, rewards, referral, walletMaxPercent, team, customerReferralSettings, customerReferrals, vendorReferralSettings, vendorReferrals };
+  return { affiliates, withdrawals, commissions, referral, walletMaxPercent, team, customerReferralSettings, customerReferrals, vendorReferralSettings, vendorReferrals };
 }
 
 async function saveReferralSettings(input, actor = {}) {
-  const type = String(input.referral_reward_type || 'cashback');
-  if (!['cashback', 'points'].includes(type)) throw new ValidationError('Choose cashback or points.');
-  const points = Number(input.referral_reward_points || 0);
-  if (!Number.isSafeInteger(points) || points < 0 || points > 1000000) throw new ValidationError('Reward points must be a whole number.');
   const values = {
     referral_system_enabled: input.referral_system_enabled === 'on' ? 'on' : 'off',
-    referral_reward_type: type,
-    referral_reward_value_paisa: String(takaToPaisa(input.referral_reward_taka || '50', 'Reward amount')),
-    referral_reward_points: String(points),
-    referral_min_order_paisa: String(takaToPaisa(input.referral_min_order_taka || '0', 'Minimum order')),
     referral_customer_threshold_paisa: String(takaToPaisa(input.referral_customer_threshold_taka || '2000', 'Shopping target')),
     referral_customer_referrer_paisa: String(takaToPaisa(input.referral_customer_referrer_taka || '50', 'Referrer bonus')),
     referral_customer_referee_paisa: String(takaToPaisa(input.referral_customer_referee_taka || '50', 'New customer bonus')),
