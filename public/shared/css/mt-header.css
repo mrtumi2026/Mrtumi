@@ -131,3 +131,10 @@
 @media (max-width:991.98px) { .store-utility-bar { display:none; } }
 @media (max-width:767.98px) { .store-header-actions { gap:6px; } .store-header-lang .mt-lang-switch__item { padding:2px 9px; } }
 @media (max-width:399.98px) { .store-cart-button .store-cart-total { display:none; } }
+
+/* The tab strip slides sideways on narrow screens. A fade and an arrow on the right show there is more. */
+.store-nav-wrap { position:relative; }
+.store-nav-wrap .pb-cat-nav { scroll-behavior:smooth; overscroll-behavior-x:contain; }
+.store-nav-more { display:none; position:absolute; top:0; right:0; bottom:0; width:56px; border:0; padding:0 8px 0 0; justify-content:flex-end; align-items:center; background:linear-gradient(to right, rgba(255,255,255,0), #fff 55%); color:#346E2D; font-size:15px; cursor:pointer; }
+.store-nav-wrap.has-more .store-nav-more { display:flex; }
+.store-nav-more i { width:28px; height:28px; border-radius:999px; background:#EEF5EC; display:grid; place-items:center; }
