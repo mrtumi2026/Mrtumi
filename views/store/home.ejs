@@ -34,7 +34,7 @@
       <% if (heroBanners.length > 1) { %>
         <div class="carousel-indicators hero-carousel-indicators" role="group" aria-label="<%= locale === 'en' ? 'Choose a slide' : 'স্লাইড নির্বাচন করুন' %>">
           <% heroBanners.forEach(function(b, idx) { %>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<%= idx %>" class="<%= idx === 0 ? 'active' : '' %>" <%- idx === 0 ? 'aria-current="true"' : '' %> aria-label="<%= locale === 'en' ? `Slide ${idx + 1} of ${heroBanners.length}` : `স্লাইড ${idx + 1} / ${heroBanners.length}` %>"><span><%= idx + 1 %></span></button>
+            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<%= idx %>" class="<%= idx === 0 ? 'active' : '' %>" <%- idx === 0 ? 'aria-current="true"' : '' %> aria-label="<%= locale === 'en' ? `Slide ${idx + 1} of ${heroBanners.length}` : `স্লাইড ${idx + 1} / ${heroBanners.length}` %>"></button>
           <% }) %>
         </div>
       <% } %>
@@ -54,7 +54,7 @@
                 <div class="hero-caption">
                   <% if (b.badge) { %><span class="mt-hero-badge align-self-start mb-2">🛒 <%= b.badge %></span><% } %>
                   <h1 class="fw-bold display-6 mb-2 text-white" style="max-width: 620px;"><%= slideTitle %></h1>
-                  <p class="mb-3 fs-6" style="max-width: 560px; color: #e2e8f0;"><%= slideSubtitle %></p>
+                  <p class="mb-3 fs-6" style="max-width: 560px; color: #DFE6E0;"><%= slideSubtitle %></p>
                   <div class="d-flex flex-wrap gap-2">
                     <a href="<%= b.link || '/all-products' %>" class="btn btn-warning fw-bold px-4 py-2 rounded-pill shadow-sm"><%= t('store.shopNowBtn') %> →</a>
                     <a href="/hot-deals" class="btn btn-outline-light fw-bold px-4 py-2 rounded-pill">🎁 <%= t('store.exploreGiftsBtn') %></a>
@@ -71,10 +71,10 @@
       <% } %>
     </div>
   <% } else { %>
-    <section class="rounded-4 p-4 p-md-5 mb-5 text-white shadow-sm" style="background: linear-gradient(135deg, #0d3b26 0%, #15803d 100%);">
+    <section class="rounded-4 p-4 p-md-5 mb-5 text-white shadow-sm" style="background: linear-gradient(135deg, #1B3D18 0%, #2E6128 100%);">
       <span class="mt-hero-badge mb-2">🛒 <%= t('store.heroBadge') %></span>
       <h1 class="fw-bold display-6 mb-2 text-white" style="max-width: 640px;"><%= t('store.heroTitle') %></h1>
-      <p class="mb-4" style="max-width: 560px; color: #e2e8f0;"><%= t('store.heroSubtitle') %></p>
+      <p class="mb-4" style="max-width: 560px; color: #DFE6E0;"><%= t('store.heroSubtitle') %></p>
       <div class="d-flex flex-wrap gap-2">
         <a href="/all-products" class="btn btn-warning fw-bold px-4 py-2 rounded-pill"><%= t('store.shopNowBtn') %> →</a>
         <a href="/contact" class="btn btn-outline-light fw-bold px-4 py-2 rounded-pill">📞 <%= t('store.contactNav') %></a>
@@ -100,7 +100,7 @@
   <% if (flashProducts && flashProducts.length) { %>
     <section class="mb-5" aria-label="<%= t('store.flashSaleTitle') %>">
       <div class="deal-strip deal-strip-flash">
-        <h2><span aria-hidden="true">⚡</span> <%= t('store.flashShort') %></h2>
+        <h2><svg class="mt-h-icon mt-h-icon--sale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg> <%= t('store.flashShort') %></h2>
         <% if (typeof flashCountdownIso !== 'undefined' && flashCountdownIso) { %>
           <div class="cd-box" data-countdown="<%= flashCountdownIso %>" role="timer" aria-label="<%= t('store.endsIn') %>">
             <div class="cd-pill"><strong class="cd-d">00</strong><span><%= locale === 'bn' ? 'দিন' : 'D' %></span></div>
@@ -137,7 +137,7 @@
   <% if (hotProducts && hotProducts.length) { %>
     <section class="mb-5" aria-label="<%= t('store.hotDealTitle') %>">
       <div class="deal-strip deal-strip-hot">
-        <h2><span aria-hidden="true">🔥</span> <%= t('store.hotShort') %></h2>
+        <h2><svg class="mt-h-icon mt-h-icon--sale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c4 0 7-2.7 7-7 0-4-3-6.5-4-9.5-1.5 2-2 3.5-2 5-1.5-1-2.5-3-2.5-5.5C7.5 7.5 5 11 5 15c0 4.3 3 7 7 7z"/></svg> <%= t('store.hotShort') %></h2>
         <% if (typeof hotCountdownIso !== 'undefined' && hotCountdownIso) { %>
           <div class="cd-box" data-countdown="<%= hotCountdownIso %>" role="timer" aria-label="<%= t('store.endsIn') %>">
             <div class="cd-pill"><strong class="cd-d">00</strong><span><%= locale === 'bn' ? 'দিন' : 'D' %></span></div>
@@ -174,7 +174,7 @@
   <section class="mb-5 home-for-you" aria-label="<%= t('store.forYouTitle') %>">
     <div class="sec-head">
       <div>
-        <h2 class="fw-bold mb-0 fs-4">✨ <%= t('store.forYouTitle') %></h2>
+        <h2 class="fw-bold mb-0 fs-4"><svg class="mt-h-icon mt-h-icon--green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> <%= t('store.forYouTitle') %></h2>
         <small class="text-muted"><%= t('store.forYouSub') %></small>
       </div>
       <a href="/all-products" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>
@@ -239,7 +239,7 @@
   <% if (typeof shopRow !== 'undefined' && shopRow && shopRow.length) { %>
     <section class="mb-5" aria-label="<%= t('store.shopRowTitle') %>">
       <div class="sec-head">
-        <h2 class="fw-bold mb-0 fs-4">🏪 <%= t('store.shopRowTitle') %></h2>
+        <h2 class="fw-bold mb-0 fs-4"><svg class="mt-h-icon mt-h-icon--green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9M3 9h18M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 12v8h14v-8M10 20v-5h4v5"/></svg> <%= t('store.shopRowTitle') %></h2>
       </div>
       <div class="home-rail shop-rail<%= shopRow.length <= 3 ? ' rail-one' : '' %><%= shopRow.length <= 6 ? ' rail-one-wide' : '' %>" data-rail>
         <ul class="rail-track home-shop-row">
@@ -266,7 +266,7 @@
     <section class="mb-5" aria-label="<%= t('store.blogHeading') %>">
       <div class="sec-head">
         <div>
-          <h2 class="fw-bold mb-0 fs-4">📰 <%= t('store.blogHeading') %></h2>
+          <h2 class="fw-bold mb-0 fs-4"><svg class="mt-h-icon mt-h-icon--green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg> <%= t('store.blogHeading') %></h2>
           <small class="text-muted"><%= t('store.blogSub') %></small>
         </div>
         <a href="/blogs" class="btn btn-outline-success btn-sm rounded-pill px-3"><%= t('common.viewAll') %> →</a>

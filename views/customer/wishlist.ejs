@@ -17,7 +17,7 @@
       <p class="text-muted small mb-4" style="max-width: 480px; margin: 0 auto;">
         <%= isEn ? 'Explore our products and save the items you love for later.' : 'আমাদের পণ্য সংগ্রহ থেকে পছন্দের পণ্য পরে কেনার জন্য সংরক্ষণ করুন।' %>
       </p>
-      <a href="/all-products" class="btn btn-success px-4 py-2 rounded-pill" style="background:#0d3b26;border-color:#0d3b26;">
+      <a href="/all-products" class="btn btn-success px-4 py-2 rounded-pill" style="background:#1B3D18;border-color:#1B3D18;">
         <%= isEn ? 'Browse Products' : 'পণ্য দেখুন' %> →
       </a>
     </div>
@@ -70,7 +70,7 @@
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <input type="hidden" name="product_id" value="<%= item.id %>">
                     <input type="hidden" name="qty" value="1">
-                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" <%= !item.inStock ? 'disabled' : '' %> style="background:#0d3b26;border-color:#0d3b26;">
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" <%= !item.inStock ? 'disabled' : '' %> style="background:#1B3D18;border-color:#1B3D18;">
                       🛒 <%= isEn ? 'Add to Cart' : 'কার্টে যোগ' %>
                     </button>
                   </form>

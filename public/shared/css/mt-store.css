@@ -25,10 +25,10 @@
 }
 
 /* The shop is green: replace the framework's blue on the controls shoppers use. */
-.form-check-input:checked { background-color:#15803d; border-color:#15803d; }
-.form-control:focus, .form-select:focus, .form-check-input:focus { border-color:#15803d; box-shadow:0 0 0 .2rem rgba(21,128,61,.18); }
-.accordion { --bs-accordion-active-bg:#e6f5ea; --bs-accordion-active-color:#0d3b26; --bs-accordion-btn-focus-box-shadow:0 0 0 .2rem rgba(21,128,61,.2); }
-main#mainContent { --bs-link-color-rgb:13,110,62; --bs-link-hover-color-rgb:13,59,38; }
+.form-check-input:checked { background-color:#2E6128; border-color:#2E6128; }
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color:#2E6128; box-shadow:0 0 0 .2rem rgba(46, 97, 40,.18); }
+.accordion { --bs-accordion-active-bg:#e6f5ea; --bs-accordion-active-color:#1B3D18; --bs-accordion-btn-focus-box-shadow:0 0 0 .2rem rgba(46, 97, 40,.2); }
+main#mainContent { --bs-link-color-rgb:52, 110, 45; --bs-link-hover-color-rgb:27, 61, 24; }
 
 /* A shorter footer on phones: two link columns, less air. */
 @media (max-width:767.98px) {

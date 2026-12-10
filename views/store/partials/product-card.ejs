@@ -68,7 +68,7 @@
       <% } %>
 
       <% if (!isCompact && typeof showStockMeta !== 'undefined' && showStockMeta) { %>
-        <div class="mb-2" style="font-size: 11.5px; color: <%= outOfStock ? '#dc2626' : '#475569' %>;">
+        <div class="mb-2" style="font-size: 11.5px; color: <%= outOfStock ? '#C00E0E' : '#475569' %>;">
           <% if (outOfStock) { %>
             <%= t('common.outOfStock') %>
           <% } else if (p.is_low_stock) { %>
@@ -130,7 +130,7 @@
           data-stock="<%= availStock %>"
           <%= outOfStock ? 'disabled' : '' %>
         >
-          <% if (isCompact) { %><%= t('store.orderShort') %><% } else { %>⚡ <%= requiresOptionModal ? t('store.selectOption') : t('store.orderNow') %><% } %>
+          <% if (isCompact) { %><%= t('store.orderShort') %><% } else { %><%= requiresOptionModal ? t('store.selectOption') : t('store.orderNow') %><% } %>
         </button>
       </div>
     </div>
