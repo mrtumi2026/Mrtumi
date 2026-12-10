@@ -39,16 +39,19 @@ async function getOverview() {
   const referral = await require('../services/referralService').getReferralSettings();
   const walletMaxPercent = await require('../services/customerWalletService').getMaxPercent();
   const team = await require('../services/affiliateService').getTeamSettings();
+  const referralSwitches = await require('../services/referralSwitches').readAll(mysql);
   const customerReferralSettings = await require('../services/customerReferralService').getSettings();
   const vendorReferralSettings = await require('../services/vendorReferralService').getSettings();
   const vendorReferrals = await require('../services/vendorReferralService').adminList(100);
   const customerReferrals = await require('../services/customerReferralService').adminList(100);
-  return { affiliates, withdrawals, commissions, referral, walletMaxPercent, team, customerReferralSettings, customerReferrals, vendorReferralSettings, vendorReferrals };
+  return { affiliates, withdrawals, commissions, referral, walletMaxPercent, team, referralSwitches, customerReferralSettings, customerReferrals, vendorReferralSettings, vendorReferrals };
 }
 
 async function saveReferralSettings(input, actor = {}) {
   const values = {
-    referral_system_enabled: input.referral_system_enabled === 'on' ? 'on' : 'off',
+    referral_customer_enabled: input.referral_customer_enabled === 'on' ? 'on' : 'off',
+    referral_vendor_enabled: input.referral_vendor_enabled === 'on' ? 'on' : 'off',
+    referral_reseller_enabled: input.referral_reseller_enabled === 'on' ? 'on' : 'off',
     referral_customer_threshold_paisa: String(takaToPaisa(input.referral_customer_threshold_taka || '2000', 'Shopping target')),
     referral_customer_referrer_paisa: String(takaToPaisa(input.referral_customer_referrer_taka || '50', 'Referrer bonus')),
     referral_customer_referee_paisa: String(takaToPaisa(input.referral_customer_referee_taka || '50', 'New customer bonus')),

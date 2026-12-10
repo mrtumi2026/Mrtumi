@@ -86,6 +86,7 @@ async function authenticate(identifier, password, pool) {
 async function findReferrerId(tx, rawCode) {
   const code = String(rawCode || '').trim().toUpperCase();
   if (code.length < 4 || code.length > 32) return null;
+  if (!(await require('../services/referralSwitches').isEnabled(tx, 'reseller'))) return null;
   const row = await tx.queryOne(
     "SELECT rc.actor_id FROM referral_codes rc JOIN resellers r ON r.id=rc.actor_id AND r.status=1 WHERE rc.code=? AND rc.actor_type='reseller' AND rc.is_active=1 LIMIT 1",
     [code]

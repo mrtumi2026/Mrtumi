@@ -99,9 +99,9 @@ describe('Seller referral: first sale', { skip: !MYSQL_HOST }, () => {
 
   test('the admin switch stops it, and the per-order reward is gone for every referrer type', async () => {
     const a = await vendor('10.1.1.1'); const b = await vendor(); const code = await codeOf(a);
-    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('referral_system_enabled','off') ON DUPLICATE KEY UPDATE setting_value='off'");
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('referral_vendor_enabled','off') ON DUPLICATE KEY UPDATE setting_value='off'");
     assert.equal((await svc.attachReferral({ vendorId: b, code, ip: '10.2.2.2' })).reason, 'disabled');
-    await db.execute("UPDATE settings SET setting_value='on' WHERE setting_key='referral_system_enabled'");
+    await db.execute("UPDATE settings SET setting_value='on' WHERE setting_key='referral_vendor_enabled'");
     for (const type of ['vendor', 'reseller', 'customer']) {
       const rc = type === 'vendor' ? code : (await referralService.getOrCreateReferralCode(type, 1, 'https://x.test')).code;
       assert.equal(await referralService.recordReferralOrderPending({ orderId: 1, orderTotalPaisa: 90000, referralCode: rc, refereePhone: '01999999999' }), null);

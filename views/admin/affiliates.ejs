@@ -49,6 +49,10 @@
     .ref-set .form-switch label{font-weight:600;cursor:pointer}
     .ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px}
     .ref-panel{border:1px solid var(--ref-line);border-radius:12px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:14px}
+    .ref-panel-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .ref-switch{display:inline-flex;align-items:center;gap:8px;margin:0;min-height:44px;cursor:pointer;font-weight:600;font-size:.9rem}
+    .ref-switch .form-check-input{width:2.6rem;height:1.4rem;margin:0;cursor:pointer}
+    .ref-switch .form-check-input:checked{background-color:#346E2D;border-color:#346E2D}
     .ref-panel h6{margin:0;font-size:1.05rem;color:var(--ref-ink)}
     .ref-rule{margin:0;padding:10px 12px;border-radius:8px;background:var(--ref-tint);color:var(--ref-ink);font-size:.88rem;line-height:1.6}
     .ref-field label{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
@@ -69,17 +73,14 @@
       <div class="ref-head">
         <div>
           <h5 class="mb-0"><%= bn ? 'রেফারেল সেটিংস' : 'Referral settings' %></h5>
-          <p><%= bn ? 'কে কাকে আনলে কী পাবে, এক জায়গায়। বন্ধ করলে কাস্টমার ও সেলার দুই রেফারেলই বন্ধ হয়ে যায়।' : 'Who gets what for bringing someone in. Switching off stops both customer and seller referrals.' %></p>
+          <p><%= bn ? 'কে কাকে আনলে কী পাবে। প্রত্যেক রেফারেলের নিজের চালু/বন্ধ সুইচ আছে।' : 'Who gets what for bringing someone in. Each referral has its own on/off switch.' %></p>
         </div>
-        <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" role="switch" id="refOn" name="referral_system_enabled" value="on" <%= referral.enabled ? 'checked' : '' %>>
-          <label for="refOn"><%= bn ? 'রেফারেল চালু' : 'Referral on' %></label>
-        </div>
+
       </div>
 
       <div class="ref-grid">
         <section class="ref-panel" aria-labelledby="refCustHead">
-          <h6 id="refCustHead">🛍️ <%= bn ? 'কাস্টমার রেফারেল' : 'Customer referral' %></h6>
+          <div class="ref-panel-top"><h6 id="refCustHead">🛍️ <%= bn ? 'কাস্টমার রেফারেল' : 'Customer referral' %></h6><label class="ref-switch" for="refCustOn"><input class="form-check-input" type="checkbox" role="switch" id="refCustOn" name="referral_customer_enabled" value="on" <%= referralSwitches.customer ? 'checked' : '' %>><span><%= bn ? 'চালু' : 'On' %></span></label></div>
           <p class="ref-rule"><%= bn ? 'নতুন কাস্টমার রেফার লিংকে সাইন-আপ করে লক্ষ্যের টাকার কেনাকাটা সম্পূর্ণ করলে দুজনেই ওয়ালেটে বোনাস পান।' : 'A new customer who signs up through a link and completes the target amount of shopping: both get a wallet bonus.' %></p>
           <div class="ref-field"><label for="refTarget"><%= bn ? 'কেনাকাটার লক্ষ্য' : 'Shopping target' %></label>
             <div class="input-group"><span class="input-group-text">৳</span><input class="form-control" id="refTarget" name="referral_customer_threshold_taka" type="number" inputmode="numeric" step="1" min="0" value="<%= customerReferralSettings.thresholdPaisa / 100 %>" required></div>
@@ -91,7 +92,7 @@
         </section>
 
         <section class="ref-panel" aria-labelledby="refSellHead">
-          <h6 id="refSellHead">🏪 <%= bn ? 'সেলার রেফারেল' : 'Seller referral' %></h6>
+          <div class="ref-panel-top"><h6 id="refSellHead">🏪 <%= bn ? 'সেলার রেফারেল' : 'Seller referral' %></h6><label class="ref-switch" for="refSellOn"><input class="form-check-input" type="checkbox" role="switch" id="refSellOn" name="referral_vendor_enabled" value="on" <%= referralSwitches.vendor ? 'checked' : '' %>><span><%= bn ? 'চালু' : 'On' %></span></label></div>
           <p class="ref-rule"><%= bn ? 'নতুন সেলার রেফার লিংকে রেজিস্ট্রেশন করে সময়ের মধ্যে প্রথম বিক্রি ডেলিভারি করলে দুজনেই সেলার ওয়ালেটে বোনাস পান। না পারলে রেফারেল বাতিল।' : 'A new seller who registers through a link and delivers a first sale in time: both get a seller wallet bonus. Otherwise the referral expires.' %></p>
           <div class="ref-field"><label for="refVBonus"><%= bn ? 'বোনাস (প্রত্যেকে)' : 'Bonus (each)' %></label>
             <div class="input-group"><span class="input-group-text">৳</span><input class="form-control" id="refVBonus" name="referral_vendor_bonus_taka" type="number" inputmode="numeric" step="1" min="0" value="<%= vendorReferralSettings.bonusPaisa / 100 %>" required></div></div>
@@ -101,7 +102,7 @@
         </section>
 
         <section class="ref-panel" aria-labelledby="refResHead">
-          <h6 id="refResHead">🤝 <%= bn ? 'রিসেলার রেফারেল' : 'Reseller referral' %></h6>
+          <div class="ref-panel-top"><h6 id="refResHead">🤝 <%= bn ? 'রিসেলার রেফারেল' : 'Reseller referral' %></h6><label class="ref-switch" for="refResOn"><input class="form-check-input" type="checkbox" role="switch" id="refResOn" name="referral_reseller_enabled" value="on" <%= referralSwitches.reseller ? 'checked' : '' %>><span><%= bn ? 'চালু' : 'On' %></span></label></div>
           <p class="ref-rule"><%= bn ? 'অন্য রিসেলারের কোডে রেজিস্ট্রেশন করলে ফি মাফ। নতুন রিসেলারের প্রথম অর্ডারে রেফারকারী রিসেলার বোনাস পান।' : 'Registering with another reseller\'s code waives the fee; the referrer earns a bonus on the new reseller\'s first order.' %></p>
           <p class="mb-0 small" style="color:#5A6668"><%= bn ? 'এর অ্যামাউন্ট আলাদা জায়গায় ঠিক হয়।' : 'The amount is set elsewhere.' %></p>
           <a class="btn btn-outline-secondary mt-auto" href="/admin/reseller-bonus"><%= bn ? 'রিসেলার বোনাস সেটিংসে যান' : 'Open reseller bonus settings' %></a>

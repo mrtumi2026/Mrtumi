@@ -107,18 +107,28 @@ describe('Customer referral milestone', { skip: !MYSQL_HOST }, () => {
 
   test('the admin switch turns it all off, and the old per-order reward skips customer referrers', async () => {
     const a = await customer('11.1.1.1'); const b = await customer('12.1.1.1'); const code = await codeOf(a);
-    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('referral_system_enabled','off') ON DUPLICATE KEY UPDATE setting_value='off'");
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('referral_customer_enabled','off') ON DUPLICATE KEY UPDATE setting_value='off'");
     assert.equal((await svc.attachReferral({ customerId: b, code, ip: '12.1.1.1' })).reason, 'disabled');
-    await db.execute("UPDATE settings SET setting_value='on' WHERE setting_key='referral_system_enabled'");
+    await db.execute("UPDATE settings SET setting_value='on' WHERE setting_key='referral_customer_enabled'");
     await svc.attachReferral({ customerId: b, code, ip: '12.1.1.1' });
-    await db.execute("UPDATE settings SET setting_value='off' WHERE setting_key='referral_system_enabled'");
+    await db.execute("UPDATE settings SET setting_value='off' WHERE setting_key='referral_customer_enabled'");
     await order(b, 300000);
     await svc.refreshForCustomer(b);
     assert.equal(await balance(b), 0, 'nothing is paid while the switch is off');
-    await db.execute("UPDATE settings SET setting_value='on' WHERE setting_key='referral_system_enabled'");
+    await db.execute("UPDATE settings SET setting_value='on' WHERE setting_key='referral_customer_enabled'");
     const o = await order(b, 1000, { status: 'pending' });
     assert.equal(await referralService.recordReferralOrderPending({ orderId: o, orderTotalPaisa: 90000, referralCode: code, refereeCustomerId: b, refereePhone: '01999999999' }), null);
     await svc.refreshForCustomer(b);
     assert.equal(await balance(b), 5000);
   });
+
+  test('referral switches are independent per kind and default to on', async () => {
+    const sw = require('../src/services/referralSwitches');
+      await db.execute("DELETE FROM settings WHERE setting_key IN ('referral_customer_enabled','referral_vendor_enabled','referral_reseller_enabled')");
+    assert.deepEqual(await sw.readAll(db), { customer: true, vendor: true, reseller: true });
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('referral_reseller_enabled','off') ON DUPLICATE KEY UPDATE setting_value='off'");
+    assert.deepEqual(await sw.readAll(db), { customer: true, vendor: true, reseller: false });
+    await db.execute("DELETE FROM settings WHERE setting_key='referral_reseller_enabled'");
+  });
+
 });

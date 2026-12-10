@@ -4,7 +4,7 @@
 // linked to that seller. When the new seller's FIRST sale is delivered within the window (default
 // 30 days from registration) and its return window has passed with no return or refund, both
 // sellers get the bonus (default ৳100) in their vendor wallet. No sale in time = expired.
-// The admin switch `referral_system_enabled` turns it off.
+// The admin switch `referral_vendor_enabled` turns it off.
 
 const mysql = require('../db/mysqlPool');
 
@@ -18,9 +18,9 @@ async function getSettings(client = null) {
   const c = defaultClient(client);
   const out = { enabled: true, bonusPaisa: DEFAULT_BONUS_PAISA, windowDays: DEFAULT_WINDOW_DAYS };
   try {
-    const rows = await c.queryAll("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('referral_system_enabled','referral_vendor_bonus_paisa','referral_vendor_window_days')");
+    const rows = await c.queryAll("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('referral_vendor_enabled','referral_vendor_bonus_paisa','referral_vendor_window_days')");
     const map = Object.fromEntries(rows.map((r) => [r.setting_key, r.setting_value]));
-    if (map.referral_system_enabled === 'off') out.enabled = false;
+    if (map.referral_vendor_enabled === 'off') out.enabled = false;
     const num = (key, fallback) => { const v = String(map[key] ?? '').trim(); return /^\d+$/.test(v) ? Number(v) : fallback; };
     out.bonusPaisa = num('referral_vendor_bonus_paisa', out.bonusPaisa);
     out.windowDays = Math.max(1, num('referral_vendor_window_days', out.windowDays));

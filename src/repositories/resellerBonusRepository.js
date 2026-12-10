@@ -237,7 +237,8 @@ async function runCycle({ actor = {} } = {}) {
       await pay({ resellerId: leader, kind: 'team_order', key: `tm:order:${o.order_id}`, orderId: o.order_id, period: o.period, amountPaisa: config.teamOrderBonusPaisa, note: `team ${o.team_id}` });
     }
     // 2. Referral bonus when the invited reseller has a first qualifying order.
-    const referred = await tx.queryAll('SELECT r.id, r.referred_by_reseller_id AS referrer, r.phone, p.phone AS referrer_phone FROM resellers r JOIN resellers p ON p.id=r.referred_by_reseller_id WHERE r.referred_by_reseller_id IS NOT NULL');
+    const referralOn = await require('../services/referralSwitches').isEnabled(tx, 'reseller');
+    const referred = !referralOn ? [] : await tx.queryAll('SELECT r.id, r.referred_by_reseller_id AS referrer, r.phone, p.phone AS referrer_phone FROM resellers r JOIN resellers p ON p.id=r.referred_by_reseller_id WHERE r.referred_by_reseller_id IS NOT NULL');
     const firstOrder = new Map();
     for (const o of orders) if (!firstOrder.has(o.reseller_id)) firstOrder.set(o.reseller_id, o);
     for (const r of referred) {

@@ -6,7 +6,7 @@
 // When that person has finished `threshold` of successful shopping (delivered, return window
 // over, no return or refund on the order), both of them get a wallet bonus. Cancelled, failed or
 // returned orders never count. Own-code purchases are blocked by customer id, phone and IP.
-// The admin switch `referral_system_enabled` turns the whole thing off.
+// The admin switch `referral_customer_enabled` turns the whole thing off.
 
 const mysql = require('../db/mysqlPool');
 
@@ -22,9 +22,9 @@ async function getSettings(client = null) {
   const c = defaultClient(client);
   const out = { enabled: true, thresholdPaisa: DEFAULT_THRESHOLD_PAISA, referrerRewardPaisa: DEFAULT_REWARD_PAISA, refereeRewardPaisa: DEFAULT_REWARD_PAISA };
   try {
-    const rows = await c.queryAll("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('referral_system_enabled','referral_customer_threshold_paisa','referral_customer_referrer_paisa','referral_customer_referee_paisa')");
+    const rows = await c.queryAll("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('referral_customer_enabled','referral_customer_threshold_paisa','referral_customer_referrer_paisa','referral_customer_referee_paisa')");
     const map = Object.fromEntries(rows.map((r) => [r.setting_key, r.setting_value]));
-    if (map.referral_system_enabled === 'off') out.enabled = false;
+    if (map.referral_customer_enabled === 'off') out.enabled = false;
     const num = (key, fallback) => { const v = String(map[key] ?? '').trim(); return /^\d+$/.test(v) ? Number(v) : fallback; };
     out.thresholdPaisa = num('referral_customer_threshold_paisa', out.thresholdPaisa);
     out.referrerRewardPaisa = num('referral_customer_referrer_paisa', out.referrerRewardPaisa);
