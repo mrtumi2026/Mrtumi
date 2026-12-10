@@ -155,6 +155,10 @@ describe('Per-product commission — MySQL', { skip: !MYSQL_HOST && 'SKIPPED loc
       await phase08.transitionOrder(order.id, to, `test ${to}`, actor, `com-${order.id}-${to}`);
     }
     const seller = () => one("SELECT balance_paisa AS b,pending_balance_paisa AS p FROM affiliates WHERE affiliate_code='AFFONE'");
+    // Delivery holds the commission; it reaches the balance only after the return window.
+    assert.equal((await commissions(order.id))[0][2], 'delivered');
+    await db.execute("UPDATE affiliate_commissions SET delivered_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY) WHERE order_id = ?", [order.id]);
+    await require('../src/services/affiliateService').releaseMaturedCommissions();
     const before = await seller();
     const item = (await lines(order.id))[0];
     const request = await d7.requestReturn(buyer, order.id, { claimType: 'damaged', reason: 'Broken on arrival', items: [{ orderItemId: Number(item.id), qty: 1 }] });

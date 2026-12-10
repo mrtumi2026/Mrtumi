@@ -102,6 +102,7 @@ async function registerAffiliate({
   payout_method = 'bKash',
   payout_account = '',
   parent_code = '',
+  ip = '',
 }) {
   const client = getClient();
   const cleanPhone = normalizeBdPhone(phone);
@@ -139,9 +140,9 @@ async function registerAffiliate({
       if (isMysql()) {
         const res = await client.execute(
           `INSERT INTO affiliates 
-           (affiliate_code, parent_affiliate_id, name, phone, email, password_hash, commission_rate_bps, tier2_commission_rate_bps, balance_paisa, pending_balance_paisa, lifetime_earnings_paisa, payout_method, payout_account, status)
-           VALUES (?, ?, ?, ?, ?, ?, 500, 100, 0, 0, 0, ?, ?, ${AFFILIATE_PENDING})`,
-          [code, parentAffiliateId, name.trim(), cleanPhone, email.trim(), hash, payout_method, payout_account || cleanPhone]
+           (affiliate_code, parent_affiliate_id, name, phone, email, password_hash, commission_rate_bps, tier2_commission_rate_bps, balance_paisa, pending_balance_paisa, lifetime_earnings_paisa, payout_method, payout_account, signup_ip, status)
+           VALUES (?, ?, ?, ?, ?, ?, 500, 100, 0, 0, 0, ?, ?, ?, ${AFFILIATE_PENDING})`,
+          [code, parentAffiliateId, name.trim(), cleanPhone, email.trim(), hash, payout_method, payout_account || cleanPhone, String(ip || '').slice(0, 64)]
         );
         return { id: Number(res.insertId), affiliate_code: code, name: name.trim(), phone: cleanPhone };
       } else {
@@ -163,7 +164,7 @@ async function registerAffiliate({
   }
 }
 
-async function authenticateAffiliate(identifier, password) {
+async function authenticateAffiliate(identifier, password, ip = '') {
   if (!identifier || !password) return null;
   const client = getClient();
   const idStr = String(identifier).trim();
@@ -187,6 +188,7 @@ async function authenticateAffiliate(identifier, password) {
   if (!ok) return null;
   // Told only to someone who has just proved the password. No account details are returned.
   if (Number(aff.status) === AFFILIATE_PENDING) return { pendingApproval: true };
+  if (isMysql() && ip) await client.execute('UPDATE affiliates SET last_login_ip = ? WHERE id = ?', [String(ip).slice(0, 64), Number(aff.id)]);
 
   return {
     id: Number(aff.id),
@@ -285,14 +287,19 @@ async function getTeamSettings(tx = null) {
 
 // Looked up before the order lines are saved, because the vendor's share of each line depends on
 // whether an affiliate sent this order. Buying through your own link earns nothing.
-async function findAffiliateForOrder(affiliateCode, { buyerPhone = '', tx = null } = {}) {
+async function findAffiliateForOrder(affiliateCode, { buyerPhone = '', buyerIp = '', tx = null } = {}) {
   const code = String(affiliateCode || '').trim().toUpperCase();
   if (!code || code.length > 64) return null;
   const client = getClient(tx);
-  const sql = 'SELECT id,affiliate_code,phone,parent_affiliate_id FROM affiliates WHERE affiliate_code = ? AND status = 1 LIMIT 1';
+  const sql = isMysql()
+    ? 'SELECT id,affiliate_code,phone,parent_affiliate_id,signup_ip,last_login_ip FROM affiliates WHERE affiliate_code = ? AND status = 1 LIMIT 1'
+    : 'SELECT id,affiliate_code,phone,parent_affiliate_id FROM affiliates WHERE affiliate_code = ? AND status = 1 LIMIT 1';
   const row = isMysql() ? await client.queryOne(sql, [code]) : client.get(sql, code);
   if (!row) return null;
   if (buyerPhone && normalizeBdPhone(row.phone) === buyerPhone) return null;
+  // Buying from the same connection the affiliate signed up or signed in from counts as buying through your own link.
+  const ip = String(buyerIp || '').trim();
+  if (ip && (ip === row.signup_ip || ip === row.last_login_ip)) return null;
   return row;
 }
 
@@ -340,7 +347,8 @@ async function recordOrderAffiliatePending({ orderId, affiliate, basePaisa = 0, 
 /**
  * Approve & credit commissions when order is delivered
  */
-async function creditOrderAffiliateCommission(orderId, tx = null) {
+// Development-only SQLite path: pays the commission at delivery.
+async function creditCommissionsNow(orderId, tx = null) {
   const client = getClient(tx);
   const idNum = Number(orderId);
   if (!idNum) return;
@@ -397,6 +405,66 @@ async function creditOrderAffiliateCommission(orderId, tx = null) {
 /**
  * Reject commissions when order is cancelled or returned
  */
+async function creditOrderAffiliateCommission(orderId, tx = null) {
+  // Delivery does not pay the commission yet: it waits out the return window (see releaseMaturedCommissions).
+  const client = getClient(tx);
+  const idNum = Number(orderId);
+  if (!idNum) return;
+  // The local SQLite copy used for development keeps the old behavior: it pays at delivery.
+  if (!isMysql()) return creditCommissionsNow(orderId, tx);
+  if (isMysql()) {
+    await client.execute("UPDATE affiliate_commissions SET status = 'delivered', delivered_at = UTC_TIMESTAMP() WHERE order_id = ? AND status = 'pending'", [idNum]);
+  } else {
+    client.run("UPDATE affiliate_commissions SET status = 'delivered', delivered_at = datetime('now','localtime') WHERE order_id = ? AND status = 'pending'", idNum);
+  }
+  logger.info('Affiliate commissions on hold after delivery', { orderId: idNum });
+}
+
+const DEFAULT_RETURN_WINDOW_DAYS = 7;
+
+async function getReturnWindowDays(client) {
+  const row = await client.queryOne('SELECT return_window_days FROM reseller_commerce_settings WHERE id = 1 LIMIT 1').catch(() => null);
+  return row ? Number(row.return_window_days) : DEFAULT_RETURN_WINDOW_DAYS;
+}
+
+// Moves delivered commissions whose return window has passed into the withdrawable balance.
+// An open return or refund keeps the money waiting; a finished return has already reduced the commission.
+async function releaseMaturedCommissions({ affiliateId = null, tx = null } = {}) {
+  if (!isMysql()) return { released: 0, cancelled: 0 };
+  const run = async (client) => {
+    const windowDays = await getReturnWindowDays(client);
+    const params = [windowDays];
+    let scope = '';
+    if (affiliateId) { scope = ' AND c.affiliate_id = ?'; params.push(Number(affiliateId)); }
+    const due = await client.queryAll(
+      `SELECT c.id,c.affiliate_id,c.commission_paisa,c.order_id FROM affiliate_commissions c
+        WHERE c.status = 'delivered' AND c.delivered_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)${scope}
+        ORDER BY c.id LIMIT 200 FOR UPDATE`, params);
+    let released = 0; let cancelled = 0;
+    for (const c of due) {
+      const open = await client.queryOne("SELECT id FROM customer_return_requests WHERE order_id = ? AND status IN ('requested','approved','escalated') LIMIT 1", [c.order_id]);
+      if (open) continue;
+      // A return or refund that already finished has reduced this commission (see returnReversalService); a refund still being decided keeps it waiting.
+      const refundOpen = await client.queryOne("SELECT id FROM refunds WHERE order_id = ? AND status IN ('requested','pending','processing') LIMIT 1", [c.order_id]);
+      if (refundOpen) continue;
+      const amt = Number(c.commission_paisa || 0);
+      if (amt <= 0) {
+        await client.execute("UPDATE affiliate_commissions SET status = 'rejected' WHERE id = ? AND status = 'delivered'", [c.id]);
+        cancelled += 1;
+        continue;
+      }
+      await client.execute(
+        `UPDATE affiliates SET balance_paisa = balance_paisa + ?, pending_balance_paisa = GREATEST(0, pending_balance_paisa - ?),
+           lifetime_earnings_paisa = lifetime_earnings_paisa + ? WHERE id = ?`, [amt, amt, amt, c.affiliate_id]);
+      await client.execute("UPDATE affiliate_commissions SET status = 'approved', approved_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'delivered'", [c.id]);
+      released += 1;
+    }
+    return { released, cancelled };
+  };
+  if (tx) return run(tx);
+  return require('../db/mysqlPool').withTransaction(run);
+}
+
 async function cancelOrderAffiliateCommission(orderId, tx = null) {
   const client = getClient(tx);
   const idNum = Number(orderId);
@@ -405,12 +473,12 @@ async function cancelOrderAffiliateCommission(orderId, tx = null) {
   let commissions = [];
   if (isMysql()) {
     commissions = await client.queryAll(
-      "SELECT * FROM affiliate_commissions WHERE order_id = ? AND status = 'pending'",
+      "SELECT * FROM affiliate_commissions WHERE order_id = ? AND status IN ('pending','delivered')",
       [idNum]
     );
   } else {
     commissions = client.all(
-      "SELECT * FROM affiliate_commissions WHERE order_id = ? AND status = 'pending'",
+      "SELECT * FROM affiliate_commissions WHERE order_id = ? AND status IN ('pending','delivered')",
       idNum
     );
   }
@@ -447,6 +515,7 @@ async function requestWithdrawal(affiliateId, { amountPaisa, payoutMethod, payou
     throw new ValidationError('উত্তোলনের সর্বনিম্ন পরিমাণ ৫০০ টাকা।');
   }
 
+  await releaseMaturedCommissions({ affiliateId: idNum });
   const aff = await getAffiliateById(idNum);
   if (!aff || Number(aff.balance_paisa) < amt) {
     throw new ValidationError('আপনার ওয়ালেটে পর্যাপ্ত পরিমাণ ব্যালেন্স নেই।');
@@ -506,6 +575,7 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
   const idNum = Number(affiliateId);
   const origin = baseUrl ? baseUrl.replace(/\/+$/, '') : 'https://mrtumi.com';
 
+  await releaseMaturedCommissions({ affiliateId: idNum });
   const aff = await getAffiliateById(idNum);
   if (!aff) return null;
 
@@ -535,7 +605,17 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
   }
 
   const totalClicks = links.reduce((s, l) => s + Number(l.clicks_count || 0), 0);
-  const totalConversions = commissions.filter((c) => c.status !== 'reversed').length;
+  let stats = { orders: 0, placedPaisa: 0, holdPaisa: 0 };
+  if (isMysql()) {
+    const s = await client.queryOne(
+      `SELECT COUNT(DISTINCT CASE WHEN status IN ('pending','delivered','approved') THEN order_id END) AS orders,
+              COALESCE(SUM(CASE WHEN status = 'pending' THEN commission_paisa END),0) AS placed,
+              COALESCE(SUM(CASE WHEN status = 'delivered' THEN commission_paisa END),0) AS hold
+         FROM affiliate_commissions WHERE affiliate_id = ? AND tier = 1`, [idNum]);
+    stats = { orders: Number(s?.orders || 0), placedPaisa: Number(s?.placed || 0), holdPaisa: Number(s?.hold || 0) };
+  }
+  const totalConversions = stats.orders || commissions.filter((c) => c.status !== 'reversed').length;
+  const returnWindowDays = isMysql() ? await getReturnWindowDays(client) : DEFAULT_RETURN_WINDOW_DAYS;
   // Shown to the paisa: commission rates give amounts such as ৳42.50.
   const balanceBdt = Number(aff.balance_paisa || 0) / 100;
   const pendingBdt = Number(aff.pending_balance_paisa || 0) / 100;
@@ -553,6 +633,9 @@ async function getAffiliateDashboardData(affiliateId, baseUrl = '') {
     productRates: await listCommissionProducts(origin, aff.affiliate_code),
     totalClicks,
     totalConversions,
+    placedBdt: stats.placedPaisa / 100,
+    holdBdt: stats.holdPaisa / 100,
+    returnWindowDays,
     subAffiliatesCount,
     subInviteLink,
     links,
@@ -572,6 +655,7 @@ module.exports = {
   findAffiliateForOrder,
   getTeamSettings,
   creditOrderAffiliateCommission,
+  releaseMaturedCommissions,
   cancelOrderAffiliateCommission,
   requestWithdrawal,
   getAffiliateDashboardData,

@@ -56,8 +56,10 @@
                     <span class="badge bg-success-subtle text-success"><%= L('✓ Added to account', '✓ অ্যাকাউন্টে জমা') %></span>
                   <% } else if (c.status === 'rejected') { %>
                     <span class="badge bg-danger-subtle text-danger"><%= L('Cancelled', 'বাতিল') %></span>
+                  <% } else if (c.status === 'delivered') { %>
+                    <span class="badge bg-info-subtle text-info"><%= L('Delivered, available after the return period', 'ডেলিভারি হয়েছে, রিটার্ন সময় শেষে পাবেন') %></span>
                   <% } else { %>
-                    <span class="badge bg-warning-subtle text-warning"><%= L('⏳ Waiting for delivery', '⏳ ডেলিভারি অপেক্ষমাণ') %></span>
+                    <span class="badge bg-warning-subtle text-warning"><%= L('⏳ Pending (order placed)', '⏳ পেন্ডিং (অর্ডার হয়েছে)') %></span>
                   <% } %>
                 </td>
               </tr>

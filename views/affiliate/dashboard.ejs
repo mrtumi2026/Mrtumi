@@ -24,7 +24,7 @@
           <div>
             <div class="text-muted small fw-semibold"><%= L('Withdrawable balance', 'উত্তোলনযোগ্য ব্যালেন্স') %></div>
             <div class="h4 fw-bold text-success mb-0">৳<%= balanceBdt.toLocaleString('en-IN') %></div>
-            <small class="text-muted" style="font-size:11px;"><%= L('Ready to be paid', 'পেমেন্টের জন্য প্রস্তুত') %></small>
+            <small class="text-muted" style="font-size:11px;"><%= L('Available now: delivered and return period over', 'এখন পাওয়া যাবে: ডেলিভারি ও রিটার্ন সময় শেষ') %></small>
           </div>
         </div>
       </div>
@@ -41,7 +41,7 @@
           <div>
             <div class="text-muted small fw-semibold"><%= L('Pending commission', 'পেন্ডিং কমিশন') %></div>
             <div class="h4 fw-bold text-warning mb-0">৳<%= pendingBdt.toLocaleString('en-IN') %></div>
-            <small class="text-muted" style="font-size:11px;"><%= L('Waiting for delivery', 'ডেলিভারির অপেক্ষায়') %></small>
+            <small class="text-muted" style="font-size:11px;"><%= L('Order placed: ৳', 'অর্ডার দেওয়া: ৳') %><%= placedBdt.toLocaleString('en-IN') %> · <%= L('Delivered, in return period: ৳', 'ডেলিভারি হয়েছে, রিটার্ন সময়ে: ৳') %><%= holdBdt.toLocaleString('en-IN') %></small>
           </div>
         </div>
       </div>
@@ -58,7 +58,7 @@
           <div>
             <div class="text-muted small fw-semibold"><%= L('Total clicks and conversions', 'মোট ক্লিক ও কনভার্সন') %></div>
             <div class="h4 fw-bold text-primary mb-0"><%= totalClicks %></div>
-            <small class="text-muted" style="font-size:11px;"><%= totalConversions %> <%= L('successful sales', 'টি সফল সেলস') %></small>
+            <small class="text-muted" style="font-size:11px;"><%= totalConversions %> <%= L('orders from your links', 'টি অর্ডার আপনার লিংক থেকে') %></small>
           </div>
         </div>
       </div>
@@ -222,8 +222,10 @@
                         <span class="badge bg-danger-subtle text-danger"><%= L('Taken back (return)', 'রিটার্নে ফেরত') %></span>
                       <% } else if (c.status === 'rejected') { %>
                         <span class="badge bg-danger-subtle text-danger"><%= L('Cancelled', 'বাতিল') %></span>
+                      <% } else if (c.status === 'delivered') { %>
+                        <span class="badge bg-info-subtle text-info"><%= L('Delivered, available after the return period', 'ডেলিভারি হয়েছে, রিটার্ন সময় শেষে পাবেন') %></span>
                       <% } else { %>
-                        <span class="badge bg-warning-subtle text-warning"><%= L('⏳ Pending', '⏳ অপেক্ষমাণ') %></span>
+                        <span class="badge bg-warning-subtle text-warning"><%= L('⏳ Pending (order placed)', '⏳ পেন্ডিং (অর্ডার হয়েছে)') %></span>
                       <% } %>
                     </td>
                   </tr>

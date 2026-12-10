@@ -77,7 +77,7 @@ router.post('/affiliate/login', ...affiliateAuthLimiters, requireCsrf, asyncHand
     return res.status(400).render('affiliate/auth', { mode: 'login', error: 'মোবাইল নম্বর ও পাসওয়ার্ড লিখুন।' });
   }
 
-  const aff = await affiliateService.authenticateAffiliate(identifier, password);
+  const aff = await affiliateService.authenticateAffiliate(identifier, password, req.ip);
   if (!aff) {
     return res.status(400).render('affiliate/auth', { mode: 'login', error: 'মোবাইল নম্বর অথবা পাসওয়ার্ড সঠিক নয়।' });
   }
@@ -102,7 +102,7 @@ router.get('/affiliate/register', (req, res) => {
 router.post('/affiliate/register', registerIpCeiling, requireCsrf, asyncHandler(async (req, res) => {
   try {
     // No session yet: the account works only after the admin approves it.
-    await affiliateService.registerAffiliate(req.body);
+    await affiliateService.registerAffiliate({ ...req.body, ip: req.ip });
     return res.redirect('/affiliate/login?registered=1');
   } catch (err) {
     if (err instanceof ValidationError || err instanceof ConflictError) {

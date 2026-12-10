@@ -259,7 +259,7 @@ async function createOrder(input,options={}){
     if(walletUsed>0)await require('../services/customerWalletService').spendTx(tx,{customerId,orderId:Number(order.insertId),invoiceNo:invoice,amountPaisa:walletUsed});
     // The affiliate must be known before the lines are saved: each line's price snapshot is permanent.
     const affiliateService=require('../services/affiliateService');
-    const affiliate=options.affiliateCode?await affiliateService.findAffiliateForOrder(options.affiliateCode,{buyerPhone:phone,tx}):null;
+    const affiliate=options.affiliateCode?await affiliateService.findAffiliateForOrder(options.affiliateCode,{buyerPhone:phone,buyerIp:ip,tx}):null;
     let affiliateBasePaisa=0,affiliateCommissionPaisa=0;
     const vendorSubOrders=new Map();
     for(const item of items){

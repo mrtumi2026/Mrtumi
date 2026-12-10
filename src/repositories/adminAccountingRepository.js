@@ -189,7 +189,7 @@ async function getProfitAndLoss(input = {}, { pool = null } = {}) {
       FROM customer_return_items i WHERE i.inspected_at IS NOT NULL`),
     client.queryAll(`SELECT order_item_id, vendor_amount_paisa, reseller_amount_paisa, quantity, ${dhakaDay('created_at')} AS day FROM financial_reversals`),
     client.queryAll(`SELECT order_id, amount_paisa, ${dhakaDay('created_at')} AS day FROM refunds WHERE status IN ('succeeded','completed')`),
-    client.queryAll("SELECT order_id, commission_paisa FROM affiliate_commissions WHERE status IN ('pending','approved','reversed','paid')"),
+    client.queryAll("SELECT order_id, commission_paisa FROM affiliate_commissions WHERE status IN ('pending','delivered','approved','reversed','paid')"),
     client.queryAll("SELECT order_id, reward_paisa FROM referral_rewards WHERE status IN ('pending','credited')"),
   ]);
 

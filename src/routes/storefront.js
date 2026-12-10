@@ -68,7 +68,7 @@ router.use((req, res, next) => {
         req.session.affiliateCode = rawAff;
       }
       res.cookie('mrtumi_aff', rawAff, {
-        maxAge: 30 * 24 * 60 * 60 * 1000,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
         httpOnly: true,
         sameSite: 'lax',
         secure: env.isProduction,

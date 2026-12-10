@@ -106,10 +106,10 @@
                 <td><span class="badge bg-secondary"><%= w.payout_method %></span></td>
                 <td><%= w.payout_account %></td>
                 <td>
-                  <% if (w.status === 'approved') { %>
+                  <% if (w.status === 'paid' || w.status === 'approved') { %>
                     <span class="badge bg-success-subtle text-success"><%= L('✓ Completed', '✓ সম্পন্ন হয়েছে') %></span>
                   <% } else if (w.status === 'rejected') { %>
-                    <span class="badge bg-danger-subtle text-danger"><%= L('Cancelled', 'বাতিল') %></span>
+                    <span class="badge bg-danger-subtle text-danger"><%= L('Rejected, amount returned to your balance', 'বাতিল, টাকা ব্যালেন্সে ফেরত গেছে') %></span>
                   <% } else { %>
                     <span class="badge bg-warning-subtle text-warning"><%= L('⏳ Under review', '⏳ পর্যালোচনায়') %></span>
                   <% } %>

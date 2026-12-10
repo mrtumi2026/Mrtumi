@@ -77,6 +77,11 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   }
   const noSaleFee = () => db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('reseller_bonus_config','{\"saleFeeBps\":[0,0,0,0]}') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
   const release = () => settlement.processMaturedSettlements({ returnWindowDays: 0 });
+  // Delivery holds an affiliate commission; this makes the hold pass so the commission reaches the balance.
+  const matureAffiliate = async (orderId) => {
+    await db.execute('UPDATE affiliate_commissions SET delivered_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) WHERE order_id=?', [orderId]);
+    await require('../src/services/affiliateService').releaseMaturedCommissions();
+  };
   const ageDelivery = (id) => db.execute('UPDATE order_status_history SET created_at=DATE_SUB(created_at,INTERVAL 1 DAY) WHERE order_id=?', [id]);
 
   before(async () => {
@@ -174,6 +179,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
     await db.execute('UPDATE affiliates SET pending_balance_paisa=5000 WHERE id=?', [ids.affiliate]);
     await db.execute("INSERT INTO referral_rewards(referral_code,referrer_type,referrer_id,order_id,order_amount_paisa,reward_paisa,status) VALUES('MT-RET','customer',?,?,100000,5000,'pending')", [ids.referrer, order.id]);
     await deliver(order);
+    await matureAffiliate(order.id);
     const affiliate = () => one('SELECT balance_paisa,lifetime_earnings_paisa FROM affiliates WHERE id=?', [ids.affiliate]).then((r) => [Number(r.balance_paisa), Number(r.lifetime_earnings_paisa)]);
     const referrerBalance = () => num('SELECT balance_paisa FROM customer_wallets WHERE customer_id=?', [ids.referrer]);
     assert.deepEqual(await affiliate(), [5000, 5000]);
@@ -201,6 +207,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
     assert.equal(await orderStatus(order.id), 'shipped');
     assert.equal(await num('SELECT pending_balance_paisa FROM affiliates WHERE id=?', [ids.affiliate]), 2500);
     await phase08.transitionOrder(order.id, 'delivered', 'Delivered in test', actor, `deliver-${order.id}-key`);
+    await matureAffiliate(order.id);
     assert.equal(await num('SELECT balance_paisa FROM affiliates WHERE id=?', [ids.affiliate]), 2500);
 
     await db.execute('UPDATE affiliates SET balance_paisa=-100 WHERE id=?', [ids.affiliate]);
@@ -257,7 +264,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   });
 
   test('the sale fee is kept from the reseller profit when it is released', async () => {
-    await db.execute("DELETE FROM settings WHERE setting_key='reseller_bonus_config'");
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('reseller_bonus_config','{\"saleFeeEnabled\":true}') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
     const order = await makeOrder({ reseller: true });
     await deliver(order);
     await settlement.confirmResellerOrderPayment({ orderId: order.id, reference: 'COD-FEE', actor });

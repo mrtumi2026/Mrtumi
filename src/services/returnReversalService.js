@@ -44,13 +44,13 @@ async function lineCommissionTotals(tx, orderId) {
   return { earned: Number(row.earned), returned: Math.min(Number(row.earned), Number(row.returned)) };
 }
 
-// A pending commission is simply reduced. An approved one gets a negative "reversed" row, so the
+// A pending or on-hold (delivered) commission is simply reduced. An approved one gets a negative "reversed" row, so the
 // affiliate can see what was taken back.
 async function reverseAffiliateTx(tx, orderId, totals) {
   const rows = await tx.queryAll('SELECT * FROM affiliate_commissions WHERE order_id=? ORDER BY id FOR UPDATE', [orderId]);
   const lines = await lineCommissionTotals(tx, orderId);
   let taken = 0;
-  for (const base of rows.filter((row) => ['pending', 'approved'].includes(row.status))) {
+  for (const base of rows.filter((row) => ['pending', 'delivered', 'approved'].includes(row.status))) {
     const affiliateId = Number(base.affiliate_id);
     // Orders from before per-product rates have one rate for the whole order.
     let original;
@@ -71,9 +71,9 @@ async function reverseAffiliateTx(tx, orderId, totals) {
     const delta = current - Math.max(0, keep);
     if (delta <= 0) continue;
     await tx.queryOne('SELECT id FROM affiliates WHERE id=? FOR UPDATE', [affiliateId]);
-    if (base.status === 'pending') {
+    if (base.status === 'pending' || base.status === 'delivered') {
       const left = Number(base.commission_paisa) - delta;
-      await tx.execute('UPDATE affiliate_commissions SET commission_paisa=?,status=? WHERE id=?', [left, left > 0 ? 'pending' : 'rejected', base.id]);
+      await tx.execute('UPDATE affiliate_commissions SET commission_paisa=?,status=? WHERE id=?', [left, left > 0 ? base.status : 'rejected', base.id]);
       await tx.execute('UPDATE affiliates SET pending_balance_paisa=GREATEST(0,pending_balance_paisa-?) WHERE id=?', [delta, affiliateId]);
     } else {
       await tx.execute(`INSERT INTO affiliate_commissions(affiliate_id,order_id,tier,sale_amount_paisa,rate_bps,commission_paisa,status,approved_at)
