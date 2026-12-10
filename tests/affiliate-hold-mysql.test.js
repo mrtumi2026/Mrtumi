@@ -18,12 +18,12 @@ if (MYSQL_HOST) {
   process.env.DB_PASSWORD = process.env.MYSQL_TEST_PASSWORD || 'mrtumi_test_pw';
 }
 
-test('the affiliate cookie lasts 7 days and the referral cookie is unchanged', () => {
+test('the affiliate cookie lasts 7 days and the referral cookie lasts 10', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src/routes/storefront.js'), 'utf8');
   const aff = src.slice(src.indexOf("res.cookie('mrtumi_aff'"));
   assert.match(aff.slice(0, 120), /maxAge: 7 \* 24 \* 60 \* 60 \* 1000/);
   const ref = src.slice(src.indexOf("res.cookie('mrtumi_ref'"));
-  assert.match(ref.slice(0, 120), /maxAge: 30 \* 24/);
+  assert.match(ref.slice(0, 120), /maxAge: 10 \* 24/);
 });
 
 test('withdrawal page shows Completed for a paid request and Pending before approval', () => {

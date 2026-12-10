@@ -59,6 +59,36 @@
     </div>
   </details>
 
+<% if (typeof referralStats.progress !== 'undefined' && referralStats.progress && referralStats.progress.status === 'active') { %>
+  <section class="mtp-card" id="referralProgress" style="border:1px solid #bfe3cb;background:#f2fbf5;margin:12px 0;padding:14px;border-radius:12px">
+    <strong>🎁 <%= isEn ? 'Your referral bonus' : 'আপনার রেফারেল বোনাস' %></strong>
+    <p class="mb-1 small"><%= isEn ? 'Complete ৳' + (referralStats.progress.thresholdPaisa/100).toLocaleString('en-IN') + ' of successful shopping to get ৳' + (referralStats.progress.rewardPaisa/100) + ' in your wallet.' : '৳' + (referralStats.progress.thresholdPaisa/100).toLocaleString('en-IN') + ' টাকার সফল কেনাকাটা পূর্ণ করলে ওয়ালেটে ৳' + (referralStats.progress.rewardPaisa/100) + ' বোনাস পাবেন।' %></p>
+    <div style="background:#d9efe0;border-radius:99px;height:10px;overflow:hidden"><div style="width:<%= referralStats.progress.percent %>%;background:#198754;height:10px"></div></div>
+    <p class="mb-0 mt-1 small"><%= isEn ? 'Done: ৳' + (referralStats.progress.qualifiedPaisa/100).toLocaleString('en-IN') + '. Still needed: ৳' + (referralStats.progress.remainingPaisa/100).toLocaleString('en-IN') + '.' : 'এ পর্যন্ত ৳' + (referralStats.progress.qualifiedPaisa/100).toLocaleString('en-IN') + ' পূর্ণ হয়েছে। আর ৳' + (referralStats.progress.remainingPaisa/100).toLocaleString('en-IN') + ' বাকি।' %></p>
+    <p class="mb-0 small text-muted"><%= isEn ? 'An order counts after it is delivered and the ' + referralStats.progress.returnWindowDays + '-day return period has passed. Cancelled or returned orders do not count.' : 'অর্ডার ডেলিভারি হয়ে ' + referralStats.progress.returnWindowDays + ' দিনের রিটার্ন সময় পার হলে গণনায় ধরা হয়। বাতিল বা রিটার্ন অর্ডার ধরা হয় না।' %></p>
+  </section>
+  <% } else if (typeof referralStats.progress !== 'undefined' && referralStats.progress && referralStats.progress.status === 'rewarded') { %>
+  <section class="mtp-card" style="margin:12px 0;padding:12px;border-radius:12px;background:#f2fbf5">🎉 <%= isEn ? 'Referral bonus received in your wallet.' : 'রেফারেল বোনাস আপনার ওয়ালেটে জমা হয়েছে।' %></section>
+  <% } %>
+
+  <div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-white py-3 border-0"><h3 class="h6 mb-0 fw-bold"><%= isEn ? 'Friends you invited' : 'আপনার আমন্ত্রিত বন্ধুরা' %></h3></div>
+    <div class="card-body pt-0">
+      <% if (!referralStats.invitees || !referralStats.invitees.length) { %>
+        <p class="small text-muted mb-0"><%= isEn ? 'Nobody has signed up with your link yet. When a new friend completes ৳2,000 of successful shopping, you both get ৳50.' : 'এখনও কেউ আপনার লিংকে সাইন-আপ করেনি। নতুন বন্ধু ৳২০০০ সফল কেনাকাটা পূর্ণ করলে আপনারা দুজনেই ৳৫০ পাবেন।' %></p>
+      <% } else { %>
+        <% referralStats.invitees.forEach(function(i) { %>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small"><span><strong><%= i.name %></strong> <span class="text-muted"><%= i.phoneMasked %></span></span>
+            <span><% if (i.status === 'rewarded') { %>✓ <%= isEn ? 'Bonus credited' : 'বোনাস জমা হয়েছে' %><% } else { %><%= isEn ? 'Needs ৳' : 'আর লাগবে ৳' %><%= (i.remainingPaisa/100).toLocaleString('en-IN') %><% } %></span></div>
+          <div style="background:#e6efe9;border-radius:99px;height:8px;overflow:hidden"><div style="width:<%= i.percent %>%;background:#198754;height:8px"></div></div>
+          <div class="small text-muted">৳<%= (i.qualifiedPaisa/100).toLocaleString('en-IN') %> / ৳<%= (i.thresholdPaisa/100).toLocaleString('en-IN') %></div>
+        </div>
+        <% }); %>
+      <% } %>
+    </div>
+  </div>
+
   <!-- Tables Section: Rewards & Transactions -->
   <div class="row g-4">
     <div class="col-lg-6">

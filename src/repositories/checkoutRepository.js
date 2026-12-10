@@ -303,6 +303,11 @@ async function createOrder(input,options={}){
     await lifecycle.reserveOrderInventoryTx(tx,Number(order.insertId),{type:'system'});
     if(coupon.code)await tx.execute('UPDATE coupons SET used_count=used_count+1 WHERE code=?',[coupon.code]);
     const referralCode = options.referralCode || null;
+    if (referralCode && accountCreated) {
+      try {
+        await require('../services/customerReferralService').attachReferral({ code: referralCode, customerId, phone, ip, exceptOrderId: Number(order.insertId), tx });
+      } catch (_refErr) {}
+    }
     if (referralCode) {
       try {
         const referralService = require('../services/referralService');

@@ -41,7 +41,9 @@ async function getOverview() {
   const referral = await require('../services/referralService').getReferralSettings();
   const walletMaxPercent = await require('../services/customerWalletService').getMaxPercent();
   const team = await require('../services/affiliateService').getTeamSettings();
-  return { affiliates, withdrawals, commissions, rewards, referral, walletMaxPercent, team };
+  const customerReferralSettings = await require('../services/customerReferralService').getSettings();
+  const customerReferrals = await require('../services/customerReferralService').adminList(100);
+  return { affiliates, withdrawals, commissions, rewards, referral, walletMaxPercent, team, customerReferralSettings, customerReferrals };
 }
 
 async function saveReferralSettings(input, actor = {}) {
@@ -55,6 +57,9 @@ async function saveReferralSettings(input, actor = {}) {
     referral_reward_value_paisa: String(takaToPaisa(input.referral_reward_taka, 'Reward amount')),
     referral_reward_points: String(points),
     referral_min_order_paisa: String(takaToPaisa(input.referral_min_order_taka, 'Minimum order')),
+    referral_customer_threshold_paisa: String(takaToPaisa(input.referral_customer_threshold_taka || '2000', 'Shopping target')),
+    referral_customer_referrer_paisa: String(takaToPaisa(input.referral_customer_referrer_taka || '50', 'Referrer bonus')),
+    referral_customer_referee_paisa: String(takaToPaisa(input.referral_customer_referee_taka || '50', 'New customer bonus')),
   };
   // A stored "0" is meaningful here; the reader treats an empty value as "use default".
   return mysql.withTransaction(async (tx) => {

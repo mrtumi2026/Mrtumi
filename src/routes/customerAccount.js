@@ -139,6 +139,10 @@ router.post('/customer/register', registerLimiter, registerIpCeiling, requireCsr
     if (!(err instanceof ValidationError)) throw err;
     return formPage(req, res, title, err.message, { policyVersion: req.body.privacy_policy_version });
   }
+  try {
+    const refCode = req.session.referralCode || req.cookies?.mrtumi_ref;
+    if (refCode && env.db.client === 'mysql') await require('../services/customerReferralService').attachReferral({ code: refCode, customerId: account.id, phone: account.phone, ip: req.ip || '' });
+  } catch (_refErr) { /* a referral problem must never block sign-up */ }
   await new Promise((resolve, reject) => req.session.regenerate((err) => err ? reject(err) : resolve()));
   req.session.customerUser = account;
   req.session.cartUnselected = cartUnselected;
@@ -210,6 +214,7 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
   }
   const walletBalancePaisa = mysqlMode ? await require('../services/customerWalletService').getBalancePaisa(id) : 0;
   const walletDuePaisa = mysqlMode ? await require('../repositories/partnerDuesRepository').getDuePaisa('customer', id) : 0;
+  const referralProgress = mysqlMode ? await require('../services/customerReferralService').getRefereeProgress(id).catch(() => null) : null;
   const blogMember = mysqlMode ? await require('../repositories/blogCommunityRepository').membership(id) : null;
   // A tracking problem must never break the account page.
   const latestOrder = mysqlMode
@@ -218,7 +223,7 @@ router.get('/customer/account', requireCustomer, asyncHandler(async (req, res) =
   const socialLinks = await social.listForCustomer(id);
   const socialOnly = Boolean(profile.socialOnly);
   const canJoinAccount = socialOnly && await social.canJoinOlderAccount(id);
-  return res.render('customer/account', { socialLinks, socialOnly, canJoinAccount, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, welcomeItems, policyVersion: policy?.version || '', isEn: isEn(req) });
+  return res.render('customer/account', { referralProgress, socialLinks, socialOnly, canJoinAccount, latestOrder, blogMember, walletBalancePaisa, walletDuePaisa, profile, addresses, consents, consentHistory, requests, acceptances, consentOptions, needsPassword, welcome, welcomeItems, policyVersion: policy?.version || '', isEn: isEn(req) });
 }));
 
 router.post('/customer/account/set-password', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

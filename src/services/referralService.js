@@ -303,6 +303,8 @@ async function recordReferralOrderPending({
   }
 
   if (await isReferrerPhone(validated, refereePhone, tx)) return null;
+  // Customer referrers are paid by the ৳2000 milestone (customerReferralService), not per order.
+  if (isMysql() && validated.actorType === 'customer') return null;
 
   const settings = await getReferralSettings(tx);
   if (!settings.enabled) return null;
@@ -609,7 +611,15 @@ async function getCustomerWalletAndReferralStats(customerId, baseUrl = '') {
     logger.warn('Error reading customer wallet data', { customerId: idNum, error: err.message });
   }
 
-  const invitedCount = rewards.length;
+  let progress = null; let invitees = [];
+  if (isMysql()) {
+    try {
+      const crs = require('./customerReferralService');
+      progress = await crs.getRefereeProgress(idNum);
+      invitees = await crs.listReferrerProgress(idNum);
+    } catch (err) { logger.warn('Referral progress failed', { customerId: idNum, error: err.message }); }
+  }
+  const invitedCount = isMysql() ? invitees.length : rewards.length;
   const completedCount = rewards.filter(r => r.status === 'credited').length;
   const pendingCount = rewards.filter(r => r.status === 'pending').length;
 
@@ -624,8 +634,10 @@ async function getCustomerWalletAndReferralStats(customerId, baseUrl = '') {
     lifetimeEarnedPaisa: Number(wallet.lifetime_earned_paisa || 0),
     lifetimeEarnedBdt: Math.round(Number(wallet.lifetime_earned_paisa || 0) / 100),
     invitedCount,
-    completedCount,
-    pendingCount,
+    completedCount: isMysql() ? invitees.filter((i) => i.status === 'rewarded').length : completedCount,
+    pendingCount: isMysql() ? invitees.filter((i) => i.status === 'active').length : pendingCount,
+    progress,
+    invitees,
     transactions,
     rewards,
   };

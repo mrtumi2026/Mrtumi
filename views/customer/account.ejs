@@ -19,6 +19,18 @@
     </div>
   </section>
 
+  <% if (typeof referralProgress !== 'undefined' && referralProgress && referralProgress.status === 'active') { %>
+  <section class="mtp-card" id="referralProgress" style="border:1px solid #bfe3cb;background:#f2fbf5;margin:12px 0;padding:14px;border-radius:12px">
+    <strong>🎁 <%= isEn ? 'Your referral bonus' : 'আপনার রেফারেল বোনাস' %></strong>
+    <p class="mb-1 small"><%= isEn ? 'Complete ৳' + (referralProgress.thresholdPaisa/100).toLocaleString('en-IN') + ' of successful shopping to get ৳' + (referralProgress.rewardPaisa/100) + ' in your wallet.' : '৳' + (referralProgress.thresholdPaisa/100).toLocaleString('en-IN') + ' টাকার সফল কেনাকাটা পূর্ণ করলে ওয়ালেটে ৳' + (referralProgress.rewardPaisa/100) + ' বোনাস পাবেন।' %></p>
+    <div style="background:#d9efe0;border-radius:99px;height:10px;overflow:hidden"><div style="width:<%= referralProgress.percent %>%;background:#198754;height:10px"></div></div>
+    <p class="mb-0 mt-1 small"><%= isEn ? 'Done: ৳' + (referralProgress.qualifiedPaisa/100).toLocaleString('en-IN') + '. Still needed: ৳' + (referralProgress.remainingPaisa/100).toLocaleString('en-IN') + '.' : 'এ পর্যন্ত ৳' + (referralProgress.qualifiedPaisa/100).toLocaleString('en-IN') + ' পূর্ণ হয়েছে। আর ৳' + (referralProgress.remainingPaisa/100).toLocaleString('en-IN') + ' বাকি।' %></p>
+    <p class="mb-0 small text-muted"><%= isEn ? 'An order counts after it is delivered and the ' + referralProgress.returnWindowDays + '-day return period has passed. Cancelled or returned orders do not count.' : 'অর্ডার ডেলিভারি হয়ে ' + referralProgress.returnWindowDays + ' দিনের রিটার্ন সময় পার হলে গণনায় ধরা হয়। বাতিল বা রিটার্ন অর্ডার ধরা হয় না।' %></p>
+  </section>
+  <% } else if (typeof referralProgress !== 'undefined' && referralProgress && referralProgress.status === 'rewarded') { %>
+  <section class="mtp-card" style="margin:12px 0;padding:12px;border-radius:12px;background:#f2fbf5">🎉 <%= isEn ? 'Referral bonus received in your wallet.' : 'রেফারেল বোনাস আপনার ওয়ালেটে জমা হয়েছে।' %></section>
+  <% } %>
+
   <% if (typeof blogMember !== 'undefined' && blogMember && !blogMember.subscribed && blogMember.phone) { %>
     <form method="post" action="/customer/account/blog/subscribe" class="account-blog-unlock">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">

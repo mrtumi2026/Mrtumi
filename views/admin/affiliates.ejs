@@ -35,8 +35,19 @@
     <form method="post" action="/admin/affiliates/team-settings" class="row g-2 align-items-end"><input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="col-md-2"><label class="form-label" for="teamOn"><%= bn ? 'টিম কমিশন' : 'Team commission' %></label><select class="form-select" id="teamOn" name="affiliate_team_enabled"><option value="off" <%= team.enabled ? '' : 'selected' %>><%= bn ? 'বন্ধ' : 'Off' %></option><option value="on" <%= team.enabled ? 'selected' : '' %>><%= bn ? 'চালু' : 'On' %></option></select></div>
       <div class="col-md-2"><label class="form-label" for="teamPct"><%= bn ? 'হার (%)' : 'Rate (%)' %></label><input class="form-control" id="teamPct" name="affiliate_team_percent" type="number" min="0" max="20" step="0.01" value="<%= team.rateBps / 100 %>" required></div>
+      <div class="col-12"><hr class="my-1"><small class="text-muted"><%= bn ? 'কাস্টমার রেফারেল (নতুন কাস্টমার নির্দিষ্ট কেনাকাটা করলে দুজনেই ওয়ালেট বোনাস)। উপরের "রেফারেল" সুইচ Off করলে এটিও বন্ধ।' : 'Customer referral milestone. The Referral switch above turns this off too.' %></small></div>
+      <div class="col-md-3"><label class="form-label" for="refTarget"><%= bn ? 'কেনাকাটার লক্ষ্য (৳)' : 'Shopping target (৳)' %></label><input class="form-control" id="refTarget" name="referral_customer_threshold_taka" type="number" step="1" min="0" value="<%= customerReferralSettings.thresholdPaisa / 100 %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="refBonusA"><%= bn ? 'রেফারকারীর বোনাস (৳)' : 'Referrer bonus (৳)' %></label><input class="form-control" id="refBonusA" name="referral_customer_referrer_taka" type="number" step="1" min="0" value="<%= customerReferralSettings.referrerRewardPaisa / 100 %>" required></div>
+      <div class="col-md-3"><label class="form-label" for="refBonusB"><%= bn ? 'নতুন কাস্টমারের বোনাস (৳)' : 'New customer bonus (৳)' %></label><input class="form-control" id="refBonusB" name="referral_customer_referee_taka" type="number" step="1" min="0" value="<%= customerReferralSettings.refereeRewardPaisa / 100 %>" required></div>
       <div class="col-md-2"><button class="btn btn-primary w-100"><%= bn ? 'সেভ' : 'Save' %></button></div>
     </form>
+  </div></div>
+
+  <div class="card mt-3"><div class="card-body">
+    <h5><%= bn ? 'কাস্টমার রেফারেল (৳২০০০ লক্ষ্য)' : 'Customer referrals (milestone)' %></h5>
+    <div class="table-responsive"><table class="table table-sm"><thead><tr><th><%= bn ? 'রেফারকারী' : 'Referrer' %></th><th><%= bn ? 'নতুন কাস্টমার' : 'New customer' %></th><th><%= bn ? 'অগ্রগতি' : 'Progress' %></th><th><%= bn ? 'অবস্থা' : 'Status' %></th></tr></thead><tbody>
+    <% customerReferrals.forEach(r => { %><tr><td><%= r.referrer_name %> <small><%= r.referrer_phone %></small></td><td><%= r.referee_name %> <small><%= r.referee_phone %></small></td><td><%= taka(r.qualified_paisa) %> / <%= taka(r.threshold_paisa) %></td><td><%= r.status %><%= r.void_reason ? ' (' + r.void_reason + ')' : '' %></td></tr><% }) %>
+    </tbody></table></div>
   </div></div>
 
   <div class="card" id="referral"><div class="card-body">
