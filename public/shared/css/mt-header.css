@@ -37,7 +37,7 @@
 .pb-header .pb-cat-link.store-nav-home.active { background:#1B3D18; color:#fff; }
 .pb-header .pb-cat-link.store-nav-hot { color:#b4430b; }
 .pb-header .store-nav-flame { color:#e8590c; }
-.pb-header .pb-cat-link.store-nav-earn { margin-left:auto; background:#fff6da; color:#6b4a00; }
+.pb-header .pb-cat-link.store-nav-earn { background:#fff6da; color:#6b4a00; }
 
 
 /* The header cart is always in reach, so the side cart shows only where it cannot cover the page. */
@@ -45,7 +45,6 @@
 
 @media (max-width:991.98px) {
   .store-utility-bar .store-utility-link { display:none; }
-  .pb-header .pb-cat-link.store-nav-earn { margin-left:0; }
 }
 @media (max-width:767.98px) {
   .store-utility-bar { font-size:12px; }
@@ -116,3 +115,18 @@
 .store-drawer-foot p a { padding:4px 0; color:#4b6256; font-size:.82rem; text-decoration:none; }
 .store-drawer-portals { display:flex; flex-wrap:wrap; gap:8px; }
 .store-drawer-portals a { display:flex; flex:1 1 120px; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:4px 8px; border:1px solid #cfe0d6; border-radius:10px; color:#1B3D18; font-size:.78rem; font-weight:700; text-align:center; text-decoration:none; }
+
+/* The page you are on is always marked the same way: a solid green pill. */
+.pb-cat-nav .pb-cat-link.active,
+.pb-cat-nav .pb-cat-link.store-nav-home.active,
+.pb-cat-nav .pb-cat-link.store-nav-hot.active,
+.pb-cat-nav .pb-cat-link.store-nav-earn.active { background:#346E2D; color:#fff; }
+.pb-cat-nav .pb-cat-link.active i { color:#fff; }
+
+/* Language switch sits beside the cart. */
+.store-header-lang { display:flex; align-items:center; }
+.store-header-lang .mt-lang-switch__item { min-height:36px; padding:2px 12px; font-size:13px; }
+@media (pointer:coarse) { .store-header-lang .mt-lang-switch__item { min-height:40px; } }
+@media (max-width:991.98px) { .store-utility-bar { display:none; } }
+@media (max-width:767.98px) { .store-header-actions { gap:6px; } .store-header-lang .mt-lang-switch__item { padding:2px 9px; } }
+@media (max-width:399.98px) { .store-cart-button .store-cart-total { display:none; } }

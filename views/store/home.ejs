@@ -34,7 +34,7 @@
       <% if (heroBanners.length > 1) { %>
         <div class="carousel-indicators hero-carousel-indicators" role="group" aria-label="<%= locale === 'en' ? 'Choose a slide' : 'স্লাইড নির্বাচন করুন' %>">
           <% heroBanners.forEach(function(b, idx) { %>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<%= idx %>" class="<%= idx === 0 ? 'active' : '' %>" <%- idx === 0 ? 'aria-current="true"' : '' %> aria-label="<%= locale === 'en' ? `Slide ${idx + 1} of ${heroBanners.length}` : `স্লাইড ${idx + 1} / ${heroBanners.length}` %>"><span><%= idx + 1 %></span></button>
+            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="<%= idx %>" class="<%= idx === 0 ? 'active' : '' %>" <%- idx === 0 ? 'aria-current="true"' : '' %> aria-label="<%= locale === 'en' ? `Slide ${idx + 1} of ${heroBanners.length}` : `স্লাইড ${idx + 1} / ${heroBanners.length}` %>"></button>
           <% }) %>
         </div>
       <% } %>

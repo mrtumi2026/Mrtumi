@@ -166,7 +166,6 @@
             </ul>
           </div>
           <% } %>
-          <%- include('../../partials/lang-switch', { variant: 'light' }) %>
         </div>
       </div>
     </div>
@@ -238,6 +237,8 @@
               <i class="far fa-user" aria-hidden="true"></i>
               <span><%= signedIn ? (locale === 'en' ? 'My account' : 'আমার অ্যাকাউন্ট') : (locale === 'en' ? 'Sign in' : 'লগইন') %></span>
             </a>
+
+            <div class="store-header-lang"><%- include('../../partials/lang-switch', { variant: 'light' }) %></div>
 
             <button
               type="button"

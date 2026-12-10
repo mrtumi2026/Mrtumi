@@ -319,13 +319,7 @@
       </div>
     <% } %>
 
-    <% if (typeof brand !== 'undefined' && brand && brand.whatsappUrl) { %>
-      <a href="<%= brand.whatsappUrl %>" class="mt-wa-fab" target="_blank" rel="noopener noreferrer"
-         aria-label="<%= locale === 'en' ? 'Chat with us on WhatsApp' : 'হোয়াটসঅ্যাপে আমাদের সাথে চ্যাট করুন' %>"
-         title="<%= locale === 'en' ? 'Chat on WhatsApp' : 'হোয়াটসঅ্যাপে চ্যাট' %>">
-        <i class="fab fa-whatsapp" aria-hidden="true"></i>
-      </a>
-    <% } %>
+    <%# The WhatsApp button is off: customers get help through the live support chat. %>
 
     <% const aiChatOn = typeof siteSettings !== 'undefined' && siteSettings.gemini_enabled === '1' && Boolean(siteSettings.gemini_api_key); %>
     <!-- Live Support Floating Chat -->
