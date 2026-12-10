@@ -270,6 +270,8 @@
       </script>
       <% } else { %>
       <!-- Category & Storefront Navigation Strip -->
+      <%# On narrow screens the strip slides sideways; the arrow shows there is more. %>
+      <div class="store-nav-wrap" id="storeNavWrap">
       <nav class="pb-cat-nav" aria-label="<%= t('a11y.categoryNavigation') %>">
         <div class="container d-flex align-items-center store-nav-inner">
           <a href="/" class="pb-cat-link store-nav-home <%= currentPath === '/' ? 'active' : '' %>" <%- currentPath === '/' ? 'aria-current="page"' : '' %>><i class="fas fa-house" aria-hidden="true"></i> <%= t('common.home') %></a>
@@ -280,6 +282,54 @@
           <a href="/earn" class="pb-cat-link store-nav-earn <%= currentPath === '/earn' ? 'active' : '' %>"><%= locale === 'en' ? 'Earn with us' : 'আয় করুন' %></a>
         </div>
       </nav>
+        <button type="button" class="store-nav-more" aria-hidden="true" tabindex="-1"><i class="fas fa-chevron-right"></i></button>
+      </div>
+      <script>
+        (function () {
+          var wrap = document.getElementById('storeNavWrap'); if (!wrap) return;
+          var nav = wrap.querySelector('.pb-cat-nav'), more = wrap.querySelector('.store-nav-more');
+          function update() {
+            var room = nav.scrollWidth - nav.clientWidth;
+            wrap.classList.toggle('has-more', room > 4 && nav.scrollLeft < room - 4);
+          }
+          more.addEventListener('click', function () { nav.scrollBy({ left: nav.clientWidth * 0.6, behavior: 'smooth' }); });
+          nav.addEventListener('scroll', update, { passive: true });
+          window.addEventListener('resize', update);
+          var on = nav.querySelector('.pb-cat-link.active');
+          if (on && on.offsetLeft + on.offsetWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - 16;
+          update();
+          // Auto-glide: when the menu overflows and nobody is touching it, it drifts slowly
+          // to the end and back so shoppers see the hidden tabs. Any touch, wheel, hover or
+          // keyboard focus pauses it; it resumes after 4s idle. Off for reduced motion.
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          var SPEED = 28, EDGE_PAUSE = 1500, IDLE = 4000;
+          var dir = 1, pos = nav.scrollLeft, last = 0, holdUntil = performance.now() + 1800, busy = false;
+          function pause() { holdUntil = performance.now() + IDLE; busy = false; pos = nav.scrollLeft; }
+          var hover = window.matchMedia('(hover: hover)').matches;
+          var holdOn = hover ? ['pointerdown', 'touchstart', 'mouseenter', 'focusin'] : ['pointerdown', 'touchstart', 'focusin'];
+          var holdOff = hover ? ['pointerup', 'touchend', 'touchcancel', 'mouseleave', 'focusout'] : ['pointerup', 'touchend', 'touchcancel', 'focusout'];
+          holdOn.forEach(function (ev) { nav.addEventListener(ev, function () { busy = true; holdUntil = Infinity; }, { passive: true }); });
+          holdOff.forEach(function (ev) { nav.addEventListener(ev, pause, { passive: true }); });
+          nav.addEventListener('wheel', function () { if (!busy) pause(); }, { passive: true });
+          more.addEventListener('click', pause);
+          function step(now) {
+            var dt = last ? Math.min(now - last, 250) : 0; last = now;
+            var room = nav.scrollWidth - nav.clientWidth;
+            if (room > 4 && !busy && now >= holdUntil) {
+              pos += dir * SPEED * dt / 1000;
+              if (pos >= room) { pos = room; dir = -1; holdUntil = now + EDGE_PAUSE; }
+              else if (pos <= 0) { pos = 0; dir = 1; holdUntil = now + EDGE_PAUSE; }
+              nav.style.scrollBehavior = 'auto';
+              nav.scrollLeft = pos;
+            } else if (busy || now < holdUntil) {
+              if (!busy && Math.abs(nav.scrollLeft - pos) > 2) pos = nav.scrollLeft;
+              nav.style.scrollBehavior = '';
+            }
+            requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        })();
+      </script>
       <% } %>
     </header>
 
