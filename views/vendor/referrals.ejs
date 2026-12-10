@@ -4,7 +4,7 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
   <div>
     <h4 class="fw-bold mb-0"><%= L('🎁 Seller referral programme', '🎁 সেলার রেফারেল প্রোগ্রাম') %></h4>
-    <p class="text-muted small mb-0"><%= L('Refer new customers and sellers to earn extra commission and bonus cashback!', 'নতুন কাস্টমার ও সেলার রেফার করে বাড়তি কমিশন ও বোনাস ক্যাশব্যাক আয় করুন!') %></p>
+    <p class="text-muted small mb-0"><%= L('Invite a new seller. When their first sale is delivered within 30 days, you both get ৳100.', 'নতুন সেলার আনুন। তার প্রথম বিক্রি ৩০ দিনের মধ্যে ডেলিভারি হলে আপনারা দুজনেই ৳১০০ পাবেন।') %></p>
   </div>
 </div>
 
@@ -12,10 +12,8 @@
   <div class="card-body p-3 p-md-4">
     <div class="row align-items-center g-4">
       <div class="col-lg-8">
-        <h2 class="h5 fw-bold text-white mb-2"><%= L('Earn directly from purchases made through your referral link', 'আপনার রেফারেল লিংকে কেনাকাটায় সরাসরি আয়') %></h2>
-        <p class="small mb-3" style="max-width:580px;color:#d9f2e0">
-          <%= L('Use your personal seller referral link to promote your shop or products. When a buyer successfully orders through your link, a bonus is added to your vendor commission balance!', 'আপনার শপ বা পণ্যের প্রচার করতে আপনার পার্সোনাল সেলার রেফারেল লিংক ব্যবহার করুন। আপনার লিংক থেকে যেকোনো ক্রেতা সফলভাবে অর্ডার করলে ভেন্ডর কমিশন ব্যালেন্সে বোনাস জমা হবে!') %>
-        </p>
+        <h2 class="h5 fw-bold text-white mb-2"><%= L('Invite a seller, earn ৳100 each', 'সেলার আনুন, দুজনেই ৳১০০ পান') %></h2>
+        <p class="small mb-3" style="max-width:580px;color:#d9f2e0"><%= L('Share your link with someone who wants to sell on Mr. Tumi. When they register with it and their first sale is delivered within 30 days, ৳100 is added to both seller wallets. If there is no sale in 30 days the referral ends.', 'যে ব্যক্তি Mr. Tumi-তে বিক্রি করতে চান তাকে আপনার লিংক দিন। সে এই লিংকে রেজিস্ট্রেশন করে ৩০ দিনের মধ্যে প্রথম বিক্রি ডেলিভারি করলে দুজনের সেলার ওয়ালেটে ৳১০০ করে যোগ হবে। ৩০ দিনে বিক্রি না হলে রেফারেল বাতিল হয়ে যায়।') %></p>
 
         <div class="bg-white p-3 rounded-3 shadow-sm text-dark">
           <label class="form-label small fw-bold text-muted mb-1"><%= L('Your seller referral link', 'আপনার সেলার রেফারেল লিংক') %></label>
@@ -41,7 +39,7 @@
 
       <div class="col-lg-4">
         <div class="row g-2 text-center">
-          <% [[L('Link clicks', 'লিংক ক্লিক'), referralStats.clicksCount], [L('Orders', 'অর্ডার'), referralStats.conversionsCount], [L('Bonus earned', 'বোনাস আয়'), '৳' + referralStats.totalEarnedBdt.toLocaleString('en-IN')]].forEach(function (figure) { %>
+          <% [[L('Link clicks', 'লিংক ক্লিক'), referralStats.clicksCount], [L('Sellers joined', 'সেলার যোগ দিয়েছে'), referralStats.invitedCount], [L('Bonus earned', 'বোনাস আয়'), '৳' + referralStats.totalEarnedBdt]].forEach(function (figure) { %>
           <div class="col-4 col-lg-12"><div class="rounded-3 p-2" style="background:rgba(255,255,255,.12)"><div class="h5 fw-bold text-warning mb-0"><%= figure[1] %></div><div class="small" style="color:#d9f2e0"><%= figure[0] %></div></div></div>
           <% }) %>
         </div>
@@ -50,54 +48,25 @@
   </div>
 </div>
 
+<% const stLabel = (st) => st === 'rewarded' ? L('Bonus credited', 'বোনাস জমা হয়েছে') : st === 'expired' ? L('Expired (no sale in time)', 'মেয়াদ শেষ (সময়ে বিক্রি হয়নি)') : L('Waiting for first sale', 'প্রথম বিক্রির অপেক্ষায়'); %>
+<% if (referralStats.own) { %>
+<div class="alert alert-success small"><%= L('You joined through a seller referral. ', 'আপনি একজন সেলারের রেফারেলে যোগ দিয়েছেন। ') %><strong><%= stLabel(referralStats.own.status) %></strong><% if (referralStats.own.status === 'active') { %> — <%= L(referralStats.own.daysLeft + ' days left to deliver your first sale for the ৳100 bonus.', 'প্রথম বিক্রি ডেলিভারির জন্য আর ' + referralStats.own.daysLeft + ' দিন বাকি, তাহলে ৳১০০ বোনাস পাবেন।') %><% } %></div>
+<% } %>
 <div class="card border-0 shadow-sm rounded-3">
   <div class="card-header bg-white py-3 border-0">
-    <h5 class="card-title mb-0 fw-bold"><i class="fas fa-list-alt text-success me-2"></i><%= L('Referral orders and reward records', 'রেফারেল অর্ডার ও রিওয়ার্ড রেকর্ড') %></h5>
+    <h5 class="card-title mb-0 fw-bold"><i class="fas fa-store text-success me-2"></i><%= L('Sellers you invited', 'আপনার আনা সেলাররা') %></h5>
   </div>
   <div class="card-body p-0">
-    <% if (!referralStats.rewards || referralStats.rewards.length === 0) { %>
-      <div class="p-5 text-center text-muted">
-        <i class="fas fa-store-slash fa-3x text-muted mb-3 opacity-25"></i>
-        <h6><%= L('No referral transactions yet', 'এখনও কোনো রেফারেল ট্রানজ্যাকশন নেই') %></h6>
-        <p class="small text-muted mb-0"><%= L('Share your seller referral link on social media and with buyers.', 'আপনার সেলার রেফারেল লিংকটি সোশ্যাল মিডিয়া ও ক্রেতাদের সাথে শেয়ার করুন।') %></p>
-      </div>
+    <% if (!referralStats.invitees || referralStats.invitees.length === 0) { %>
+      <div class="p-5 text-center text-muted"><p class="small mb-0"><%= L('No seller has registered with your link yet.', 'এখনও কেউ আপনার লিংকে সেলার রেজিস্ট্রেশন করেনি।') %></p></div>
     <% } else { %>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th><%= L('Date', 'তারিখ') %></th>
-              <th><%= L('Order ID', 'অর্ডার আইডি') %></th>
-              <th><%= L('Order total', 'অর্ডারের মোট মূল্য') %></th>
-              <th><%= L('Referral bonus', 'রেফারেল বোনাস') %></th>
-              <th><%= L('State', 'অবস্থা') %></th>
-            </tr>
-          </thead>
-          <tbody>
-            <% referralStats.rewards.forEach(function(r) { %>
-              <tr>
-                <td><%= new Date(r.created_at).toLocaleDateString(typeof locale !== 'undefined' && locale === 'en' ? 'en-GB' : 'bn-BD') %></td>
-                <td><strong>#<%= r.order_id || '—' %></strong></td>
-                <td>৳<%= Math.round(Number(r.order_amount_paisa || 0) / 100) %></td>
-                <td>
-                  <span class="text-success fw-bold">+৳<%= Math.round(Number(r.reward_paisa || 0) / 100) %></span>
-                </td>
-                <td>
-                  <% if (r.status === 'credited') { %>
-                    <span class="badge bg-success-subtle text-success"><%= L('✓ Added to account', '✓ অ্যাকাউন্টে জমা') %></span>
-                  <% } else if (r.status === 'reversed') { %>
-                    <span class="badge bg-danger-subtle text-danger"><%= L('Taken back (return)', 'রিটার্নে ফেরত') %></span>
-                  <% } else if (r.status === 'cancelled') { %>
-                    <span class="badge bg-danger-subtle text-danger"><%= L('Cancelled', 'বাতিল') %></span>
-                  <% } else { %>
-                    <span class="badge bg-warning-subtle text-warning"><%= L('⏳ Waiting for delivery', '⏳ ডেলিভারি অপেক্ষমাণ') %></span>
-                  <% } %>
-                </td>
-              </tr>
-            <% }); %>
-          </tbody>
-        </table>
-      </div>
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th><%= L('Shop', 'দোকান') %></th><th><%= L('Joined', 'যোগদান') %></th><th><%= L('Status', 'অবস্থা') %></th><th><%= L('Time left', 'বাকি সময়') %></th><th><%= L('Bonus', 'বোনাস') %></th></tr></thead>
+        <tbody>
+        <% referralStats.invitees.forEach(function(r) { %>
+          <tr><td><%= r.shop %></td><td><%= new Date(r.createdAt).toLocaleDateString(locale === 'en' ? 'en-GB' : 'bn-BD') %></td><td><%= stLabel(r.status) %></td><td><%= r.status === 'active' ? (r.daysLeft + ' ' + L('days', 'দিন')) : '—' %></td><td>৳<%= Math.round(r.rewardPaisa / 100) %></td></tr>
+        <% }) %>
+        </tbody></table></div>
     <% } %>
   </div>
 </div>

@@ -117,7 +117,7 @@ async function getOrCreateReferralCode(actorType, actorId, baseUrl = '') {
     if (row && row.code) {
       return {
         code: row.code,
-        referralLink: `${origin}/?ref=${encodeURIComponent(row.code)}`,
+        referralLink: type === 'vendor' ? `${origin}/vendor/register?ref=${encodeURIComponent(row.code)}` : `${origin}/?ref=${encodeURIComponent(row.code)}`,
         clicksCount: Number(row.clicks_count || 0),
         conversionsCount: Number(row.conversions_count || 0),
         isActive: Number(row.is_active) === 1,
@@ -162,7 +162,7 @@ async function getOrCreateReferralCode(actorType, actorId, baseUrl = '') {
 
     return {
       code: newCode,
-      referralLink: `${origin}/?ref=${encodeURIComponent(newCode)}`,
+      referralLink: type === 'vendor' ? `${origin}/vendor/register?ref=${encodeURIComponent(newCode)}` : `${origin}/?ref=${encodeURIComponent(newCode)}`,
       clicksCount: 0,
       conversionsCount: 0,
       isActive: true,
@@ -172,7 +172,7 @@ async function getOrCreateReferralCode(actorType, actorId, baseUrl = '') {
     const fallbackCode = generateCode(type, idNum);
     return {
       code: fallbackCode,
-      referralLink: `${origin}/?ref=${fallbackCode}`,
+      referralLink: type === 'vendor' ? `${origin}/vendor/register?ref=${fallbackCode}` : `${origin}/?ref=${fallbackCode}`,
       clicksCount: 0,
       conversionsCount: 0,
       isActive: true,
@@ -303,8 +303,9 @@ async function recordReferralOrderPending({
   }
 
   if (await isReferrerPhone(validated, refereePhone, tx)) return null;
-  // Customer referrers are paid by the ৳2000 milestone (customerReferralService), not per order.
-  if (isMysql() && validated.actorType === 'customer') return null;
+  // Per-order referral rewards are retired: customers use the ৳2000 milestone, sellers the first-sale
+  // bonus, resellers the first-order bonus (see customerReferralService, vendorReferralService).
+  if (isMysql()) return null;
 
   const settings = await getReferralSettings(tx);
   if (!settings.enabled) return null;
@@ -648,43 +649,25 @@ async function getCustomerWalletAndReferralStats(customerId, baseUrl = '') {
  */
 async function getVendorReferralStats(vendorId, baseUrl = '') {
   const idNum = Number(vendorId);
-  const client = getClient();
   const origin = baseUrl ? baseUrl.replace(/\/+$/, '') : 'https://mrtumi.com';
-
   const referralData = await getOrCreateReferralCode('vendor', idNum, origin);
-  let rewards = [];
-
-  try {
-    if (isMysql()) {
-      rewards = await client.queryAll(
-        'SELECT * FROM referral_rewards WHERE referrer_type = ? AND referrer_id = ? ORDER BY id DESC LIMIT 20',
-        ['vendor', idNum]
-      );
-    } else {
-      rewards = client.all(
-        'SELECT * FROM referral_rewards WHERE referrer_type = ? AND referrer_id = ? ORDER BY id DESC LIMIT 20',
-        'vendor',
-        idNum
-      );
-    }
-  } catch (err) {
-    logger.warn('Error reading vendor referral data', { vendorId: idNum, error: err.message });
+  let invitees = []; let own = null;
+  if (isMysql()) {
+    try {
+      ({ invitees, own } = await require('./vendorReferralService').listForVendor(idNum));
+    } catch (err) { logger.warn('Error reading vendor referral data', { vendorId: idNum, error: err.message }); }
   }
-
-  const invitedCount = rewards.length;
-  const completedCount = rewards.filter(r => r.status === 'credited').length;
-  const totalEarnedPaisa = rewards.filter(r => r.status === 'credited').reduce((sum, r) => sum + Number(r.reward_paisa || 0), 0);
-
+  const earned = invitees.filter((r) => r.status === 'rewarded').reduce((sum, r) => sum + r.rewardPaisa, 0);
   return {
     referralCode: referralData.code,
     referralLink: referralData.referralLink,
     clicksCount: referralData.clicksCount,
     conversionsCount: referralData.conversionsCount,
-    invitedCount,
-    completedCount,
-    totalEarnedPaisa,
-    totalEarnedBdt: Math.round(totalEarnedPaisa / 100),
-    rewards,
+    invitedCount: invitees.length,
+    completedCount: invitees.filter((r) => r.status === 'rewarded').length,
+    totalEarnedPaisa: earned,
+    totalEarnedBdt: Math.round(earned / 100),
+    invitees, own, rewards: [],
   };
 }
 

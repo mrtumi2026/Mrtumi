@@ -145,6 +145,13 @@ router.get('/vendor/register', (req, res) => {
   if (req.session && req.session.vendorUser) {
     return res.redirect('/vendor/dashboard');
   }
+  // A seller referral link lands here: remember the code for 10 days like any other referral link.
+  const rawRef = typeof req.query.ref === 'string' ? req.query.ref.trim() : '';
+  if (rawRef && rawRef.length <= 32) {
+    if (req.session) req.session.referralCode = rawRef;
+    res.cookie('mrtumi_ref', rawRef, { maxAge: 10 * 24 * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax', secure: require('../config/env').env.isProduction });
+    try { require('../services/referralService').trackClick(rawRef); } catch (_) {}
+  }
   res.render('vendor/auth', { mode: 'register', error: null });
 });
 
@@ -152,7 +159,8 @@ router.post('/vendor/register', requireCsrf, async (req, res, next) => {
   const { shop_name, owner_name, phone, email, address, password } = req.body;
   if (mysqlActive()) {
     try {
-      const vendor=await vendorPortal.register({shop_name,owner_name,phone,email,address,password});
+      const vendor=await vendorPortal.register({shop_name,owner_name,phone,email,address,password,ip:req.ip||''});
+      try { const refCode=req.session?.referralCode||req.cookies?.mrtumi_ref; if(refCode) await require('../services/vendorReferralService').attachReferral({vendorId:vendor.id,code:refCode,ip:req.ip||''}); } catch(_refError) { /* a referral problem must never block sign-up */ }
       return establishVendorSession(req,vendor,error=>{ if(error)return next(error); req.flash('success','ভেন্ডর অ্যাকাউন্ট তৈরি হয়েছে। পণ্য যোগ করা যাবে; অ্যাডমিন পর্যালোচনা শেষে পণ্য প্রকাশিত হবে।'); return res.redirect('/vendor/products'); });
     } catch(error) { if(error.code==='DB_DUPLICATE_ENTRY'||error.code==='VALIDATION_ERROR') return res.status(400).render('vendor/auth',{mode:'register',error:localizeError(error.message,req.locale)}); return next(error); }
   }

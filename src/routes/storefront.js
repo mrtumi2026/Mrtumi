@@ -40,6 +40,8 @@ router.use((req, res, next) => {
     });
   }
 
+  try { require('../services/referralSweep').maybeSweep(); } catch (_) {}
+
   // Capture referral tracking code from ?ref=...
   if (req.query && req.query.ref && typeof req.query.ref === 'string') {
     const rawRef = req.query.ref.trim();
