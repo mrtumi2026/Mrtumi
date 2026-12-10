@@ -115,6 +115,8 @@ test('matured settlement release is idempotent across repeated runs', async (t) 
         id: 7, order_id: 2, vendor_id: 8, status: 'delivered', vendor_entitlement_paisa: 700,
         marketplace_fee_paisa: 100, reseller_id: 9, snapshot_vendor_paisa: 700, reseller_paisa: 300, marketplace_paisa: 100,
       };
+      // This test is about idempotency only, so the reseller sale fee (on by default) is switched off here.
+      if (sql.includes('FROM settings')) return { setting_value: JSON.stringify({ saleFeeEnabled: false }) };
       if (sql.includes('FROM partner_transactions') && sql.includes('idempotency_key')) return partnerLedger.get(params[0]) || null;
       if (sql.includes('FROM vendor_transactions') && sql.includes('idempotency_key')) return vendorLedger.get(params[0]) || null;
       if (sql.includes('FROM marketplace_revenue_ledger')) return marketplaceLedger.get(params[0]) || null;
