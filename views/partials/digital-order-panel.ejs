@@ -1,0 +1,96 @@
+<%
+  // Shared by the customer, admin and vendor pages of a digital order.
+  // Needs: viewer ('customer'|'staff'), base (URL prefix), csrfToken, order, product, deliveries, messages, replacements, warranty, canReply
+  const en = typeof locale !== 'undefined' && locale === 'en';
+  const T = function (e, b) { return en ? e : b; };
+  const isCustomer = viewer === 'customer';
+  const open = replacements.find(function (r) { return r.status === 'requested' || r.status === 'overdue'; });
+%>
+<section class="card mb-3"><div class="card-body">
+  <h2 class="h6 fw-bold mb-2"><%= T('Your service', 'আপনার সার্ভিস') %> · <%= product.name %></h2>
+  <% if (warranty.days > 0) { %>
+    <p class="small mb-2">🛡 <strong><%= T(warranty.days + '-day replacement guarantee', warranty.days + ' দিনের রিপ্লেসমেন্ট গ্যারান্টি') %></strong><% if (warranty.note) { %>: <%= warranty.note %><% } %></p>
+  <% } else { %>
+    <p class="small text-muted mb-2"><%= T('No replacement guarantee on this product.', 'এই পণ্যে রিপ্লেসমেন্ট গ্যারান্টি নেই।') %></p>
+  <% } %>
+  <% if (deliveries.length) { %>
+    <% deliveries.forEach(function (d) { %>
+      <div class="border rounded-3 p-2 mb-2 bg-light">
+        <div class="small text-muted mb-1"><%= d.kind === 'replacement' ? T('Replacement', 'রিপ্লেসমেন্ট') : T('Delivered', 'ডেলিভারি') %> · <%= new Date(d.createdAt).toLocaleString(en ? 'en-GB' : 'bn-BD') %></div>
+        <pre class="mb-0" style="white-space:pre-wrap;word-break:break-word;font-family:inherit"><%= d.text %></pre>
+      </div>
+    <% }) %>
+  <% } else if (order.payment_status === 'paid') { %>
+    <p class="mb-0 text-muted"><%= isCustomer ? T('Payment confirmed. We will hand over your service in the chat below.', 'পেমেন্ট নিশ্চিত হয়েছে। নিচের চ্যাটে আপনাকে সার্ভিস বুঝিয়ে দেওয়া হবে।') : T('Payment confirmed. Hand over the service below.', 'পেমেন্ট নিশ্চিত। নিচে সার্ভিস বুঝিয়ে দিন।') %></p>
+  <% } else if (order.payment_status === 'rejected') { %>
+    <p class="mb-0 text-danger"><%= T('The payment could not be confirmed, so this order is closed.', 'পেমেন্ট নিশ্চিত করা যায়নি, তাই অর্ডারটি বন্ধ।') %></p>
+  <% } else { %>
+    <p class="mb-0 text-muted"><%= T('We are checking your payment. The chat opens as soon as it is confirmed.', 'আমরা আপনার পেমেন্ট যাচাই করছি। নিশ্চিত হলেই চ্যাট খুলবে।') %></p>
+  <% } %>
+
+  <% if (open) { %>
+    <div class="alert alert-warning mt-3 mb-0 small">
+      <strong><%= T('Replacement requested', 'রিপ্লেসমেন্টের অনুরোধ করা হয়েছে') %></strong>: <%= open.reason %>
+      <div class="text-muted"><%= T('Due by', 'সময়সীমা') %> <%= new Date(open.due_at).toLocaleString(en ? 'en-GB' : 'bn-BD') %><% if (open.status === 'overdue') { %> · <strong class="text-danger"><%= T('overdue', 'সময় পার') %></strong><% } %></div>
+      <% if (!isCustomer) { %>
+        <form method="post" action="<%= base %>/replacement/<%= open.id %>/resolve" class="mt-2">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <textarea name="payload" class="form-control mb-2" rows="3" maxlength="4000" required placeholder="<%= T('New login / code / instructions', 'নতুন লগইন / কোড / নির্দেশনা') %>"></textarea>
+          <button class="btn btn-sm btn-success"><%= T('Send replacement', 'রিপ্লেসমেন্ট পাঠান') %></button>
+        </form>
+      <% } %>
+    </div>
+  <% } else if (isCustomer && warranty.canRequest) { %>
+    <details class="mt-3"><summary class="small fw-semibold"><%= T('Something not working? Ask for a replacement', 'কাজ করছে না? রিপ্লেসমেন্ট চান') %></summary>
+      <form method="post" action="<%= base %>/replacement" class="mt-2">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <textarea name="reason" class="form-control mb-2" rows="2" maxlength="500" required placeholder="<%= T('What is wrong?', 'সমস্যাটা কী?') %>"></textarea>
+        <button class="btn btn-sm btn-outline-danger"><%= T('Request replacement', 'রিপ্লেসমেন্ট চান') %></button>
+      </form>
+    </details>
+  <% } %>
+  <% if (!isCustomer && order.payment_status === 'paid' && order.order_status !== 'delivered') { %>
+    <form method="post" action="<%= base %>/deliver" class="mt-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="form-label small fw-semibold"><%= T('Service details for the customer (login, code, steps)', 'কাস্টমারের জন্য সার্ভিসের তথ্য (লগইন, কোড, ধাপ)') %></label>
+      <textarea name="payload" class="form-control mb-2" rows="4" maxlength="4000" required></textarea>
+      <button class="btn btn-success btn-sm"><%= T('Deliver and complete', 'ডেলিভারি দিয়ে সম্পন্ন করুন') %></button>
+    </form>
+  <% } %>
+</div></section>
+
+<% if (order.payment_status === 'paid') { %>
+<section class="card mb-3"><div class="card-body">
+  <h2 class="h6 fw-bold mb-2"><%= T('Chat', 'চ্যাট') %></h2>
+  <div id="dgChat" class="border rounded-3 p-2 mb-2" style="max-height:340px;overflow:auto;background:#fafafa" aria-live="polite">
+    <% messages.forEach(function (m) { const mine = (m.sender_type === 'customer') === isCustomer; %>
+      <div class="d-flex <%= mine ? 'justify-content-end' : '' %> mb-2">
+        <div class="rounded-3 px-2 py-1 <%= mine ? 'bg-success-subtle' : 'bg-white border' %>" style="max-width:85%">
+          <div class="small text-muted"><%= m.sender_type === 'customer' ? T('Customer', 'কাস্টমার') : (m.sender_type === 'vendor' ? T('Seller', 'বিক্রেতা') : T('Support', 'সাপোর্ট')) %> · <%= new Date(m.created_at).toLocaleString(en ? 'en-GB' : 'bn-BD') %></div>
+          <div style="white-space:pre-wrap;word-break:break-word"><%= m.body %></div>
+        </div>
+      </div>
+    <% }) %>
+    <% if (!messages.length) { %><p class="text-muted small mb-0"><%= T('No messages yet.', 'এখনও কোনো বার্তা নেই।') %></p><% } %>
+  </div>
+  <form method="post" action="<%= base %>/message" class="d-flex gap-2">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input class="form-control" name="body" maxlength="2000" required autocomplete="off" placeholder="<%= T('Write a message', 'বার্তা লিখুন') %>" aria-label="<%= T('Message', 'বার্তা') %>">
+    <button class="btn btn-success"><%= T('Send', 'পাঠান') %></button>
+  </form>
+</div></section>
+<script>
+(function () {
+  var box = document.getElementById('dgChat'); if (!box) return;
+  box.scrollTop = box.scrollHeight;
+  var count = <%= messages.length %>;
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch('<%= base %>/messages.json', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && typeof d.count === 'number' && d.count !== count) location.reload(); })
+      .catch(function () {});
+  }, 15000);
+})();
+</script>
+<% } %>

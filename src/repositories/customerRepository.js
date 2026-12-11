@@ -256,7 +256,7 @@ async function listOrders(customerId, requestedPage = 1) {
   const page = Math.min(pageNumber, totalPages);
   const offset = (page - 1) * perPage;
   const orders = await db.queryAll(
-    `SELECT o.id, o.invoice_no, o.order_status, o.payment_status, o.total_paisa, o.created_at,
+    `SELECT o.id, o.invoice_no, o.order_status, o.payment_status, o.total_paisa, o.fulfilment_type, o.created_at,
             (SELECT COALESCE(SUM(i.qty), 0) FROM order_items i WHERE i.order_id = o.id) AS item_quantity
      FROM orders o WHERE o.customer_id = ? ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?`,
     [id, perPage, offset]
@@ -270,7 +270,7 @@ async function getOrderDetails(customerId, orderId) {
   const order = await db.queryOne(
     `SELECT id, invoice_no, order_status, payment_status, payment_method, customer_name, customer_phone,
             shipping_address, division, district, upazila, shipping_zone, courier_code, courier_tracking_id,
-            subtotal_paisa, discount_paisa, shipping_paisa, total_paisa, paid_paisa, cod_due_paisa, created_at
+            subtotal_paisa, discount_paisa, shipping_paisa, total_paisa, paid_paisa, cod_due_paisa, fulfilment_type, created_at
      FROM orders WHERE id = ? AND customer_id = ? LIMIT 1`,
     [id, ownerId]
   );

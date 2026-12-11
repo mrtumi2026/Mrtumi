@@ -461,6 +461,7 @@ router.get('/customer/account/orders/:id', requireCustomer, asyncHandler(async (
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(404);
   const details = await customers.getOrderSelfServiceDetails(req.session.customerUser.id, id);
+  if (details.order.fulfilment_type === 'digital') return res.redirect(`/customer/digital/${id}`);
   const walletUsedPaisa = await walletUsedFor(id);
   const order = { ...details.order, walletUsedPaisa, walletLabel: moneyLabel(walletUsedPaisa, req.locale), statusLabel: statusLabel(details.order.order_status, isEn(req)), paymentMethodLabel: paymentMethodLabel(details.order.payment_method, isEn(req)), paymentStatusLabel: paymentStatusLabel(details.order.payment_status, isEn(req)), subtotalLabel: moneyLabel(details.order.subtotal_paisa, req.locale), discountLabel: moneyLabel(Math.max(0, Number(details.order.discount_paisa) - walletUsedPaisa), req.locale), shippingLabel: moneyLabel(details.order.shipping_paisa, req.locale), totalLabel: moneyLabel(details.order.total_paisa, req.locale), paidLabel: moneyLabel(details.order.paid_paisa || 0, req.locale), dateLabel: dateLabel(details.order.created_at, req.locale) };
   const items = details.items.map((item) => ({ ...item, unitPriceLabel: moneyLabel(item.unit_price_paisa, req.locale), lineTotalLabel: moneyLabel(item.line_total_paisa, req.locale) }));

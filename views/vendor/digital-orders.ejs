@@ -1,0 +1,19 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { title: L('Digital orders', 'ডিজিটাল অর্ডার') }) %>
+<h1 class="h4 fw-bold mb-1"><%= L('Digital goods orders', 'ডিজিটাল গুডসের অর্ডার') %></h1>
+<p class="text-muted small"><%= L('Orders of your digital products. The admin confirms the payment, then you chat with the customer and deliver.', 'আপনার ডিজিটাল পণ্যের অর্ডার। অ্যাডমিন পেমেন্ট নিশ্চিত করলে আপনি চ্যাটে সার্ভিস দেবেন।') %></p>
+<div class="table-responsive bg-white border rounded-3"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th><%= L('Order', 'অর্ডার') %></th><th><%= L('Product', 'পণ্য') %></th><th><%= L('Payment', 'পেমেন্ট') %></th><th><%= L('Status', 'অবস্থা') %></th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (r) { %>
+    <tr>
+      <td><a href="<%= basePath %>/<%= r.id %>"><%= r.invoice_no %></a></td>
+      <td><%= r.product_name %></td>
+      <td><%= r.payment_status === 'pending_verification' ? L('Admin is checking', 'অ্যাডমিন যাচাই করছে') : r.payment_status %></td>
+      <td><%= r.order_status %><% if (Number(r.open_replacements)) { %> <span class="badge bg-danger"><%= L('Replacement', 'রিপ্লেসমেন্ট') %></span><% } %></td>
+      <td><% if (Number(r.unread)) { %><span class="badge bg-success"><%= r.unread %> <%= L('new', 'নতুন') %></span><% } %></td>
+    </tr>
+  <% }) %>
+  <% if (!rows.length) { %><tr><td colspan="5" class="text-muted text-center py-4"><%= L('No digital orders yet.', 'এখনও কোনো ডিজিটাল অর্ডার নেই।') %></td></tr><% } %>
+  </tbody></table></div>
+<%- include('partials/layout-bottom') %>

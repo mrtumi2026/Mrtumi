@@ -647,6 +647,23 @@ router.get(
     const vendorTrusted = env.db.client === 'mysql' && product.vendor_id
       ? await require('../repositories/vendorTrustSubscriptionRepository').isTrusted(product.vendor_id) : false;
 
+    // Products of the fixed Digital Goods category are bought on their own page: no cart, no address.
+    if (env.db.client === 'mysql') {
+      const digitalGoods = require('../services/digitalGoodsService');
+      if ((await digitalGoods.digitalProductIds(null, [product.id])).has(Number(product.id))) {
+        const mysql = require('../db/mysqlPool');
+        const w = await mysql.createQueryClient(mysql.getPool()).queryOne('SELECT warranty_days,warranty_note FROM products WHERE id=?', [product.id]);
+        const gateways = (await checkoutRepo.listCheckoutMethods()).filter((g) => g.code !== 'cod');
+        if (!req.session.digitalRequestKey) req.session.digitalRequestKey = crypto.randomBytes(24).toString('hex');
+        return res.render('store/digital-product', {
+          product, gateways, customer: req.customerUser || null,
+          warrantyDays: Number(w?.warranty_days || 0), warrantyNote: String(w?.warranty_note || ''),
+          requestKey: req.session.digitalRequestKey, csrfToken: req.csrfToken(),
+          pageMeta: { title: product.name, description: (product.short_desc || product.name).slice(0, 160), canonicalUrl: `${baseUrl}${safeProductPath(product)}`, ogType: 'product', ogImage: product.image.startsWith('http') ? product.image : `${baseUrl}${product.image}`, jsonLd },
+        });
+      }
+    }
+
     return res.render('store/product', {
       vendorTrusted,
       productCountdownIso,
@@ -697,6 +714,13 @@ router.post(
       }
       req.flash('error', msg);
       return res.redirect('/all-products');
+    }
+
+    if (storefrontRepo.isMysqlMode() && (await require('../services/digitalGoodsService').digitalProductIds(null, [prod.id])).has(Number(prod.id))) {
+      const msg = req.locale === 'en' ? 'Digital goods are bought with Buy now on the product page.' : 'ডিজিটাল পণ্য কার্টে যায় না, পণ্যের পেজ থেকে "এখনই কিনুন" চাপুন।';
+      if (wantsJson(req)) return res.status(400).json({ success: false, message: msg, redirect: safeProductPath(prod) });
+      req.flash('error', msg);
+      return res.redirect(safeProductPath(prod));
     }
 
     let matchedVariant = null;
@@ -1053,6 +1077,42 @@ router.post('/api/checkout/account-check', accountCheckLimiter, requireCsrf, asy
     message = english ? source : localizeError(source, 'bn');
   }
   return res.json({ success: true, passwordRequired: result.passwordRequired, passwordOk: result.passwordOk, message });
+}));
+
+// Digital goods: pay first (bKash, Nagad or Rocket), no address, no cart. One product per order.
+router.post('/digital/buy', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).send('Not available');
+  const rawKey = String(req.body.digital_request_key || '').trim();
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(rawKey)) throw new ValidationError('The page expired. Refresh and try again.');
+  const productId = Number(req.body.product_id);
+  const variantId = req.body.variant_id ? Number(req.body.variant_id) : null;
+  if (!Number.isSafeInteger(productId) || productId < 1 || (variantId !== null && (!Number.isSafeInteger(variantId) || variantId < 1))) throw new ValidationError('Choose a valid product.');
+  const sessionHash = crypto.createHash('sha256').update(String(req.sessionID || 'anon')).digest('hex').slice(0, 16);
+  const verifiedAccountId = await checkoutAccount.resolveCheckoutAccount({ phone: req.body.phone, password: req.body.account_password, sessionCustomer: req.customerUser || null, ip: req.ip || '' });
+  const result = await checkoutRepo.createOrder({
+    customer_name: req.body.customer_name,
+    phone: req.body.phone,
+    payment_method: req.body.payment_method,
+    trx_id: req.body.trx_id,
+    sender_number: req.body.sender_number,
+  }, {
+    digitalMode: true,
+    locale: req.locale,
+    sessionCustomer: req.customerUser || null,
+    verifiedAccountId,
+    ip: req.ip || '',
+    userAgent: req.get('user-agent'),
+    fbp: req.cookies?._fbp,
+    fbc: req.cookies?._fbc,
+    requestKey: `digital:${sessionHash}:${rawKey}`,
+    cart: [{ product_id: productId, variant_id: variantId, qty: 1 }],
+    clearSavedCart: false,
+    referralCode: req.session?.referralCode || req.cookies?.mrtumi_ref || null,
+    affiliateCode: req.session?.affiliateCode || req.cookies?.mrtumi_aff || null,
+  });
+  delete req.session.digitalRequestKey;
+  rememberOrderForSuccess(req, result);
+  return res.redirect(`/order-success/${encodeURIComponent(result.invoiceNo)}`);
 }));
 
 router.post('/order/quick-submit', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
@@ -1669,8 +1729,13 @@ router.get('/order-success/:invoiceId', asyncHandler(async (req, res) => {
     const result = await checkoutRepo.getOrderForSuccess(req.params.invoiceId);
     if (!result) return res.redirect('/');
     await signInPasswordAccount(req, req.params.invoiceId);
+    const newlySignedIn = await signInNewAccount(req, req.params.invoiceId);
+    // A digital goods order continues on its own page: payment check, chat and delivery.
+    const digitalOrder = await require('../db/mysqlPool').createQueryClient(require('../db/mysqlPool').getPool())
+      .queryOne("SELECT id FROM orders WHERE invoice_no=? AND fulfilment_type='digital'", [String(req.params.invoiceId)]);
+    if (digitalOrder && req.session.customerUser?.id) return res.redirect(`/customer/digital/${Number(digitalOrder.id)}`);
     // New accounts see this confirmation on their account page, next to the password form.
-    if (await signInNewAccount(req, req.params.invoiceId) || req.session.welcomeInvoice === String(req.params.invoiceId)) return res.redirect('/customer/account');
+    if (newlySignedIn || req.session.welcomeInvoice === String(req.params.invoiceId)) return res.redirect('/customer/account');
     const { orderStatusLabel, paymentStatusLabel } = require('../utils/orderLabels');
     const english = req.locale === 'en';
     return res.render('store/order-success-mysql', { order: result.order, items: result.items, isEn: english, orderStatusText: orderStatusLabel(result.order.order_status, english), paymentStatusText: paymentStatusLabel(result.order.payment_status, english) });

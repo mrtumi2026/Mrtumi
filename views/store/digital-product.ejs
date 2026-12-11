@@ -1,0 +1,99 @@
+<%- include('partials/header', { title: product.name }) %>
+<%
+  const en = locale === 'en';
+  const variants = Array.isArray(product.variants) ? product.variants.filter(function (v) { return v.is_in_stock; }) : [];
+  const availStock = typeof product.available_stock === 'number' ? product.available_stock : Number(product.stock || 0);
+  const inStock = variants.length ? true : availStock > 0;
+  const money = function (n) { return '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+%>
+<main id="mainContent" class="container py-4" style="max-width: 920px;">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="/"><%= en ? 'Home' : 'হোম' %></a></li>
+    <li class="breadcrumb-item"><a href="/all-products"><%= en ? 'Digital Goods' : 'ডিজিটাল গুডস' %></a></li>
+    <li class="breadcrumb-item active" aria-current="page"><%= product.name %></li>
+  </ol></nav>
+
+  <div class="row g-4">
+    <div class="col-md-5">
+      <img src="<%= product.image %>" alt="<%= product.name %>" class="img-fluid rounded-4 border w-100" style="object-fit:cover;aspect-ratio:1/1;">
+    </div>
+    <div class="col-md-7">
+      <h1 class="h3 fw-bold"><%= product.name %></h1>
+      <% if (product.short_desc) { %><p class="text-muted"><%= product.short_desc %></p><% } %>
+      <p class="fs-4 fw-bold text-success mb-2" id="dgPrice"><%= money(product.new_price) %></p>
+
+      <ul class="list-unstyled small mb-3">
+        <li>✔ <%= en ? 'Nothing to deliver: no address needed.' : 'কোনো ডেলিভারি নেই, ঠিকানা লাগবে না।' %></li>
+        <li>✔ <%= en ? 'Pay first. After we confirm your payment, a chat opens and we hand over your service there.' : 'আগে পেমেন্ট করুন। পেমেন্ট নিশ্চিত হলে চ্যাট খুলবে, সেখানেই আপনাকে সার্ভিস বুঝিয়ে দেওয়া হবে।' %></li>
+        <% if (warrantyDays > 0) { %>
+          <li>🛡 <strong><%= en ? warrantyDays + '-day replacement guarantee' : warrantyDays + ' দিনের রিপ্লেসমেন্ট গ্যারান্টি' %></strong><% if (warrantyNote) { %>: <%= warrantyNote %><% } %></li>
+        <% } else { %>
+          <li>ℹ <%= en ? 'No replacement guarantee on this product.' : 'এই পণ্যে রিপ্লেসমেন্ট গ্যারান্টি নেই।' %></li>
+        <% } %>
+      </ul>
+
+      <% if (!inStock) { %>
+        <div class="alert alert-warning"><%= en ? 'Out of stock right now.' : 'এখন স্টকে নেই।' %></div>
+      <% } else if (!gateways.length) { %>
+        <div class="alert alert-warning"><%= en ? 'Online payment is not set up yet.' : 'অনলাইন পেমেন্ট এখনও চালু হয়নি।' %></div>
+      <% } else { %>
+      <form method="post" action="/digital/buy" class="border rounded-4 p-3 bg-white" id="dgForm" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="product_id" value="<%= product.id %>">
+        <input type="hidden" name="digital_request_key" value="<%= requestKey %>">
+        <% if (variants.length) { %>
+          <fieldset class="mb-3"><legend class="form-label small fw-semibold"><%= en ? 'Choose a plan' : 'প্ল্যান বাছুন' %></legend>
+            <% variants.forEach(function (vr, i) { const label = [vr.size_label, vr.color_label].filter(Boolean).join(' • ') || vr.variant_sku; %>
+              <label class="d-flex justify-content-between border rounded-3 p-2 mb-2">
+                <span><input type="radio" name="variant_id" value="<%= vr.id %>" required <%= i === 0 ? 'checked' : '' %> data-price="<%= vr.price %>"> <%= label %></span>
+                <strong><%= money(vr.price) %></strong>
+              </label>
+            <% }) %>
+          </fieldset>
+        <% } %>
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgName"><%= en ? 'Your name *' : 'আপনার নাম *' %></label>
+            <input class="form-control" id="dgName" name="customer_name" maxlength="191" required value="<%= customer ? customer.name : '' %>" autocomplete="name"></div>
+          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgPhone"><%= en ? 'Mobile number *' : 'মোবাইল নম্বর *' %></label>
+            <input class="form-control" id="dgPhone" name="phone" type="tel" maxlength="20" required value="<%= customer ? customer.phone : '' %>" autocomplete="tel" placeholder="01XXXXXXXXX"></div>
+        </div>
+        <fieldset class="mb-2"><legend class="form-label small fw-semibold"><%= en ? 'Pay with' : 'পেমেন্ট মাধ্যম' %></legend>
+          <% gateways.forEach(function (g, i) { const inst = en ? (g.instructions || '') : (g.instructions_bn || g.instructions || ''); %>
+            <label class="border rounded-3 p-2 mb-2 d-block">
+              <input type="radio" name="payment_method" value="<%= g.code %>" required <%= i === 0 ? 'checked' : '' %>>
+              <strong><%= g.name %></strong>
+              <% if (g.account_number) { %><div class="small text-muted"><%= en ? 'Send money to' : 'যে নম্বরে পাঠাবেন' %>: <strong><%= g.account_number %></strong></div><% } %>
+              <% if (inst) { %><div class="small text-muted"><%= inst %></div><% } %>
+            </label>
+          <% }) %>
+        </fieldset>
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgTrx"><%= en ? 'Transaction ID (TrxID) *' : 'ট্রানজেকশন আইডি (TrxID) *' %></label>
+            <input class="form-control" id="dgTrx" name="trx_id" maxlength="128" required autocomplete="off"></div>
+          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgSender"><%= en ? 'Number you paid from *' : 'যে নম্বর থেকে টাকা পাঠিয়েছেন *' %></label>
+            <input class="form-control" id="dgSender" name="sender_number" type="tel" maxlength="20" required placeholder="01XXXXXXXXX"></div>
+        </div>
+        <% if (!customer) { %>
+          <p class="small text-muted"><%= en ? 'If this number already has an account, enter its password:' : 'এই নম্বরে আগে থেকে অ্যাকাউন্ট থাকলে তার পাসওয়ার্ড দিন:' %></p>
+          <input class="form-control mb-3" type="password" name="account_password" autocomplete="current-password" placeholder="<%= en ? 'Account password (only if you have one)' : 'অ্যাকাউন্টের পাসওয়ার্ড (থাকলে)' %>">
+        <% } %>
+        <button class="btn btn-success w-100 fw-bold py-2" type="submit"><%= en ? 'Buy now' : 'এখনই কিনুন' %></button>
+        <p class="small text-muted mt-2 mb-0"><%= en ? 'We check your payment, then confirm. A wrong TrxID means no order.' : 'আমরা পেমেন্ট যাচাই করে নিশ্চিত করব। ভুল TrxID দিলে অর্ডার হবে না।' %></p>
+      </form>
+      <script>
+        (function () {
+          var price = document.getElementById('dgPrice');
+          document.querySelectorAll('input[name="variant_id"]').forEach(function (r) {
+            r.addEventListener('change', function () { if (price) price.textContent = '৳' + Number(r.dataset.price || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); });
+          });
+          var checked = document.querySelector('input[name="variant_id"]:checked');
+          if (checked && price) price.textContent = '৳' + Number(checked.dataset.price || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        })();
+      </script>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (product.description) { %><section class="mt-4"><h2 class="h5"><%= en ? 'About this service' : 'এই সার্ভিস সম্পর্কে' %></h2><div class="text-muted" style="white-space:pre-line"><%= product.description %></div></section><% } %>
+</main>
+<%- include('partials/footer') %>

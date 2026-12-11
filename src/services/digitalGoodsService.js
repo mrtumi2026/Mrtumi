@@ -88,7 +88,7 @@ function cleanText(value, label, max) {
 
 /** A message from the customer or the seller side. Only after the payment is confirmed. */
 async function postMessage({ orderId, senderType, senderId = null, body, imagePath = '' }) {
-  if (!['customer', 'staff'].includes(senderType)) throw new ValidationError('Unsupported sender.');
+  if (!['customer', 'staff', 'vendor'].includes(senderType)) throw new ValidationError('Unsupported sender.');
   const text = cleanText(body, 'Message', MESSAGE_MAX);
   return mysql.withTransaction(async (tx) => {
     const order = await loadOrder(tx, orderId);
@@ -109,14 +109,14 @@ async function postMessage({ orderId, senderType, senderId = null, body, imagePa
 async function listMessages(orderId, viewer) {
   const db = client();
   const rows = await db.queryAll('SELECT id,sender_type,sender_id,body,image_path,read_at,created_at FROM digital_order_messages WHERE order_id=? ORDER BY id LIMIT 500', [num(orderId)]);
-  const other = viewer === 'customer' ? 'staff' : 'customer';
-  await db.execute('UPDATE digital_order_messages SET read_at=UTC_TIMESTAMP() WHERE order_id=? AND sender_type=? AND read_at IS NULL', [num(orderId), other]);
+  const fromOther = viewer === 'customer' ? "sender_type<>'customer'" : "sender_type='customer'";
+  await db.execute(`UPDATE digital_order_messages SET read_at=UTC_TIMESTAMP() WHERE order_id=? AND ${fromOther} AND read_at IS NULL`, [num(orderId)]);
   return rows;
 }
 
 async function unreadCount(orderId, viewer) {
-  const other = viewer === 'customer' ? 'staff' : 'customer';
-  const row = await client().queryOne('SELECT COUNT(*) AS n FROM digital_order_messages WHERE order_id=? AND sender_type=? AND read_at IS NULL', [num(orderId), other]);
+  const fromOther = viewer === 'customer' ? "sender_type<>'customer'" : "sender_type='customer'";
+  const row = await client().queryOne(`SELECT COUNT(*) AS n FROM digital_order_messages WHERE order_id=? AND ${fromOther} AND read_at IS NULL`, [num(orderId)]);
   return num(row?.n);
 }
 
@@ -154,6 +154,21 @@ async function listDeliveries(orderId) {
 async function deliveredAt(tx, orderId) {
   const row = await tx.queryOne('SELECT MIN(created_at) AS at FROM digital_order_deliveries WHERE order_id=? AND kind=\'delivery\'', [num(orderId)]);
   return row?.at || null;
+}
+
+/** What the order page shows about the guarantee, and whether the customer may still ask for a replacement. */
+async function warrantyState(orderId) {
+  const db = client();
+  const seller = await orderSeller(db, orderId);
+  let canRequest = false;
+  if (seller.warrantyDays > 0) {
+    const at = await deliveredAt(db, orderId);
+    if (at) {
+      const within = await db.queryOne('SELECT (? >= DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)) AS ok', [at, seller.warrantyDays]);
+      canRequest = Boolean(num(within?.ok));
+    }
+  }
+  return { days: seller.warrantyDays, note: seller.warrantyNote, canRequest, sellerType: seller.actorType, sellerId: seller.actorId, productId: seller.productId };
 }
 
 async function requestReplacement({ orderId, customerId, reason }) {
@@ -226,5 +241,5 @@ module.exports = {
   openRedFlag, assertSellerCanSell,
   postMessage, listMessages, unreadCount,
   deliver, listDeliveries,
-  requestReplacement, resolveReplacement, sweepOverdueReplacements, hasOpenReplacement,
+  warrantyState, requestReplacement, resolveReplacement, sweepOverdueReplacements, hasOpenReplacement,
 };
