@@ -123,4 +123,31 @@ describe('Digital goods', { skip: !MYSQL_HOST }, () => {
     await digital.resolveReplacement({ replacementId: rep.id, payload: 'acct 2', actor: { type: 'vendor', id: vendor } });
     await assert.doesNotReject(digital.assertSellerCanSell(null, 'vendor', vendor));
   });
+
+  test('vendor money stays pending for 72 hours and an open replacement keeps it waiting', async () => {
+    const settlements = require('../src/repositories/partnerSettlementRepository');
+    const p = await product(digitalCat, { vendorId: vendor, warranty: 30 });
+    const o = await order(p);
+    const item = (await db.queryOne('SELECT id FROM order_items WHERE order_id=?', [o])).id;
+    const sub = (await db.execute("INSERT INTO vendor_sub_orders (order_id,vendor_id,vendor_order_no,status,vendor_entitlement_paisa,marketplace_fee_paisa) VALUES (?,?,?, 'order_placed',45000,5000)", [o, vendor, `VO-${o}`])).insertId;
+    await db.execute('INSERT INTO vendor_sub_order_items (vendor_sub_order_id,order_item_id,quantity) VALUES (?,?,1)', [sub, item]);
+    await digital.deliver({ orderId: o, payload: 'acct', actor: { type: 'admin' } });
+    assert.equal((await db.queryOne('SELECT status FROM vendor_sub_orders WHERE id=?', [sub])).status, 'delivered');
+    const pending = async () => Number((await db.queryOne('SELECT pending_settlement AS n FROM vendor_wallets WHERE vendor_id=?', [vendor])).n);
+    const available = async () => Number((await db.queryOne('SELECT available_balance AS n FROM vendor_wallets WHERE vendor_id=?', [vendor])).n);
+    const before = await available();
+    assert.ok(await pending() >= 45000);
+    // 7-day ordinary window must not matter; 1 day in: nothing is released yet.
+    await settlements.processMaturedSettlements({ returnWindowDays: 0 });
+    assert.equal(await available(), before);
+    // After 73 hours it is released, unless a replacement is open.
+    await db.execute("UPDATE vendor_sub_orders SET delivered_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 73 HOUR) WHERE id=?", [sub]);
+    await db.execute("UPDATE order_status_history SET created_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 73 HOUR) WHERE order_id=?", [o]);
+    const rep = await digital.requestReplacement({ orderId: o, customerId: customer, reason: 'dead' });
+    await settlements.processMaturedSettlements({ returnWindowDays: 0 });
+    assert.equal(await available(), before, 'open replacement holds the money');
+    await digital.resolveReplacement({ replacementId: rep.id, payload: 'acct 2', actor: { type: 'admin' } });
+    await settlements.processMaturedSettlements({ returnWindowDays: 0 });
+    assert.equal(await available(), before + 45000);
+  });
 });

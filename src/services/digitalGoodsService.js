@@ -129,16 +129,37 @@ async function writeDelivery(tx, order, { payload, kind, actor }) {
     [order.id, kind, encryptVendorPii(text), actor?.type || 'admin', actor?.id ? num(actor.id) : null]);
 }
 
+/**
+ * Finishes the order the same way a delivered parcel does, so stock, partner earnings, rewards and
+ * affiliate commissions follow the ordinary rules (their money then waits 72 hours, see the settlement code).
+ */
+async function completeOrderTx(tx, order, actor) {
+  const userId = actor?.type === 'admin' && actor.id ? num(actor.id) : null;
+  const subs = await tx.queryAll("SELECT id,order_id,vendor_id,status FROM vendor_sub_orders WHERE order_id=? AND status<>'cancelled' ORDER BY id FOR UPDATE", [order.id]);
+  const settlement = require('../repositories/partnerSettlementRepository');
+  for (const so of subs) {
+    if (so.status !== 'delivered') {
+      await tx.execute("UPDATE vendor_sub_orders SET status='delivered',delivered_at=UTC_TIMESTAMP() WHERE id=?", [so.id]);
+      await tx.execute('INSERT INTO vendor_order_status_history(order_id,vendor_id,vendor_sub_order_id,from_status,to_status) VALUES(?,?,?,?,?)', [so.order_id, so.vendor_id, so.id, so.status, 'delivered']);
+      await tx.execute('INSERT INTO order_status_history(order_id,vendor_sub_order_id,from_status,to_status,note,changed_by_user_id) VALUES(?,?,?,?,?,?)', [so.order_id, so.id, so.status, 'delivered', 'Digital delivery', userId]);
+    }
+    await settlement.recordPendingSettlementTx(tx, so.id, { id: userId });
+  }
+  const phase08 = require('../repositories/phase08Repository');
+  const chain = { pending: ['confirmed', 'processing', 'shipped', 'delivered'], confirmed: ['processing', 'shipped', 'delivered'], processing: ['shipped', 'delivered'], shipped: ['delivered'] };
+  for (const step of chain[order.order_status] || []) {
+    await phase08.transitionOrderTx(tx, order.id, step, 'Digital delivery', { id: userId, type: actor?.type || 'admin' }, `digital:${order.id}:${step}`);
+  }
+}
+
 /** The seller side hands over the service (login, code, instructions) and completes the order. */
 async function deliver({ orderId, payload, actor = {} }) {
   return mysql.withTransaction(async (tx) => {
     const order = await loadOrder(tx, orderId);
     if (!paid(order)) throw new ConflictError('Confirm the payment before delivering.');
-    if (['delivered', 'cancelled', 'returned'].includes(order.order_status)) throw new ConflictError('This order is already closed.');
+    if (['delivered', 'cancelled', 'returned', 'failed'].includes(order.order_status)) throw new ConflictError('This order is already closed.');
     await writeDelivery(tx, order, { payload, kind: 'delivery', actor });
-    await tx.execute("UPDATE orders SET order_status='delivered' WHERE id=?", [order.id]);
-    await tx.execute("INSERT INTO order_status_history (order_id,from_status,to_status,note,changed_by_user_id) VALUES (?,?,'delivered','Digital delivery',?)",
-      [order.id, order.order_status, actor?.type === 'admin' && actor.id ? num(actor.id) : null]);
+    await completeOrderTx(tx, order, actor);
     return { orderId: order.id };
   });
 }

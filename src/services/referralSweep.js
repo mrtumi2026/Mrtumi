@@ -18,6 +18,12 @@ async function runSweep() {
   await require('./affiliateService').releaseMaturedCommissions({});
   // Tell Meta which orders turned out to be real sales (delivered, return window over, no return).
   await require('./facebookCapiService').sendConfirmedBuyerEvents(40);
+  // Digital goods: replacements nobody answered become overdue (red flag), and partner money waits 72 hours.
+  const digital = require('./digitalGoodsService');
+  await digital.sweepOverdueReplacements(100);
+  const settlements = require('../repositories/partnerSettlementRepository');
+  const commerce = await client.queryOne('SELECT return_window_days FROM reseller_commerce_settings WHERE id = 1 LIMIT 1').catch(() => null);
+  await settlements.processMaturedSettlements({ returnWindowDays: await settlements.releaseWaitDays(commerce ? commerce.return_window_days : 0), actor: {}, digitalOnly: true });
 }
 
 function maybeSweep() {

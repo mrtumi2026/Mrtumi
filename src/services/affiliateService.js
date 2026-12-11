@@ -438,12 +438,16 @@ async function releaseMaturedCommissions({ affiliateId = null, tx = null } = {})
     if (affiliateId) { scope = ' AND c.affiliate_id = ?'; params.push(Number(affiliateId)); }
     const due = await client.queryAll(
       `SELECT c.id,c.affiliate_id,c.commission_paisa,c.order_id FROM affiliate_commissions c
-        WHERE c.status = 'delivered' AND c.delivered_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)${scope}
+        WHERE c.status = 'delivered'
+          AND c.delivered_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL (CASE WHEN EXISTS (SELECT 1 FROM orders dgo WHERE dgo.id=c.order_id AND dgo.fulfilment_type='digital') THEN 3 ELSE ? END) DAY)${scope}
         ORDER BY c.id LIMIT 200 FOR UPDATE`, params);
     let released = 0; let cancelled = 0;
     for (const c of due) {
       const open = await client.queryOne("SELECT id FROM customer_return_requests WHERE order_id = ? AND status IN ('requested','approved','escalated') LIMIT 1", [c.order_id]);
       if (open) continue;
+      // An unanswered replacement request on a digital order keeps the commission waiting too.
+      const replacementOpen = await client.queryOne("SELECT id FROM digital_replacements WHERE order_id = ? AND status IN ('requested','overdue') LIMIT 1", [c.order_id]);
+      if (replacementOpen) continue;
       // A return or refund that already finished has reduced this commission (see returnReversalService); a refund still being decided keeps it waiting.
       const refundOpen = await client.queryOne("SELECT id FROM refunds WHERE order_id = ? AND status IN ('requested','pending','processing') LIMIT 1", [c.order_id]);
       if (refundOpen) continue;
