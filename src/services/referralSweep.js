@@ -16,6 +16,8 @@ async function runSweep() {
   for (const row of ids) await mysql.withTransaction((tx) => customer.evaluateReferralTx(tx, row.id));
   await require('./vendorReferralService').sweep(200);
   await require('./affiliateService').releaseMaturedCommissions({});
+  // Tell Meta which orders turned out to be real sales (delivered, return window over, no return).
+  await require('./facebookCapiService').sendConfirmedBuyerEvents(40);
 }
 
 function maybeSweep() {

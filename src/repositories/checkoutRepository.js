@@ -370,6 +370,7 @@ async function createOrder(input,options={}){
     try {
       const capiService = require('../services/facebookCapiService');
       capiService.sendOrderPurchaseEvent({
+        orderId: result.id,
         invoiceNo: result.invoiceNo,
         totalAmount: (Number(result.totalPaisa || 0) / 100).toFixed(2),
         customerName: input.customer_name,

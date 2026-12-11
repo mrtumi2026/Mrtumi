@@ -116,7 +116,7 @@
       content_type: 'product',
       value: <%= Number(order.amount || 0).toFixed(2) %>,
       currency: 'BDT'
-    });
+    }, { eventID: <%- JSON.stringify(String(order.invoice_id || order.invoice_no || '')) %> });
   }
 </script>
 <% } %>

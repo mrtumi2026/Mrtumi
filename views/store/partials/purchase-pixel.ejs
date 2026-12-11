@@ -5,7 +5,7 @@
       content_type: 'product',
       value: <%= (Number(order.total_paisa || 0) / 100).toFixed(2) %>,
       currency: 'BDT'
-    });
+    }, { eventID: <%- JSON.stringify(String(order.invoice_no || order.invoice_id || '')) %> });
   }
 </script>
 <% } %>

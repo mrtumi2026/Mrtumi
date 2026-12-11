@@ -790,6 +790,15 @@ router.post(
     if (!(storefrontRepo.isMysqlMode() && req.customerUser?.id)) await persistCustomerCart(req);
     cartSelection.setSelected(req.session, [{ product_id: prod.id, variant_id: matchedVariant ? matchedVariant.id : null }], true);
     const addedMsg = t('store.addedToCartMsg', { name: prod.name });
+    try {
+      require('../services/facebookCapiService').sendFunnelEvent(req, {
+        eventName: 'AddToCart',
+        dedupeKey: `${prod.id}:${matchedVariant ? matchedVariant.id : 0}`,
+        value: Number(resolveEffectiveUnitPrice(prod, matchedVariant, addQty) || 0) * addQty,
+        contentIds: [prod.id],
+        numItems: addQty
+      });
+    } catch (_capiErr) { /* tracking must never block shopping */ }
 
     const state = computeCartTotals(req);
     const isBuyNow = String(buy_now || '') === '1' || buy_now === true;
@@ -1360,6 +1369,15 @@ router.get('/customer/checkout', asyncHandler(async (req, res) => {
       const [balancePaisa, maxPercent] = await Promise.all([walletService.getBalancePaisa(req.customerUser.id), walletService.getMaxPercent()]);
       if (balancePaisa > 0 && maxPercent > 0) checkoutWallet = { balancePaisa, maxPercent };
     }
+    try {
+      require('../services/facebookCapiService').sendFunnelEvent(req, {
+        eventName: 'InitiateCheckout',
+        dedupeKey: cart.map((item) => `${item.product_id}x${item.qty}`).join(','),
+        value: quote.subtotalPaisa / 100,
+        contentIds: cart.map((item) => item.product_id),
+        numItems: quote.count
+      });
+    } catch (_capiErr) { /* tracking must never block shopping */ }
     return res.render('store/checkout', {
       checkoutWallet,
       savedLineCount: saved.length,
