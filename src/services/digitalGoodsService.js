@@ -1,0 +1,230 @@
+'use strict';
+
+/**
+ * Digital goods: one fixed category ("digital-goods", categories.is_digital = 1).
+ * Products in it are bought without a cart or address, paid in advance, delivered through the
+ * order chat, covered by one warranty/guarantee period, and their partner money waits 72 hours.
+ */
+const mysql = require('../db/mysqlPool');
+const { encryptVendorPii, decryptVendorPii } = require('../utils/vendorPii');
+const { ValidationError, ConflictError, NotFoundError } = require('../utils/errors');
+
+const HOLD_HOURS = 72;
+const DEFAULT_REPLACE_HOURS = 48;
+const MESSAGE_MAX = 2000;
+const PAYLOAD_MAX = 4000;
+const MESSAGES_PER_HOUR = 40;
+const OPEN_REPLACEMENT = ['requested', 'overdue'];
+
+const client = (tx) => tx || mysql.createQueryClient(mysql.getPool());
+const num = (v) => Number(v);
+
+async function replaceHours(tx) {
+  const row = await client(tx).queryOne("SELECT setting_value FROM settings WHERE setting_key='digital_replace_hours'").catch(() => null);
+  const hours = Number(row?.setting_value);
+  return Number.isInteger(hours) && hours >= 1 && hours <= 720 ? hours : DEFAULT_REPLACE_HOURS;
+}
+
+/** True for each product id that sits in the Digital Goods category. */
+async function digitalProductIds(tx, productIds) {
+  const ids = [...new Set((productIds || []).map(num).filter((n) => Number.isSafeInteger(n) && n > 0))];
+  if (!ids.length) return new Set();
+  const rows = await client(tx).queryAll(
+    `SELECT p.id FROM products p JOIN categories c ON c.id=p.category_id WHERE c.is_digital=1 AND p.id IN (${ids.map(() => '?').join(',')})`, ids);
+  return new Set(rows.map((r) => num(r.id)));
+}
+
+async function loadOrder(tx, orderId) {
+  const order = await client(tx).queryOne(
+    `SELECT o.id,o.invoice_no,o.customer_id,o.customer_name,o.customer_phone,o.order_status,o.payment_status,o.fulfilment_type,o.total_paisa,o.reseller_id
+       FROM orders o WHERE o.id=?`, [num(orderId)]);
+  if (!order) throw new NotFoundError('Order not found.');
+  if (order.fulfilment_type !== 'digital') throw new ConflictError('This is not a digital goods order.');
+  return order;
+}
+
+/** The product line of a digital order and who has to fulfil it (a seller's shop, or the store itself). */
+async function orderSeller(tx, orderId) {
+  const row = await client(tx).queryOne(
+    `SELECT oi.product_id,p.vendor_id,p.warranty_days,p.warranty_note FROM order_items oi JOIN products p ON p.id=oi.product_id
+      WHERE oi.order_id=? ORDER BY oi.id LIMIT 1`, [num(orderId)]);
+  if (!row) throw new NotFoundError('Order line not found.');
+  return {
+    productId: num(row.product_id),
+    warrantyDays: num(row.warranty_days || 0),
+    warrantyNote: row.warranty_note || '',
+    actorType: row.vendor_id ? 'vendor' : 'admin',
+    actorId: row.vendor_id ? num(row.vendor_id) : null,
+  };
+}
+
+const paid = (order) => order.payment_status === 'paid';
+
+// ── Red flags ────────────────────────────────────────────────────────────────
+
+/** An open red flag stops the seller from selling anything until the problem is solved. */
+async function openRedFlag(tx, actorType, actorId) {
+  if (!actorId) return null;
+  return client(tx).queryOne('SELECT id,reason FROM seller_red_flags WHERE actor_type=? AND actor_id=? AND resolved_at IS NULL ORDER BY id LIMIT 1', [actorType, num(actorId)]);
+}
+
+async function assertSellerCanSell(tx, actorType, actorId) {
+  const flag = await openRedFlag(tx, actorType, actorId);
+  if (flag) throw new ConflictError('This seller has an unresolved problem and cannot sell right now.');
+}
+
+async function resolveFlagsForReplacement(tx, replacementId) {
+  await tx.execute('UPDATE seller_red_flags SET resolved_at=UTC_TIMESTAMP() WHERE replacement_id=? AND resolved_at IS NULL', [num(replacementId)]);
+}
+
+// ── Chat ─────────────────────────────────────────────────────────────────────
+
+function cleanText(value, label, max) {
+  const text = String(value ?? '').replace(/\u0000/g, '').trim();
+  if (!text) throw new ValidationError(`${label} is required.`);
+  if (text.length > max) throw new ValidationError(`${label} must be at most ${max} characters.`);
+  return text;
+}
+
+/** A message from the customer or the seller side. Only after the payment is confirmed. */
+async function postMessage({ orderId, senderType, senderId = null, body, imagePath = '' }) {
+  if (!['customer', 'staff'].includes(senderType)) throw new ValidationError('Unsupported sender.');
+  const text = cleanText(body, 'Message', MESSAGE_MAX);
+  return mysql.withTransaction(async (tx) => {
+    const order = await loadOrder(tx, orderId);
+    if (!paid(order)) throw new ConflictError('Chat opens after the payment is confirmed.');
+    const recent = await tx.queryOne(
+      "SELECT COUNT(*) AS n FROM digital_order_messages WHERE order_id=? AND sender_type=? AND created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR)", [order.id, senderType]);
+    if (num(recent?.n) >= MESSAGES_PER_HOUR) throw new ConflictError('Too many messages. Please wait a little.');
+    const last = await tx.queryOne('SELECT body,sender_type FROM digital_order_messages WHERE order_id=? ORDER BY id DESC LIMIT 1', [order.id]);
+    if (last && last.sender_type === senderType && last.body === text) throw new ConflictError('This message was just sent.');
+    const res = await tx.execute(
+      'INSERT INTO digital_order_messages (order_id,sender_type,sender_id,body,image_path) VALUES (?,?,?,?,?)',
+      [order.id, senderType, senderId ? num(senderId) : null, text, String(imagePath || '').slice(0, 500)]);
+    return { id: num(res.insertId) };
+  });
+}
+
+/** Messages of one order. The viewer's side is marked read. */
+async function listMessages(orderId, viewer) {
+  const db = client();
+  const rows = await db.queryAll('SELECT id,sender_type,sender_id,body,image_path,read_at,created_at FROM digital_order_messages WHERE order_id=? ORDER BY id LIMIT 500', [num(orderId)]);
+  const other = viewer === 'customer' ? 'staff' : 'customer';
+  await db.execute('UPDATE digital_order_messages SET read_at=UTC_TIMESTAMP() WHERE order_id=? AND sender_type=? AND read_at IS NULL', [num(orderId), other]);
+  return rows;
+}
+
+async function unreadCount(orderId, viewer) {
+  const other = viewer === 'customer' ? 'staff' : 'customer';
+  const row = await client().queryOne('SELECT COUNT(*) AS n FROM digital_order_messages WHERE order_id=? AND sender_type=? AND read_at IS NULL', [num(orderId), other]);
+  return num(row?.n);
+}
+
+// ── Delivery ─────────────────────────────────────────────────────────────────
+
+async function writeDelivery(tx, order, { payload, kind, actor }) {
+  const text = cleanText(payload, 'Delivery details', PAYLOAD_MAX);
+  await tx.execute(
+    'INSERT INTO digital_order_deliveries (order_id,kind,payload_enc,delivered_by_type,delivered_by_id) VALUES (?,?,?,?,?)',
+    [order.id, kind, encryptVendorPii(text), actor?.type || 'admin', actor?.id ? num(actor.id) : null]);
+}
+
+/** The seller side hands over the service (login, code, instructions) and completes the order. */
+async function deliver({ orderId, payload, actor = {} }) {
+  return mysql.withTransaction(async (tx) => {
+    const order = await loadOrder(tx, orderId);
+    if (!paid(order)) throw new ConflictError('Confirm the payment before delivering.');
+    if (['delivered', 'cancelled', 'returned'].includes(order.order_status)) throw new ConflictError('This order is already closed.');
+    await writeDelivery(tx, order, { payload, kind: 'delivery', actor });
+    await tx.execute("UPDATE orders SET order_status='delivered' WHERE id=?", [order.id]);
+    await tx.execute("INSERT INTO order_status_history (order_id,from_status,to_status,note,changed_by_user_id) VALUES (?,?,'delivered','Digital delivery',?)",
+      [order.id, order.order_status, actor?.type === 'admin' && actor.id ? num(actor.id) : null]);
+    return { orderId: order.id };
+  });
+}
+
+/** What the customer (or the seller side) may read. Never written to logs. */
+async function listDeliveries(orderId) {
+  const rows = await client().queryAll('SELECT id,kind,payload_enc,created_at FROM digital_order_deliveries WHERE order_id=? ORDER BY id', [num(orderId)]);
+  return rows.map((r) => ({ id: num(r.id), kind: r.kind, text: decryptVendorPii(r.payload_enc), createdAt: r.created_at }));
+}
+
+// ── Warranty and replacement ────────────────────────────────────────────────
+
+async function deliveredAt(tx, orderId) {
+  const row = await tx.queryOne('SELECT MIN(created_at) AS at FROM digital_order_deliveries WHERE order_id=? AND kind=\'delivery\'', [num(orderId)]);
+  return row?.at || null;
+}
+
+async function requestReplacement({ orderId, customerId, reason }) {
+  const text = cleanText(reason, 'Reason', 500);
+  return mysql.withTransaction(async (tx) => {
+    const order = await loadOrder(tx, orderId);
+    if (num(order.customer_id) !== num(customerId)) throw new NotFoundError('Order not found.');
+    const seller = await orderSeller(tx, order.id);
+    if (!seller.warrantyDays) throw new ConflictError('This product has no replacement guarantee.');
+    const at = await deliveredAt(tx, order.id);
+    if (!at) throw new ConflictError('The service has not been delivered yet.');
+    const within = await tx.queryOne('SELECT (? >= DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)) AS ok', [at, seller.warrantyDays]);
+    if (!num(within?.ok)) throw new ConflictError('The guarantee period for this order is over.');
+    const open = await tx.queryOne(`SELECT id FROM digital_replacements WHERE order_id=? AND status IN ('requested','overdue') LIMIT 1`, [order.id]);
+    if (open) throw new ConflictError('A replacement request is already open for this order.');
+    const hours = await replaceHours(tx);
+    const res = await tx.execute(
+      'INSERT INTO digital_replacements (order_id,customer_id,reason,status,due_at) VALUES (?,?,?,\'requested\',DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? HOUR))',
+      [order.id, order.customer_id ? num(order.customer_id) : null, text, hours]);
+    return { id: num(res.insertId), dueHours: hours };
+  });
+}
+
+/** The seller replaces the service. Closes the request and lifts the red flag it caused. */
+async function resolveReplacement({ replacementId, payload, actor = {} }) {
+  return mysql.withTransaction(async (tx) => {
+    const rep = await tx.queryOne('SELECT id,order_id,status FROM digital_replacements WHERE id=? FOR UPDATE', [num(replacementId)]);
+    if (!rep) throw new NotFoundError('Replacement request not found.');
+    if (!OPEN_REPLACEMENT.includes(rep.status)) throw new ConflictError('This request is already closed.');
+    const order = await loadOrder(tx, rep.order_id);
+    await writeDelivery(tx, order, { payload, kind: 'replacement', actor });
+    await tx.execute("UPDATE digital_replacements SET status='replaced',resolved_at=UTC_TIMESTAMP(),resolved_by_type=?,resolved_by_id=? WHERE id=?",
+      [actor?.type || 'admin', actor?.id ? num(actor.id) : null, rep.id]);
+    await resolveFlagsForReplacement(tx, rep.id);
+    return { id: num(rep.id), orderId: num(order.id) };
+  });
+}
+
+/**
+ * Requests nobody answered in time become "overdue": the seller gets a red flag (and cannot sell)
+ * and the order's partner money stays held until the service is replaced. Safe to run often.
+ */
+async function sweepOverdueReplacements(limit = 100) {
+  return mysql.withTransaction(async (tx) => {
+    const rows = await tx.queryAll(
+      "SELECT id,order_id FROM digital_replacements WHERE status='requested' AND due_at<=UTC_TIMESTAMP() ORDER BY id LIMIT ? FOR UPDATE", [Math.max(1, Math.min(500, num(limit) || 100))]);
+    let flagged = 0;
+    for (const rep of rows) {
+      await tx.execute("UPDATE digital_replacements SET status='overdue' WHERE id=? AND status='requested'", [rep.id]);
+      const seller = await orderSeller(tx, rep.order_id);
+      if (seller.actorType === 'vendor') {
+        await tx.execute(
+          'INSERT IGNORE INTO seller_red_flags (actor_type,actor_id,order_id,replacement_id,reason) VALUES (?,?,?,?,?)',
+          ['vendor', seller.actorId, num(rep.order_id), num(rep.id), 'Replacement not given in time']);
+        flagged += 1;
+      }
+    }
+    return { overdue: rows.length, flagged };
+  });
+}
+
+/** True while a replacement request for the order is unanswered: the order's partner money must wait. */
+async function hasOpenReplacement(tx, orderId) {
+  const row = await client(tx).queryOne("SELECT 1 AS x FROM digital_replacements WHERE order_id=? AND status IN ('requested','overdue') LIMIT 1", [num(orderId)]);
+  return Boolean(row);
+}
+
+module.exports = {
+  HOLD_HOURS, DEFAULT_REPLACE_HOURS, replaceHours, digitalProductIds, loadOrder, orderSeller,
+  openRedFlag, assertSellerCanSell,
+  postMessage, listMessages, unreadCount,
+  deliver, listDeliveries,
+  requestReplacement, resolveReplacement, sweepOverdueReplacements, hasOpenReplacement,
+};

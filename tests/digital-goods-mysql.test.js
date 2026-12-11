@@ -1,0 +1,126 @@
+'use strict';
+
+/** Digital goods: fixed category, chat, delivery, warranty replacement, red flags. */
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const MYSQL_HOST = String(process.env.MYSQL_TEST_HOST || '').trim();
+if (process.env.MYSQL_TEST_REQUIRED === 'true' && !MYSQL_HOST) throw new Error('MYSQL_TEST_REQUIRED=true, but MYSQL_TEST_HOST was not provided.');
+process.env.NODE_ENV = 'test';
+process.env.LOG_SILENT = 'true';
+if (MYSQL_HOST) {
+  process.env.DB_CLIENT = 'mysql';
+  process.env.DB_HOST = MYSQL_HOST;
+  process.env.DB_PORT = String(process.env.MYSQL_TEST_PORT || 3306);
+  process.env.DB_NAME = process.env.MYSQL_TEST_DB || 'mrtumi_test';
+  process.env.DB_USER = process.env.MYSQL_TEST_USER || 'mrtumi_test';
+  process.env.DB_PASSWORD = process.env.MYSQL_TEST_PASSWORD || 'mrtumi_test_pw';
+}
+
+describe('Digital goods', { skip: !MYSQL_HOST }, () => {
+  const { getPool, createQueryClient, closePool } = require('../src/db/mysqlPool');
+  const { resetDisposableMysqlDatabase } = require('../scripts/qa/mysql-test-database');
+  const digital = require('../src/services/digitalGoodsService');
+  const catalog = require('../src/repositories/adminCatalogRepository');
+  let db; let seq = 0; let vendor; let digitalCat; let physicalCat; let customer;
+
+  before(async () => {
+    db = createQueryClient(getPool()); await resetDisposableMysqlDatabase(getPool());
+    vendor = (await db.execute("INSERT INTO vendors (shop_name,owner_name,phone,password_hash,status,lifecycle_status) VALUES ('Sub Shop','Owner','01711120055','x',1,'active')")).insertId;
+    digitalCat = (await db.queryOne("SELECT id FROM categories WHERE slug='digital-goods'")).id;
+    physicalCat = (await db.execute("INSERT INTO categories (name_bn,name_en,slug,status) VALUES ('সাধারণ','Plain','plain-cat',1)")).insertId;
+    customer = (await db.execute("INSERT INTO customers (name,phone,password_hash,status) VALUES ('Buyer','01712340001','x',1)")).insertId;
+  });
+  after(async () => { if (MYSQL_HOST) await closePool(); });
+
+  async function product(categoryId, { vendorId = null, warranty = 30 } = {}) {
+    seq += 1;
+    return (await db.execute('INSERT INTO products (sku,slug,name_bn,name_en,category_id,vendor_id,regular_price_paisa,sale_price_paisa,stock_on_hand,approval_status,status,warranty_days,warranty_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [`DG-${seq}`, `dg-${seq}`, 'পণ্য', 'Product', categoryId, vendorId, 50000, 50000, 99, 'approved', 1, warranty, warranty ? `${warranty} days replacement` : ''])).insertId;
+  }
+  async function order(productId, { paid = true } = {}) {
+    seq += 1;
+    const id = (await db.execute("INSERT INTO orders (invoice_no,customer_id,customer_name,customer_phone,shipping_address,order_status,payment_status,total_paisa,fulfilment_type) VALUES (?,?,?,?,?,'pending',?,50000,'digital')",
+      [`INV-D${seq}`, customer, 'Buyer', '01712340001', '-', paid ? 'paid' : 'pending_verification'])).insertId;
+    await db.execute('INSERT INTO order_items (order_id,product_id,product_name,qty,unit_price_paisa,line_total_paisa) VALUES (?,?,?,?,?,?)', [id, productId, 'Product', 1, 50000, 50000]);
+    return id;
+  }
+
+  test('the Digital Goods category is fixed and only its products count as digital', async () => {
+    const dp = await product(digitalCat); const pp = await product(physicalCat);
+    const set = await digital.digitalProductIds(null, [dp, pp]);
+    assert.deepEqual([...set], [Number(dp)]);
+    await assert.rejects(catalog.deleteTaxonomy('categories', digitalCat, {}), /fixed/);
+    await assert.rejects(catalog.toggleTaxonomyStatus('categories', digitalCat, {}), /fixed/);
+    await assert.rejects(catalog.updateTaxonomy('categories', digitalCat, { name: 'Other', slug: 'other', icon: 'x', sort_order: '1' }, {}), /fixed/);
+  });
+
+  test('chat is closed until the payment is confirmed, then limited against spam and repeats', async () => {
+    const p = await product(digitalCat);
+    const unpaid = await order(p, { paid: false });
+    await assert.rejects(digital.postMessage({ orderId: unpaid, senderType: 'customer', senderId: customer, body: 'hello' }), /payment is confirmed/);
+    const o = await order(p);
+    await digital.postMessage({ orderId: o, senderType: 'customer', senderId: customer, body: 'hello' });
+    await assert.rejects(digital.postMessage({ orderId: o, senderType: 'customer', senderId: customer, body: 'hello' }), /just sent/);
+    await assert.rejects(digital.postMessage({ orderId: o, senderType: 'customer', senderId: customer, body: '   ' }), /required/);
+    await assert.rejects(digital.postMessage({ orderId: o, senderType: 'customer', senderId: customer, body: 'x'.repeat(2001) }), /at most/);
+    for (let i = 0; i < 39; i += 1) await digital.postMessage({ orderId: o, senderType: 'customer', senderId: customer, body: `m${i}` });
+    await assert.rejects(digital.postMessage({ orderId: o, senderType: 'customer', senderId: customer, body: 'one more' }), /Too many/);
+    await digital.postMessage({ orderId: o, senderType: 'staff', senderId: 1, body: 'welcome' });
+    assert.equal(await digital.unreadCount(o, 'customer'), 1);
+    const list = await digital.listMessages(o, 'customer');
+    assert.equal(list.at(-1).body, 'welcome');
+    assert.equal(await digital.unreadCount(o, 'customer'), 0);
+  });
+
+  test('delivery is stored encrypted, needs a paid order and completes it', async () => {
+    const p = await product(digitalCat);
+    const unpaid = await order(p, { paid: false });
+    await assert.rejects(digital.deliver({ orderId: unpaid, payload: 'a@b.com / pass', actor: { type: 'admin', id: 1 } }), /Confirm the payment/);
+    const o = await order(p);
+    await digital.deliver({ orderId: o, payload: 'login: user@example.com pass: S3cret', actor: { type: 'admin' } });
+    const raw = await db.queryOne('SELECT payload_enc FROM digital_order_deliveries WHERE order_id=?', [o]);
+    assert.ok(!raw.payload_enc.includes('S3cret'));
+    assert.equal((await digital.listDeliveries(o))[0].text, 'login: user@example.com pass: S3cret');
+    assert.equal((await db.queryOne('SELECT order_status FROM orders WHERE id=?', [o])).order_status, 'delivered');
+    await assert.rejects(digital.deliver({ orderId: o, payload: 'again' }), /already closed/);
+  });
+
+  test('replacement: needs a warranty, only the buyer, one open request at a time', async () => {
+    const none = await product(digitalCat, { vendorId: vendor, warranty: 0 });
+    const o0 = await order(none); await digital.deliver({ orderId: o0, payload: 'x' });
+    await assert.rejects(digital.requestReplacement({ orderId: o0, customerId: customer, reason: 'broken' }), /no replacement guarantee/);
+    const p = await product(digitalCat, { vendorId: vendor, warranty: 30 });
+    const o = await order(p);
+    await assert.rejects(digital.requestReplacement({ orderId: o, customerId: customer, reason: 'broken' }), /not been delivered/);
+    await digital.deliver({ orderId: o, payload: 'acct 1' });
+    await assert.rejects(digital.requestReplacement({ orderId: o, customerId: customer + 99, reason: 'broken' }), /not found/);
+    const rep = await digital.requestReplacement({ orderId: o, customerId: customer, reason: 'login fails' });
+    assert.equal(rep.dueHours, 48);
+    await assert.rejects(digital.requestReplacement({ orderId: o, customerId: customer, reason: 'again' }), /already open/);
+    assert.equal(await digital.hasOpenReplacement(null, o), true);
+    await digital.resolveReplacement({ replacementId: rep.id, payload: 'acct 2', actor: { type: 'admin' } });
+    assert.equal(await digital.hasOpenReplacement(null, o), false);
+    assert.deepEqual((await digital.listDeliveries(o)).map((d) => d.kind), ['delivery', 'replacement']);
+  });
+
+  test('guarantee period over: no request', async () => {
+    const p = await product(digitalCat, { vendorId: vendor, warranty: 7 });
+    const o = await order(p); await digital.deliver({ orderId: o, payload: 'acct' });
+    await db.execute("UPDATE digital_order_deliveries SET created_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 8 DAY) WHERE order_id=?", [o]);
+    await assert.rejects(digital.requestReplacement({ orderId: o, customerId: customer, reason: 'late' }), /period .* is over/);
+  });
+
+  test('no replacement in time: red flag stops the seller, replacing lifts it', async () => {
+    const p = await product(digitalCat, { vendorId: vendor, warranty: 30 });
+    const o = await order(p); await digital.deliver({ orderId: o, payload: 'acct' });
+    const rep = await digital.requestReplacement({ orderId: o, customerId: customer, reason: 'dead' });
+    assert.deepEqual(await digital.sweepOverdueReplacements(), { overdue: 0, flagged: 0 });
+    await db.execute("UPDATE digital_replacements SET due_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE id=?", [rep.id]);
+    assert.deepEqual(await digital.sweepOverdueReplacements(), { overdue: 1, flagged: 1 });
+    assert.deepEqual(await digital.sweepOverdueReplacements(), { overdue: 0, flagged: 0 });
+    assert.equal(await digital.hasOpenReplacement(null, o), true);
+    await assert.rejects(digital.assertSellerCanSell(null, 'vendor', vendor), /cannot sell/);
+    await digital.resolveReplacement({ replacementId: rep.id, payload: 'acct 2', actor: { type: 'vendor', id: vendor } });
+    await assert.doesNotReject(digital.assertSellerCanSell(null, 'vendor', vendor));
+  });
+});
