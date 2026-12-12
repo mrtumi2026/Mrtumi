@@ -84,6 +84,51 @@ router.post('/customer/digital/:id/replacement', requireCustomer, actionLimiter,
   return res.redirect(back);
 }));
 
+// ── Reseller: the reseller is the buyer side and passes the details on to the end customer ──
+
+const requireReseller = require('../middleware/auth').requireReseller;
+async function ownedByReseller(req, id) {
+  const row = await db().queryOne("SELECT id FROM orders WHERE id=? AND reseller_id=? AND fulfilment_type='digital'", [id, req.session.resellerUser.id]);
+  return Boolean(row);
+}
+
+router.get('/reseller/digital/:id', requireReseller, noStore, asyncHandler(async (req, res) => {
+  const id = idOf(req);
+  if (!id || !(await ownedByReseller(req, id))) return res.sendStatus(404);
+  const data = await pageData(id, 'customer');
+  const isEn = req.locale === 'en';
+  return res.render('reseller/digital-order', {
+    ...data, isEn, base: `/reseller/digital/${id}`, csrfToken: req.csrfToken(), flash: flashOf(req),
+    statusText: `${orderStatusLabel(data.order.order_status, isEn)} · ${paymentStatusLabel(data.order.payment_status, isEn)}`,
+    totalText: `৳${(Number(data.order.total_paisa) / 100).toLocaleString('en-IN')}`,
+  });
+}));
+
+router.get('/reseller/digital/:id/messages.json', requireReseller, noStore, asyncHandler(async (req, res) => {
+  const id = idOf(req);
+  if (!id || !(await ownedByReseller(req, id))) return res.sendStatus(404);
+  const row = await db().queryOne('SELECT COUNT(*) AS n FROM digital_order_messages WHERE order_id=?', [id]);
+  return res.json({ count: Number(row?.n || 0) });
+}));
+
+router.post('/reseller/digital/:id/message', requireReseller, actionLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const id = idOf(req); const back = `/reseller/digital/${id}`;
+  if (!id || !(await ownedByReseller(req, id))) return res.sendStatus(404);
+  try { await digital.postMessage({ orderId: id, senderType: 'customer', senderId: req.session.resellerUser.id, body: req.body.body }); }
+  catch (error) { return failed(req, res, back, error); }
+  return res.redirect(back);
+}));
+
+router.post('/reseller/digital/:id/replacement', requireReseller, actionLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const id = idOf(req); const back = `/reseller/digital/${id}`;
+  if (!id || !(await ownedByReseller(req, id))) return res.sendStatus(404);
+  try {
+    const made = await digital.requestReplacement({ orderId: id, resellerId: req.session.resellerUser.id, reason: req.body.reason });
+    req.flash('success', req.locale === 'en' ? `Request sent. The replacement is due within ${made.dueHours} hours.` : `অনুরোধ পাঠানো হয়েছে। ${made.dueHours} ঘণ্টার মধ্যে রিপ্লেসমেন্ট পাওয়া যাবে।`);
+  } catch (error) { return failed(req, res, back, error); }
+  return res.redirect(back);
+}));
+
 // ── Admin ───────────────────────────────────────────────────────────────────
 
 const adminGuard = [requireAdmin, requirePermission('orders.manage')];

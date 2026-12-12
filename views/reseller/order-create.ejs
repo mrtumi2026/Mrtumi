@@ -36,6 +36,7 @@
             <% products.forEach(function(p) { %>
               <option
                 value="<%= p.id %>"
+                data-digital="<%= Number(p.is_digital) === 1 ? 1 : 0 %>"
                 data-retail="<%= p.new_price %>"
                 data-mode="<%= canonical ? p.pricing_mode : '' %>"
                 data-base="<%= canonical && p.resellerPricePaisa !== null ? money(p.resellerPricePaisa) : '' %>"
@@ -83,11 +84,11 @@
           <label class="form-label small fw-semibold"><%= L('Customer mobile number *', 'কাস্টমারের মোবাইল নম্বর *') %></label>
           <input type="tel" name="phone" class="form-control" placeholder="017XXXXXXXX" required />
         </div>
-        <div class="col-12">
+        <div class="col-12 rs-physical-only">
           <label class="form-label small fw-semibold"><%= L('Full delivery address *', 'সম্পূর্ণ ডেলিভারি ঠিকানা *') %></label>
           <textarea name="address" rows="2" class="form-control" placeholder="<%= L('House, road, thana and district', 'বাসা, রোড, থানা ও জেলা') %>" required></textarea>
         </div>
-        <div class="col-sm-6">
+        <div class="col-sm-6 rs-physical-only">
           <label class="form-label small fw-semibold"><%= L('Delivery area *', 'ডেলিভারি এরিয়া *') %></label>
           <select name="shipping_area" id="rsShipArea" class="form-select" onchange="recalcResellerProfit()">
             <option value="ঢাকার ভিতরে" data-ship="<%= insideCharge %>"><%= L('Inside Dhaka (৳', 'ঢাকার ভিতরে (৳') %><%= insideCharge %>)</option>
@@ -233,9 +234,18 @@
     }, 180);
   }
 
+  // Digital goods need no delivery address; the seller sends the details in the order chat.
+  function rsToggleDigital() {
+    var opt = rsOption();
+    var digital = !!opt && opt.getAttribute('data-digital') === '1';
+    document.querySelectorAll('.rs-physical-only').forEach(function (el) { el.style.display = digital ? 'none' : ''; });
+    var addr = document.querySelector('textarea[name=address]');
+    if (addr) addr.required = !digital;
+  }
   function recalcResellerProfit() {
     var opt = rsOption();
     if (!opt) return;
+    rsToggleDigital();
     var qty = Math.max(1, parseInt(document.getElementById('rsQty').value || '1', 10));
     var mode = document.getElementById('rsPricingMode').value;
     var priceInput = document.getElementById('rsSellPrice');

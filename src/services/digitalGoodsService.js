@@ -192,11 +192,13 @@ async function warrantyState(orderId) {
   return { days: seller.warrantyDays, note: seller.warrantyNote, canRequest, sellerType: seller.actorType, sellerId: seller.actorId, productId: seller.productId };
 }
 
-async function requestReplacement({ orderId, customerId, reason }) {
+async function requestReplacement({ orderId, customerId = null, resellerId = null, reason }) {
   const text = cleanText(reason, 'Reason', 500);
   return mysql.withTransaction(async (tx) => {
     const order = await loadOrder(tx, orderId);
-    if (num(order.customer_id) !== num(customerId)) throw new NotFoundError('Order not found.');
+    // The buyer is the customer, or the reseller when the order was placed from the reseller panel.
+    const buyerOk = resellerId ? (order.reseller_id && num(order.reseller_id) === num(resellerId)) : (order.customer_id && num(order.customer_id) === num(customerId));
+    if (!buyerOk) throw new NotFoundError('Order not found.');
     const seller = await orderSeller(tx, order.id);
     if (!seller.warrantyDays) throw new ConflictError('This product has no replacement guarantee.');
     const at = await deliveredAt(tx, order.id);

@@ -1,0 +1,12 @@
+<% const L = (en, bn) => (isEn ? en : bn); %>
+<%- include('partials/layout-top', { title: (isEn ? 'Digital order ' : 'ডিজিটাল অর্ডার ') + order.invoice_no }) %>
+<div style="max-width:760px">
+  <p class="mb-2"><a href="/reseller/orders">← <%= isEn ? 'Back to orders' : 'অর্ডারে ফিরুন' %></a></p>
+  <div class="alert alert-info small"><%= isEn ? 'Ask the seller here, then pass the service details on to your customer yourself.' : 'এখানে বিক্রেতার কাছ থেকে তথ্য নিন, তারপর নিজে কাস্টমারকে পৌঁছে দিন।' %></div>
+  <h1 class="h4 fw-bold mb-1"><%= isEn ? 'Order' : 'অর্ডার' %> <%= order.invoice_no %></h1>
+  <p class="text-muted"><%= statusText %> · <%= totalText %></p>
+  <% if (flash && flash.error) { %><div class="alert alert-danger"><%= flash.error %></div><% } %>
+  <% if (flash && flash.success) { %><div class="alert alert-success"><%= flash.success %></div><% } %>
+  <%- include('../partials/digital-order-panel', { viewer: 'customer', base: base, csrfToken: csrfToken, order: order, product: product, deliveries: deliveries, messages: messages, replacements: replacements, warranty: warranty, locale: isEn ? 'en' : 'bn' }) %>
+</div>
+<%- include('partials/layout-bottom') %>

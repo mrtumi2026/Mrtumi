@@ -150,4 +150,27 @@ describe('Digital goods', { skip: !MYSQL_HOST }, () => {
     await settlements.processMaturedSettlements({ returnWindowDays: 0 });
     assert.equal(await available(), before + 45000);
   });
+
+  test('a reseller sells a digital product without address or stock, chats with the seller and asks for a replacement', async () => {
+    const resellerOrders = require('../src/repositories/resellerOrderRepository');
+    await db.execute('UPDATE reseller_commerce_settings SET official_price_mode_enabled=1,reseller_price_mode_enabled=1,platform_fee_paisa=0,platform_fee_bps=0 WHERE id=1');
+    const p = await product(digitalCat, { vendorId: vendor, warranty: 30 });
+    await db.execute("UPDATE products SET stock_on_hand=0,vendor_stock_on_hand=0,reseller_mode='commission',reseller_rate_bps=1000 WHERE id=?", [p]);
+    const reseller = (await db.execute("INSERT INTO resellers (name,shop_name,phone,password_hash,status,verified) VALUES ('R','Shop R','01711220099','x',1,1)")).insertId;
+    const made = await resellerOrders.create({ product_id: p, qty: 1, customer_name: 'End Buyer', phone: '01712345600', pricing_mode: 'marketplace_official', request_key: 'digital-reseller-order-key-000001' }, { resellerId: reseller, shippingPaisa: NaN });
+    assert.equal(made.digital, true);
+    const row = await db.queryOne('SELECT fulfilment_type,shipping_paisa,shipping_address FROM orders WHERE id=?', [made.id]);
+    assert.deepEqual([row.fulfilment_type, Number(row.shipping_paisa), row.shipping_address], ['digital', 0, '-']);
+    await assert.rejects(digital.postMessage({ orderId: made.id, senderType: 'customer', senderId: reseller, body: 'hi' }), /payment is confirmed/);
+    await db.execute("UPDATE orders SET payment_status='paid' WHERE id=?", [made.id]);
+    await digital.postMessage({ orderId: made.id, senderType: 'customer', senderId: reseller, body: 'please send the login' });
+    await digital.deliver({ orderId: made.id, payload: 'login x', actor: { type: 'admin' } });
+    await assert.rejects(digital.requestReplacement({ orderId: made.id, resellerId: reseller + 1, reason: 'no' }), /not found/);
+    const rep = await digital.requestReplacement({ orderId: made.id, resellerId: reseller, reason: 'login fails' });
+    assert.ok(rep.id);
+    // The vendor is red-flagged and cannot take reseller orders either.
+    await db.execute("UPDATE digital_replacements SET due_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE id=?", [rep.id]);
+    await digital.sweepOverdueReplacements();
+    await assert.rejects(resellerOrders.create({ product_id: p, qty: 1, customer_name: 'B', phone: '01712345601', pricing_mode: 'marketplace_official', request_key: 'digital-reseller-order-key-000002' }, { resellerId: reseller, shippingPaisa: 0 }), /unresolved problem/);
+  });
 });
