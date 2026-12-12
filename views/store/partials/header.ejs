@@ -277,6 +277,7 @@
           <a href="/" class="pb-cat-link store-nav-home <%= currentPath === '/' ? 'active' : '' %>" <%- currentPath === '/' ? 'aria-current="page"' : '' %>><i class="fas fa-house" aria-hidden="true"></i> <%= t('common.home') %></a>
           <a href="/flash-sales" class="pb-cat-link store-nav-hot <%= currentPath === '/flash-sales' ? 'active' : '' %>"><i class="fas fa-bolt" aria-hidden="true"></i> <%= locale === 'en' ? 'Flash Sale' : 'ফ্ল্যাশ সেল' %></a>
           <a href="/hot-deals" class="pb-cat-link <%= currentPath === '/hot-deals' ? 'active' : '' %>"><i class="fas fa-fire store-nav-flame" aria-hidden="true"></i> <%= locale === 'en' ? 'Hot Deals' : 'হট ডিল' %></a>
+          <a href="/category/digital-goods" class="pb-cat-link <%= String(currentPath || '').indexOf('/category/digital-goods') === 0 ? 'active' : '' %>"><i class="fas fa-bolt-lightning" aria-hidden="true"></i> <%= locale === 'en' ? 'Digital Goods' : 'ডিজিটাল গুডস' %></a>
           <a href="/all-products" class="pb-cat-link <%= currentPath === '/all-products' ? 'active' : '' %>"><%= t('common.allProducts') %></a>
           <a href="/blogs" class="pb-cat-link <%= currentPath === '/blogs' ? 'active' : '' %>"><%= t('common.blogs') %></a>
           <a href="/earn" class="pb-cat-link store-nav-earn <%= currentPath === '/earn' ? 'active' : '' %>"><%= locale === 'en' ? 'Earn with us' : 'আয় করুন' %></a>
@@ -366,6 +367,7 @@
         <nav class="store-drawer-shop" aria-label="<%= menuEn ? 'Shop' : 'কেনাকাটা' %>">
           <a href="/flash-sales"><i class="fas fa-bolt" aria-hidden="true"></i><%= t('common.flashSale') %></a>
           <a href="/hot-deals"><i class="fas fa-fire" aria-hidden="true"></i><%= t('common.hotDeal') %></a>
+          <a href="/category/digital-goods"><i class="fas fa-bolt-lightning" aria-hidden="true"></i><%= menuEn ? 'Digital Goods' : 'ডিজিটাল গুডস' %></a>
           <a href="/all-products"><i class="fas fa-bag-shopping" aria-hidden="true"></i><%= t('common.allProducts') %></a>
         </nav>
 
