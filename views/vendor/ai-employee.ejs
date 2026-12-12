@@ -3,7 +3,9 @@
    const sum = me.study_summary || {};
    const connected = me.connection_status === 'connected';
    const actionLabel = { replied: L('Replied', 'উত্তর দিয়েছে'), liked: L('Liked', 'লাইক দিয়েছে'), draft: L('Would say (practice)', 'যা বলত (অনুশীলন)'), unanswered: L('Asked you', 'আপনাকে জানিয়েছে'), alert: L('Alert', 'সতর্কতা'), skipped: L('Off', 'বন্ধ ছিল'), failed: L('Failed', 'পাঠানো যায়নি') };
-   const stepLabel = { connected: L('Facebook Page connected', 'ফেসবুক পেজ কানেক্ট'), studied: L('Page history read', 'পেজের পুরনো পোস্ট-কমেন্ট পড়া শেষ'), settings: L('Settings saved', 'সেটিংস সেভ করা'), site: L('Delivery charge and payment methods on MR.TUMI', 'MR.TUMI-তে ডেলিভারি চার্জ ও পেমেন্ট পদ্ধতি আছে'), knowledge: L('At least 10 answers taught', 'অন্তত ১০টি উত্তর শেখানো'), reviewed: L('No answer waiting for you', 'আপনার দেখার মতো কিছু বাকি নেই') }; %>
+   const stepLabel = { connected: L('Facebook Page connected', 'ফেসবুক পেজ কানেক্ট'), studied: L('Page history read', 'পেজের পুরনো পোস্ট-কমেন্ট পড়া শেষ'), settings: L('Settings saved', 'সেটিংস সেভ করা'), site: L('Delivery charge and payment methods on MR.TUMI', 'MR.TUMI-তে ডেলিভারি চার্জ ও পেমেন্ট পদ্ধতি আছে'), knowledge: L('At least 10 answers taught', 'অন্তত ১০টি উত্তর শেখানো'), reviewed: L('No answer waiting for you', 'আপনার দেখার মতো কিছু বাকি নেই'), exam: L('Passed the test-chat exam', 'পরীক্ষার চ্যাটে পাস') };
+   const exam = me.exam && Array.isArray(me.exam.items) ? me.exam : null;
+   const examRight = exam ? exam.items.filter((i) => i.ok === true).length : 0; %>
 <%- include('partials/layout-top', { title }) %>
 <link href="/backEnd/css/ai-employee.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
 
@@ -71,7 +73,12 @@
       <hr />
       <% if (me.bot_mode !== 'live') { %>
         <p class="mb-2"><span class="aie-pill"><%= L('Practice mode', 'অনুশীলন মোড') %></span> <%= L('Replies are not sent; below you see what it would have said. Check it for 3 days, then let it reply.', 'উত্তর পাঠাচ্ছে না, নিচে দেখাচ্ছে কী বলত। ৩ দিন দেখে ঠিক মনে হলে উত্তর দেওয়া চালু করুন।') %></p>
+        <% if (me.exam_passed_at) { %>
         <form method="POST" action="/vendor/ai-employee/mode" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="mode" value="live" /><button type="submit" class="btn btn-forest aie-btn"><%= L('Looks right, let it reply', 'ঠিক আছে, উত্তর দেওয়া চালু করো') %></button></form>
+        <% } else { %>
+        <p class="aie-muted mb-2"><%= L('Replying unlocks after your employee passes the test-chat exam.', 'পরীক্ষার চ্যাটে পাস করলে তবেই উত্তর দেওয়া চালু করা যাবে।') %></p>
+        <a href="#exam" class="btn btn-outline-secondary aie-btn"><%= L('Go to the exam', 'পরীক্ষায় যান') %></a>
+        <% } %>
       <% } else { %>
         <p class="mb-2"><span class="aie-pill"><%= L('Replying', 'উত্তর দিচ্ছে') %></span></p>
         <form method="POST" action="/vendor/ai-employee/mode" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="mode" value="shadow" /><button type="submit" class="btn btn-outline-secondary aie-btn"><%= L('Back to practice mode', 'আবার অনুশীলন মোডে নাও') %></button></form>
@@ -131,6 +138,28 @@
     <input id="testMsg" name="message" class="form-control flex-grow-1 aie-grow" maxlength="500" placeholder="<%= L('e.g. dam koto? / delivery charge?', 'যেমন: দাম কত? / ডেলিভারি চার্জ কত?') %>" required />
     <button type="submit" class="btn btn-forest aie-btn"><%= L('Ask', 'জিজ্ঞেস করুন') %></button>
   </form>
+</section>
+
+<section class="aie-card" id="exam" aria-labelledby="h-exam">
+  <h2 id="h-exam"><%= L('Exam before starting work', 'কাজ শুরুর আগে পরীক্ষা') %></h2>
+  <p class="aie-muted"><%= L('Your employee answers 10 questions. Mark each answer right or wrong; teach the wrong ones and take the exam again. It works on your Page only after all 10 are right.', 'কর্মচারী ১০টি প্রশ্নের উত্তর দেবে। প্রতিটি উত্তর ঠিক না ভুল চিহ্ন দিন; ভুলগুলো শিখিয়ে আবার পরীক্ষা নিন। ১০টিই ঠিক হলে তবেই আপনার পেজে কাজ শুরু করবে।') %></p>
+  <% if (me.exam_passed_at) { %><p><span class="aie-pill"><%= L('Passed', 'পাস করেছে') %></span></p><% } else if (exam) { %><p><strong><%= n(examRight) %>/<%= n(exam.items.length) %></strong> <%= L('right so far', 'টি ঠিক') %></p><% } %>
+  <% if (exam) { exam.items.forEach((item, i) => { %>
+    <div class="border-bottom py-2">
+      <div class="aie-bubble customer"><%= n(i + 1) %>. <%= item.q %></div>
+      <div class="aie-bubble bot"><%= item.a %></div>
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        <% if (item.ok === true) { %><span class="aie-pill"><%= L('Right', 'ঠিক') %></span><% } else if (item.ok === false) { %><span class="aie-pill warn"><%= L('Wrong', 'ভুল') %></span> <a href="/vendor/ai-employee/teach?q=<%= encodeURIComponent(item.q) %>"><%= L('Teach the right answer', 'সঠিক উত্তর শেখান') %></a><% } %>
+        <% if (item.ok !== true) { %>
+        <form method="POST" action="/vendor/ai-employee/exam/<%= i %>/mark" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="ok" value="1" /><button type="submit" class="btn btn-outline-success aie-btn"><%= L('Right', 'ঠিক') %></button></form>
+        <% } %>
+        <% if (item.ok !== false) { %>
+        <form method="POST" action="/vendor/ai-employee/exam/<%= i %>/mark" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="ok" value="0" /><button type="submit" class="btn btn-outline-danger aie-btn"><%= L('Wrong', 'ভুল') %></button></form>
+        <% } %>
+      </div>
+    </div>
+  <% }) } %>
+  <form method="POST" action="/vendor/ai-employee/exam/start" class="mt-3" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button type="submit" class="btn btn-forest aie-btn"><%= exam ? L('Take the exam again', 'আবার পরীক্ষা নিন') : L('Start the exam', 'পরীক্ষা শুরু করুন') %></button></form>
 </section>
 
 <section class="aie-card" id="settings" aria-labelledby="h-settings">

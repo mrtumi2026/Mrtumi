@@ -36,7 +36,7 @@
   <form method="POST" action="/vendor/ai-employee/teach" data-busy>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
     <div class="row g-2">
-      <div class="col-md-5"><label class="form-label" for="nq"><%= L('If a customer says', 'কাস্টমার যদি বলে') %></label><input id="nq" name="question" class="form-control" maxlength="500" required placeholder="<%= L('e.g. Is the fabric cotton?', 'যেমন: কাপড় কি সুতি?') %>" /></div>
+      <div class="col-md-5"><label class="form-label" for="nq"><%= L('If a customer says', 'কাস্টমার যদি বলে') %></label><input id="nq" name="question" class="form-control" maxlength="500" value="<%= typeof prefill !== 'undefined' ? prefill : '' %>" required placeholder="<%= L('e.g. Is the fabric cotton?', 'যেমন: কাপড় কি সুতি?') %>" /></div>
       <div class="col-md-7"><label class="form-label" for="na"><%= L('Your employee answers', 'কর্মচারী বলবে') %></label><input id="na" name="answer" class="form-control" maxlength="1000" required placeholder="<%= L('e.g. Yes, 100% cotton.', 'যেমন: জি, ১০০% সুতি কাপড়।') %>" /></div>
     </div>
     <p class="aie-muted small mt-2 mb-2"><%= L('Do not write prices or stock here: those always come live from MR.TUMI.', 'এখানে দাম বা স্টক লিখবেন না: সেগুলো সবসময় MR.TUMI থেকে লাইভ আসে।') %></p>

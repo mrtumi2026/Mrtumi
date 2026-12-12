@@ -390,18 +390,51 @@ function studyHistory({ pageId, posts = [], conversations = [] }) {
 /** How ready the employee is, with the missing steps the seller can fix. Score 0..100. */
 function readiness({ employee = {}, activeKnowledge = 0, reviewKnowledge = 0, openQuestions = 0, site = {} }) {
   const items = [
-    { key: 'connected', points: 25, done: employee.connection_status === 'connected' },
-    { key: 'studied', points: 20, done: employee.study_status === 'done' },
-    { key: 'settings', points: 10, done: Boolean(employee.settings_saved) },
-    { key: 'site', points: 15, done: site.inside > 0 && Array.isArray(site.paymentMethods) && site.paymentMethods.length > 0 },
-    { key: 'knowledge', points: 20, done: activeKnowledge >= 10, partial: Math.min(1, activeKnowledge / 10) },
+    { key: 'connected', points: 20, done: employee.connection_status === 'connected' },
+    { key: 'studied', points: 15, done: employee.study_status === 'done' },
+    { key: 'settings', points: 10, done: Boolean(Number(employee.settings_saved)) },
+    { key: 'site', points: 10, done: site.inside > 0 && Array.isArray(site.paymentMethods) && site.paymentMethods.length > 0 },
+    { key: 'knowledge', points: 15, done: activeKnowledge >= 10, partial: Math.min(1, activeKnowledge / 10) },
     { key: 'reviewed', points: 10, done: reviewKnowledge === 0 && openQuestions === 0 },
+    { key: 'exam', points: 20, done: Boolean(employee.exam_passed_at) },
   ];
   const score = Math.round(items.reduce((sum, item) => sum + (item.done ? item.points : item.points * (item.partial || 0)), 0));
   return { score, items };
 }
 
+const EXAM_SIZE = 10;
+const EXAM_EXTRA = ['কতদিনে ডেলিভারি পাব?', 'ক্যাশ অন ডেলিভারি আছে?', 'অর্ডার কিভাবে করব?', 'আপনাদের দোকান কোথায়?', 'পণ্যের মান কেমন?', 'ঢাকার ভেতরে ডেলিভারি চার্জ কত?'];
+
+/**
+ * The 10 questions of the test-chat exam: 5 every shop must answer (price, size/stock, delivery,
+ * payment, return), then the questions this Page's customers ask most, then common extras.
+ */
+function examQuestions({ products = [], summary = null } = {}) {
+  const sample = products.find((p) => p.is_in_stock) || products[0] || null;
+  const list = [
+    sample ? `${sample.name} এর দাম কত?` : 'দাম কত?',
+    sample ? `${sample.name} এ কোন সাইজ বা কালার আছে?` : 'সাইজ কি আছে?',
+    'ঢাকার বাইরে ডেলিভারি চার্জ কত?',
+    'বিকাশে পেমেন্ট করা যাবে?',
+    'পণ্য পছন্দ না হলে ফেরত দেওয়া যাবে?',
+  ];
+  const add = (q) => {
+    const text = String(q || '').trim().slice(0, 200);
+    if (text.length >= 3 && list.length < EXAM_SIZE && !list.some((x) => similarity(x, text) >= 0.7)) list.push(text);
+  };
+  // The fixed five already cover these kinds of question.
+  const covered = new Set(['price', 'stock', 'delivery', 'payment', 'return', 'praise', 'complaint']);
+  for (const q of (summary && Array.isArray(summary.topQuestions) ? summary.topQuestions : [])) if (!covered.has(detectIntent(q.text))) add(q.text);
+  for (const q of EXAM_EXTRA) add(q);
+  return list.slice(0, EXAM_SIZE);
+}
+function examPassed(exam) {
+  const items = exam && Array.isArray(exam.items) ? exam.items : [];
+  return items.length === EXAM_SIZE && items.every((item) => item.ok === true);
+}
+
 module.exports = {
+  EXAM_SIZE, examQuestions, examPassed,
   MATCH_THRESHOLD,
   normalize, words, stripPii, hasPii, mentionsMoney, similarity, toBnDigits,
   detectIntent, detectLanguage, salutation, sizesInStock, findNamedProduct, bestKnowledge,

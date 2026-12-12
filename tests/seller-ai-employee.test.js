@@ -94,7 +94,8 @@ test('studying a Page learns the seller\'s answers and style, never phone number
 test('readiness shows what is missing', () => {
   const low = brain.readiness({ employee: { connection_status: 'not_connected' }, site });
   assert.ok(low.score < 30); assert.equal(low.items.find((i) => i.key === 'site').done, true);
-  const high = brain.readiness({ employee: { connection_status: 'connected', study_status: 'done', settings_saved: 1 }, activeKnowledge: 12, site });
+  const high = brain.readiness({ employee: { connection_status: 'connected', study_status: 'done', settings_saved: 1, exam_passed_at: '2026-12-12' }, activeKnowledge: 12, site });
+  assert.equal(brain.readiness({ employee: { connection_status: 'connected', study_status: 'done', settings_saved: 1 }, activeKnowledge: 12, site }).score, 80);
   assert.equal(high.score, 100);
 });
 
@@ -117,7 +118,7 @@ test('Meta signatures, login link and token handling', async () => {
 
 function fakeWorld(overrides = {}) {
   const calls = { graph: [], events: [], finished: [], learned: [], posts: [], resolved: [], broken: 0 };
-  const emp = { vendor_id: 3, page_id: '99', token: 'page-token', connection_status: 'connected', bot_enabled: 1, bot_mode: 'live', vendor_status: 1, lifecycle_status: 'active',
+  const emp = { vendor_id: 3, page_id: '99', token: 'page-token', connection_status: 'connected', bot_enabled: 1, bot_mode: 'live', exam_passed_at: '2026-12-12 10:00:00', vendor_status: 1, lifecycle_status: 'active',
     salutation: 'bhaiya_apu', caption_lang: 'bn', comment_mode: 'comment', auto_post: 1, review_first: 0, use_emoji: 1, use_hashtags: 1, shop_name: 'Tumi Mart', ...overrides.employee };
   const events = new Map();
   const repo = {
@@ -158,6 +159,9 @@ test('practice mode and the off switch never touch Facebook', async () => {
   assert.equal(shadow.calls.events[0].action, 'draft'); assert.match(shadow.calls.events[0].replyText, /৳৮৫০/);
   const off = fakeWorld({ employee: { bot_enabled: 0 } });
   assert.equal(await employee.handleComment('99', comment(), off.deps), 'switched-off');
+  const noExam = fakeWorld({ employee: { exam_passed_at: null } });
+  assert.equal(await employee.handleComment('99', comment(), noExam.deps), 'draft');
+  assert.equal(noExam.calls.graph.length, 0);
   const pending = fakeWorld({ employee: { lifecycle_status: 'pending' } });
   assert.equal(await employee.handleComment('99', comment(), pending.deps), 'switched-off');
   assert.equal(shadow.calls.graph.length + off.calls.graph.length + pending.calls.graph.length, 0);
@@ -216,4 +220,21 @@ test('wiring: signed webhook before sessions, seller pages protected by login an
   assert.match(routes, /validSignature\(req\.rawBody/);
   const catalog = fs.readFileSync(path.join(__dirname, '../src/routes/adminCatalog.js'), 'utf8');
   assert.match(catalog, /sellerAiEmployee\.announceVendorProduct\(approved\.id\)/);
+});
+
+test('the exam: 10 questions, all must be marked right before the employee may reply', async () => {
+  const qs = brain.examQuestions({ products: [shirt], summary: { topQuestions: [{ text: 'দাম কত?' }, { text: 'কাপড় কি সুতি?' }] } });
+  assert.equal(qs.length, 10);
+  assert.match(qs[0], /সুতি শার্ট এর দাম কত/);
+  assert.ok(qs.includes('কাপড় কি সুতি?'));
+  assert.ok(!qs.includes('দাম কত?'), 'a near-copy of a fixed question is not asked twice');
+  let saved = null; let passedFlag = null;
+  const { deps, emp } = fakeWorld({ repo: { saveExam: async (v, exam, passed) => { saved = exam; passedFlag = passed; }, getEmployee: async () => ({ ...emp, exam: saved }) } });
+  const exam = await employee.startExam(3, deps);
+  assert.equal(exam.items.length, 10); assert.equal(passedFlag, false);
+  assert.match(exam.items[0].a, /৳৮৫০/);
+  for (let i = 0; i < 9; i += 1) assert.equal((await employee.markExam(3, i, true, deps)).passed, false);
+  assert.equal((await employee.markExam(3, 9, false, deps)).passed, false);
+  assert.equal((await employee.markExam(3, 9, true, deps)).passed, true); assert.equal(passedFlag, true);
+  assert.equal((await employee.markExam(3, 42, true, deps)).ok, false);
 });

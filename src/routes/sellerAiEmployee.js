@@ -90,9 +90,23 @@ router.post('/vendor/ai-employee/switch', gate, requireCsrf, writeLimiter, async
 
 router.post('/vendor/ai-employee/mode', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
   const live = req.body.mode === 'live';
+  if (live) {
+    const me = await repo.getEmployee(req.aiVendor.id);
+    if (!me || !me.exam_passed_at) { req.flash('error', L(req, 'Pass the test-chat exam first.', 'আগে পরীক্ষার চ্যাটে পাস করতে হবে।')); return res.redirect('/vendor/ai-employee#exam'); }
+  }
   await repo.setMode(req.aiVendor.id, live ? 'live' : 'shadow');
   req.flash('success', live ? L(req, 'Your employee will now reply to customers.', 'এখন থেকে কর্মচারী কাস্টমারকে নিজে উত্তর দেবে।') : L(req, 'Practice mode: replies are only shown to you.', 'অনুশীলন মোড: উত্তর শুধু আপনাকে দেখাবে, কাস্টমারকে পাঠাবে না।'));
-  res.redirect('/vendor/ai-employee');
+  return res.redirect('/vendor/ai-employee');
+}));
+
+router.post('/vendor/ai-employee/exam/start', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  await employee.startExam(req.aiVendor.id);
+  res.redirect('/vendor/ai-employee#exam');
+}));
+router.post('/vendor/ai-employee/exam/:index/mark', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const result = await employee.markExam(req.aiVendor.id, req.params.index, req.body.ok === '1');
+  if (result.passed) req.flash('success', L(req, 'Passed! You can now let your employee reply to customers.', 'পাস করেছে! এখন কর্মচারীকে কাস্টমারের উত্তর দেওয়া চালু করতে পারেন।'));
+  res.redirect('/vendor/ai-employee#exam');
 }));
 
 router.post('/vendor/ai-employee/test', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
@@ -183,7 +197,7 @@ router.post('/vendor/ai-employee/posts/:id/reject', gate, requireCsrf, writeLimi
 router.get('/vendor/ai-employee/teach', gate, asyncHandler(async (req, res) => {
   await repo.ensureEmployee(req.aiVendor.id);
   const [open, knowledge] = await Promise.all([repo.openQuestions(req.aiVendor.id, 100), repo.listKnowledge(req.aiVendor.id)]);
-  res.render('vendor/ai-employee-teach', { title: L(req, 'Teach your employee', 'কর্মচারীকে শেখান'), open, knowledge });
+  res.render('vendor/ai-employee-teach', { title: L(req, 'Teach your employee', 'কর্মচারীকে শেখান'), open, knowledge, prefill: String(req.query.q || '').slice(0, 200) });
 }));
 router.post('/vendor/ai-employee/teach', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
   const result = await employee.teachAnswer(req.aiVendor.id, { eventId: id(req.body.event_id), question: req.body.question, answer: req.body.answer });

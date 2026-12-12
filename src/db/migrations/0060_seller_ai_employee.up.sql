@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS `seller_ai_employees` (
   `use_hashtags` TINYINT(1) NOT NULL DEFAULT 1,
   `brand_voice` VARCHAR(200) NOT NULL DEFAULT '',
   `settings_saved` TINYINT(1) NOT NULL DEFAULT 0,
+  `exam_json` JSON NULL COMMENT 'Test-chat exam: questions, answers, seller marks',
+  `exam_passed_at` DATETIME NULL DEFAULT NULL COMMENT 'Replies go to customers only after the seller passed the exam',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

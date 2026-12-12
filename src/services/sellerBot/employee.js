@@ -91,7 +91,8 @@ async function handleComment(pageId, value, deps = {}) {
   const working = active && Number(employee.bot_enabled) === 1;
   const ctx = await context(employee, { productId, d });
   const decision = text ? brain.decide({ text, ...ctx }) : { intent: 'praise', action: 'like', text: '', privateText: '', source: 'rule', needsSeller: false };
-  const shadow = employee.bot_mode !== 'live';
+  // Customers get replies only after the seller switched to live AND the employee passed the test-chat exam.
+  const shadow = employee.bot_mode !== 'live' || !employee.exam_passed_at;
   const eventId = await d.repo.recordEvent(employee.vendor_id, {
     channel: 'comment', externalId: value.comment_id, postId: value.post_id, productId: decision.productId || productId,
     customerText: brain.stripPii(text), intent: decision.intent, action: !working ? 'skipped' : shadow ? 'draft' : decision.action,
@@ -195,6 +196,34 @@ async function testChat(vendorId, text, deps = {}) {
   return brain.decide({ text: String(text || '').slice(0, 500), ...ctx });
 }
 
+/** Starts (or restarts) the exam: 10 questions answered by the employee, each waiting for the seller's mark. */
+async function startExam(vendorId, deps = {}) {
+  const d = withDeps(deps);
+  const me = await d.repo.ensureEmployee(vendorId);
+  const ctx = await context(me, { d });
+  const items = brain.examQuestions({ products: ctx.products, summary: me.study_summary }).map((q) => {
+    const answer = brain.decide({ text: q, ...ctx });
+    const shown = answer.action === 'like' ? '(লাইক দেবে)' : answer.action === 'skip' ? '(চুপ থাকবে)' : [answer.text, answer.privateText].filter(Boolean).join(' | ');
+    return { q, a: shown.slice(0, 1000), action: answer.action, ok: null };
+  });
+  const exam = { items, started_at: d.now().toISOString() };
+  await d.repo.saveExam(vendorId, exam, false);
+  return exam;
+}
+
+/** The seller marks one answer right or wrong. All 10 right = passed. */
+async function markExam(vendorId, index, ok, deps = {}) {
+  const d = withDeps(deps);
+  const me = await d.repo.getEmployee(vendorId);
+  const exam = me && me.exam;
+  const i = Number(index);
+  if (!exam || !Array.isArray(exam.items) || !Number.isInteger(i) || i < 0 || i >= exam.items.length) return { ok: false, problem: 'not-found' };
+  exam.items[i].ok = Boolean(ok);
+  const passed = brain.examPassed(exam);
+  await d.repo.saveExam(vendorId, exam, passed);
+  return { ok: true, passed };
+}
+
 /** The seller answers a question the employee could not: saved as memory and marked done. */
 async function teachAnswer(vendorId, { eventId = null, question = '', answer = '' }, deps = {}) {
   const d = withDeps(deps);
@@ -212,4 +241,4 @@ async function teachAnswer(vendorId, { eventId = null, question = '', answer = '
   return { ok: true, id };
 }
 
-module.exports = { featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };
+module.exports = { startExam, markExam, featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };

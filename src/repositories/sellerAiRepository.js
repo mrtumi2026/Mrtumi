@@ -35,7 +35,7 @@ function parseJson(value) {
 function shape(row) {
   if (!row) return null;
   const { page_token: token, ...rest } = row;
-  return { ...rest, study_summary: parseJson(row.study_summary_json), has_token: Boolean(token) };
+  return { ...rest, study_summary: parseJson(row.study_summary_json), exam: parseJson(row.exam_json), has_token: Boolean(token) };
 }
 
 /** Called at seller registration and on first visit: every seller gets one employee. */
@@ -90,6 +90,11 @@ async function setMode(vendorId, mode) {
 async function setStudy(vendorId, status, summary = undefined) {
   if (summary === undefined) await db().execute('UPDATE seller_ai_employees SET study_status=? WHERE vendor_id=?', [status, vendorId]);
   else await db().execute('UPDATE seller_ai_employees SET study_status=?, study_summary_json=?, studied_at=NOW() WHERE vendor_id=?', [status, JSON.stringify(summary), vendorId]);
+}
+
+/** Saves the exam; passing sets the date, any change before passing clears it. */
+async function saveExam(vendorId, exam, passed) {
+  await db().execute(`UPDATE seller_ai_employees SET exam_json=?, exam_passed_at=${passed ? 'COALESCE(exam_passed_at, NOW())' : 'NULL'} WHERE vendor_id=?`, [JSON.stringify(exam), vendorId]);
 }
 
 // ── Knowledge ──
@@ -198,7 +203,7 @@ async function siteFacts(settings = {}) {
 }
 
 module.exports = {
-  useClient, cleanSettings, ensureEmployee, getEmployee, getWorkingEmployee, getWorkingEmployeeByPage, pageOwner, connectPage, disconnectPage, markBroken, saveSettings, setSwitch, setMode, setStudy,
+  useClient, cleanSettings, ensureEmployee, getEmployee, getWorkingEmployee, getWorkingEmployeeByPage, pageOwner, connectPage, disconnectPage, markBroken, saveSettings, setSwitch, setMode, setStudy, saveExam,
   listKnowledge, countKnowledge, addKnowledge, replacePageHistory, updateKnowledge, deleteKnowledge, useKnowledge,
   recordEvent, finishEvent, isBotReply, findEvent, getEvent, resolveEvent, openQuestions, recentEvents,
   postForProduct, productForPost, savePost, getPost, updatePost, listPosts, siteFacts,
