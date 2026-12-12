@@ -66,3 +66,17 @@ test('digital goods admin routes have an explicit permission policy', () => {
     assert.equal(policy.key, k, p);
   }
 });
+
+test('Bangla QR upload on the payment gateway update route is parsed before the CSRF check', () => {
+  const { legacyAdminCsrf } = require('../src/middleware/legacyAdminRbac');
+  const run = (path, type) => {
+    let result = 'blocked';
+    legacyAdminCsrf({ path, method: 'POST', adminUser: { id: 1 }, headers: { 'content-type': type }, body: {}, session: {}, sessionID: 'x' },
+      {}, (err) => { result = err ? 'csrf-error' : 'passed-on'; });
+    return result;
+  };
+  assert.equal(run('/admin/payment-gateways/7/update', 'multipart/form-data; boundary=abc'), 'passed-on');
+  // plain (non-upload) posts and other paths still need the token up front
+  assert.equal(run('/admin/payment-gateways/7/update', 'application/x-www-form-urlencoded'), 'csrf-error');
+  assert.equal(run('/admin/payment-gateways/7/toggle', 'multipart/form-data; boundary=abc'), 'csrf-error');
+});

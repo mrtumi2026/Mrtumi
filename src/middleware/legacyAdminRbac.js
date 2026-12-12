@@ -127,7 +127,7 @@ function legacyAdminCsrf(req, res, next) {
     /^\/admin\/phase06\/products\/\d+\/variants(?:\/\d+)?$/.test(req.path);
   const standardProductImageMultipartPath=req.path==='/admin/products/create'||/^\/admin\/products\/edit\/\d+$/.test(req.path);
   const priorityBannerMultipartPath=req.path==='/admin/banner/create'||/^\/admin\/banner\/update\/\d+$/.test(req.path);
-  const settingsMultipartPath = req.path === '/admin/settings/save';
+  const settingsMultipartPath = req.path === '/admin/settings/save' || /^\/admin\/payment-gateways\/\d+\/update$/.test(req.path);
   // Blog forms: their route runs requireCsrf right after the upload is parsed.
   const blogMultipartPath=req.path==='/admin/blog/create'||/^\/admin\/blog\/edit\/\d+$/.test(req.path);
   const multipartUpload=req.method==='POST'&&(blogMultipartPath||phase06ImageMultipartPath||standardProductImageMultipartPath||priorityBannerMultipartPath||settingsMultipartPath)&&
