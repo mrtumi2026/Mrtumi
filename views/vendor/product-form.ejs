@@ -23,6 +23,18 @@
 <% } %>
 
 <link rel="stylesheet" href="/shared/css/mt-sell.css?v=<%= locals.assetV || '' %>">
+<% if (product) { %>
+<div class="card shadow-sm mb-3"><div class="card-body">
+  <h2 class="h6 fw-bold"><%= L('Replacement guarantee (digital goods)', 'রিপ্লেসমেন্ট গ্যারান্টি (ডিজিটাল গুডস)') %></h2>
+  <form method="post" action="/vendor/digital-warranty/<%= product.id %>" class="row g-2 align-items-end">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="col-sm-3"><label class="form-label small"><%= L('Days (0 = none)', 'দিন (০ = নেই)') %></label><input type="number" name="warranty_days" min="0" max="365" value="<%= Number(product.warranty_days || 0) %>" class="form-control"></div>
+    <div class="col-sm-6"><label class="form-label small"><%= L('Shown on the product', 'পণ্যে যা দেখাবে') %></label><input type="text" name="warranty_note" maxlength="300" value="<%= product.warranty_note || '' %>" class="form-control" placeholder="30 দিনের রিপ্লেসমেন্ট গ্যারান্টি"></div>
+    <div class="col-sm-3"><button class="btn btn-primary w-100"><%= L('Save', 'সেভ করুন') %></button></div>
+  </form>
+  <div class="form-text"><%= L('Applies to new sales only. If a service breaks inside the period and you do not replace it in time, your account is flagged and you cannot sell.', 'শুধু নতুন বিক্রিতে প্রযোজ্য। সময়ের মধ্যে সার্ভিস নষ্ট হলে ও সময়মতো না বদলালে আপনার অ্যাকাউন্ট ফ্ল্যাগ হবে এবং বিক্রি বন্ধ থাকবে।') %></div>
+</div></div>
+<% } %>
 <form action="<%= product ? ('/vendor/products/edit/' + product.id) : '/vendor/products/create' %>" method="POST" enctype="multipart/form-data" class="tbl-card p-4">
   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
   <div class="row g-3">

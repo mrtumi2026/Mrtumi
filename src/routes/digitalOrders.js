@@ -254,4 +254,61 @@ router.post('/vendor/digital-orders/:id/replacement/:rid/resolve', requireVendor
   return res.redirect(back);
 }));
 
+
+// ── Warranty on a product (what the buyer is promised at the time of sale) ──
+
+function warrantyInput(body) {
+  const days = Math.floor(Number(body.warranty_days || 0));
+  if (!Number.isFinite(days) || days < 0 || days > 365) throw new Error('Guarantee days must be between 0 and 365.');
+  const note = String(body.warranty_note || '').replace(/\u0000/g, '').trim().slice(0, 300);
+  return { days, note: days ? note : '' };
+}
+
+router.post('/admin/digital-warranty/:productId', ...adminGuard, actionLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const back = `/admin/phase06/products/${Number(req.params.productId)}/edit`;
+  try {
+    const w = warrantyInput(req.body);
+    const r = await db().execute('UPDATE products SET warranty_days=?,warranty_note=? WHERE id=?', [w.days, w.note, Number(req.params.productId)]);
+    if (!r.affectedRows) return res.sendStatus(404);
+    req.flash('success', 'Guarantee saved.');
+  } catch (error) { return failed(req, res, back, error); }
+  return res.redirect(back);
+}));
+
+router.post('/vendor/digital-warranty/:productId', requireVendor, actionLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const back = `/vendor/products/edit/${Number(req.params.productId)}`;
+  try {
+    const w = warrantyInput(req.body);
+    const r = await db().execute('UPDATE products SET warranty_days=?,warranty_note=? WHERE id=? AND vendor_id=?', [w.days, w.note, Number(req.params.productId), req.session.vendorUser.id]);
+    if (!r.affectedRows) return res.sendStatus(404);
+    req.flash('success', 'Guarantee saved.');
+  } catch (error) { return failed(req, res, back, error); }
+  return res.redirect(back);
+}));
+
+// ── Red flags (admin) ──
+
+router.get('/admin/digital-flags', ...adminGuard, noStore, asyncHandler(async (req, res) => {
+  const flags = await db().queryAll(`SELECT f.id,f.actor_type,f.actor_id,f.order_id,f.replacement_id,f.reason,f.created_at,f.resolved_at,
+      CASE f.actor_type WHEN 'vendor' THEN (SELECT shop_name FROM vendors WHERE id=f.actor_id) ELSE '' END AS actor_name,
+      (SELECT invoice_no FROM orders WHERE id=f.order_id) AS invoice_no
+    FROM seller_red_flags f ORDER BY (f.resolved_at IS NULL) DESC, f.id DESC LIMIT 200`);
+  const hours = await digital.replaceHours(null);
+  return res.render('admin/digital-flags', { flags, hours, csrfToken: req.csrfToken(), flash: flashOf(req) });
+}));
+
+router.post('/admin/digital-flags/:id/resolve', ...adminGuard, actionLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const r = await db().execute('UPDATE seller_red_flags SET resolved_at=UTC_TIMESTAMP() WHERE id=? AND resolved_at IS NULL', [Number(req.params.id)]);
+  req.flash(r.affectedRows ? 'success' : 'error', r.affectedRows ? 'Red flag cleared.' : 'Already cleared.');
+  return res.redirect('/admin/digital-flags');
+}));
+
+router.post('/admin/digital-flags/hours', ...adminGuard, actionLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const h = Math.floor(Number(req.body.hours));
+  if (!Number.isFinite(h) || h < 1 || h > 240) { req.flash('error', 'Hours must be between 1 and 240.'); return res.redirect('/admin/digital-flags'); }
+  await db().execute("INSERT INTO settings (setting_key,setting_value) VALUES ('digital_replace_hours',?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)", [String(h)]);
+  req.flash('success', 'Saved.');
+  return res.redirect('/admin/digital-flags');
+}));
+
 module.exports = router;

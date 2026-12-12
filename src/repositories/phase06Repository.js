@@ -307,7 +307,7 @@ async function getProductForEdit(idInput) {
     const product = await require('../db/mysqlPool').queryOne(`SELECT id,sku,barcode,slug,product_type,name_bn,name_en,category_id,subcategory_id,childcategory_id,brand_id,
       regular_price_paisa,sale_price_paisa,cost_price_paisa,wholesale_price_paisa,wholesale_min_qty,low_stock_threshold,unit_label,
       image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable,
-      vendor_id,affiliate_rate_bps,reseller_mode,reseller_rate_bps,reseller_price_paisa,
+      vendor_id,warranty_days,warranty_note,affiliate_rate_bps,reseller_mode,reseller_rate_bps,reseller_price_paisa,
       (SELECT commission_rate_bps FROM vendors v WHERE v.id=products.vendor_id) AS vendor_commission_bps
       FROM products WHERE id=?`, [id]);
     if (!product) throw new NotFoundError('Product not found.');

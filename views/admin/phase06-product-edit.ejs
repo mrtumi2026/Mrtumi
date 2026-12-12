@@ -9,6 +9,16 @@
   </div>
   <% if (Number(product.is_archived)) { %><div class="alert alert-warning"><%= locale === 'en' ? 'This product is archived. Restore it before editing.' : 'পণ্যটি আর্কাইভ করা। সম্পাদনার আগে পুনরুদ্ধার করুন।' %></div><% } %>
   <div class="alert alert-info"><%= locale === 'en' ? 'SKU/barcode, warehouse/vendor stock, reservations, approval state, and variant rows are intentionally read-only here. Price edits update only the parent product; variant-specific prices remain unchanged.' : 'SKU/barcode, গুদাম/বিক্রেতার স্টক, রিজার্ভেশন, অনুমোদন অবস্থা এবং ভ্যারিয়েন্ট এখানে অপরিবর্তিত থাকবে। মূল পণ্যের দাম বদলালেও ভ্যারিয়েন্টের আলাদা দাম বদলাবে না।' %></div>
+  <section class="card shadow-sm mt-3"><div class="card-body">
+    <h2 class="h6 fw-bold"><%= locale === 'en' ? 'Replacement guarantee (digital goods)' : 'রিপ্লেসমেন্ট গ্যারান্টি (ডিজিটাল গুডস)' %></h2>
+    <form method="post" action="/admin/digital-warranty/<%= product.id %>" class="row g-2 align-items-end">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="col-sm-3"><label class="form-label small"><%= locale === 'en' ? 'Days (0 = none)' : 'দিন (০ = নেই)' %></label><input type="number" name="warranty_days" min="0" max="365" value="<%= Number(product.warranty_days || 0) %>" class="form-control"></div>
+      <div class="col-sm-6"><label class="form-label small"><%= locale === 'en' ? 'Shown on the product' : 'পণ্যে যা দেখাবে' %></label><input type="text" name="warranty_note" maxlength="300" value="<%= product.warranty_note || '' %>" class="form-control" placeholder="30 দিনের রিপ্লেসমেন্ট গ্যারান্টি"></div>
+      <div class="col-sm-3"><button class="btn btn-primary w-100"><%= locale === 'en' ? 'Save' : 'সেভ করুন' %></button></div>
+    </form>
+  </div></section>
+
   <section class="card shadow-sm"><div class="card-header"><h2 class="h5 mb-0"><%= locale === 'en' ? 'Catalog details' : 'ক্যাটালগের বিবরণ' %></h2></div><div class="card-body">
     <form method="post" action="/admin/phase06/products/<%= product.id %>" class="row g-3" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">

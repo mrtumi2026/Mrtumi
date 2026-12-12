@@ -1,0 +1,33 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/head', { title: 'Red flags' }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<div class="content-page"><div class="content">
+  <h4 class="fw-bold mb-1"><%= L('Digital goods: red flags', 'ডিজিটাল গুডস: রেড ফ্ল্যাগ') %></h4>
+  <p class="text-muted small"><%= L('A seller who does not replace a broken service in time is flagged and cannot sell anything until the problem is solved.', 'যে বিক্রেতা সময়মতো নষ্ট সার্ভিস বদলে দেয় না, সে ফ্ল্যাগ হয় এবং সমস্যা মেটার আগে কিছু বিক্রি করতে পারে না।') %></p>
+  <% if (flash && flash.error) { %><div class="alert alert-danger"><%= flash.error %></div><% } %>
+  <% if (flash && flash.success) { %><div class="alert alert-success"><%= flash.success %></div><% } %>
+  <form method="post" action="/admin/digital-flags/hours" class="row g-2 align-items-end mb-3" style="max-width:420px">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="col"><label class="form-label small fw-semibold"><%= L('Hours to replace after a request', 'অনুরোধের পর বদলে দেওয়ার সময় (ঘণ্টা)') %></label>
+      <input type="number" name="hours" min="1" max="240" value="<%= hours %>" class="form-control"></div>
+    <div class="col-auto"><button class="btn btn-primary"><%= L('Save', 'সেভ করুন') %></button></div>
+  </form>
+  <div class="table-responsive bg-white border rounded-3"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th><%= L('Seller', 'বিক্রেতা') %></th><th><%= L('Order', 'অর্ডার') %></th><th><%= L('Reason', 'কারণ') %></th><th><%= L('Date', 'তারিখ') %></th><th></th></tr></thead>
+    <tbody>
+    <% flags.forEach(function (f) { %>
+      <tr>
+        <td><%= f.actor_type === 'vendor' ? (f.actor_name || ('#' + f.actor_id)) : L('Admin', 'অ্যাডমিন') %></td>
+        <td><% if (f.order_id) { %><a href="/admin/digital-orders/<%= f.order_id %>"><%= f.invoice_no %></a><% } %></td>
+        <td class="small"><%= f.reason %></td>
+        <td class="small"><%= new Date(f.created_at).toLocaleString('en-GB') %></td>
+        <td class="text-end"><% if (!f.resolved_at) { %>
+          <form method="post" action="/admin/digital-flags/<%= f.id %>/resolve" onsubmit="return confirm('<%= L('Clear this flag?', 'ফ্ল্যাগ তুলে নেবেন?') %>')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-danger"><%= L('Clear', 'তুলে নিন') %></button></form>
+        <% } else { %><span class="text-muted small"><%= L('Cleared', 'পরিষ্কার') %></span><% } %></td>
+      </tr>
+    <% }); %>
+    <% if (!flags.length) { %><tr><td colspan="5" class="text-muted text-center py-4"><%= L('No red flags.', 'কোনো রেড ফ্ল্যাগ নেই।') %></td></tr><% } %>
+    </tbody></table></div>
+</div></div>
+<%- include('partials/footer') %>

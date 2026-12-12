@@ -46,7 +46,8 @@ async function loadOrder(tx, orderId) {
 /** The product line of a digital order and who has to fulfil it (a seller's shop, or the store itself). */
 async function orderSeller(tx, orderId) {
   const row = await client(tx).queryOne(
-    `SELECT oi.product_id,p.vendor_id,p.warranty_days,p.warranty_note FROM order_items oi JOIN products p ON p.id=oi.product_id
+    `SELECT oi.product_id,p.vendor_id,COALESCE(o.warranty_days_snapshot,p.warranty_days) AS warranty_days,COALESCE(o.warranty_note_snapshot,p.warranty_note) AS warranty_note
+      FROM order_items oi JOIN products p ON p.id=oi.product_id JOIN orders o ON o.id=oi.order_id
       WHERE oi.order_id=? ORDER BY oi.id LIMIT 1`, [num(orderId)]);
   if (!row) throw new NotFoundError('Order line not found.');
   return {
@@ -56,6 +57,40 @@ async function orderSeller(tx, orderId) {
     actorType: row.vendor_id ? 'vendor' : 'admin',
     actorId: row.vendor_id ? num(row.vendor_id) : null,
   };
+}
+
+/**
+ * Limits against fake, duplicate and repeated orders for digital goods. Digital orders cost the shop
+ * nothing to place, so a bot or a prankster can fill the admin queue; these limits keep that small.
+ */
+const LIMITS = Object.freeze({ openPerPhone: 3, openPerIp: 6, rejectedPerPhone24h: 3, rejectedPerIp24h: 6 });
+async function assertDigitalOrderAllowed(tx, { phone, ip = '', productId }) {
+  const db = client(tx);
+  const openSql = "o.fulfilment_type='digital' AND o.order_status NOT IN ('cancelled','failed','returned') AND o.payment_status IN ('unpaid','pending_verification')";
+  const byPhone = await db.queryOne(`SELECT COUNT(*) AS n, SUM(EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.product_id=?)) AS same
+    FROM orders o WHERE o.customer_phone=? AND ${openSql}`, [num(productId), String(phone)]);
+  if (num(byPhone?.same) > 0) throw new ConflictError('You already have an order for this item waiting for payment confirmation. Please wait for it to be checked.');
+  if (num(byPhone?.n) >= LIMITS.openPerPhone) throw new ConflictError('You have several digital orders waiting for payment confirmation. Please wait until they are checked.');
+  const clean = String(ip || '').slice(0, 64);
+  if (clean) {
+    const byIp = await db.queryOne(`SELECT COUNT(*) AS n FROM orders o WHERE o.client_ip=? AND ${openSql}`, [clean]);
+    if (num(byIp?.n) >= LIMITS.openPerIp) throw new ConflictError('Too many digital orders are waiting from this connection. Please try again later.');
+  }
+  // Payments the admin rejected (wrong or made-up TrxID) count against the phone and the connection for a day.
+  const rejPhone = await db.queryOne(`SELECT COUNT(*) AS n FROM order_payments p JOIN orders o ON o.id=p.order_id
+    WHERE o.customer_phone=? AND o.fulfilment_type='digital' AND p.status IN ('rejected','failed') AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR)`, [String(phone)]);
+  if (num(rejPhone?.n) >= LIMITS.rejectedPerPhone24h) throw new ConflictError('Too many payments could not be verified. Please contact support.');
+  if (clean) {
+    const rejIp = await db.queryOne(`SELECT COUNT(*) AS n FROM order_payments p JOIN orders o ON o.id=p.order_id
+      WHERE o.client_ip=? AND o.fulfilment_type='digital' AND p.status IN ('rejected','failed') AND p.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR)`, [clean]);
+    if (num(rejIp?.n) >= LIMITS.rejectedPerIp24h) throw new ConflictError('Too many payments could not be verified from this connection. Please contact support.');
+  }
+}
+
+/** Remembers the guarantee shown to the buyer when the order was placed. */
+async function stampWarranty(tx, orderId) {
+  await tx.execute(`UPDATE orders o JOIN order_items oi ON oi.id=(SELECT MIN(id) FROM order_items WHERE order_id=o.id) JOIN products p ON p.id=oi.product_id
+    SET o.warranty_days_snapshot=p.warranty_days,o.warranty_note_snapshot=p.warranty_note WHERE o.id=? AND o.fulfilment_type='digital'`, [num(orderId)]);
 }
 
 const paid = (order) => order.payment_status === 'paid';
@@ -260,6 +295,7 @@ async function hasOpenReplacement(tx, orderId) {
 }
 
 module.exports = {
+  stampWarranty, assertDigitalOrderAllowed, LIMITS,
   HOLD_HOURS, DEFAULT_REPLACE_HOURS, replaceHours, digitalProductIds, loadOrder, orderSeller,
   openRedFlag, assertSellerCanSell,
   postMessage, listMessages, unreadCount,

@@ -4,6 +4,8 @@ ALTER TABLE `products`
   ADD COLUMN `warranty_days` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   ADD COLUMN `warranty_note` VARCHAR(300) NOT NULL DEFAULT '';
 ALTER TABLE `orders` ADD COLUMN `fulfilment_type` VARCHAR(16) NOT NULL DEFAULT 'physical';
+-- The guarantee promised at the time of sale; a later product edit must not change it.
+ALTER TABLE `orders` ADD COLUMN `warranty_days_snapshot` SMALLINT UNSIGNED NULL, ADD COLUMN `warranty_note_snapshot` VARCHAR(300) NULL;
 
 INSERT INTO `categories` (`name_bn`, `name_en`, `slug`, `icon`, `front_view`, `sort_order`, `status`, `is_digital`)
 SELECT 'ডিজিটাল গুডস', 'Digital Goods', 'digital-goods', '', 1, 90, 1, 1

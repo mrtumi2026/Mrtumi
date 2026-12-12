@@ -42,7 +42,7 @@ describe('Digital goods checkout', { skip: !MYSQL_HOST }, () => {
   const buy = (productId, extra = {}, opts = {}) => {
     seq += 1;
     return checkout.createOrder({ customer_name: 'Buyer', phone: `0171234${String(1000 + seq)}`, payment_method: 'bkash_manual', trx_id: `TRX${seq}ABC`, sender_number: '01712345999', ...extra },
-      { digitalMode: true, requestKey: `digital:test:${seq}-abcdefghij`, cart: [{ product_id: productId, qty: 1 }], clearSavedCart: false, ip: '10.0.0.1', ...opts });
+      { digitalMode: true, requestKey: `digital:test:${seq}-abcdefghij`, cart: [{ product_id: productId, qty: 1 }], clearSavedCart: false, ip: `10.1.0.${seq}`, ...opts });
   };
 
   test('a digital order has no address, no delivery charge, waits for payment and opens chat once confirmed', async () => {
@@ -88,5 +88,31 @@ describe('Digital goods checkout', { skip: !MYSQL_HOST }, () => {
       { digitalMode: true, requestKey: 'digital:test:same-key-0001', cart: [{ product_id: p, qty: 1 }], clearSavedCart: false, ip: '10.0.0.1' });
     assert.equal(replay.id, again.id);
     assert.ok(first.id);
+  });
+
+  test('fake and repeated digital orders are held back', async () => {
+    const a = await product(digitalCat); const b = await product(digitalCat); const c = await product(digitalCat); const d = await product(digitalCat);
+    const phone = '01799990001';
+    const first = await buy(a, { phone }, { ip: '10.9.0.1' });
+    // same item twice while the first waits for payment
+    await assert.rejects(buy(a, { phone }, { ip: '10.9.0.2' }), /already have an order for this item/);
+    await buy(b, { phone }, { ip: '10.9.0.3' }); await buy(c, { phone }, { ip: '10.9.0.4' });
+    await assert.rejects(buy(d, { phone }, { ip: '10.9.0.5' }), /several digital orders/);
+    // once the payment is confirmed the slot is free again
+    await manual.approveOrderManualPayment(first.id, { id: null });
+    await assert.doesNotReject(buy(d, { phone }, { ip: '10.9.0.6' }));
+    // one connection cannot fill the queue with different phones
+    for (let i = 0; i < 6; i += 1) await buy(await product(digitalCat), {}, { ip: '10.9.9.9' });
+    await assert.rejects(buy(await product(digitalCat), {}, { ip: '10.9.9.9' }), /Too many digital orders/);
+    // coupons are not for digital goods
+    await assert.rejects(buy(await product(digitalCat), { coupon_code: 'SAVE10' }), /Coupons cannot/);
+    // made-up TrxIDs: three rejected payments lock the phone for the day
+    const bad = '01788880001';
+    for (let i = 0; i < 3; i += 1) {
+      const o = await buy(await product(digitalCat), { phone: bad }, { ip: `10.8.0.${i + 1}` });
+      await db.execute("UPDATE order_payments SET status='rejected' WHERE order_id=?", [o.id]);
+      await db.execute("UPDATE orders SET payment_status='rejected' WHERE id=?", [o.id]);
+    }
+    await assert.rejects(buy(await product(digitalCat), { phone: bad }, { ip: '10.8.0.9' }), /could not be verified/);
   });
 });

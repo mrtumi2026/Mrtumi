@@ -191,6 +191,10 @@ async function createOrder(input,options={}){
     }else if(digitalIds.size>0)throw new ConflictError('Digital goods are bought with the Buy now button on the product page.');
     for(const item of items){if(item.product&&item.product.vendor_id)await digitalGoods.assertSellerCanSell(tx,'vendor',item.product.vendor_id);}
     await orderRestriction.assertOrderAllowed(tx,{phone,ip,items,locale});
+    if(digitalMode){
+      if(String(input.coupon_code||'').trim())throw new ValidationError('Coupons cannot be used for digital goods.');
+      await digitalGoods.assertDigitalOrderAllowed(tx,{phone,ip,productId:items[0].productId});
+    }
     if(campaign){const offer=asSafeInteger(campaign.offer_price_paisa,'Campaign offer price');if(offer<1)throw new ConflictError('This campaign has no valid offer price.');items[0].unitPricePaisa=offer;items[0].lineTotalPaisa=offer*items[0].qty;if(!Number.isSafeInteger(items[0].lineTotalPaisa))throw new ValidationError('Campaign line total exceeds the safe calculation range.');}
     const subtotal=items.reduce((s,x)=>s+x.lineTotalPaisa,0);if(!Number.isSafeInteger(subtotal))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
     // The admin can switch on free delivery for one campaign.
@@ -307,6 +311,7 @@ async function createOrder(input,options={}){
       for(const item of subOrder.items)await tx.execute('INSERT INTO vendor_sub_order_items(vendor_sub_order_id,order_item_id,quantity) VALUES(?,?,?)',[insertedSubOrder.insertId,item.orderItemId,item.quantity]);
     }
     await require('./orderCostSnapshot').recordOrderCostsTx(tx,Number(order.insertId));
+    await require('../services/digitalGoodsService').stampWarranty(tx,Number(order.insertId));
     await tx.execute("INSERT INTO order_status_history (order_id,from_status,to_status,note,changed_by_user_id) VALUES (?,'','pending','Customer checkout submitted',NULL)",[order.insertId]);
     // Reserve only after the durable order and lines exist, in this same transaction.
     await lifecycle.reserveOrderInventoryTx(tx,Number(order.insertId),{type:'system'});
