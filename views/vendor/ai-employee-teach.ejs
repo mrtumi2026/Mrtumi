@@ -1,0 +1,69 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn);
+   const sourceLabel = { taught: L('You taught', 'আপনি শিখিয়েছেন'), seller_reply: L('From your reply', 'আপনার উত্তর থেকে'), page_history: L('From Page history', 'পেজের পুরনো কমেন্ট থেকে') }; %>
+<%- include('partials/layout-top', { title }) %>
+<link href="/backEnd/css/ai-employee.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-0"><%= L('Teach your employee', 'কর্মচারীকে শেখান') %></h1>
+    <p class="aie-muted mb-0"><%= L('Answers you give here are used again without any AI cost.', 'এখানে যা শেখাবেন, পরের বার কর্মচারী নিজেই সেই উত্তর দেবে। কোনো AI খরচ নেই।') %></p>
+  </div>
+  <a href="/vendor/ai-employee" class="btn btn-outline-secondary aie-btn"><i data-feather="arrow-left" aria-hidden="true"></i><%= L('Back', 'ফিরে যান') %></a>
+</div>
+
+<section class="aie-card" aria-labelledby="h-open">
+  <h2 id="h-open"><%= L('Questions it could not answer', 'যে প্রশ্নের উত্তর জানে না') %></h2>
+  <% if (!open.length) { %><p class="aie-muted mb-0"><%= L('Nothing waiting.', 'কিছু বাকি নেই।') %></p><% } %>
+  <% open.forEach((q) => { %>
+    <div class="border-bottom py-3">
+      <div class="aie-bubble customer"><%= q.customer_text || L('(photo or empty comment)', '(ছবি বা খালি কমেন্ট)') %></div>
+      <% if (q.action === 'alert') { %><span class="aie-pill warn"><%= L('Complaint: please contact this customer', 'অভিযোগ: কাস্টমারের সাথে যোগাযোগ করুন') %></span><% } %>
+      <form method="POST" action="/vendor/ai-employee/teach" class="mt-2" data-busy>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="event_id" value="<%= q.id %>" />
+        <label class="form-label small" for="ans<%= q.id %>"><%= L('Your answer (it will say this next time)', 'আপনার উত্তর (পরের বার এটাই বলবে)') %></label>
+        <textarea id="ans<%= q.id %>" name="answer" class="form-control" rows="2" maxlength="1000" required></textarea>
+        <div class="d-flex gap-2 mt-2 flex-wrap">
+          <button type="submit" class="btn btn-forest aie-btn"><%= L('Teach', 'শেখান') %></button>
+          <button type="submit" formaction="/vendor/ai-employee/questions/<%= q.id %>/close" formnovalidate class="btn btn-outline-secondary aie-btn" name="back" value="teach"><%= L('Done, no need to learn', 'হয়ে গেছে, শেখার দরকার নেই') %></button>
+        </div>
+      </form>
+    </div>
+  <% }) %>
+</section>
+
+<section class="aie-card" aria-labelledby="h-new">
+  <h2 id="h-new"><%= L('Teach a new answer', 'নতুন উত্তর শেখান') %></h2>
+  <form method="POST" action="/vendor/ai-employee/teach" data-busy>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <div class="row g-2">
+      <div class="col-md-5"><label class="form-label" for="nq"><%= L('If a customer says', 'কাস্টমার যদি বলে') %></label><input id="nq" name="question" class="form-control" maxlength="500" value="<%= typeof prefill !== 'undefined' ? prefill : '' %>" required placeholder="<%= L('e.g. Is the fabric cotton?', 'যেমন: কাপড় কি সুতি?') %>" /></div>
+      <div class="col-md-7"><label class="form-label" for="na"><%= L('Your employee answers', 'কর্মচারী বলবে') %></label><input id="na" name="answer" class="form-control" maxlength="1000" required placeholder="<%= L('e.g. Yes, 100% cotton.', 'যেমন: জি, ১০০% সুতি কাপড়।') %>" /></div>
+    </div>
+    <p class="aie-muted small mt-2 mb-2"><%= L('Do not write prices or stock here: those always come live from MR.TUMI.', 'এখানে দাম বা স্টক লিখবেন না: সেগুলো সবসময় MR.TUMI থেকে লাইভ আসে।') %></p>
+    <button type="submit" class="btn btn-forest aie-btn"><%= L('Save', 'সেভ করুন') %></button>
+  </form>
+</section>
+
+<section class="aie-card" aria-labelledby="h-known">
+  <h2 id="h-known"><%= L('What it knows', 'কর্মচারী যা জানে') %> <span class="aie-muted">(<%= knowledge.length %>)</span></h2>
+  <% if (knowledge.some((k) => k.status === 'review')) { %>
+    <div class="alert alert-warning py-2" role="status"><%= L('Answers marked "check" mention a price or stock from the past. Edit or delete them; until you approve, they are not used.', '"যাচাই করুন" চিহ্নিত উত্তরে পুরনো দাম বা স্টকের কথা আছে। ঠিক করুন বা মুছে দিন; অনুমোদন না দেওয়া পর্যন্ত এগুলো ব্যবহার হবে না।') %></div>
+  <% } %>
+  <% if (!knowledge.length) { %><p class="aie-muted mb-0"><%= L('Nothing yet.', 'এখনো কিছু নেই।') %></p><% } %>
+  <% knowledge.forEach((k) => { %>
+    <form method="POST" action="/vendor/ai-employee/teach/<%= k.id %>" class="border-bottom py-3" data-busy>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <div class="d-flex justify-content-between flex-wrap gap-2"><strong><%= k.question %></strong><span><span class="aie-pill"><%= sourceLabel[k.source] || k.source %></span><% if (k.status === 'review') { %> <span class="aie-pill warn"><%= L('Check', 'যাচাই করুন') %></span><% } %></span></div>
+      <label class="visually-hidden" for="ka<%= k.id %>"><%= L('Answer', 'উত্তর') %></label>
+      <textarea id="ka<%= k.id %>" name="answer" class="form-control mt-2" rows="2" maxlength="1000"><%= k.answer %></textarea>
+      <div class="d-flex gap-2 mt-2 flex-wrap">
+        <button type="submit" name="do" value="save" class="btn btn-forest aie-btn"><%= k.status === 'review' ? L('Approve', 'অনুমোদন দিন') : L('Save', 'সেভ করুন') %></button>
+        <button type="submit" name="do" value="off" class="btn btn-outline-secondary aie-btn"><%= L('Do not use', 'ব্যবহার করবে না') %></button>
+        <button type="submit" name="do" value="delete" class="btn btn-outline-danger aie-btn"><%= L('Delete', 'মুছুন') %></button>
+      </div>
+    </form>
+  <% }) %>
+</section>
+
+<script src="/js/busy-submit.js?v=<%= locals.assetV || '' %>" defer></script>
+<%- include('partials/layout-bottom') %>

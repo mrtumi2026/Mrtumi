@@ -1,0 +1,224 @@
+'use strict';
+
+/**
+ * MR.TUMI AI কর্মচারী: the seller's pages in the vendor panel, Facebook Login, and Meta's webhook.
+ * Works only on MySQL and only when META_APP_ID / META_APP_SECRET are set; otherwise the page explains that.
+ */
+const crypto = require('node:crypto');
+const express = require('express');
+const { env } = require('../config/env');
+const { requireVendor } = require('../middleware/auth');
+const { requireCsrf } = require('../middleware/csrf');
+const { createRateLimiter } = require('../middleware/rateLimit');
+const { asyncHandler } = require('../utils/asyncHandler');
+const { encryptProviderToken, decryptProviderToken } = require('../utils/providerTokenSecurity');
+const { logger } = require('../utils/logger');
+const repo = require('../repositories/sellerAiRepository');
+const employee = require('../services/sellerBot/employee');
+const brain = require('../services/sellerBot/brain');
+const graph = require('../services/sellerBot/graph');
+
+const router = express.Router();
+const mysqlActive = () => env.db.client === 'mysql';
+const origin = () => (/^https:\/\//.test(env.appUrl) ? env.appUrl.replace(/\/+$/, '') : '');
+const redirectUri = () => `${origin()}/vendor/ai-employee/callback`;
+const L = (req, en, bn) => (req.locale === 'en' ? en : bn);
+const id = (value) => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : null; };
+
+// ── Meta webhook: signed server-to-server calls, mounted before sessions ──
+const webhook = express.Router();
+webhook.get('/webhooks/meta', (req, res) => {
+  const token = env.meta.webhookVerifyToken;
+  const given = String(req.query['hub.verify_token'] || '');
+  const same = token && given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+  if (req.query['hub.mode'] === 'subscribe' && same) return res.type('text/plain').send(String(req.query['hub.challenge'] || '').slice(0, 200));
+  return res.sendStatus(403);
+});
+webhook.post('/webhooks/meta', (req, res) => {
+  if (!mysqlActive() || !employee.featureReady()) return res.sendStatus(404);
+  if (!graph.validSignature(req.rawBody, req.get('x-hub-signature-256'), env.meta.appSecret)) return res.sendStatus(401);
+  // Meta wants a quick 200; the work continues after the answer.
+  res.sendStatus(200);
+  setImmediate(() => { employee.handleWebhook(req.body).catch((error) => logger.warn('Seller AI webhook failed', { problem: error.safe ? error.message : 'unexpected' })); });
+  return undefined;
+});
+
+// ── Seller pages ──
+// Open to a newly registered seller too (pending approval): the employee can be hired and start learning at once.
+async function sellerOnly(req, res, next) {
+  if (!mysqlActive()) return res.redirect('/vendor/dashboard');
+  try {
+    const vendor = await require('../db/mysqlPool').queryOne('SELECT id, shop_name, status, lifecycle_status FROM vendors WHERE id=?', [req.session.vendorUser.id]);
+    if (!vendor || Number(vendor.status) !== 1 || !['pending', 'active', 'action_required'].includes(vendor.lifecycle_status)) return res.redirect('/vendor/onboarding');
+    req.aiVendor = vendor;
+    return next();
+  } catch (error) { return next(error); }
+}
+const gate = [requireVendor, sellerOnly];
+const writeLimiter = createRateLimiter({ keyPrefix: 'seller_ai_write', windowMs: 60 * 60 * 1000, max: 300, keyGenerator: (req) => String(req.session.vendorUser.id) });
+
+router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
+  const vendorId = req.aiVendor.id;
+  const me = await repo.ensureEmployee(vendorId);
+  const [counts, open, events, posts, site] = await Promise.all([
+    repo.countKnowledge(vendorId), repo.openQuestions(vendorId, 20), repo.recentEvents(vendorId, 30), repo.listPosts(vendorId, 20), repo.siteFacts(res.locals.siteSettings || {}),
+  ]);
+  const ready = brain.readiness({ employee: me, activeKnowledge: counts.active, reviewKnowledge: counts.review, openQuestions: open.length, site });
+  const testResult = req.session.aiTest || null;
+  delete req.session.aiTest;
+  const pages = (req.session.aiPages && req.session.aiPages.until > Date.now()) ? req.session.aiPages.list.map(({ id: pid, name }) => ({ id: pid, name })) : [];
+  res.render('vendor/ai-employee', {
+    title: L(req, 'AI Employee', 'AI কর্মচারী'), me, counts, open, events, posts, site, ready, pages,
+    featureReady: employee.featureReady(), publicAddress: Boolean(origin()), vendorActive: req.aiVendor.lifecycle_status === 'active',
+    testResult,
+  });
+}));
+
+router.post('/vendor/ai-employee/settings', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  await repo.ensureEmployee(req.aiVendor.id);
+  await repo.saveSettings(req.aiVendor.id, req.body);
+  req.flash('success', L(req, 'Settings saved.', 'সেটিংস সেভ হয়েছে।'));
+  res.redirect('/vendor/ai-employee#settings');
+}));
+
+router.post('/vendor/ai-employee/switch', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const on = req.body.on === '1';
+  await repo.setSwitch(req.aiVendor.id, on);
+  req.flash('success', on ? L(req, 'Your employee is answering now.', 'কর্মচারী এখন উত্তর দিচ্ছে।') : L(req, 'Your employee is resting. You answer yourself.', 'কর্মচারী বিশ্রামে। এখন আপনি নিজে উত্তর দেবেন।'));
+  res.redirect('/vendor/ai-employee');
+}));
+
+router.post('/vendor/ai-employee/mode', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const live = req.body.mode === 'live';
+  if (live) {
+    const me = await repo.getEmployee(req.aiVendor.id);
+    if (!me || !me.exam_passed_at) { req.flash('error', L(req, 'Pass the test-chat exam first.', 'আগে পরীক্ষার চ্যাটে পাস করতে হবে।')); return res.redirect('/vendor/ai-employee#exam'); }
+  }
+  await repo.setMode(req.aiVendor.id, live ? 'live' : 'shadow');
+  req.flash('success', live ? L(req, 'Your employee will now reply to customers.', 'এখন থেকে কর্মচারী কাস্টমারকে নিজে উত্তর দেবে।') : L(req, 'Practice mode: replies are only shown to you.', 'অনুশীলন মোড: উত্তর শুধু আপনাকে দেখাবে, কাস্টমারকে পাঠাবে না।'));
+  return res.redirect('/vendor/ai-employee');
+}));
+
+router.post('/vendor/ai-employee/exam/start', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  await employee.startExam(req.aiVendor.id);
+  res.redirect('/vendor/ai-employee#exam');
+}));
+router.post('/vendor/ai-employee/exam/:index/mark', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const result = await employee.markExam(req.aiVendor.id, req.params.index, req.body.ok === '1');
+  if (result.passed) req.flash('success', L(req, 'Passed! You can now let your employee reply to customers.', 'পাস করেছে! এখন কর্মচারীকে কাস্টমারের উত্তর দেওয়া চালু করতে পারেন।'));
+  res.redirect('/vendor/ai-employee#exam');
+}));
+
+router.post('/vendor/ai-employee/test', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const text = String(req.body.message || '').trim().slice(0, 500);
+  if (text) {
+    const answer = await employee.testChat(req.aiVendor.id, text);
+    req.session.aiTest = { question: text, answer: answer.text, privateText: answer.privateText, action: answer.action, source: answer.source, intent: answer.intent };
+  }
+  res.redirect('/vendor/ai-employee#test-chat');
+}));
+
+// Facebook Login: the seller allows MR.TUMI to work on their Page. A Page link alone cannot give this access.
+router.get('/vendor/ai-employee/connect', gate, (req, res) => {
+  if (!employee.featureReady() || !origin()) { req.flash('error', L(req, 'Facebook connection is not switched on yet.', 'ফেসবুক সংযোগ এখনো চালু হয়নি।')); return res.redirect('/vendor/ai-employee'); }
+  const state = crypto.randomBytes(24).toString('hex');
+  req.session.aiOauthState = { state, until: Date.now() + 10 * 60 * 1000 };
+  return res.redirect(graph.loginUrl({ appId: env.meta.appId, redirectUri: redirectUri(), state }));
+});
+
+router.get('/vendor/ai-employee/callback', gate, asyncHandler(async (req, res) => {
+  const saved = req.session.aiOauthState; delete req.session.aiOauthState;
+  const state = String(req.query.state || '');
+  if (!saved || saved.until < Date.now() || state.length !== saved.state.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(saved.state))) {
+    req.flash('error', L(req, 'The Facebook step expired. Please try again.', 'ফেসবুকের ধাপের সময় শেষ। আবার চেষ্টা করুন।')); return res.redirect('/vendor/ai-employee');
+  }
+  if (!req.query.code) { req.flash('error', L(req, 'Facebook permission was not given.', 'ফেসবুকে অনুমতি দেওয়া হয়নি।')); return res.redirect('/vendor/ai-employee'); }
+  try {
+    const userToken = await graph.exchangeCode({ appId: env.meta.appId, appSecret: env.meta.appSecret, redirectUri: redirectUri(), code: String(req.query.code) });
+    const pages = await graph.listPages({ userToken, appSecret: env.meta.appSecret });
+    if (!pages.length) { req.flash('error', L(req, 'No Page was shared. Choose your shop Page in the Facebook window.', 'কোনো পেজ শেয়ার করা হয়নি। ফেসবুকের জানালায় আপনার দোকানের পেজটি বেছে নিন।')); return res.redirect('/vendor/ai-employee'); }
+    req.session.aiPages = { until: Date.now() + 10 * 60 * 1000, list: pages.map((p) => ({ ...p, token: encryptProviderToken(p.token) })) };
+  } catch (error) {
+    logger.warn('Seller AI Facebook login failed', { vendorId: req.aiVendor.id, problem: error.safe ? error.message : 'unexpected' });
+    req.flash('error', L(req, 'Facebook did not answer. Please try again.', 'ফেসবুক উত্তর দেয়নি। আবার চেষ্টা করুন।'));
+  }
+  return res.redirect('/vendor/ai-employee#connect');
+}));
+
+router.post('/vendor/ai-employee/pick', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const stash = req.session.aiPages;
+  const page = stash && stash.until > Date.now() ? stash.list.find((p) => p.id === String(req.body.page_id || '')) : null;
+  if (!page) { req.flash('error', L(req, 'Please connect with Facebook again.', 'আবার ফেসবুক দিয়ে কানেক্ট করুন।')); return res.redirect('/vendor/ai-employee'); }
+  const owner = await repo.pageOwner(page.id);
+  if (owner && owner !== req.aiVendor.id) { req.flash('error', L(req, 'This Page is already connected to another MR.TUMI shop.', 'এই পেজটি MR.TUMI-র অন্য একটি দোকানের সাথে যুক্ত।')); return res.redirect('/vendor/ai-employee'); }
+  const token = decryptProviderToken(page.token);
+  try {
+    await graph.subscribePage({ pageId: page.id, token, appSecret: env.meta.appSecret });
+  } catch (error) {
+    req.flash('error', L(req, 'Facebook did not let us watch this Page. Check that you are an admin of it.', 'ফেসবুক এই পেজে কাজ করার অনুমতি দেয়নি। আপনি পেজের অ্যাডমিন কিনা দেখুন।'));
+    return res.redirect('/vendor/ai-employee');
+  }
+  await repo.ensureEmployee(req.aiVendor.id);
+  await repo.connectPage(req.aiVendor.id, { ...page, token });
+  delete req.session.aiPages;
+  // First job: read the Page. Runs in the background; the page shows progress.
+  setImmediate(() => { employee.runStudy(req.aiVendor.id).catch(() => {}); });
+  req.flash('success', L(req, `Connected to ${page.name}. Your employee is now reading the Page.`, `${page.name} যুক্ত হয়েছে। কর্মচারী এখন পেজের পুরনো পোস্ট ও কমেন্ট পড়ছে।`));
+  return res.redirect('/vendor/ai-employee');
+}));
+
+router.post('/vendor/ai-employee/restudy', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const me = await repo.getEmployee(req.aiVendor.id);
+  if (me && me.connection_status === 'connected' && me.study_status !== 'studying') setImmediate(() => { employee.runStudy(req.aiVendor.id).catch(() => {}); });
+  req.flash('success', L(req, 'Reading the Page again.', 'পেজ আবার পড়া শুরু হয়েছে।'));
+  res.redirect('/vendor/ai-employee');
+}));
+
+router.post('/vendor/ai-employee/disconnect', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const me = await repo.getWorkingEmployee(req.aiVendor.id);
+  if (me && me.page_id && me.token) await graph.unsubscribePage({ pageId: me.page_id, token: me.token, appSecret: env.meta.appSecret }).catch(() => {});
+  await repo.disconnectPage(req.aiVendor.id);
+  req.flash('success', L(req, 'Page disconnected. Nothing more will be posted or answered.', 'পেজ বিচ্ছিন্ন হয়েছে। আর কোনো পোস্ট বা উত্তর যাবে না।'));
+  res.redirect('/vendor/ai-employee');
+}));
+
+router.post('/vendor/ai-employee/posts/:id/approve', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const result = await employee.publishDraft(req.aiVendor.id, id(req.params.id), { caption: req.body.caption });
+  req.flash(result === 'posted' ? 'success' : 'error', result === 'posted' ? L(req, 'Posted on your Page.', 'আপনার পেজে পোস্ট হয়েছে।') : L(req, 'Could not post. Try again later.', 'পোস্ট করা যায়নি। পরে আবার চেষ্টা করুন।'));
+  res.redirect('/vendor/ai-employee#posts');
+}));
+router.post('/vendor/ai-employee/posts/:id/reject', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const post = await repo.getPost(req.aiVendor.id, id(req.params.id));
+  if (post && post.status === 'draft') await repo.updatePost(req.aiVendor.id, post.id, { status: 'rejected' });
+  res.redirect('/vendor/ai-employee#posts');
+}));
+
+// ── Teach page: answers the seller gives are memory, used without AI tokens ──
+router.get('/vendor/ai-employee/teach', gate, asyncHandler(async (req, res) => {
+  await repo.ensureEmployee(req.aiVendor.id);
+  const [open, knowledge] = await Promise.all([repo.openQuestions(req.aiVendor.id, 100), repo.listKnowledge(req.aiVendor.id)]);
+  res.render('vendor/ai-employee-teach', { title: L(req, 'Teach your employee', 'কর্মচারীকে শেখান'), open, knowledge, prefill: String(req.query.q || '').slice(0, 200) });
+}));
+router.post('/vendor/ai-employee/teach', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const result = await employee.teachAnswer(req.aiVendor.id, { eventId: id(req.body.event_id), question: req.body.question, answer: req.body.answer });
+  req.flash(result.ok ? 'success' : 'error', result.ok ? L(req, 'Learned. Next time it answers by itself.', 'শিখে নিয়েছে। পরের বার নিজেই উত্তর দেবে।') : L(req, 'Write both the question and the answer.', 'প্রশ্ন ও উত্তর দুটোই লিখুন।'));
+  res.redirect('/vendor/ai-employee/teach');
+}));
+router.post('/vendor/ai-employee/teach/:id', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const knowledgeId = id(req.params.id);
+  if (req.body.do === 'delete') await repo.deleteKnowledge(req.aiVendor.id, knowledgeId);
+  else {
+    const answer = brain.stripPii(String(req.body.answer || '')).trim().slice(0, 1000);
+    await repo.updateKnowledge(req.aiVendor.id, knowledgeId, { answer: answer.length >= 2 ? answer : undefined, status: req.body.do === 'off' ? 'off' : 'active' });
+  }
+  req.flash('success', L(req, 'Saved.', 'সেভ হয়েছে।'));
+  res.redirect('/vendor/ai-employee/teach');
+}));
+router.post('/vendor/ai-employee/questions/:id/close', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+  const eventId = id(req.params.id);
+  if (eventId) await repo.resolveEvent(req.aiVendor.id, eventId);
+  res.redirect(req.body.back === 'teach' ? '/vendor/ai-employee/teach' : '/vendor/ai-employee');
+}));
+
+module.exports = router;
+module.exports.webhook = webhook;

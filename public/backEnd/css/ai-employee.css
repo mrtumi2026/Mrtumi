@@ -1,0 +1,23 @@
+/* MR.TUMI AI কর্মচারী pages. Colours from DESIGN.md (green-700 primary, green-50 tint, red-600 alerts). */
+.aie-card { background: #fff; border: 1px solid #DCEBD8; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+.aie-card h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: .75rem; color: #303B3D; }
+.aie-muted { color: #5b6669; font-size: .9rem; }
+.aie-btn { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; }
+.aie-meter { appearance: none; height: 14px; border: 0; border-radius: 7px; background: #EEF5EC; overflow: hidden; }
+.aie-meter::-webkit-progress-bar { background: #EEF5EC; border-radius: 7px; }
+.aie-meter::-webkit-progress-value { background: #346E2D; border-radius: 7px; }
+.aie-meter::-moz-progress-bar { background: #346E2D; border-radius: 7px; }
+.aie-grow { min-width: 220px; }
+.aie-steps { list-style: none; padding: 0; margin: .75rem 0 0; }
+.aie-steps li { display: flex; gap: .5rem; align-items: flex-start; padding: .25rem 0; }
+.aie-steps .done { color: #346E2D; }
+.aie-steps .todo { color: #8a6d00; }
+.aie-bubble { border-radius: 12px; padding: .6rem .8rem; margin: .35rem 0; max-width: 90%; white-space: pre-wrap; word-break: break-word; }
+.aie-bubble.customer { background: #f1f3f4; }
+.aie-bubble.bot { background: #EEF5EC; margin-left: auto; }
+.aie-pill { display: inline-block; font-size: .78rem; border-radius: 999px; padding: .1rem .55rem; background: #EEF5EC; color: #2E6128; }
+.aie-pill.warn { background: #fdecec; color: #C00E0E; }
+.aie-table td, .aie-table th { vertical-align: top; font-size: .9rem; }
+.aie-switch { min-width: 44px; min-height: 24px; }
+@media (max-width: 576px) { .aie-btn { width: 100%; justify-content: center; } }
+.form-switch .form-check-label { margin-left: .4rem; }
