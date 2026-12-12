@@ -37,7 +37,7 @@
       <% } else if (!gateways.length) { %>
         <div class="alert alert-warning"><%= en ? 'Online payment is not set up yet.' : 'অনলাইন পেমেন্ট এখনও চালু হয়নি।' %></div>
       <% } else { %>
-      <form method="post" action="/digital/buy" class="border rounded-4 p-3 bg-white" id="dgForm" novalidate>
+      <form method="post" action="/digital/buy" class="border rounded-4 p-3 bg-white" id="dgForm" data-checkout-account novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="product_id" value="<%= product.id %>">
         <input type="hidden" name="digital_request_key" value="<%= requestKey %>">
@@ -56,6 +56,7 @@
             <input class="form-control" id="dgName" name="customer_name" maxlength="191" required value="<%= customer ? customer.name : '' %>" autocomplete="name"></div>
           <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgPhone"><%= en ? 'Mobile number *' : 'মোবাইল নম্বর *' %></label>
             <input class="form-control" id="dgPhone" name="phone" type="tel" maxlength="20" required value="<%= customer ? customer.phone : '' %>" autocomplete="tel" placeholder="01XXXXXXXXX"></div>
+          <%- include('partials/account-password', { fieldId: 'dgAccountPassword', columnClass: 'col-12' }) %>
         </div>
         <fieldset class="mb-2"><legend class="form-label small fw-semibold"><%= en ? 'Pay with' : 'পেমেন্ট মাধ্যম' %></legend>
           <% gateways.forEach(function (g, i) { const inst = en ? (g.instructions || '') : (g.instructions_bn || g.instructions || ''); %>

@@ -49,7 +49,7 @@ test('password tries are rate limited before the password is compared', async ()
 
 test('every order route passes the proven account and the database layer enforces it', () => {
   const routes = read('src/routes/storefront.js');
-  assert.equal((routes.match(/checkoutAccount\.resolveCheckoutAccount/g) || []).length, 3);
+  assert.equal((routes.match(/checkoutAccount\.resolveCheckoutAccount/g) || []).length, 4);
   assert.match(read('src/repositories/checkoutRepository.js'), /Number\(verifiedAccountId\)!==Number\(owner\.id\)\)throw new AccountPasswordError/);
 });
 
