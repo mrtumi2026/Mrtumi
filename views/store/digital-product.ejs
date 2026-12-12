@@ -26,7 +26,7 @@
         <li>✔ <%= en ? 'Nothing to deliver: no address needed.' : 'কোনো ডেলিভারি নেই, ঠিকানা লাগবে না।' %></li>
         <li>✔ <%= en ? 'Pay first. After we confirm your payment, a chat opens and we hand over your service there.' : 'আগে পেমেন্ট করুন। পেমেন্ট নিশ্চিত হলে চ্যাট খুলবে, সেখানেই আপনাকে সার্ভিস বুঝিয়ে দেওয়া হবে।' %></li>
         <% if (warrantyDays > 0) { %>
-          <li>🛡 <strong><%= en ? warrantyDays + '-day replacement guarantee' : warrantyDays + ' দিনের রিপ্লেসমেন্ট গ্যারান্টি' %></strong><% if (warrantyNote) { %>: <%= warrantyNote %><% } %></li>
+          <li>🛡 <strong><%= warrantyNote ? warrantyNote : (en ? warrantyDays + '-day replacement guarantee' : warrantyDays + ' দিনের রিপ্লেসমেন্ট গ্যারান্টি') %></strong></li>
         <% } else { %>
           <li>ℹ <%= en ? 'No replacement guarantee on this product.' : 'এই পণ্যে রিপ্লেসমেন্ট গ্যারান্টি নেই।' %></li>
         <% } %>

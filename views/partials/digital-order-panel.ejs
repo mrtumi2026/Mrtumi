@@ -9,7 +9,7 @@
 <section class="card mb-3"><div class="card-body">
   <h2 class="h6 fw-bold mb-2"><%= T('Your service', 'আপনার সার্ভিস') %> · <%= product.name %></h2>
   <% if (warranty.days > 0) { %>
-    <p class="small mb-2">🛡 <strong><%= T(warranty.days + '-day replacement guarantee', warranty.days + ' দিনের রিপ্লেসমেন্ট গ্যারান্টি') %></strong><% if (warranty.note) { %>: <%= warranty.note %><% } %></p>
+    <p class="small mb-2">🛡 <strong><%= warranty.note ? warranty.note : T(warranty.days + '-day replacement guarantee', warranty.days + ' দিনের রিপ্লেসমেন্ট গ্যারান্টি') %></strong></p>
   <% } else { %>
     <p class="small text-muted mb-2"><%= T('No replacement guarantee on this product.', 'এই পণ্যে রিপ্লেসমেন্ট গ্যারান্টি নেই।') %></p>
   <% } %>
