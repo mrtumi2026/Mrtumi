@@ -93,6 +93,9 @@ function policyForAdminRoute(method, pathname) {
   if (has(path,'/admin/campaign')) return { key:'content.manage', audit:write };
   if (has(path,'/admin/settings') || has(path,'/admin/sale-notification') || has(path,'/admin/contact/manage') || has(path,'/admin/email-setting') || has(path,'/admin/fraud-settings') || has(path,'/admin/order-restriction-settings') || has(path,'/admin/facebook-capi') || has(path,'/admin/gemini-ai') || has(path,'/admin/social-login') || has(path,'/admin/cron-jobs') || has(path,'/admin/tag-manager') || has(path,'/admin/pixels') || has(path,'/admin/tiktok-pixels') || has(path,'/admin/facebook-page') || has(path,'/admin/popup') || has(path,'/admin/seo-settings') || has(path,'/admin/sitemap') || has(path,'/admin/license-info') || has(path,'/admin/updates')) return { key:'settings.manage', audit:write };
 
+  // Digital goods: orders, red flags, and the guarantee shown on a product.
+  if (has(path,'/admin/digital-orders') || has(path,'/admin/digital-flags')) return { key:'orders.manage', audit:write };
+  if (has(path,'/admin/digital-warranty')) return { key:'catalog.manage', audit:write };
   return { key:null, audit:write, unmapped:true };
 }
 

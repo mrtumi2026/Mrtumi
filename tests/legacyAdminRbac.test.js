@@ -56,3 +56,13 @@ test('the reseller bonus admin pages are mapped to resellers.manage', () => {
     assert.ok(authorize(method, path, ['products.view']), `${path} must refuse staff without resellers.manage`);
   }
 });
+
+test('digital goods admin routes have an explicit permission policy', () => {
+  const { policyForAdminRoute } = require('../src/middleware/legacyAdminRbac');
+  for (const [m, p, k] of [['GET', '/admin/digital-orders', 'orders.manage'], ['POST', '/admin/digital-orders/5/deliver', 'orders.manage'],
+    ['GET', '/admin/digital-flags', 'orders.manage'], ['POST', '/admin/digital-flags/hours', 'orders.manage'], ['POST', '/admin/digital-warranty/9', 'catalog.manage']]) {
+    const policy = policyForAdminRoute(m, p);
+    assert.equal(policy.unmapped, undefined, p);
+    assert.equal(policy.key, k, p);
+  }
+});
