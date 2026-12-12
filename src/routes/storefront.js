@@ -656,7 +656,7 @@ router.get(
         const gateways = (await checkoutRepo.listCheckoutMethods()).filter((g) => g.code !== 'cod');
         if (!req.session.digitalRequestKey) req.session.digitalRequestKey = crypto.randomBytes(24).toString('hex');
         return res.render('store/digital-product', {
-          product, gateways, customer: req.customerUser || null,
+          product, relatedProducts, gateways, customer: req.customerUser || null,
           warrantyDays: Number(w?.warranty_days || 0), warrantyNote: String(w?.warranty_note || ''),
           requestKey: req.session.digitalRequestKey, csrfToken: req.csrfToken(),
           pageMeta: { title: product.name, description: (product.short_desc || product.name).slice(0, 160), canonicalUrl: `${baseUrl}${safeProductPath(product)}`, ogType: 'product', ogImage: product.image.startsWith('http') ? product.image : `${baseUrl}${product.image}`, jsonLd },

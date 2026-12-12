@@ -96,5 +96,18 @@
   </div>
 
   <% if (product.description) { %><section class="mt-4"><h2 class="h5"><%= en ? 'About this service' : 'এই সার্ভিস সম্পর্কে' %></h2><div class="text-muted" style="white-space:pre-line"><%= product.description %></div></section><% } %>
+
+  <% if (typeof relatedProducts !== 'undefined' && relatedProducts && relatedProducts.length) { %>
+    <section class="mt-4" aria-label="<%= en ? 'Related products' : 'সম্পর্কিত পণ্য' %>">
+      <h2 class="h5 fw-bold mb-3">🛒 <%= en ? 'Related products' : 'সম্পর্কিত পণ্য' %></h2>
+      <div class="row home-cards">
+        <% relatedProducts.slice(0, 12).forEach(function(rp) { %>
+          <div class="col-4 col-md-3 col-lg-2">
+            <%- include('partials/product-card', { p: rp, showStockMeta: false, compact: true }) %>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
 </main>
 <%- include('partials/footer') %>
