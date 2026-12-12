@@ -15,6 +15,7 @@ const STATUS = {
 const PAYMENT_METHOD = {
   cod: ['ক্যাশ অন ডেলিভারি', 'Cash on delivery'], bkash_manual: ['বিকাশ সেন্ড মানি', 'bKash Send Money'],
   nagad_manual: ['নগদ সেন্ড মানি', 'Nagad Send Money'], rocket_manual: ['রকেট সেন্ড মানি', 'Rocket Send Money'],
+  bangla_qr_manual: ['বাংলা QR', 'Bangla QR'],
   wallet: ['ওয়ালেট', 'Wallet'],
 };
 const PAYMENT_STATUS = {

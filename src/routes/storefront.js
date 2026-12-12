@@ -1079,7 +1079,43 @@ router.post('/api/checkout/account-check', accountCheckLimiter, requireCsrf, asy
   return res.json({ success: true, passwordRequired: result.passwordRequired, passwordOk: result.passwordOk, message });
 }));
 
-// Digital goods: pay first (bKash, Nagad or Rocket), no address, no cart. One product per order.
+// Digital goods checkout page: same look as the normal checkout, one product, no address.
+async function digitalCheckoutLine(req) {
+  const productId = Number(req.query.product_id ?? req.body?.product_id);
+  const rawVariant = req.query.variant_id ?? req.body?.variant_id;
+  const variantId = rawVariant ? Number(rawVariant) : null;
+  if (!Number.isSafeInteger(productId) || productId < 1 || (variantId !== null && (!Number.isSafeInteger(variantId) || variantId < 1))) throw new ValidationError('Choose a valid product.');
+  const digitalGoods = require('../services/digitalGoodsService');
+  if (!(await digitalGoods.digitalProductIds(null, [productId])).has(productId)) throw new ValidationError('Choose a valid product.');
+  const quote = await checkoutRepo.quoteCart([{ product_id: productId, variant_id: variantId, qty: 1 }], { locale: req.locale });
+  return { productId, variantId, item: quote.items[0], subtotalPaisa: quote.subtotalPaisa };
+}
+
+router.get('/digital/checkout', asyncHandler(async (req, res) => {
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).send('Not available');
+  let line;
+  try { line = await digitalCheckoutLine(req); } catch (error) { return res.redirect('/category/digital-goods'); }
+  const gateways = (await checkoutRepo.listCheckoutMethods()).filter((g) => g.code !== 'cod');
+  if (!req.session.digitalRequestKey) req.session.digitalRequestKey = crypto.randomBytes(24).toString('hex');
+  res.set('Cache-Control', 'no-store');
+  return res.render('store/digital-checkout', {
+    line, gateways, customer: req.customerUser || null, requestKey: req.session.digitalRequestKey, csrfToken: req.csrfToken(),
+    pageMeta: { title: line.item.name, description: line.item.name, robots: 'noindex,nofollow' },
+  });
+}));
+
+router.post('/digital/apply-coupon', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).json({ success: false });
+  try {
+    const line = await digitalCheckoutLine(req);
+    const result = await checkoutRepo.validateCoupon(req.body.code, [{ product_id: line.productId, variant_id: line.variantId, qty: 1 }], { locale: req.locale });
+    return res.json({ success: true, code: result.code, discount: result.amount / 100, message: `Coupon applied: ৳${result.amount / 100}` });
+  } catch (error) {
+    return res.json({ success: false, message: localizeError(error?.message || 'Coupon is invalid.', req.locale) });
+  }
+}));
+
+// Digital goods: pay first (Bangla QR, bKash, Nagad or Rocket), no address, no cart. One product per order.
 router.post('/digital/buy', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
   if (!storefrontRepo.isMysqlMode()) return res.status(404).send('Not available');
   const rawKey = String(req.body.digital_request_key || '').trim();
@@ -1095,6 +1131,7 @@ router.post('/digital/buy', publicFormLimiter, requireCsrf, asyncHandler(async (
     payment_method: req.body.payment_method,
     trx_id: req.body.trx_id,
     sender_number: req.body.sender_number,
+    coupon_code: req.body.coupon_code,
   }, {
     digitalMode: true,
     locale: req.locale,

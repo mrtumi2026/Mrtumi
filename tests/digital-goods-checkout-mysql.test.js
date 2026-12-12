@@ -45,6 +45,27 @@ describe('Digital goods checkout', { skip: !MYSQL_HOST }, () => {
       { digitalMode: true, requestKey: `digital:test:${seq}-abcdefghij`, cart: [{ product_id: productId, qty: 1 }], clearSavedCart: false, ip: `10.1.0.${seq}`, ...opts });
   };
 
+  test('a digital order can use an admin coupon and pay by Bangla QR', async () => {
+    await db.execute("INSERT INTO coupons(code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status) VALUES('DG10','percent',10,0,NULL,5,0,UTC_TIMESTAMP()+INTERVAL 2 DAY,1)");
+    const p = await product(digitalCat);
+    const quote = await checkout.validateCoupon('dg10', [{ product_id: p, qty: 1 }]);
+    assert.equal(quote.amount, 9000);
+    // Bangla QR is off until a QR picture is uploaded
+    await assert.rejects(buy(p, { payment_method: 'bangla_qr_manual', coupon_code: 'DG10' }, { ip: '10.7.0.1' }));
+    await db.execute("UPDATE payment_gateways SET status=1,is_active=1,qr_image_url='/uploads/custom/test-qr.png',instructions='Scan the QR',instructions_bn='QR স্ক্যান করুন' WHERE code='bangla_qr_manual'");
+    const methods = await checkout.listCheckoutMethods();
+    assert.ok(methods.some((m) => m.code === 'bangla_qr_manual' && m.qr_image_url === '/uploads/custom/test-qr.png'));
+    const order = await buy(p, { payment_method: 'bangla_qr_manual', coupon_code: 'DG10' }, { ip: '10.7.0.2' });
+    const row = await db.queryOne('SELECT total_paisa,discount_paisa,fulfilment_type FROM orders WHERE id=?', [order.id]);
+    assert.equal(Number(row.total_paisa), 81000);
+    assert.equal(Number(row.discount_paisa), 9000);
+    const pay = await db.queryOne('SELECT gateway_code,status FROM order_payments WHERE order_id=?', [order.id]);
+    assert.equal(pay.gateway_code, 'bangla_qr_manual');
+    assert.equal(pay.status, 'pending_verification');
+    // the admin can approve it like any manual payment
+    await assert.doesNotReject(manual.approveOrderManualPayment(order.id, { id: null }));
+  });
+
   test('a digital order has no address, no delivery charge, waits for payment and opens chat once confirmed', async () => {
     const p = await product(digitalCat);
     const result = await buy(p);
@@ -104,8 +125,6 @@ describe('Digital goods checkout', { skip: !MYSQL_HOST }, () => {
     // one connection cannot fill the queue with different phones
     for (let i = 0; i < 6; i += 1) await buy(await product(digitalCat), {}, { ip: '10.9.9.9' });
     await assert.rejects(buy(await product(digitalCat), {}, { ip: '10.9.9.9' }), /Too many digital orders/);
-    // coupons are not for digital goods
-    await assert.rejects(buy(await product(digitalCat), { coupon_code: 'SAVE10' }), /Coupons cannot/);
     // made-up TrxIDs: three rejected payments lock the phone for the day
     const bad = '01788880001';
     for (let i = 0; i < 3; i += 1) {

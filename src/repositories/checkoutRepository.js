@@ -91,7 +91,7 @@ async function listDeliveryLocations(){
 async function listCheckoutMethods(){
   assertMysql();
   const rows = await client().queryAll(
-    "SELECT code,name,account_number,instructions,instructions_bn,gateway_type,mode,status,is_active FROM payment_gateways WHERE status=1 AND (is_active=1 OR is_active IS NULL) AND code IN ('cod','bkash_manual','nagad_manual','rocket_manual','bkash','nagad','rocket') ORDER BY id"
+    "SELECT code,name,account_number,instructions,instructions_bn,gateway_type,mode,status,is_active,qr_image_url FROM payment_gateways WHERE status=1 AND (is_active=1 OR is_active IS NULL) AND code IN ('cod','bkash_manual','nagad_manual','rocket_manual','bangla_qr_manual','bangla_qr','bkash','nagad','rocket') ORDER BY id"
   );
   // Display and order creation share one eligibility rule; nothing is synthesized.
   return paymentMethodEligibility.selectCheckoutMethods(rows);
@@ -145,8 +145,8 @@ async function createOrder(input,options={}){
   const paymentMethod=String(input.payment_method||'cod').trim().toLowerCase();if(!/^[a-z0-9_-]{1,48}$/.test(paymentMethod))throw new ValidationError('Select a valid payment method.');
   const manualBrand=paymentMethod.replace(/^manual_/,'').replace(/_manual$/,'');
   const isManualPayment=paymentMethod!=='cod';
-  if(digitalMode&&!isManualPayment)throw new ValidationError('Digital goods are paid in advance. Choose bKash, Nagad, or Rocket.');
-  if(isManualPayment&&!['bkash','nagad','rocket'].includes(manualBrand))throw new ValidationError('Choose Cash on Delivery, bKash, Nagad, or Rocket.');
+  if(digitalMode&&!isManualPayment)throw new ValidationError('Digital goods are paid in advance. Choose Bangla QR, bKash, Nagad, or Rocket.');
+  if(isManualPayment&&!['bangla_qr','bkash','nagad','rocket'].includes(manualBrand))throw new ValidationError('Choose Cash on Delivery, Bangla QR, bKash, Nagad, or Rocket.');
   const trxId=isManualPayment?requireString(input.trx_id,'Transaction ID',{min:4,max:128}).trim():'';
   const senderNumber=isManualPayment?normalizeSenderNumber(input.sender_number,manualBrand):'';
   const recoveryId=incompleteOrderId?requirePositiveInt(incompleteOrderId,'incomplete order ID'):null;
@@ -164,8 +164,8 @@ async function createOrder(input,options={}){
     if(replay){if(replay.checkout_request_hash!==payloadHash)throw new ConflictError('This checkout request key was already used with different order details.');return{id:Number(replay.id),invoiceNo:replay.invoice_no,replayed:true};}
     const blocked=await tx.queryOne('SELECT id FROM ip_blocks WHERE status=1 AND ip_or_phone IN (?,?) LIMIT 1 FOR UPDATE',[phone,String(ip||'').slice(0,64)]);
     if(blocked)throw new ConflictError('This phone number or IP address is blocked from placing orders.');
-    const gateway=await tx.queryOne("SELECT code,gateway_type,mode,status,is_active,account_number,instructions,instructions_bn FROM payment_gateways WHERE (code=? OR code=REPLACE(?,'_manual','') OR code=CONCAT(?,'_manual')) AND status=1 AND (is_active=1 OR is_active IS NULL) LIMIT 1 FOR UPDATE",[paymentMethod,paymentMethod,paymentMethod]);
-    if(!gateway || (isManualPayment && !['bkash','nagad','rocket'].includes(manualBrand)))throw new ConflictError('This payment method is not active or is not supported at checkout.');
+    const gateway=await tx.queryOne("SELECT code,gateway_type,mode,status,is_active,account_number,instructions,instructions_bn,qr_image_url FROM payment_gateways WHERE (code=? OR code=REPLACE(?,'_manual','') OR code=CONCAT(?,'_manual')) AND status=1 AND (is_active=1 OR is_active IS NULL) LIMIT 1 FOR UPDATE",[paymentMethod,paymentMethod,paymentMethod]);
+    if(!gateway || (isManualPayment && !['bangla_qr','bkash','nagad','rocket'].includes(manualBrand)))throw new ConflictError('This payment method is not active or is not supported at checkout.');
     // Same rule as listCheckoutMethods(): disabled, incomplete or forged methods are rejected.
     paymentMethodEligibility.assertCheckoutMethodAllowed(gateway,paymentMethod);
     const zone=digitalMode?{id:null,division:'',district:'',upazila:'',delivery_charge_paisa:0}:await tx.queryOne('SELECT id,division,district,upazila,delivery_charge_paisa FROM delivery_locations WHERE id=? AND status=1 FOR UPDATE',[zoneId]);
@@ -192,7 +192,6 @@ async function createOrder(input,options={}){
     for(const item of items){if(item.product&&item.product.vendor_id)await digitalGoods.assertSellerCanSell(tx,'vendor',item.product.vendor_id);}
     await orderRestriction.assertOrderAllowed(tx,{phone,ip,items,locale});
     if(digitalMode){
-      if(String(input.coupon_code||'').trim())throw new ValidationError('Coupons cannot be used for digital goods.');
       await digitalGoods.assertDigitalOrderAllowed(tx,{phone,ip,productId:items[0].productId});
     }
     if(campaign){const offer=asSafeInteger(campaign.offer_price_paisa,'Campaign offer price');if(offer<1)throw new ConflictError('This campaign has no valid offer price.');items[0].unitPricePaisa=offer;items[0].lineTotalPaisa=offer*items[0].qty;if(!Number.isSafeInteger(items[0].lineTotalPaisa))throw new ValidationError('Campaign line total exceeds the safe calculation range.');}

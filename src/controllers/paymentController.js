@@ -84,7 +84,7 @@ async function initiatePayment(req, res, next) {
     }
 
     // 4. Manual MFS Modes (bKash Manual, Nagad Manual, Rocket Manual, COD)
-    if (['bkash_manual', 'nagad_manual', 'rocket_manual', 'cod', 'manual_bkash', 'manual_nagad', 'manual_rocket'].includes(gateway)) {
+    if (['bangla_qr_manual', 'bkash_manual', 'nagad_manual', 'rocket_manual', 'cod', 'manual_bkash', 'manual_nagad', 'manual_rocket'].includes(gateway)) {
       return res.redirect(`/order-success?invoice=${encodeURIComponent(order.invoice_no)}&manual=1`);
     }
 

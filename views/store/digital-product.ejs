@@ -37,10 +37,8 @@
       <% } else if (!gateways.length) { %>
         <div class="alert alert-warning"><%= en ? 'Online payment is not set up yet.' : 'অনলাইন পেমেন্ট এখনও চালু হয়নি।' %></div>
       <% } else { %>
-      <form method="post" action="/digital/buy" class="border rounded-4 p-3 bg-white" id="dgForm" data-checkout-account novalidate>
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <form method="get" action="/digital/checkout" id="dgForm">
         <input type="hidden" name="product_id" value="<%= product.id %>">
-        <input type="hidden" name="digital_request_key" value="<%= requestKey %>">
         <% if (variants.length) { %>
           <fieldset class="mb-3"><legend class="form-label small fw-semibold"><%= en ? 'Choose a plan' : 'প্ল্যান বাছুন' %></legend>
             <% variants.forEach(function (vr, i) { const label = [vr.size_label, vr.color_label].filter(Boolean).join(' • ') || vr.variant_sku; %>
@@ -51,35 +49,7 @@
             <% }) %>
           </fieldset>
         <% } %>
-        <div class="row g-2 mb-3">
-          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgName"><%= en ? 'Your name *' : 'আপনার নাম *' %></label>
-            <input class="form-control" id="dgName" name="customer_name" maxlength="191" required value="<%= customer ? customer.name : '' %>" autocomplete="name"></div>
-          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgPhone"><%= en ? 'Mobile number *' : 'মোবাইল নম্বর *' %></label>
-            <input class="form-control" id="dgPhone" name="phone" type="tel" maxlength="20" required value="<%= customer ? customer.phone : '' %>" autocomplete="tel" placeholder="01XXXXXXXXX"></div>
-          <%- include('partials/account-password', { fieldId: 'dgAccountPassword', columnClass: 'col-12' }) %>
-        </div>
-        <fieldset class="mb-2"><legend class="form-label small fw-semibold"><%= en ? 'Pay with' : 'পেমেন্ট মাধ্যম' %></legend>
-          <% gateways.forEach(function (g, i) { const inst = en ? (g.instructions || '') : (g.instructions_bn || g.instructions || ''); %>
-            <label class="border rounded-3 p-2 mb-2 d-block">
-              <input type="radio" name="payment_method" value="<%= g.code %>" required <%= i === 0 ? 'checked' : '' %>>
-              <strong><%= g.name %></strong>
-              <% if (g.account_number) { %><div class="small text-muted"><%= en ? 'Send money to' : 'যে নম্বরে পাঠাবেন' %>: <strong><%= g.account_number %></strong></div><% } %>
-              <% if (inst) { %><div class="small text-muted"><%= inst %></div><% } %>
-            </label>
-          <% }) %>
-        </fieldset>
-        <div class="row g-2 mb-3">
-          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgTrx"><%= en ? 'Transaction ID (TrxID) *' : 'ট্রানজেকশন আইডি (TrxID) *' %></label>
-            <input class="form-control" id="dgTrx" name="trx_id" maxlength="128" required autocomplete="off"></div>
-          <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgSender"><%= en ? 'Number you paid from *' : 'যে নম্বর থেকে টাকা পাঠিয়েছেন *' %></label>
-            <input class="form-control" id="dgSender" name="sender_number" type="tel" maxlength="20" required placeholder="01XXXXXXXXX"></div>
-        </div>
-        <% if (!customer) { %>
-          <p class="small text-muted"><%= en ? 'If this number already has an account, enter its password:' : 'এই নম্বরে আগে থেকে অ্যাকাউন্ট থাকলে তার পাসওয়ার্ড দিন:' %></p>
-          <input class="form-control mb-3" type="password" name="account_password" autocomplete="current-password" placeholder="<%= en ? 'Account password (only if you have one)' : 'অ্যাকাউন্টের পাসওয়ার্ড (থাকলে)' %>">
-        <% } %>
-        <button class="btn btn-success w-100 fw-bold py-2" type="submit"><%= en ? 'Buy now' : 'এখনই কিনুন' %></button>
-        <p class="small text-muted mt-2 mb-0"><%= en ? 'We check your payment, then confirm. A wrong TrxID means no order.' : 'আমরা পেমেন্ট যাচাই করে নিশ্চিত করব। ভুল TrxID দিলে অর্ডার হবে না।' %></p>
+        <button class="btn w-100 fw-bold text-white d-flex align-items-center justify-content-center" style="background:#346E2D;height:48px;border-radius:8px;" type="submit"><%= en ? 'Buy now' : 'এখনই কিনুন' %></button>
       </form>
       <script>
         (function () {

@@ -1,0 +1,31 @@
+<%#
+  Bangla QR card in the shop's colours.
+  Needs: qrUrl (string), amountText (string, may be empty), en (boolean), cardId (string), brandName (string).
+  The amount can be filled in by the page: the element #<cardId>-amount is a plain span.
+%>
+<%
+  const _qrEn = Boolean(locals.en);
+  const _qrId = String(locals.cardId || 'banglaQr');
+  const _qrBrand = String(locals.brandName || '').trim() || 'Mr. Tumi';
+%>
+<div class="bangla-qr-card" id="<%= _qrId %>" style="background:#1B3D18;border-radius:16px;padding:16px;color:#fff;text-align:center;">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <span class="fw-bold fs-6"><%= _qrBrand %></span>
+    <span class="small fw-semibold" style="background:#DCEBD8;color:#1B3D18;border-radius:9999px;padding:4px 10px;"><%= _qrEn ? 'Bangla QR' : 'বাংলা QR' %></span>
+  </div>
+  <div style="background:#fff;border-radius:12px;padding:12px;display:inline-block;">
+    <img src="<%= locals.qrUrl %>" alt="<%= _qrEn ? 'Bangla QR code' : 'বাংলা QR কোড' %>" style="display:block;width:200px;max-width:100%;height:auto;">
+  </div>
+  <p class="mb-0 mt-3 small" style="color:#DCEBD8;"><%= _qrEn ? 'Works with any payment app' : 'যেকোনো পেমেন্ট অ্যাপে চলবে' %></p>
+  <p class="mb-0" style="font-size:15px;"><%= _qrEn ? 'Send exactly' : 'ঠিক' %> <strong style="font-size:22px;">৳<span id="<%= _qrId %>-amount"><%= locals.amountText || '' %></span></strong> <%= _qrEn ? '' : 'পাঠান' %></p>
+</div>
+<div class="rounded-3 p-3 mt-3" style="background:#EEF5EC;text-align:left;">
+  <p class="fw-semibold mb-2" style="color:#1B3D18;"><%= _qrEn ? 'Pay from your phone in 3 steps' : 'ফোন থেকেই পেমেন্ট, মাত্র ৩ ধাপে' %></p>
+  <ol class="list-unstyled mb-3 small d-grid gap-2">
+    <li class="d-flex gap-2"><span class="flex-none text-white fw-bold d-inline-flex align-items-center justify-content-center" style="width:24px;height:24px;border-radius:50%;background:#346E2D;font-size:13px;flex:none;">1</span><span><%= _qrEn ? 'Download the QR with the button below' : 'নিচের বাটনে চেপে QR ডাউনলোড করুন' %></span></li>
+    <li class="d-flex gap-2"><span class="text-white fw-bold d-inline-flex align-items-center justify-content-center" style="width:24px;height:24px;border-radius:50%;background:#346E2D;font-size:13px;flex:none;">2</span><span><%= _qrEn ? 'Open your payment app and choose scan from gallery' : 'পেমেন্ট অ্যাপ খুলে গ্যালারি থেকে স্ক্যান বেছে নিন' %></span></li>
+    <li class="d-flex gap-2"><span class="text-white fw-bold d-inline-flex align-items-center justify-content-center" style="width:24px;height:24px;border-radius:50%;background:#346E2D;font-size:13px;flex:none;">3</span><span><%= _qrEn ? 'Send the exact amount, then enter the TrxID and the phone number you paid from below' : 'ঠিক অ্যামাউন্ট পাঠিয়ে TrxID আর যে নম্বর থেকে পাঠিয়েছেন সেই ফোন নম্বর নিচের ঘরে দিন' %></span></li>
+  </ol>
+  <a href="<%= locals.qrUrl %>" download="bangla-qr" class="btn w-100 fw-semibold text-white" style="background:#346E2D;height:46px;display:flex;align-items:center;justify-content:center;"><%= _qrEn ? 'Download QR' : 'QR ডাউনলোড করুন' %></a>
+  <p class="small text-center mb-0 mt-2" style="color:#5A6668;"><%= _qrEn ? 'On a computer, scan the QR with your phone.' : 'কম্পিউটারে থাকলে ফোনের অ্যাপ দিয়ে স্ক্রিনের QR স্ক্যান করুন।' %></p>
+</div>

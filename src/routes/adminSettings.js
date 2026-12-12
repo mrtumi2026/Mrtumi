@@ -605,16 +605,27 @@ router.post('/admin/settings/payments/:id/toggle', requireCsrf, (req, res, next)
   router.handle(req, res, next);
 });
 
-router.post('/admin/payment-gateways/:id/update',requireCsrf, asyncHandler((req, res) => saveGatewayChange(req, res,
-  (actor) => adminPaymentGatewayRepository.updatePaymentGateway(req.params.id, req.body, actor),
-  'পেমেন্ট সেটিংস সেভ হয়েছে।')));
+router.post('/admin/payment-gateways/:id/update', upload.single('qr_image'), requireCsrfAndCleanupBannerFile, asyncHandler(async (req, res) => {
+  let qrImage = '';
+  if (req.file) {
+    try { qrImage = upload.validateUploadedImageFile(req.file); }
+    catch (error) {
+      upload.safeUnlink(req.file.path);
+      req.flash('error', error instanceof ValidationError ? error.message : 'QR-এর ছবিটি নেওয়া যায়নি।');
+      return res.redirect('/admin/payment-gateways');
+    }
+  }
+  return saveGatewayChange(req, res,
+    (actor) => adminPaymentGatewayRepository.updatePaymentGateway(req.params.id, { ...req.body, qr_image_url: qrImage }, actor),
+    'পেমেন্ট সেটিংস সেভ হয়েছে।');
+}));
 router.post('/admin/settings/payments/:id/update', requireCsrf, (req, res, next) => {
   req.url = `/admin/payment-gateways/${req.params.id}/update`;
   router.handle(req, res, next);
 });
 
 // Payment Gateways (Auto & Manual)
-const CHECKOUT_GATEWAY_CODES = new Set(['cod','bkash','bkash_manual','bkash_api','nagad','nagad_manual','nagad_api','rocket','rocket_manual','rocket_api']);
+const CHECKOUT_GATEWAY_CODES = new Set(['cod','bkash','bkash_manual','bkash_api','nagad','nagad_manual','nagad_api','rocket','rocket_manual','rocket_api','bangla_qr_manual']);
 async function findGateway(id) {
   return integrationsMysql()
     ? integrationsClient().queryOne('SELECT id,code FROM payment_gateways WHERE id=?',[id])
