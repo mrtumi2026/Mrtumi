@@ -1,0 +1,215 @@
+'use strict';
+
+/**
+ * The MR.TUMI AI কর্মচারী at work: studies the seller's Page, answers comments, posts approved products.
+ * Every outside call (database, Facebook, product data) is passed in through `deps` so tests stay offline.
+ * Nothing here throws into a caller: a Facebook problem never disturbs approving a product or a webhook reply.
+ */
+const { env } = require('../../config/env');
+const { logger } = require('../../utils/logger');
+const brain = require('./brain');
+const graph = require('./graph');
+
+function defaultDeps() {
+  const storefront = require('../../repositories/storefrontRepository');
+  return {
+    repo: require('../../repositories/sellerAiRepository'),
+    graph,
+    meta: env.meta,
+    origin: env.appUrl,
+    getSettings: () => require('../../repositories/settingsRepository').getAllSettings(),
+    findProduct: async (id) => (await storefront.getStorefrontProductDetail(String(id), { locale: 'bn' }))?.product || null,
+    sellerProducts: async (vendorId) => (await storefront.listStorefrontProducts({ vendorId, perPage: 48, locale: 'bn' }))?.items || [],
+    now: () => new Date(),
+  };
+}
+const withDeps = (deps) => ({ ...defaultDeps(), ...deps });
+
+function featureReady(meta = env.meta) { return Boolean(meta.appId && meta.appSecret); }
+const publicOrigin = (origin) => (/^https:\/\//.test(String(origin || '')) ? String(origin).replace(/\/+$/, '') : '');
+
+/** Everything `brain.decide` needs for one seller. Product facts come live from MR.TUMI. */
+async function context(employee, { productId = null, d }) {
+  const [settings, products, knowledge] = await Promise.all([d.getSettings(), d.sellerProducts(employee.vendor_id), d.repo.listKnowledge(employee.vendor_id, { status: 'active' })]);
+  let product = null;
+  if (productId) {
+    const found = await d.findProduct(productId);
+    if (found && Number(found.vendor_id) === Number(employee.vendor_id)) product = found;
+  }
+  return { product, products, knowledge, site: await d.repo.siteFacts(settings), settings: employee, origin: publicOrigin(d.origin) || String(d.origin || '') };
+}
+
+// ── Study: the first job after the Page is connected ──
+async function runStudy(vendorId, deps = {}) {
+  const d = withDeps(deps);
+  try {
+    const employee = await d.repo.getWorkingEmployee(vendorId);
+    if (!employee || employee.connection_status !== 'connected' || !employee.token) return 'not-connected';
+    await d.repo.setStudy(vendorId, 'studying');
+    const history = await d.graph.fetchHistory({ pageId: employee.page_id, token: employee.token, appSecret: d.meta.appSecret, fetchImpl: d.fetchImpl });
+    const result = brain.studyHistory({ pageId: employee.page_id, posts: history.posts, conversations: history.conversations });
+    await d.repo.replacePageHistory(vendorId, result.pairs);
+    const learned = { active: result.pairs.filter((p) => p.status === 'active').length, review: result.pairs.filter((p) => p.status === 'review').length };
+    await d.repo.setStudy(vendorId, 'done', { ...result.profile, learned, inboxProblem: history.inboxProblem || '' });
+    return 'done';
+  } catch (error) {
+    logger.warn('Seller AI study failed', { vendorId, problem: error.safe ? error.message : 'unexpected' });
+    if (error.tokenBroken) await Promise.resolve(d.repo.markBroken(vendorId)).catch(() => {});
+    await Promise.resolve(d.repo.setStudy(vendorId, 'failed', { problem: error.safe ? error.message : 'unexpected' })).catch(() => {});
+    return 'failed';
+  }
+}
+
+// ── Comments ──
+/** The seller answered a customer by hand: that answer becomes memory (no tokens next time). */
+async function learnFromSeller(employee, value, d) {
+  const parentId = String(value.parent_id || '');
+  if (!parentId || parentId === String(value.post_id || '')) return 'not-a-reply';
+  if (await d.repo.isBotReply(employee.vendor_id, value.comment_id)) return 'own-reply';
+  const question = await d.repo.findEvent(employee.vendor_id, 'comment', parentId);
+  const answer = brain.stripPii(String(value.message || '')).trim();
+  if (!question || !question.customer_text || answer.length < 2 || brain.hasPii(value.message)) return 'nothing-to-learn';
+  const key = brain.normalize(question.customer_text).slice(0, 500);
+  if (!key) return 'nothing-to-learn';
+  const intent = brain.detectIntent(question.customer_text);
+  const review = brain.mentionsMoney(answer) || ['price', 'stock'].includes(intent);
+  await d.repo.addKnowledge(employee.vendor_id, { question: question.customer_text.slice(0, 500), question_key: key, answer: answer.slice(0, 1000), intent, source: 'seller_reply', status: review ? 'review' : 'active' });
+  await d.repo.resolveEvent(employee.vendor_id, question.id);
+  return review ? 'learned-for-review' : 'learned';
+}
+
+async function handleComment(pageId, value, deps = {}) {
+  const d = withDeps(deps);
+  if (value?.item !== 'comment' || value.verb !== 'add' || !value.comment_id) return 'ignored';
+  const employee = await d.repo.getWorkingEmployeeByPage(pageId);
+  if (!employee || employee.connection_status !== 'connected' || !employee.token) return 'no-employee';
+  if (String(value.from?.id || '') === String(pageId)) return learnFromSeller(employee, value, d);
+
+  const text = String(value.message || '').trim();
+  const productId = value.post_id ? await d.repo.productForPost(employee.vendor_id, value.post_id) : null;
+  const active = Number(employee.vendor_status) === 1 && employee.lifecycle_status === 'active';
+  const working = active && Number(employee.bot_enabled) === 1;
+  const ctx = await context(employee, { productId, d });
+  const decision = text ? brain.decide({ text, ...ctx }) : { intent: 'praise', action: 'like', text: '', privateText: '', source: 'rule', needsSeller: false };
+  const shadow = employee.bot_mode !== 'live';
+  const eventId = await d.repo.recordEvent(employee.vendor_id, {
+    channel: 'comment', externalId: value.comment_id, postId: value.post_id, productId: decision.productId || productId,
+    customerText: brain.stripPii(text), intent: decision.intent, action: !working ? 'skipped' : shadow ? 'draft' : decision.action,
+    replyText: [decision.text, decision.privateText].filter(Boolean).join(' || '), source: decision.source, needsSeller: decision.needsSeller,
+  });
+  if (!eventId) return 'duplicate';
+  if (!working) return 'switched-off';
+  if (shadow) return 'draft';
+  if (decision.knowledgeId) await d.repo.useKnowledge(employee.vendor_id, decision.knowledgeId);
+  const auth = { token: employee.token, appSecret: d.meta.appSecret, fetchImpl: d.fetchImpl };
+  try {
+    let replyId = '';
+    if (decision.action === 'like' || decision.action === 'reply') await d.graph.likeComment({ commentId: value.comment_id, ...auth }).catch(() => {});
+    if (decision.privateText) await d.graph.privateReply({ pageId, commentId: value.comment_id, message: decision.privateText, ...auth });
+    if (decision.text && decision.action !== 'skip') replyId = await d.graph.replyToComment({ commentId: value.comment_id, message: decision.text, ...auth });
+    await d.repo.finishEvent(employee.vendor_id, eventId, { action: decision.action === 'like' ? 'liked' : decision.action === 'reply' ? 'replied' : decision.action, replyExternalId: replyId });
+    return decision.action;
+  } catch (error) {
+    if (error.tokenBroken) await d.repo.markBroken(employee.vendor_id);
+    await d.repo.finishEvent(employee.vendor_id, eventId, { action: 'failed' });
+    logger.warn('Seller AI reply failed', { vendorId: employee.vendor_id, problem: error.safe ? error.message : 'unexpected' });
+    return 'failed';
+  }
+}
+
+/** Meta sends a batch of Page changes. Comments are handled; inbox messages come in the next step. */
+async function handleWebhook(body, deps = {}) {
+  const results = [];
+  if (body?.object !== 'page' || !Array.isArray(body.entry)) return results;
+  for (const entry of body.entry.slice(0, 50)) {
+    for (const change of (entry.changes || []).slice(0, 50)) {
+      if (change.field !== 'feed') continue;
+      try { results.push(await handleComment(String(entry.id), change.value || {}, deps)); }
+      catch (error) { logger.warn('Seller AI webhook item failed', { problem: error.safe ? error.message : 'unexpected' }); results.push('error'); }
+    }
+  }
+  return results;
+}
+
+// ── Products ──
+async function publishCaption(employee, productId, caption, d) {
+  const product = await d.findProduct(productId);
+  const origin = publicOrigin(d.origin);
+  return d.graph.publishPost({ pageId: employee.page_id, token: employee.token, appSecret: d.meta.appSecret, message: caption, link: brain.productUrl(origin, product), fetchImpl: d.fetchImpl });
+}
+
+/** Called after admin approval. Posts at once, or saves a draft when the seller chose "review first". */
+async function announceVendorProduct(productId, deps = {}) {
+  const d = withDeps(deps);
+  try {
+    if (!featureReady(d.meta)) return 'off';
+    const origin = publicOrigin(d.origin);
+    if (!origin) return 'no-public-address';
+    const product = await d.findProduct(productId);
+    if (!product || !product.vendor_id || !(Number(product.new_price) > 0)) return 'not-public';
+    const employee = await d.repo.getWorkingEmployee(product.vendor_id);
+    if (!employee || employee.connection_status !== 'connected' || !employee.token || !Number(employee.auto_post)) return 'not-set-up';
+    if (await d.repo.postForProduct(product.vendor_id, product.id)) return 'already';
+    const caption = brain.buildCaption(product, employee, { origin, shopName: employee.shop_name });
+    if (Number(employee.review_first)) { await d.repo.savePost(product.vendor_id, { productId: product.id, status: 'draft', caption }); return 'draft'; }
+    try {
+      const fbPostId = await d.graph.publishPost({ pageId: employee.page_id, token: employee.token, appSecret: d.meta.appSecret, message: caption, link: brain.productUrl(origin, product), fetchImpl: d.fetchImpl });
+      await d.repo.savePost(product.vendor_id, { productId: product.id, status: 'posted', caption, fbPostId });
+      return 'posted';
+    } catch (error) {
+      if (error.tokenBroken) await d.repo.markBroken(product.vendor_id);
+      await d.repo.savePost(product.vendor_id, { productId: product.id, status: 'failed', caption, problem: error.safe ? error.message : 'unexpected' });
+      return 'failed';
+    }
+  } catch (error) {
+    logger.warn('Seller AI product post failed', { productId: String(productId), problem: error.safe ? error.message : 'unexpected' });
+    return 'failed';
+  }
+}
+
+/** The seller approved a draft (possibly with an edited caption). */
+async function publishDraft(vendorId, postId, { caption } = {}, deps = {}) {
+  const d = withDeps(deps);
+  const post = await d.repo.getPost(vendorId, postId);
+  if (!post || !['draft', 'failed'].includes(post.status)) return 'not-found';
+  const employee = await d.repo.getWorkingEmployee(vendorId);
+  if (!employee || employee.connection_status !== 'connected' || !employee.token) return 'not-connected';
+  const text = String(caption || post.caption).slice(0, 5000);
+  if (!publicOrigin(d.origin)) return 'no-public-address';
+  try {
+    const fbPostId = await publishCaption(employee, post.product_id, text, d);
+    await d.repo.updatePost(vendorId, postId, { status: 'posted', fbPostId, caption: text });
+    return 'posted';
+  } catch (error) {
+    if (error.tokenBroken) await d.repo.markBroken(vendorId);
+    await d.repo.updatePost(vendorId, postId, { status: 'failed', problem: error.safe ? error.message : 'unexpected', caption: text });
+    return 'failed';
+  }
+}
+
+/** The seller talks to the employee as a customer would. Nothing goes to Facebook, no tokens. */
+async function testChat(vendorId, text, deps = {}) {
+  const d = withDeps(deps);
+  const employee = await d.repo.ensureEmployee(vendorId);
+  const ctx = await context(employee, { d });
+  return brain.decide({ text: String(text || '').slice(0, 500), ...ctx });
+}
+
+/** The seller answers a question the employee could not: saved as memory and marked done. */
+async function teachAnswer(vendorId, { eventId = null, question = '', answer = '' }, deps = {}) {
+  const d = withDeps(deps);
+  let q = String(question || '').trim();
+  if (eventId) {
+    const event = await d.repo.getEvent(vendorId, eventId);
+    if (!event) return { ok: false, problem: 'not-found' };
+    q = q || String(event.customer_text || '');
+  }
+  const a = brain.stripPii(String(answer || '')).trim();
+  const key = brain.normalize(q).slice(0, 500);
+  if (key.length < 2 || a.length < 2) return { ok: false, problem: 'too-short' };
+  const id = await d.repo.addKnowledge(vendorId, { question: brain.stripPii(q).slice(0, 500), question_key: key, answer: a.slice(0, 1000), intent: brain.detectIntent(q), source: 'taught', status: 'active' });
+  if (eventId) await d.repo.resolveEvent(vendorId, eventId);
+  return { ok: true, id };
+}
+
+module.exports = { featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };

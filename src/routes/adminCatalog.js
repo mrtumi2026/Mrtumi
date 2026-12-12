@@ -16,6 +16,7 @@ const { ConflictError } = require('../utils/errors');
 const { generateSafeProductSlug } = require('../utils/slug');
 
 const facebookPage = require('../services/facebookPageService');
+const sellerAiEmployee = require('../services/sellerBot/employee');
 const router = express.Router();
 const mysqlMode = () => env.db.client === 'mysql';
 const actor = (req) => ({ id:req.adminUser?.id||null,ip:req.ip||'',userAgent:req.get('user-agent')||'' });
@@ -286,6 +287,8 @@ router.post('/admin/products/approve/:id', asyncHandler(async (req, res) => {
     const approved=await catalogRepo.approvePendingVendorProduct(req.params.id,actor(req),{reviewVersion:req.body.review_version,offerInput:req.body});req.adminDomainAudit=true;
     // Not awaited: a slow or failing Facebook must not delay the approval.
     facebookPage.announceProduct(approved.id,{settings:res.locals.siteSettings||{},actor:actor(req)});
+    // The seller's own AI কর্মচারী posts it on the seller's Page (or keeps a draft). Never throws.
+    sellerAiEmployee.announceVendorProduct(approved.id);
   }else db.run("UPDATE products SET approval_status='approved',status=1 WHERE id=?",req.params.id);
   req.flash('success','প্রোডাক্ট সফলভাবে Approve করা হয়েছে!');
   res.redirect(req.get('Referrer')||'/admin/products/pending');
