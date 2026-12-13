@@ -17,11 +17,16 @@
   <a href="/vendor/ai-employee/teach" class="btn btn-forest aie-btn"><i data-feather="book-open" aria-hidden="true"></i><%= L('Teach', 'শেখান') %><% if (open.length) { %> <span class="badge bg-warning text-dark"><%= n(open.length) %></span><% } %></a>
 </div>
 
-<% if (!featureReady) { %>
-  <div class="alert alert-info" role="status"><%= L('Facebook connection opens once MR.TUMI finishes its Meta approval. Meanwhile you can choose settings, teach answers and try the test chat.', 'MR.TUMI-র Meta অনুমোদন শেষ হলে ফেসবুক কানেক্ট চালু হবে। এর মধ্যে আপনি সেটিংস ঠিক করতে, উত্তর শেখাতে আর পরীক্ষার চ্যাট করতে পারেন।') %></div>
+<% if (Number(me.admin_blocked)) { %>
+  <div class="alert alert-danger" role="alert"><%= L('MR.TUMI has paused your AI Employee. Contact MR.TUMI support.', 'MR.TUMI আপনার AI কর্মচারী বন্ধ রেখেছে। MR.TUMI সাপোর্টে যোগাযোগ করুন।') %><% if (me.admin_note) { %> (<%= me.admin_note %>)<% } %></div>
+<% } else if (allOff) { %>
+  <div class="alert alert-warning" role="status"><%= L('MR.TUMI has paused all AI Employees for now.', 'MR.TUMI এই মুহূর্তে সব AI কর্মচারী বন্ধ রেখেছে।') %></div>
 <% } %>
 <% if (me.connection_status === 'broken') { %>
   <div class="alert alert-danger" role="alert"><%= L('Facebook stopped accepting our access to your Page (for example after a password change). Connect again.', 'ফেসবুক আপনার পেজে আমাদের অনুমতি বন্ধ করেছে (যেমন পাসওয়ার্ড বদলালে)। আবার কানেক্ট করুন।') %></div>
+<% } %>
+<% if (connected && me.connect_method === 'own_app') { %>
+  <p class="aie-muted small"><%= L('Your Page is checked for new comments every 2 minutes.', 'প্রতি ২ মিনিটে আপনার পেজের নতুন কমেন্ট দেখা হয়।') %></p>
 <% } %>
 <% if (connected && !vendorActive) { %>
   <div class="alert alert-warning" role="status"><%= L('Your shop is waiting for approval. The employee is learning now and starts answering once your shop is active.', 'আপনার দোকান অনুমোদনের অপেক্ষায়। কর্মচারী এখন শিখছে, দোকান চালু হলে উত্তর দেওয়া শুরু করবে।') %></div>
@@ -54,11 +59,10 @@
           <form method="POST" action="/vendor/ai-employee/disconnect" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button type="submit" class="btn btn-outline-danger aie-btn"><%= L('Disconnect', 'বিচ্ছিন্ন করুন') %></button></form>
         </div>
       <% } else { %>
-        <p class="aie-muted"><%= L('A Page link is not enough: Facebook only lets your employee read and answer after you log in and allow it. It takes about 30 seconds. You can remove the access any time.', 'শুধু পেজের লিংক দিলে হবে না: ফেসবুকে লগইন করে আপনি অনুমতি দিলে তবেই কর্মচারী পেজ পড়তে ও উত্তর দিতে পারবে। প্রায় ৩০ সেকেন্ড লাগে। যেকোনো সময় অনুমতি তুলে নিতে পারবেন।') %></p>
+        <p class="aie-muted"><%= L('Connect your Page with your own free Meta app. It takes about 10 minutes once, needs no trade licence, and your employee still works only inside MR.TUMI.', 'নিজের একটি ফ্রি Meta অ্যাপ দিয়ে পেজ যুক্ত করুন। একবারই প্রায় ১০ মিনিট লাগে, ট্রেড লাইসেন্স লাগে না। কর্মচারী কাজ করবে শুধু MR.TUMI-র ভেতর থেকে।') %></p>
+        <a href="/vendor/ai-employee/setup" class="btn btn-forest aie-btn"><i data-feather="link" aria-hidden="true"></i><%= L('Connect my Page step by step', 'ধাপে ধাপে পেজ যুক্ত করুন') %></a>
         <% if (featureReady && publicAddress) { %>
-          <a href="/vendor/ai-employee/connect" class="btn btn-forest aie-btn"><i data-feather="facebook" aria-hidden="true"></i><%= L('Connect with Facebook', 'ফেসবুক দিয়ে পেজ কানেক্ট করুন') %></a>
-        <% } else { %>
-          <button type="button" class="btn btn-forest aie-btn" disabled><%= L('Opens soon', 'শীঘ্রই চালু হবে') %></button>
+          <a href="/vendor/ai-employee/connect" class="btn btn-outline-secondary aie-btn ms-md-2 mt-2 mt-md-0"><i data-feather="facebook" aria-hidden="true"></i><%= L('Or connect with Facebook', 'অথবা ফেসবুক দিয়ে কানেক্ট') %></a>
         <% } %>
       <% } %>
     </section>

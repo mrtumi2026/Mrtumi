@@ -216,6 +216,8 @@ app.use((req, res) => {
 app.use(createErrorHandler({ persistErrorLog: recordErrorLog }));
 
 function startServer(port = env.port, host = env.host) {
+  // AI কর্মচারী: sellers' Pages are checked for new comments every 2 minutes.
+  require('./src/services/sellerBot/employee').startPolling();
   return app.listen(port, host, () => {
     logger.info('HTTP server listening', {
       appName: env.appName,

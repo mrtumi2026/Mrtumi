@@ -67,6 +67,16 @@ async function exchangeCode({ appId, appSecret, redirectUri, code, fetchImpl }) 
   return String(long?.access_token || short.access_token);
 }
 
+/**
+ * The seller's own Meta app: a short user token copied from Graph API Explorer becomes a
+ * long-lived one, so the Page tokens made from it do not expire.
+ */
+async function longLivedUserToken({ appId, appSecret, token, fetchImpl }) {
+  const data = await call('oauth/access_token', { params: { grant_type: 'fb_exchange_token', client_id: appId, client_secret: appSecret, fb_exchange_token: token }, fetchImpl });
+  if (!data?.access_token) throw new GraphError(400, 0);
+  return String(data.access_token);
+}
+
 /** Pages the seller manages and allowed. */
 async function listPages({ userToken, appSecret, fetchImpl }) {
   const data = await call('me/accounts', { token: userToken, appSecret, params: { fields: 'id,name,link,access_token,instagram_business_account{id}', limit: 50 }, fetchImpl });
@@ -134,6 +144,22 @@ async function fetchHistory({ pageId, token, appSecret, fetchImpl, maxPosts = 30
   return { posts, conversations, inboxProblem };
 }
 
+/**
+ * Newest comments and replies on the Page's recent posts, oldest first. Used every few minutes because,
+ * without Meta review, no webhook arrives for customers' comments.
+ */
+async function recentComments({ pageId, token, appSecret, fetchImpl, posts = 15 }) {
+  const data = await call(`${pageId}/posts`, {
+    token, appSecret, fetchImpl,
+    params: { fields: 'id,comments.filter(stream).order(reverse_chronological).limit(50){id,message,from,created_time,parent{id}}', limit: posts },
+  });
+  const out = [];
+  for (const post of data?.data || []) {
+    for (const c of post.comments?.data || []) out.push({ ...c, post_id: String(post.id) });
+  }
+  return out.sort((a, b) => String(a.created_time || '').localeCompare(String(b.created_time || '')));
+}
+
 /** True when the X-Hub-Signature-256 header was made with our app secret over these exact bytes. */
 function validSignature(rawBody, header, appSecret) {
   if (!appSecret || !Buffer.isBuffer(rawBody) || typeof header !== 'string' || !header.startsWith('sha256=')) return false;
@@ -142,4 +168,4 @@ function validSignature(rawBody, header, appSecret) {
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
-module.exports = { VERSION, SCOPES, GraphError, call, loginUrl, exchangeCode, listPages, subscribePage, unsubscribePage, publishPost, replyToComment, likeComment, privateReply, fetchHistory, validSignature };
+module.exports = { VERSION, SCOPES, GraphError, call, loginUrl, exchangeCode, longLivedUserToken, recentComments, listPages, subscribePage, unsubscribePage, publishPost, replyToComment, likeComment, privateReply, fetchHistory, validSignature };

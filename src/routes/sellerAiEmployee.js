@@ -54,6 +54,14 @@ async function sellerOnly(req, res, next) {
     return next();
   } catch (error) { return next(error); }
 }
+// MR.TUMI admin keeps full control: when it stops a seller's employee, the seller can still look but not change or restart it.
+async function notStopped(req, res, next) {
+  try {
+    const me = await repo.getEmployee(req.aiVendor.id);
+    if (me && Number(me.admin_blocked)) { req.flash('error', L(req, 'MR.TUMI has paused your AI Employee. Contact MR.TUMI support.', 'MR.TUMI আপনার AI কর্মচারী বন্ধ রেখেছে। MR.TUMI সাপোর্টে যোগাযোগ করুন।')); return res.redirect('/vendor/ai-employee'); }
+    return next();
+  } catch (error) { return next(error); }
+}
 const gate = [requireVendor, sellerOnly];
 const writeLimiter = createRateLimiter({ keyPrefix: 'seller_ai_write', windowMs: 60 * 60 * 1000, max: 300, keyGenerator: (req) => String(req.session.vendorUser.id) });
 
@@ -69,26 +77,26 @@ router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
   const pages = (req.session.aiPages && req.session.aiPages.until > Date.now()) ? req.session.aiPages.list.map(({ id: pid, name }) => ({ id: pid, name })) : [];
   res.render('vendor/ai-employee', {
     title: L(req, 'AI Employee', 'AI কর্মচারী'), me, counts, open, events, posts, site, ready, pages,
-    featureReady: employee.featureReady(), publicAddress: Boolean(origin()), vendorActive: req.aiVendor.lifecycle_status === 'active',
+    featureReady: employee.featureReady(), publicAddress: Boolean(origin()), allOff: employee.allOff(res.locals.siteSettings || {}), vendorActive: req.aiVendor.lifecycle_status === 'active',
     testResult,
   });
 }));
 
-router.post('/vendor/ai-employee/settings', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/settings', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   await repo.ensureEmployee(req.aiVendor.id);
   await repo.saveSettings(req.aiVendor.id, req.body);
   req.flash('success', L(req, 'Settings saved.', 'সেটিংস সেভ হয়েছে।'));
   res.redirect('/vendor/ai-employee#settings');
 }));
 
-router.post('/vendor/ai-employee/switch', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/switch', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const on = req.body.on === '1';
   await repo.setSwitch(req.aiVendor.id, on);
   req.flash('success', on ? L(req, 'Your employee is answering now.', 'কর্মচারী এখন উত্তর দিচ্ছে।') : L(req, 'Your employee is resting. You answer yourself.', 'কর্মচারী বিশ্রামে। এখন আপনি নিজে উত্তর দেবেন।'));
   res.redirect('/vendor/ai-employee');
 }));
 
-router.post('/vendor/ai-employee/mode', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/mode', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const live = req.body.mode === 'live';
   if (live) {
     const me = await repo.getEmployee(req.aiVendor.id);
@@ -99,17 +107,17 @@ router.post('/vendor/ai-employee/mode', gate, requireCsrf, writeLimiter, asyncHa
   return res.redirect('/vendor/ai-employee');
 }));
 
-router.post('/vendor/ai-employee/exam/start', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/exam/start', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   await employee.startExam(req.aiVendor.id);
   res.redirect('/vendor/ai-employee#exam');
 }));
-router.post('/vendor/ai-employee/exam/:index/mark', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/exam/:index/mark', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const result = await employee.markExam(req.aiVendor.id, req.params.index, req.body.ok === '1');
   if (result.passed) req.flash('success', L(req, 'Passed! You can now let your employee reply to customers.', 'পাস করেছে! এখন কর্মচারীকে কাস্টমারের উত্তর দেওয়া চালু করতে পারেন।'));
   res.redirect('/vendor/ai-employee#exam');
 }));
 
-router.post('/vendor/ai-employee/test', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/test', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const text = String(req.body.message || '').trim().slice(0, 500);
   if (text) {
     const answer = await employee.testChat(req.aiVendor.id, text);
@@ -137,7 +145,7 @@ router.get('/vendor/ai-employee/callback', gate, asyncHandler(async (req, res) =
     const userToken = await graph.exchangeCode({ appId: env.meta.appId, appSecret: env.meta.appSecret, redirectUri: redirectUri(), code: String(req.query.code) });
     const pages = await graph.listPages({ userToken, appSecret: env.meta.appSecret });
     if (!pages.length) { req.flash('error', L(req, 'No Page was shared. Choose your shop Page in the Facebook window.', 'কোনো পেজ শেয়ার করা হয়নি। ফেসবুকের জানালায় আপনার দোকানের পেজটি বেছে নিন।')); return res.redirect('/vendor/ai-employee'); }
-    req.session.aiPages = { until: Date.now() + 10 * 60 * 1000, list: pages.map((p) => ({ ...p, token: encryptProviderToken(p.token) })) };
+    req.session.aiPages = { until: Date.now() + 10 * 60 * 1000, method: 'login', list: pages.map((p) => ({ ...p, token: encryptProviderToken(p.token) })) };
   } catch (error) {
     logger.warn('Seller AI Facebook login failed', { vendorId: req.aiVendor.id, problem: error.safe ? error.message : 'unexpected' });
     req.flash('error', L(req, 'Facebook did not answer. Please try again.', 'ফেসবুক উত্তর দেয়নি। আবার চেষ্টা করুন।'));
@@ -145,21 +153,52 @@ router.get('/vendor/ai-employee/callback', gate, asyncHandler(async (req, res) =
   return res.redirect('/vendor/ai-employee#connect');
 }));
 
-router.post('/vendor/ai-employee/pick', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+// The seller's own Meta app (no Meta review, no trade licence): App ID, App Secret and a token from Graph API Explorer.
+router.post('/vendor/ai-employee/own-app', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
+  const appId = String(req.body.app_id || '').trim();
+  const appSecret = String(req.body.app_secret || '').trim();
+  const token = String(req.body.user_token || '').trim();
+  if (!/^\d{5,30}$/.test(appId) || !/^[a-f0-9]{32}$/i.test(appSecret) || token.length < 20 || token.length > 1000) {
+    req.flash('error', L(req, 'Check the App ID (numbers only), the App Secret (32 letters and numbers) and the token.', 'App ID (শুধু সংখ্যা), App Secret (৩২ অক্ষর) আর টোকেন ঠিকমতো কপি হয়েছে কিনা দেখুন।'));
+    return res.redirect('/vendor/ai-employee/setup');
+  }
+  try {
+    const longToken = await graph.longLivedUserToken({ appId, appSecret, token });
+    const pages = await graph.listPages({ userToken: longToken, appSecret });
+    if (!pages.length) { req.flash('error', L(req, 'No Page came with this token. In Graph API Explorer, allow your Page and copy the token again.', 'এই টোকেনে কোনো পেজ আসেনি। Graph API Explorer-এ পেজের অনুমতি দিয়ে আবার টোকেন কপি করুন।')); return res.redirect('/vendor/ai-employee/setup'); }
+    req.session.aiPages = { until: Date.now() + 10 * 60 * 1000, method: 'own_app', appId, appSecret: encryptProviderToken(appSecret), list: pages.map((p) => ({ ...p, token: encryptProviderToken(p.token) })) };
+  } catch (error) {
+    logger.warn('Seller AI own-app connect failed', { vendorId: req.aiVendor.id, problem: error.safe ? error.message : 'unexpected' });
+    req.flash('error', L(req, 'Facebook did not accept these. The token lasts about 1 hour: copy a new one and try again.', 'ফেসবুক এগুলো গ্রহণ করেনি। টোকেন প্রায় ১ ঘণ্টা কাজ করে: নতুন টোকেন কপি করে আবার চেষ্টা করুন।'));
+    return res.redirect('/vendor/ai-employee/setup');
+  }
+  return res.redirect('/vendor/ai-employee#connect');
+}));
+
+router.get('/vendor/ai-employee/setup', gate, (req, res) => {
+  res.render('vendor/ai-employee-setup', { title: L(req, 'Connect your Page', 'পেজ যুক্ত করার নিয়ম'), callbackOrigin: origin() || 'https://mrtumi.com', scopes: graph.SCOPES.filter((s) => s !== 'business_management') });
+});
+
+router.post('/vendor/ai-employee/pick', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const stash = req.session.aiPages;
   const page = stash && stash.until > Date.now() ? stash.list.find((p) => p.id === String(req.body.page_id || '')) : null;
   if (!page) { req.flash('error', L(req, 'Please connect with Facebook again.', 'আবার ফেসবুক দিয়ে কানেক্ট করুন।')); return res.redirect('/vendor/ai-employee'); }
   const owner = await repo.pageOwner(page.id);
   if (owner && owner !== req.aiVendor.id) { req.flash('error', L(req, 'This Page is already connected to another MR.TUMI shop.', 'এই পেজটি MR.TUMI-র অন্য একটি দোকানের সাথে যুক্ত।')); return res.redirect('/vendor/ai-employee'); }
   const token = decryptProviderToken(page.token);
+  const ownApp = stash.method === 'own_app';
+  const appSecret = ownApp ? decryptProviderToken(stash.appSecret) : env.meta.appSecret;
   try {
-    await graph.subscribePage({ pageId: page.id, token, appSecret: env.meta.appSecret });
+    await graph.subscribePage({ pageId: page.id, token, appSecret });
   } catch (error) {
-    req.flash('error', L(req, 'Facebook did not let us watch this Page. Check that you are an admin of it.', 'ফেসবুক এই পেজে কাজ করার অনুমতি দেয়নি। আপনি পেজের অ্যাডমিন কিনা দেখুন।'));
-    return res.redirect('/vendor/ai-employee');
+    // With the seller's own app the Page is also checked every 2 minutes, so this is not fatal there.
+    if (!ownApp) {
+      req.flash('error', L(req, 'Facebook did not let us watch this Page. Check that you are an admin of it.', 'ফেসবুক এই পেজে কাজ করার অনুমতি দেয়নি। আপনি পেজের অ্যাডমিন কিনা দেখুন।'));
+      return res.redirect('/vendor/ai-employee');
+    }
   }
   await repo.ensureEmployee(req.aiVendor.id);
-  await repo.connectPage(req.aiVendor.id, { ...page, token });
+  await repo.connectPage(req.aiVendor.id, { ...page, token }, { method: ownApp ? 'own_app' : 'login', appId: stash.appId || null, appSecret: ownApp ? appSecret : '' });
   delete req.session.aiPages;
   // First job: read the Page. Runs in the background; the page shows progress.
   setImmediate(() => { employee.runStudy(req.aiVendor.id).catch(() => {}); });
@@ -167,7 +206,7 @@ router.post('/vendor/ai-employee/pick', gate, requireCsrf, writeLimiter, asyncHa
   return res.redirect('/vendor/ai-employee');
 }));
 
-router.post('/vendor/ai-employee/restudy', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/restudy', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const me = await repo.getEmployee(req.aiVendor.id);
   if (me && me.connection_status === 'connected' && me.study_status !== 'studying') setImmediate(() => { employee.runStudy(req.aiVendor.id).catch(() => {}); });
   req.flash('success', L(req, 'Reading the Page again.', 'পেজ আবার পড়া শুরু হয়েছে।'));
@@ -176,18 +215,18 @@ router.post('/vendor/ai-employee/restudy', gate, requireCsrf, writeLimiter, asyn
 
 router.post('/vendor/ai-employee/disconnect', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
   const me = await repo.getWorkingEmployee(req.aiVendor.id);
-  if (me && me.page_id && me.token) await graph.unsubscribePage({ pageId: me.page_id, token: me.token, appSecret: env.meta.appSecret }).catch(() => {});
+  if (me && me.page_id && me.token) await graph.unsubscribePage({ pageId: me.page_id, token: me.token, appSecret: me.connect_method === 'own_app' ? me.appSecret : env.meta.appSecret }).catch(() => {});
   await repo.disconnectPage(req.aiVendor.id);
   req.flash('success', L(req, 'Page disconnected. Nothing more will be posted or answered.', 'পেজ বিচ্ছিন্ন হয়েছে। আর কোনো পোস্ট বা উত্তর যাবে না।'));
   res.redirect('/vendor/ai-employee');
 }));
 
-router.post('/vendor/ai-employee/posts/:id/approve', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/posts/:id/approve', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const result = await employee.publishDraft(req.aiVendor.id, id(req.params.id), { caption: req.body.caption });
   req.flash(result === 'posted' ? 'success' : 'error', result === 'posted' ? L(req, 'Posted on your Page.', 'আপনার পেজে পোস্ট হয়েছে।') : L(req, 'Could not post. Try again later.', 'পোস্ট করা যায়নি। পরে আবার চেষ্টা করুন।'));
   res.redirect('/vendor/ai-employee#posts');
 }));
-router.post('/vendor/ai-employee/posts/:id/reject', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/posts/:id/reject', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const post = await repo.getPost(req.aiVendor.id, id(req.params.id));
   if (post && post.status === 'draft') await repo.updatePost(req.aiVendor.id, post.id, { status: 'rejected' });
   res.redirect('/vendor/ai-employee#posts');
@@ -199,12 +238,12 @@ router.get('/vendor/ai-employee/teach', gate, asyncHandler(async (req, res) => {
   const [open, knowledge] = await Promise.all([repo.openQuestions(req.aiVendor.id, 100), repo.listKnowledge(req.aiVendor.id)]);
   res.render('vendor/ai-employee-teach', { title: L(req, 'Teach your employee', 'কর্মচারীকে শেখান'), open, knowledge, prefill: String(req.query.q || '').slice(0, 200) });
 }));
-router.post('/vendor/ai-employee/teach', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/teach', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const result = await employee.teachAnswer(req.aiVendor.id, { eventId: id(req.body.event_id), question: req.body.question, answer: req.body.answer });
   req.flash(result.ok ? 'success' : 'error', result.ok ? L(req, 'Learned. Next time it answers by itself.', 'শিখে নিয়েছে। পরের বার নিজেই উত্তর দেবে।') : L(req, 'Write both the question and the answer.', 'প্রশ্ন ও উত্তর দুটোই লিখুন।'));
   res.redirect('/vendor/ai-employee/teach');
 }));
-router.post('/vendor/ai-employee/teach/:id', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/teach/:id', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const knowledgeId = id(req.params.id);
   if (req.body.do === 'delete') await repo.deleteKnowledge(req.aiVendor.id, knowledgeId);
   else {
@@ -214,10 +253,39 @@ router.post('/vendor/ai-employee/teach/:id', gate, requireCsrf, writeLimiter, as
   req.flash('success', L(req, 'Saved.', 'সেভ হয়েছে।'));
   res.redirect('/vendor/ai-employee/teach');
 }));
-router.post('/vendor/ai-employee/questions/:id/close', gate, requireCsrf, writeLimiter, asyncHandler(async (req, res) => {
+router.post('/vendor/ai-employee/questions/:id/close', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const eventId = id(req.params.id);
   if (eventId) await repo.resolveEvent(req.aiVendor.id, eventId);
   res.redirect(req.body.back === 'teach' ? '/vendor/ai-employee/teach' : '/vendor/ai-employee');
+}));
+
+// ── MR.TUMI admin: every seller's employee in one place, with a stop switch per seller and for all ──
+const { requireAdmin } = require('../middleware/auth');
+const adminGate = [requireAdmin, (req, res, next) => (mysqlActive() ? next() : res.redirect('/admin/dashboard'))];
+router.get('/admin/seller-ai', adminGate, asyncHandler(async (req, res) => {
+  const rows = await repo.adminList();
+  res.render('admin/seller-ai', { title: 'AI কর্মচারী: সব সেলার', rows, allOff: employee.allOff(res.locals.siteSettings || {}) });
+}));
+router.get('/admin/seller-ai/:vendorId', adminGate, asyncHandler(async (req, res) => {
+  const vendorId = id(req.params.vendorId);
+  const me = vendorId ? await repo.getEmployee(vendorId) : null;
+  if (!me) return res.redirect('/admin/seller-ai');
+  const [events, knowledge, posts, open] = await Promise.all([repo.recentEvents(vendorId, 100), repo.listKnowledge(vendorId), repo.listPosts(vendorId, 50), repo.openQuestions(vendorId, 100)]);
+  const shop = await require('../db/mysqlPool').queryOne('SELECT shop_name FROM vendors WHERE id=?', [vendorId]);
+  res.render('admin/seller-ai-detail', { title: `AI কর্মচারী: ${shop ? shop.shop_name : vendorId}`, me, shopName: shop ? shop.shop_name : '', events, knowledge, posts, open });
+}));
+router.post('/admin/seller-ai/:vendorId/stop', adminGate, requireCsrf, asyncHandler(async (req, res) => {
+  const vendorId = id(req.params.vendorId);
+  const stop = req.body.stop === '1';
+  if (vendorId) await repo.adminSetBlocked(vendorId, stop, stop ? req.body.note : '');
+  req.flash('success', stop ? 'এই সেলারের AI কর্মচারী বন্ধ করা হয়েছে।' : 'এই সেলারের AI কর্মচারী আবার চালু করা যাবে।');
+  res.redirect(req.get('Referrer') || '/admin/seller-ai');
+}));
+router.post('/admin/seller-ai-all', adminGate, requireCsrf, asyncHandler(async (req, res) => {
+  const off = req.body.off === '1';
+  await require('../repositories/settingsRepository').setSetting('seller_ai_all_off', off ? '1' : '0');
+  req.flash('success', off ? 'সব সেলারের AI কর্মচারী বন্ধ করা হয়েছে।' : 'সব সেলারের AI কর্মচারী আবার চালু।');
+  res.redirect('/admin/seller-ai');
 }));
 
 module.exports = router;

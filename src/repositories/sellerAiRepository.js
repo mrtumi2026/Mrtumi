@@ -34,7 +34,7 @@ function parseJson(value) {
 }
 function shape(row) {
   if (!row) return null;
-  const { page_token: token, ...rest } = row;
+  const { page_token: token, own_app_secret: secret, ...rest } = row;
   return { ...rest, study_summary: parseJson(row.study_summary_json), exam: parseJson(row.exam_json), has_token: Boolean(token) };
 }
 
@@ -51,26 +51,42 @@ async function getWorkingEmployeeByPage(pageId) {
   const row = await db().queryOne(`SELECT e.*, v.shop_name, v.status AS vendor_status, v.lifecycle_status
     FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id WHERE e.page_id=? LIMIT 1`, [String(pageId)]);
   if (!row) return null;
-  return { ...shape(row), token: decryptProviderToken(String(row.page_token || '')) || '' };
+  return working(row);
+}
+/** Server-side only: decrypted Page token and, for the seller's own Meta app, its secret. */
+function working(row) {
+  return { ...shape(row), token: decryptProviderToken(String(row.page_token || '')) || '', appSecret: row.own_app_secret ? decryptProviderToken(String(row.own_app_secret)) || '' : '' };
 }
 async function getWorkingEmployee(vendorId) {
   const row = await db().queryOne(`SELECT e.*, v.shop_name, v.status AS vendor_status, v.lifecycle_status
     FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id WHERE e.vendor_id=? LIMIT 1`, [vendorId]);
   if (!row) return null;
-  return { ...shape(row), token: decryptProviderToken(String(row.page_token || '')) || '' };
+  return working(row);
 }
 async function pageOwner(pageId) {
   const row = await db().queryOne('SELECT vendor_id FROM seller_ai_employees WHERE page_id=? LIMIT 1', [String(pageId)]);
   return row ? Number(row.vendor_id) : null;
 }
 
-async function connectPage(vendorId, page) {
+async function connectPage(vendorId, page, { method = 'own_app', appId = null, appSecret = '' } = {}) {
   await db().execute(`UPDATE seller_ai_employees SET page_id=?, page_name=?, page_url=?, page_token=?, ig_user_id=?, connection_status='connected',
-      study_status='waiting', bot_mode='shadow', shadow_until=DATE_ADD(NOW(), INTERVAL 3 DAY) WHERE vendor_id=?`,
-  [page.id, page.name, page.link || '', encryptProviderToken(page.token), page.igUserId || null, vendorId]);
+      connect_method=?, own_app_id=?, own_app_secret=?, poll_since=NOW(), study_status='waiting', bot_mode='shadow', shadow_until=DATE_ADD(NOW(), INTERVAL 3 DAY), exam_passed_at=NULL WHERE vendor_id=?`,
+  [page.id, page.name, page.link || '', encryptProviderToken(page.token), page.igUserId || null, method === 'login' ? 'login' : 'own_app',
+    method === 'login' ? null : appId, method === 'login' || !appSecret ? null : encryptProviderToken(appSecret), vendorId]);
+}
+/** Employees whose Page is checked for new comments (no webhook arrives for customers without Meta review). */
+async function dueForPolling(limit = 20) {
+  return db().queryAll(`SELECT e.vendor_id FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id
+    WHERE e.connection_status='connected' AND e.bot_enabled=1 AND e.admin_blocked=0 AND v.status=1 AND v.lifecycle_status='active'
+      AND (e.last_polled_at IS NULL OR e.last_polled_at < DATE_SUB(NOW(), INTERVAL 2 MINUTE))
+    ORDER BY e.last_polled_at IS NULL DESC, e.last_polled_at LIMIT ${Math.min(Number(limit) || 20, 100)}`);
+}
+async function markPolled(vendorId, newestSeen = null) {
+  if (newestSeen) await db().execute('UPDATE seller_ai_employees SET last_polled_at=NOW(), poll_since=GREATEST(COALESCE(poll_since, ?), ?) WHERE vendor_id=?', [newestSeen, newestSeen, vendorId]);
+  else await db().execute('UPDATE seller_ai_employees SET last_polled_at=NOW() WHERE vendor_id=?', [vendorId]);
 }
 async function disconnectPage(vendorId) {
-  await db().execute(`UPDATE seller_ai_employees SET page_id=NULL, page_token=NULL, ig_user_id=NULL, connection_status='not_connected', study_status='waiting' WHERE vendor_id=?`, [vendorId]);
+  await db().execute(`UPDATE seller_ai_employees SET page_id=NULL, page_token=NULL, ig_user_id=NULL, own_app_id=NULL, own_app_secret=NULL, connection_status='not_connected', study_status='waiting' WHERE vendor_id=?`, [vendorId]);
 }
 async function markBroken(vendorId) {
   await db().execute("UPDATE seller_ai_employees SET connection_status='broken' WHERE vendor_id=?", [vendorId]);
@@ -195,6 +211,20 @@ async function listPosts(vendorId, limit = 20) {
   return db().queryAll(`SELECT sp.id, sp.product_id, sp.status, sp.caption, sp.problem, sp.posted_at, sp.created_at, p.name_bn, p.name_en FROM seller_ai_posts sp JOIN products p ON p.id=sp.product_id WHERE sp.vendor_id=? ORDER BY sp.id DESC LIMIT ${Math.min(Number(limit) || 20, 100)}`, [vendorId]);
 }
 
+// ── MR.TUMI admin: sees every seller's employee and can stop any of them ──
+async function adminList({ limit = 200 } = {}) {
+  return db().queryAll(`SELECT e.vendor_id, v.shop_name, e.page_name, e.page_url, e.connection_status, e.connect_method, e.study_status, e.bot_mode, e.bot_enabled, e.admin_blocked, e.admin_note,
+      e.exam_passed_at, e.last_polled_at, e.updated_at,
+      (SELECT COUNT(*) FROM seller_ai_knowledge k WHERE k.vendor_id=e.vendor_id AND k.status='active') AS knowledge,
+      (SELECT COUNT(*) FROM seller_ai_events ev WHERE ev.vendor_id=e.vendor_id AND ev.created_at > DATE_SUB(NOW(), INTERVAL 7 DAY)) AS events_7d,
+      (SELECT COUNT(*) FROM seller_ai_events ev WHERE ev.vendor_id=e.vendor_id AND ev.needs_seller=1 AND ev.resolved_at IS NULL) AS open_questions
+    FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id ORDER BY e.updated_at DESC LIMIT ${Math.min(Number(limit) || 200, 1000)}`);
+}
+async function adminSetBlocked(vendorId, blocked, note = '') {
+  const result = await db().execute('UPDATE seller_ai_employees SET admin_blocked=?, admin_note=? WHERE vendor_id=?', [blocked ? 1 : 0, String(note || '').slice(0, 200), vendorId]);
+  return Number(result.affectedRows || 0);
+}
+
 /** Live delivery charges and switched-on payment methods, exactly as checkout shows them. */
 async function siteFacts(settings = {}) {
   const gateways = await db().queryAll("SELECT name, code FROM payment_gateways WHERE status=1 AND is_active=1 ORDER BY id").catch(() => []);
@@ -203,8 +233,9 @@ async function siteFacts(settings = {}) {
 }
 
 module.exports = {
-  useClient, cleanSettings, ensureEmployee, getEmployee, getWorkingEmployee, getWorkingEmployeeByPage, pageOwner, connectPage, disconnectPage, markBroken, saveSettings, setSwitch, setMode, setStudy, saveExam,
+  useClient, cleanSettings, ensureEmployee, getEmployee, getWorkingEmployee, getWorkingEmployeeByPage, pageOwner, connectPage, disconnectPage, markBroken, dueForPolling, markPolled, saveSettings, setSwitch, setMode, setStudy, saveExam,
   listKnowledge, countKnowledge, addKnowledge, replacePageHistory, updateKnowledge, deleteKnowledge, useKnowledge,
   recordEvent, finishEvent, isBotReply, findEvent, getEvent, resolveEvent, openQuestions, recentEvents,
+  adminList, adminSetBlocked,
   postForProduct, productForPost, savePost, getPost, updatePost, listPosts, siteFacts,
 };

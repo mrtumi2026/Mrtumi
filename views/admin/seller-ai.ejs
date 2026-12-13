@@ -1,0 +1,50 @@
+<%- include('partials/head', { title }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const yes = (v) => Number(v) === 1; const n = (v) => String(v ?? 0).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'.charAt(Number(d))); %>
+<div class="content-page"><div class="content">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-3">
+    <div>
+      <h1 class="h4 fw-bold mb-0">সেলারদের AI কর্মচারী</h1>
+      <p class="text-muted mb-0 small">সব সেলারের বট এখানে। বট চলে শুধু MR.TUMI-র সার্ভারে; MR.TUMI যেকোনো সেলারের বা সবার বট বন্ধ করতে পারে।</p>
+    </div>
+    <form method="POST" action="/admin/seller-ai-all">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="off" value="<%= allOff ? '0' : '1' %>" />
+      <button type="submit" class="btn <%= allOff ? 'btn-success' : 'btn-outline-danger' %>"><%= allOff ? 'সবার বট আবার চালু করুন' : 'সবার বট এখনই বন্ধ করুন' %></button>
+    </form>
+  </div>
+  <% if (allOff) { %><div class="alert alert-danger" role="alert">সব সেলারের AI কর্মচারী এখন বন্ধ। কোনো কমেন্টের উত্তর বা পোস্ট যাচ্ছে না।</div><% } %>
+  <div class="card"><div class="card-body table-responsive">
+    <% if (!rows.length) { %><p class="text-muted mb-0">এখনো কোনো সেলার AI কর্মচারী চালু করেননি।</p><% } else { %>
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th scope="col">দোকান</th><th scope="col">ফেসবুক পেজ</th><th scope="col">অবস্থা</th><th scope="col">শেখা উত্তর</th><th scope="col">৭ দিনের কাজ</th><th scope="col">অপেক্ষমাণ প্রশ্ন</th><th scope="col">MR.TUMI নিয়ন্ত্রণ</th></tr></thead>
+      <tbody>
+      <% rows.forEach((r) => { %>
+        <tr>
+          <td><a href="/admin/seller-ai/<%= r.vendor_id %>"><%= r.shop_name %></a></td>
+          <td><%= r.page_name || '—' %><div class="small text-muted"><%= r.connection_status === 'connected' ? (r.connect_method === 'own_app' ? 'সেলারের নিজের অ্যাপ' : 'MR.TUMI অ্যাপ') : r.connection_status === 'broken' ? 'সংযোগ ভেঙেছে' : 'কানেক্ট হয়নি' %></div></td>
+          <td>
+            <% if (yes(r.admin_blocked)) { %><span class="badge bg-danger">MR.TUMI বন্ধ রেখেছে</span>
+            <% } else if (!yes(r.bot_enabled)) { %><span class="badge bg-secondary">সেলার বন্ধ রেখেছে</span>
+            <% } else if (r.bot_mode === 'live' && r.exam_passed_at) { %><span class="badge bg-success">উত্তর দিচ্ছে</span>
+            <% } else { %><span class="badge bg-warning text-dark">অনুশীলন মোড</span><% } %>
+            <div class="small text-muted"><%= r.exam_passed_at ? 'পরীক্ষায় পাস' : 'পরীক্ষা বাকি' %></div>
+          </td>
+          <td><%= n(r.knowledge) %></td>
+          <td><%= n(r.events_7d) %></td>
+          <td><%= n(r.open_questions) %></td>
+          <td>
+            <form method="POST" action="/admin/seller-ai/<%= r.vendor_id %>/stop" class="d-flex gap-1 flex-wrap">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="stop" value="<%= yes(r.admin_blocked) ? '0' : '1' %>" />
+              <% if (!yes(r.admin_blocked)) { %><label class="visually-hidden" for="note<%= r.vendor_id %>">কারণ</label><input id="note<%= r.vendor_id %>" name="note" class="form-control form-control-sm" maxlength="200" placeholder="কারণ (ঐচ্ছিক)" /><% } else if (r.admin_note) { %><span class="small text-muted"><%= r.admin_note %></span><% } %>
+              <button type="submit" class="btn btn-sm <%= yes(r.admin_blocked) ? 'btn-success' : 'btn-outline-danger' %>"><%= yes(r.admin_blocked) ? 'আবার চালু' : 'বন্ধ করুন' %></button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </div></div>
+</div></div>
+<%- include('partials/footer') %>

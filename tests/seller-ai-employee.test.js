@@ -119,7 +119,7 @@ test('Meta signatures, login link and token handling', async () => {
 function fakeWorld(overrides = {}) {
   const calls = { graph: [], events: [], finished: [], learned: [], posts: [], resolved: [], broken: 0 };
   const emp = { vendor_id: 3, page_id: '99', token: 'page-token', connection_status: 'connected', bot_enabled: 1, bot_mode: 'live', exam_passed_at: '2026-12-12 10:00:00', vendor_status: 1, lifecycle_status: 'active',
-    salutation: 'bhaiya_apu', caption_lang: 'bn', comment_mode: 'comment', auto_post: 1, review_first: 0, use_emoji: 1, use_hashtags: 1, shop_name: 'Tumi Mart', ...overrides.employee };
+    connect_method: 'login', salutation: 'bhaiya_apu', caption_lang: 'bn', comment_mode: 'comment', auto_post: 1, review_first: 0, use_emoji: 1, use_hashtags: 1, shop_name: 'Tumi Mart', ...overrides.employee };
   const events = new Map();
   const repo = {
     getWorkingEmployeeByPage: async (id) => (id === '99' ? emp : null), getWorkingEmployee: async () => emp, ensureEmployee: async () => emp,
@@ -215,8 +215,12 @@ test('wiring: signed webhook before sessions, seller pages protected by login an
   assert.ok(server.indexOf("app.use(require('./src/routes/sellerAiEmployee'));") < server.indexOf('app.use(vendorPanelRoutes)'));
   assert.match(server, /req\.rawBody = Buffer\.from\(buf\)/);
   const routes = fs.readFileSync(path.join(__dirname, '../src/routes/sellerAiEmployee.js'), 'utf8');
-  for (const line of routes.split('\n').filter((l) => /router\.post\(/.test(l))) assert.match(line, /gate, requireCsrf/, line);
-  for (const line of routes.split('\n').filter((l) => /router\.get\(/.test(l))) assert.match(line, /gate/, line);
+  for (const line of routes.split('\n').filter((l) => /router\.post\('\/vendor/.test(l))) assert.match(line, /gate, requireCsrf(, notStopped)?,/, line);
+  for (const line of routes.split('\n').filter((l) => /router\.(post|get)\('\/admin/.test(l))) assert.match(line, /adminGate/, line);
+  const rbac = require('../src/middleware/legacyAdminRbac');
+  assert.equal(rbac.policyForAdminRoute('POST', '/admin/seller-ai/3/stop').key, 'vendors.manage');
+  assert.equal(rbac.policyForAdminRoute('POST', '/admin/seller-ai-all').key, 'vendors.manage');
+  for (const line of routes.split('\n').filter((l) => /router\.get\(/.test(l))) assert.match(line, /gate|adminGate/i, line);
   assert.match(routes, /validSignature\(req\.rawBody/);
   const catalog = fs.readFileSync(path.join(__dirname, '../src/routes/adminCatalog.js'), 'utf8');
   assert.match(catalog, /sellerAiEmployee\.announceVendorProduct\(approved\.id\)/);
@@ -237,4 +241,38 @@ test('the exam: 10 questions, all must be marked right before the employee may r
   assert.equal((await employee.markExam(3, 9, false, deps)).passed, false);
   assert.equal((await employee.markExam(3, 9, true, deps)).passed, true); assert.equal(passedFlag, true);
   assert.equal((await employee.markExam(3, 42, true, deps)).ok, false);
+});
+
+test('MR.TUMI keeps control: a stopped employee or the all-off switch never replies or posts', async () => {
+  const stopped = fakeWorld({ employee: { admin_blocked: 1 } });
+  assert.equal(await employee.handleComment('99', comment(), stopped.deps), 'switched-off');
+  assert.equal(await employee.announceVendorProduct(7, stopped.deps), 'stopped-by-admin');
+  const all = fakeWorld();
+  all.deps.getSettings = async () => ({ seller_ai_all_off: '1' });
+  assert.equal(await employee.handleComment('99', comment(), all.deps), 'switched-off');
+  assert.equal(await employee.announceVendorProduct(7, all.deps), 'stopped-by-admin');
+  assert.equal(stopped.calls.graph.length + all.calls.graph.length, 0);
+});
+
+test('the seller\'s own Meta app works without MR.TUMI\'s app and signs with its own secret', async () => {
+  const seen = [];
+  const { deps } = fakeWorld({ employee: { connect_method: 'own_app', appSecret: 'seller-secret' }, graph: { publishPost: async (a) => { seen.push(a.appSecret); return '99_7'; } } });
+  deps.meta = { appId: '', appSecret: '' };
+  assert.equal(await employee.announceVendorProduct(7, deps), 'posted');
+  assert.deepEqual(seen, ['seller-secret']);
+});
+
+test('checking the Page every 2 minutes answers only new comments, once', async () => {
+  let polled = null;
+  const list = [
+    { id: 'old', message: 'dam koto?', from: { id: '5' }, created_time: '2026-12-13T03:00:00+0000', post_id: '99_1' },
+    { id: 'n1', message: 'dam koto?', from: { id: '5' }, created_time: '2026-12-13T04:10:00+0000', post_id: '99_1' },
+    { id: 'bot-1', message: 'ভাইয়া/আপু...', created_time: '2026-12-13T04:10:30+0000', post_id: '99_1', parent: { id: 'n1' } },
+  ];
+  const { calls, deps } = fakeWorld({ employee: { poll_since: '2026-12-13 04:00:00' }, repo: { markPolled: async (v, newest) => { polled = newest; } }, graph: { recentComments: async () => list } });
+  const result = await employee.pollComments(3, deps);
+  assert.equal(result.handled, 2);
+  assert.deepEqual(calls.events.map((e) => e.externalId), ['n1']);
+  assert.equal(calls.graph.filter((c) => c[0] === 'reply').length, 1);
+  assert.equal(polled, '2026-12-13 04:10:30');
 });

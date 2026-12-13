@@ -41,6 +41,8 @@ router.use((req, res, next) => {
   }
 
   try { require('../services/referralSweep').maybeSweep(); } catch (_) {}
+  // AI কর্মচারী: check sellers' Pages for new comments (also on a timer; this covers a paused host).
+  try { require('../services/sellerBot/employee').maybePoll(); } catch (_) {}
 
   // Capture referral tracking code from ?ref=...
   if (req.query && req.query.ref && typeof req.query.ref === 'string') {
