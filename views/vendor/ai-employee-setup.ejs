@@ -1,49 +1,109 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%
+  // Permissions the AI Employee needs, in the order Facebook lists them. "ready" ones are on already in a new app.
+  const perms = [
+    { name: 'pages_show_list', ready: true, en: 'see which Pages you manage', bn: 'আপনার কোন কোন পেজ আছে, দেখা' },
+    { name: 'business_management', ready: true, en: 'reach a Page kept in a business portfolio', bn: 'পেজ বিজনেস পোর্টফোলিওতে থাকলে সেটা দেখা' },
+    { name: 'pages_read_engagement', ready: false, en: 'read your Page posts', bn: 'পেজের পোস্ট পড়া' },
+    { name: 'pages_read_user_content', ready: false, en: 'read customers’ comments', bn: 'কাস্টমারের কমেন্ট পড়া' },
+    { name: 'pages_manage_engagement', ready: false, en: 'reply to and like comments', bn: 'কমেন্টে উত্তর আর লাইক দেওয়া' },
+    { name: 'pages_manage_posts', ready: false, en: 'post your products on the Page', bn: 'পেজে পণ্যের পোস্ট দেওয়া' },
+    { name: 'pages_manage_metadata', ready: false, en: 'keep the app linked to the Page', bn: 'অ্যাপটাকে পেজের সাথে যুক্ত রাখা' },
+  ];
+%>
 <%- include('partials/layout-top', { title }) %>
 <link href="/backEnd/css/ai-employee.css?v=<%= locals.assetV || '' %>" rel="stylesheet" />
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
     <h1 class="h4 fw-bold mb-0"><%= L('Connect your Facebook Page', 'আপনার ফেসবুক পেজ যুক্ত করুন') %></h1>
-    <p class="aie-muted mb-0"><%= L('5 steps, about 10 minutes, only once. Free, no trade licence.', '৫টি ধাপ, প্রায় ১০ মিনিট, একবারই করতে হবে। ফ্রি, ট্রেড লাইসেন্স লাগবে না।') %></p>
+    <p class="aie-muted mb-0"><%= L('7 short steps, about 15 minutes, only once. Free. No trade licence, no Meta review.', '৭টি ছোট ধাপ, প্রায় ১৫ মিনিট, একবারই করতে হবে। ফ্রি। ট্রেড লাইসেন্স বা Meta রিভিউ লাগবে না।') %></p>
   </div>
   <a href="/vendor/ai-employee" class="btn btn-outline-secondary aie-btn"><i data-feather="arrow-left" aria-hidden="true"></i><%= L('Back', 'ফিরে যান') %></a>
 </div>
 
-<div class="alert alert-info" role="note"><%= L('The app you create only lets MR.TUMI reach your Page. Your AI Employee, its memory and settings stay inside MR.TUMI and work only from your MR.TUMI seller account. Facebook may name buttons slightly differently.', 'যে অ্যাপ বানাবেন সেটা শুধু MR.TUMI-কে আপনার পেজে পৌঁছানোর অনুমতি দেয়। আপনার AI কর্মচারী, তার মেমরি আর সেটিংস থাকে MR.TUMI-র ভেতরে, চলে শুধু আপনার MR.TUMI সেলার অ্যাকাউন্ট থেকে। ফেসবুকের বাটনের নাম একটু আলাদা হতে পারে।') %></div>
+<div class="alert alert-info" role="note">
+  <p class="mb-1"><strong><%= L('Before you start:', 'শুরুর আগে:') %></strong></p>
+  <ul class="mb-1">
+    <li><%= L('Use a computer (laptop/desktop) and Chrome. The Facebook phone app cannot do this.', 'কম্পিউটার (ল্যাপটপ/ডেস্কটপ) আর Chrome ব্রাউজার ব্যবহার করুন। ফেসবুকের মোবাইল অ্যাপ দিয়ে এটা হয় না।') %></li>
+    <li><%= L('In that Chrome, first log in to facebook.com with the ID that is admin of your shop Page.', 'ওই Chrome-এ আগে facebook.com-এ লগইন করুন, সেই আইডি দিয়ে যেটা আপনার দোকানের পেজের অ্যাডমিন।') %></li>
+    <li><%= L('Keep your phone close: Facebook sends an SMS code once.', 'ফোন কাছে রাখুন: ফেসবুক একবার SMS কোড পাঠাবে।') %></li>
+  </ul>
+  <p class="mb-0 small"><%= L('The app only lets MR.TUMI reach your Page. Your AI Employee, its memory and settings stay inside MR.TUMI and work only from your MR.TUMI seller account.', 'এই অ্যাপ শুধু MR.TUMI-কে আপনার পেজে পৌঁছানোর অনুমতি দেয়। আপনার AI কর্মচারী, তার মেমরি আর সেটিংস থাকে MR.TUMI-র ভেতরে, চলে শুধু আপনার MR.TUMI সেলার অ্যাকাউন্ট থেকে।') %></p>
+</div>
 
-<ol class="list-unstyled">
+<ol class="list-unstyled aie-guide">
   <li class="aie-card">
-    <h2><%= L('Step 1: Open Meta for Developers', 'ধাপ ১: Meta for Developers খুলুন') %></h2>
-    <p class="mb-1"><%= L('Go to', 'যান') %> <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> <%= L('and log in with the Facebook account that is admin of your shop Page.', 'এবং যে ফেসবুক আইডি আপনার দোকানের পেজের অ্যাডমিন, সেটা দিয়ে লগইন করুন।') %></p>
-    <p class="aie-muted mb-0"><%= L('First time? Facebook asks you to register as a developer and confirm your phone number. It is free.', 'প্রথমবার হলে ফেসবুক ডেভেলপার হিসেবে রেজিস্টার করতে আর ফোন নম্বর যাচাই করতে বলবে। এটা ফ্রি।') %></p>
+    <h2><%= L('Step 1: Become a Facebook developer (first time only)', 'ধাপ ১: ফেসবুক ডেভেলপার হন (শুধু প্রথমবার)') %></h2>
+    <ol class="mb-1">
+      <li><%= L('Open', 'খুলুন') %> <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a></li>
+      <li><%= L('If you see "Get Started" at the top right, click it. (If you see "Create App", skip to step 2.)', 'ওপরে ডানে "Get Started" দেখলে চাপুন। ("Create App" দেখলে সরাসরি ধাপ ২-এ যান।)') %></li>
+      <li><%= L('Type your mobile number, click "Send Verification SMS" and enter the code.', 'মোবাইল নম্বর লিখে "Send Verification SMS" চাপুন, তারপর SMS-এর কোড বসান।') %></li>
+      <li><%= L('Confirm your email and answer the short "About you" question. Done.', 'ইমেইল কনফার্ম করুন, "About you"-তে যেকোনো একটা বেছে নিন। শেষ।') %></li>
+    </ol>
   </li>
+
   <li class="aie-card">
-    <h2><%= L('Step 2: Create an app', 'ধাপ ২: একটি অ্যাপ বানান') %></h2>
-    <ul class="mb-0">
-      <li><%= L('Click "Create app". Name: your shop name + "Bot" (for example "Tumi Mart Bot").', '"Create app" চাপুন। নাম দিন: দোকানের নাম + Bot (যেমন "Tumi Mart Bot")।') %></li>
-      <li><%= L('Use case: choose "Manage everything on your Page".', 'Use case-এ বাছুন: "Manage everything on your Page"।') %></li>
-      <li><%= L('If it asks for a business portfolio, you can skip it. Then finish with "Create app".', 'Business portfolio চাইলে বাদ দিতে পারেন। তারপর "Create app" দিয়ে শেষ করুন।') %></li>
-      <li><strong><%= L('Keep the app in Development mode. Do not publish it.', 'অ্যাপটি Development মোডেই রাখুন। Publish করবেন না।') %></strong></li>
+    <h2><%= L('Step 2: Create the app', 'ধাপ ২: অ্যাপ বানান') %></h2>
+    <ol class="mb-1">
+      <li><%= L('Click the green "Create App". If a message about the new system appears, click "Create app".', 'সবুজ "Create App" চাপুন। নতুন সিস্টেমের বার্তা এলে "Create app" চাপুন।') %></li>
+      <li><strong>App name:</strong> <%= L('your shop name + Bot (e.g. "Tumi Mart Bot"). Do not use the words Facebook or Meta. Click "Next".', 'দোকানের নাম + Bot (যেমন "Tumi Mart Bot")। Facebook বা Meta শব্দ দেবেন না। "Next" চাপুন।') %></li>
+      <li><strong>Use cases:</strong> <%= L('on the left click "Content management", tick "Manage everything on your Page", click "Next".', 'বাঁ পাশে "Content management" চাপুন, "Manage everything on your Page"-এ টিক দিন, "Next" চাপুন।') %></li>
+      <li><strong>Business:</strong> <%= L('choose "I don’t want to connect a business portfolio yet", click "Next".', '"I don’t want to connect a business portfolio yet" বেছে "Next" চাপুন।') %></li>
+      <li><strong>Requirements:</strong> <%= L('click "Next".', '"Next" চাপুন।') %></li>
+      <li><strong>Overview:</strong> <%= L('click "Create app". Facebook may ask your password.', '"Create app" চাপুন। ফেসবুক পাসওয়ার্ড চাইতে পারে।') %></li>
+    </ol>
+    <p class="aie-muted mb-0 small"><%= L('Leave the app "Unpublished". You do not need to publish it or send it for review.', 'অ্যাপটা "Unpublished" অবস্থায়ই থাকবে। Publish বা রিভিউতে পাঠানোর দরকার নেই।') %></p>
+  </li>
+
+  <li class="aie-card">
+    <h2><%= L('Step 3: Turn on the permissions', 'ধাপ ৩: অনুমতিগুলো চালু করুন') %></h2>
+    <ol class="mb-2">
+      <li><%= L('On the app Dashboard click "Customize the Manage everything on your Page use case".', 'অ্যাপের Dashboard-এ "Customize the Manage everything on your Page use case" চাপুন।') %></li>
+      <li><%= L('In the list, click "+ Add" next to each name marked "Add" below. The ones marked "already on" show "Ready for testing".', 'তালিকায় নিচের যেগুলোর পাশে "Add" লেখা, প্রতিটির পাশের "+ Add" চাপুন। "আগে থেকেই চালু" লেখাগুলোর পাশে "Ready for testing" দেখাবে।') %></li>
+    </ol>
+    <ul class="list-unstyled aie-perms mb-0">
+      <% perms.forEach((p) => { %>
+        <li class="aie-perm">
+          <code><%= p.name %></code>
+          <span class="aie-perm-why"><%= L(p.en, p.bn) %></span>
+          <span class="aie-perm-do <%= p.ready ? 'is-ready' : 'is-add' %>"><%= p.ready ? L('already on', 'আগে থেকেই চালু') : L('click + Add', '+ Add চাপুন') %></span>
+        </li>
+      <% }) %>
     </ul>
   </li>
+
   <li class="aie-card">
-    <h2><%= L('Step 3: Copy App ID and App Secret', 'ধাপ ৩: App ID আর App Secret কপি করুন') %></h2>
-    <p class="mb-0"><%= L('In the app, open "App settings" → "Basic". Copy the App ID. Click "Show" next to App Secret and copy it. Never share the secret with anyone except this MR.TUMI form.', 'অ্যাপের ভেতরে "App settings" → "Basic" খুলুন। App ID কপি করুন। App Secret-এর পাশে "Show" চেপে সেটাও কপি করুন। এই সিক্রেট MR.TUMI-র এই ফর্ম ছাড়া কাউকে দেবেন না।') %></p>
+    <h2><%= L('Step 4: Copy the App ID and App Secret', 'ধাপ ৪: App ID আর App Secret কপি করুন') %></h2>
+    <ol class="mb-1">
+      <li><%= L('In the left menu open "App settings" → "Basic".', 'বাঁ পাশের মেনুতে "App settings" → "Basic" খুলুন।') %></li>
+      <li><%= L('Copy the App ID (only digits) into step 7 below.', 'App ID (শুধু সংখ্যা) কপি করে নিচে ধাপ ৭-এ বসান।') %></li>
+      <li><%= L('Next to App Secret click "Show", type your Facebook password, copy it into step 7.', 'App Secret-এর পাশে "Show" চাপুন, ফেসবুক পাসওয়ার্ড দিন, তারপর কপি করে ধাপ ৭-এ বসান।') %></li>
+    </ol>
+    <p class="text-danger small mb-0"><%= L('Never send the App Secret to anyone by chat, SMS or email. Only paste it in this MR.TUMI page.', 'App Secret কাউকে চ্যাট, SMS বা ইমেইলে পাঠাবেন না। শুধু MR.TUMI-র এই পাতায় বসাবেন।') %></p>
   </li>
+
   <li class="aie-card">
-    <h2><%= L('Step 4: Get a token from Graph API Explorer', 'ধাপ ৪: Graph API Explorer থেকে টোকেন নিন') %></h2>
-    <ul class="mb-0">
-      <li><%= L('Open', 'খুলুন') %> <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">developers.facebook.com/tools/explorer</a>.</li>
-      <li><%= L('In "Meta App" (top right) choose the app you just made.', 'উপরে ডানে "Meta App" থেকে আপনার বানানো অ্যাপটি বাছুন।') %></li>
-      <li><%= L('In "User or Page" choose "Get User Access Token".', '"User or Page" থেকে "Get User Access Token" বাছুন।') %></li>
-      <li><%= L('In "Permissions" add these:', '"Permissions"-এ এগুলো যোগ করুন:') %> <code><%= scopes.join(', ') %></code></li>
-      <li><%= L('Click the button to get the token. Facebook asks which Page: choose your shop Page and allow everything.', 'টোকেন নেওয়ার বাটন চাপুন। ফেসবুক জিজ্ঞেস করবে কোন পেজ: আপনার দোকানের পেজ বেছে সব অনুমতি দিন।') %></li>
-      <li><%= L('Copy the long "Access Token". It works for about 1 hour, so do step 5 right away.', 'লম্বা "Access Token" কপি করুন। এটা প্রায় ১ ঘণ্টা কাজ করে, তাই সাথে সাথে ধাপ ৫ করুন।') %></li>
-    </ul>
+    <h2><%= L('Step 5: Choose the permissions for the token', 'ধাপ ৫: টোকেনের অনুমতি বাছুন') %></h2>
+    <ol class="mb-0">
+      <li><%= L('Open', 'খুলুন') %> <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API Explorer</a> <%= L('(menu "Tools" → "Graph API Explorer").', '(মেনু "Tools" → "Graph API Explorer")।') %></li>
+      <li><%= L('On the right, under "Meta App", choose your app.', 'ডান পাশে "Meta App"-এ আপনার অ্যাপটা বাছুন।') %></li>
+      <li><%= L('Open "Add a Permission" and tick all 7 names from step 3.', '"Add a Permission" খুলে ধাপ ৩-এর ৭টা নামেই টিক দিন।') %></li>
+    </ol>
   </li>
+
+  <li class="aie-card">
+    <h2><%= L('Step 6: Get the token', 'ধাপ ৬: টোকেন নিন') %></h2>
+    <ol class="mb-1">
+      <li><%= L('Click the blue "Generate Access Token".', 'নীল "Generate Access Token" চাপুন।') %></li>
+      <li><%= L('Facebook opens a window: click "Continue", choose your shop Page, then "Save" / "Got it".', 'ফেসবুক একটা জানালা খুলবে: "Continue" চাপুন, আপনার দোকানের পেজ বাছুন, তারপর "Save" / "Got it"।') %></li>
+      <li><%= L('Copy the long text in the "Access Token" box (the copy icon next to it) into step 7.', '"Access Token" ঘরের লম্বা লেখাটা (পাশের কপি আইকন চেপে) কপি করে ধাপ ৭-এ বসান।') %></li>
+    </ol>
+    <p class="aie-muted small mb-0"><%= L('This token works for about 1 hour, so do step 7 right away. MR.TUMI turns it into one that does not expire.', 'এই টোকেন প্রায় ১ ঘণ্টা কাজ করে, তাই সাথে সাথে ধাপ ৭ করুন। MR.TUMI এটাকে মেয়াদ না-ফুরানো টোকেনে বদলে নেয়।') %></p>
+  </li>
+
   <li class="aie-card" id="form">
-    <h2><%= L('Step 5: Paste here', 'ধাপ ৫: এখানে বসান') %></h2>
+    <h2><%= L('Step 7: Paste here', 'ধাপ ৭: এখানে বসান') %></h2>
     <form method="POST" action="/vendor/ai-employee/own-app" data-busy autocomplete="off">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
       <div class="row g-3">
@@ -51,7 +111,7 @@
         <div class="col-md-6"><label class="form-label fw-semibold" for="appSecret">App Secret</label><input id="appSecret" name="app_secret" type="password" class="form-control" maxlength="64" required /></div>
         <div class="col-12"><label class="form-label fw-semibold" for="userToken">Access Token</label><textarea id="userToken" name="user_token" class="form-control" rows="3" maxlength="1000" required></textarea></div>
       </div>
-      <p class="aie-muted small mt-2 mb-2"><%= L('MR.TUMI turns this into a token that does not expire and keeps it encrypted. You can disconnect any time.', 'MR.TUMI এটাকে মেয়াদ না-ফুরানো টোকেনে বদলে এনক্রিপ্ট করে রাখে। যেকোনো সময় বিচ্ছিন্ন করতে পারবেন।') %></p>
+      <p class="aie-muted small mt-2 mb-2"><%= L('MR.TUMI keeps these encrypted. Next you choose your Page, and your employee starts studying it. You can disconnect any time.', 'MR.TUMI এগুলো এনক্রিপ্ট করে রাখে। এরপর আপনি পেজ বাছবেন, আর কর্মচারী পেজটা পড়া শুরু করবে। যেকোনো সময় বিচ্ছিন্ন করতে পারবেন।') %></p>
       <button type="submit" class="btn btn-forest aie-btn"><%= L('Check and continue', 'যাচাই করে এগিয়ে যান') %></button>
     </form>
   </li>
