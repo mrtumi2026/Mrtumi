@@ -17,6 +17,7 @@ const repo = require('../repositories/sellerAiRepository');
 const employee = require('../services/sellerBot/employee');
 const brain = require('../services/sellerBot/brain');
 const graph = require('../services/sellerBot/graph');
+const postImport = require('../services/sellerBot/postImport');
 
 const router = express.Router();
 const mysqlActive = () => env.db.client === 'mysql';
@@ -68,8 +69,8 @@ const writeLimiter = createRateLimiter({ keyPrefix: 'seller_ai_write', windowMs:
 router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
   const vendorId = req.aiVendor.id;
   const me = await repo.ensureEmployee(vendorId);
-  const [counts, open, events, posts, site, minPriceProducts] = await Promise.all([
-    repo.countKnowledge(vendorId), repo.openQuestions(vendorId, 20), repo.recentEvents(vendorId, 30), repo.listPosts(vendorId, 20), repo.siteFacts(res.locals.siteSettings || {}), repo.listMinPriceProducts(vendorId),
+  const [counts, open, events, posts, site, minPriceProducts, imports] = await Promise.all([
+    repo.countKnowledge(vendorId), repo.openQuestions(vendorId, 20), repo.recentEvents(vendorId, 30), repo.listPosts(vendorId, 20), repo.siteFacts(res.locals.siteSettings || {}), repo.listMinPriceProducts(vendorId), repo.listImports(vendorId, 30),
   ]);
   const ready = brain.readiness({ employee: me, activeKnowledge: counts.active, reviewKnowledge: counts.review, openQuestions: open.length, site });
   const testResult = req.session.aiTest || null;
@@ -78,7 +79,7 @@ router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
   res.render('vendor/ai-employee', {
     title: L(req, 'MR.TUMI AI Manager', 'মিস্টার তুমি এআই ম্যানেজার'), me, counts, open, events, posts, site, ready, pages,
     featureReady: employee.featureReady(), publicAddress: Boolean(origin()), allOff: employee.allOff(res.locals.siteSettings || {}), vendorActive: req.aiVendor.lifecycle_status === 'active',
-    testResult, minPriceProducts, inboxTest: req.session.aiInboxTest || null,
+    testResult, minPriceProducts, imports, inboxTest: req.session.aiInboxTest || null,
   });
 }));
 
@@ -261,6 +262,76 @@ router.post('/vendor/ai-employee/posts/:id/reject', gate, requireCsrf, notStoppe
   const post = await repo.getPost(req.aiVendor.id, id(req.params.id));
   if (post && post.status === 'draft') await repo.updatePost(req.aiVendor.id, post.id, { status: 'rejected' });
   res.redirect('/vendor/ai-employee#posts');
+}));
+
+// ── Products from the seller's Facebook posts: drafts only, the seller submits, MR.TUMI admin approves ──
+router.post('/vendor/ai-employee/imports/fetch', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
+  const me = await repo.getEmployee(req.aiVendor.id);
+  if (!me || me.connection_status !== 'connected') req.flash('error', L(req, 'Connect your Facebook Page first.', 'আগে আপনার ফেসবুক পেজ কানেক্ট করুন।'));
+  else if (employee.allOff(res.locals.siteSettings || {}) || (me.connect_method === 'login' && !employee.featureReady())) req.flash('error', L(req, 'MR.TUMI has paused this for now.', 'MR.TUMI এখন এটি বন্ধ রেখেছে।'));
+  else {
+    // Photos and AI reading take a while; the work continues after the answer.
+    setImmediate(() => { postImport.importFromPage(req.aiVendor.id).catch((error) => logger.warn('Post import failed', { problem: error.safe ? error.message : 'unexpected' })); });
+    req.flash('success', L(req, 'Reading your newest posts. Refresh this page in a minute to see the drafts.', 'আপনার নতুন পোস্টগুলো পড়া শুরু হয়েছে। এক মিনিট পরে পেজটি রিফ্রেশ করলে খসড়াগুলো দেখবেন।'));
+  }
+  res.redirect('/vendor/ai-employee#imports');
+}));
+
+/** The product form, opened with what the post said. Category and stock stay empty for the seller. */
+async function importForm(req, res, item, { draft, formError = '', status = 200 } = {}) {
+  const sql = require('../db/mysqlPool');
+  const { offerFormValues } = require('../services/commissionRules');
+  const [categories, brands, vendor] = await Promise.all([
+    sql.queryAll('SELECT id,name_bn AS name,status FROM categories WHERE status=1 ORDER BY sort_order,id'),
+    sql.queryAll('SELECT id,name_bn AS name,status FROM brands WHERE status=1 ORDER BY id'),
+    sql.queryOne('SELECT commission_rate_bps FROM vendors WHERE id=?', [req.aiVendor.id]),
+  ]);
+  res.locals.offerFormValues = offerFormValues;
+  res.locals.vendorMarketPct = Number(vendor?.commission_rate_bps || 0) / 100;
+  const main = item.photos.includes(String(draft.main_photo || '')) ? String(draft.main_photo) : item.photos[0];
+  return res.status(status).render('vendor/product-form', {
+    title: L(req, 'Product from your Facebook post', 'Facebook পোস্ট থেকে পণ্য'), product: null, categories, brands, variants: [], draft, formError,
+    importDraft: { action: `/vendor/ai-employee/imports/${item.id}/submit`, photos: item.photos, main, postUrl: item.post_url || '', readBy: item.read_by },
+  });
+}
+router.get('/vendor/ai-employee/imports/:id', gate, asyncHandler(async (req, res) => {
+  const item = await repo.getImport(req.aiVendor.id, id(req.params.id));
+  if (!item || item.status !== 'draft') return res.redirect('/vendor/ai-employee#imports');
+  return importForm(req, res, item, { draft: postImport.formDraft(item) });
+}));
+router.post('/vendor/ai-employee/imports/:id/submit', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res, next) => {
+  const vendorId = req.aiVendor.id;
+  const importId = id(req.params.id);
+  const item = await repo.getImport(vendorId, importId);
+  if (!item || item.status !== 'draft') { req.flash('error', L(req, 'This draft was already submitted or removed.', 'এই খসড়াটি আগেই জমা হয়েছে বা বাদ দেওয়া হয়েছে।')); return res.redirect('/vendor/ai-employee#imports'); }
+  const body = req.body || {};
+  const several = String(body.sell_mode || '') === 'options';
+  const stocks = (Array.isArray(body.variant_stock) ? body.variant_stock : [body.variant_stock]).map((v) => String(v ?? '').trim());
+  const rowsTyped = (Array.isArray(body.variant_size) ? body.variant_size : [body.variant_size]).map((v, i) => String(v ?? '').trim() || String((Array.isArray(body.variant_color) ? body.variant_color : [body.variant_color])[i] ?? '').trim());
+  // The post never says these; the seller must give them.
+  const missing = !body.category_id ? L(req, 'Choose a category.', 'একটি ক্যাটাগরি বেছে নিন।')
+    : (several ? rowsTyped.some((typed, i) => typed && !stocks[i]) : !String(body.stock ?? '').trim()) ? L(req, 'Enter the stock for every size or colour.', 'প্রতিটি সাইজ/কালারের স্টক লিখুন।') : '';
+  if (missing) return importForm(req, res, item, { draft: body, formError: missing, status: 400 });
+  if (!(await repo.claimImport(vendorId, importId))) { req.flash('error', L(req, 'This draft is already being submitted.', 'এই খসড়াটি জমা হচ্ছে।')); return res.redirect('/vendor/ai-employee#imports'); }
+  const main = item.photos.includes(String(body.main_photo || '')) ? String(body.main_photo) : item.photos[0];
+  try {
+    const input = { ...body, image_url: main, image: undefined, variant_photos: {}, slug: require('../utils/slug').seoSlugFromEnglishName(body.name_en) };
+    // Always waits for MR.TUMI admin approval, even for a Trusted seller.
+    const productId = await require('../repositories/vendorPortalRepository').saveProduct(vendorId, input, { forceReview: true });
+    await repo.setImportGallery(vendorId, productId, item.photos.filter((p) => p !== main));
+    await repo.finishSubmit(vendorId, importId, productId);
+    req.flash('success', L(req, 'Submitted. The product shows in the shop after MR.TUMI admin approves it.', 'জমা হয়েছে। MR.TUMI অ্যাডমিন অনুমোদন দিলে পণ্যটি দোকানে দেখাবে।'));
+    return res.redirect('/vendor/products');
+  } catch (error) {
+    await repo.releaseImport(vendorId, importId);
+    if (!(error && error.statusCode >= 400 && error.statusCode < 500)) return next(error);
+    const shown = req.locale === 'en' ? (error.messageEn || error.message) : require('../utils/bnErrors').localizeError(error.message, req.locale);
+    return importForm(req, res, item, { draft: body, formError: shown, status: 400 });
+  }
+}));
+router.post('/vendor/ai-employee/imports/:id/dismiss', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
+  await repo.dismissImport(req.aiVendor.id, id(req.params.id));
+  res.redirect('/vendor/ai-employee#imports');
 }));
 
 // ── Teach page: answers the seller gives are memory, used without AI tokens ──

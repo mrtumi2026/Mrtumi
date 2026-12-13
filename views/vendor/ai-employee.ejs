@@ -244,6 +244,40 @@
   </form>
 </section>
 
+<% const imp = me.import_result || null; const importRunning = me.import_status === 'running'; %>
+<section class="aie-card" id="imports" aria-labelledby="h-imports">
+  <h2 id="h-imports"><%= L('Products from your Facebook posts', 'Facebook পোস্ট থেকে পণ্য') %></h2>
+  <p class="small text-muted mb-2"><%= L('Your AI Manager reads your Page\'s newest posts and makes a draft product from each post that has a photo and a price: name, price, sizes, colours and photos. Nothing goes to the shop by itself: you add the category and stock and submit, then MR.TUMI admin approves it. Posts it made from your website products are skipped.', 'আপনার এআই ম্যানেজার পেজের নতুন পোস্টগুলো পড়ে, যে পোস্টে ছবি আর দাম আছে তা থেকে খসড়া পণ্য বানাবে: নাম, দাম, সাইজ, কালার আর ছবি। নিজে থেকে কিছুই দোকানে যাবে না: আপনি ক্যাটাগরি ও স্টক দিয়ে জমা দেবেন, তারপর MR.TUMI অ্যাডমিন অনুমোদন দেবেন। ওয়েবসাইটের পণ্য থেকে বট যে পোস্ট দিয়েছে, সেগুলো বাদ থাকবে।') %></p>
+  <% if (connected) { %>
+    <form method="POST" action="/vendor/ai-employee/imports/fetch" class="mb-2" data-busy>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <button type="submit" class="btn btn-forest aie-btn" <%= importRunning ? 'disabled' : '' %>><%= importRunning ? L('Reading your posts…', 'পোস্ট পড়া চলছে…') : L('Read my newest posts', 'আমার নতুন পোস্টগুলো পড়ুন') %></button>
+    </form>
+    <% if (importRunning) { %><p class="small mb-2"><%= L('Refresh this page in a minute to see the drafts.', 'এক মিনিট পরে পেজটি রিফ্রেশ করলে খসড়াগুলো দেখবেন।') %></p><% } %>
+    <% if (imp && !importRunning) { const sk = imp.skipped || {}; %>
+      <p class="small mb-2"><%= imp.problem ? L('Last time Facebook did not answer. Try again later.', 'গতবার Facebook উত্তর দেয়নি। পরে আবার চেষ্টা করুন।') : L(`Last time: ${n(imp.made || 0)} new draft(s). Skipped ${n(sk.before || 0)} read before, ${n(sk.mine || 0)} posted by the bot, ${n((sk.noPrice || 0) + (sk.notProduct || 0))} without a price, ${n(sk.noPhoto || 0)} without a photo.`, `গতবার: নতুন খসড়া ${n(imp.made || 0)}টি। বাদ: আগে পড়া ${n(sk.before || 0)}টি, বটের পোস্ট ${n(sk.mine || 0)}টি, দাম নেই ${n((sk.noPrice || 0) + (sk.notProduct || 0))}টি, ছবি নেই ${n(sk.noPhoto || 0)}টি।`) %><%= imp.more ? L(' Press again for more.', ' আরও পেতে আবার চাপুন।') : '' %></p>
+    <% } %>
+  <% } else { %>
+    <p class="small mb-2"><%= L('Connect your Facebook Page first.', 'আগে আপনার ফেসবুক পেজ কানেক্ট করুন।') %></p>
+  <% } %>
+  <% (imports || []).forEach((item) => { const d = item.draft || {}; %>
+    <div class="border-top py-2 d-flex gap-2 align-items-start">
+      <% if (item.photos[0]) { %><img src="<%= item.photos[0] %>" alt="" width="64" height="64" style="object-fit:cover" class="rounded" loading="lazy"><% } %>
+      <div class="flex-grow-1">
+        <div class="d-flex justify-content-between flex-wrap gap-2"><strong><%= d.name || L('(no name)', '(নাম নেই)') %></strong>
+          <span class="aie-pill"><%= item.status === 'submitted' ? (item.approval_status === 'approved' ? L('Approved', 'অনুমোদিত') : item.approval_status === 'rejected' ? L('Not approved', 'অনুমোদন হয়নি') : L('Waiting for admin', 'অ্যাডমিনের অপেক্ষায়')) : L('Draft', 'খসড়া') %></span></div>
+        <div class="small text-muted"><%= d.price ? `৳${n(d.price)}` : '' %><%= d.old_price ? ` (${L('was', 'আগে')} ৳${n(d.old_price)})` : '' %><%= (d.sizes || []).length ? ` · ${L('Sizes', 'সাইজ')}: ${d.sizes.join(', ')}` : '' %><%= (d.colours || []).length ? ` · ${L('Colours', 'কালার')}: ${d.colours.join(', ')}` : '' %></div>
+        <% if (item.status === 'draft') { %>
+          <div class="d-flex gap-2 mt-2 flex-wrap">
+            <a class="btn btn-forest btn-sm" href="/vendor/ai-employee/imports/<%= item.id %>"><%= L('Check and submit', 'দেখে জমা দিন') %></a>
+            <form method="POST" action="/vendor/ai-employee/imports/<%= item.id %>/dismiss"><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button type="submit" class="btn btn-outline-secondary btn-sm"><%= L('Remove', 'বাদ দিন') %></button></form>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  <% }) %>
+</section>
+
 <% if (posts.length) { %>
 <section class="aie-card" id="posts" aria-labelledby="h-posts">
   <h2 id="h-posts"><%= L('Page posts', 'পেজের পোস্ট') %></h2>
