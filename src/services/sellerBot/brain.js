@@ -71,14 +71,14 @@ const INTENTS = [
     ['fake', 'fraud', 'scam', 'batpar', 'vua', 'vuya', 'refund', 'worst', 'complain', 'complaint', 'damaged', 'broken', 'paini', 'pai nai', 'kharap product']],
   ['delivery', ['ডেলিভারি', 'ডেলিভারী', 'চার্জ', 'কবে পাব', 'কতদিন', 'কত দিন', 'ঢাকার বাইরে', 'হোম ডেলিভারি', 'কুরিয়ার'], ['delivery', 'charge', 'kobe pabo', 'koto din', 'courier', 'shipping']],
   ['payment', ['বিকাশ', 'নগদ', 'রকেট', 'পেমেন্ট', 'ক্যাশ অন', 'কিউআর'], ['bkash', 'bikash', 'nagad', 'rocket', 'payment', 'cod', 'cash on', 'qr']],
-  ['price', ['দাম', 'প্রাইস', 'কত টাকা', 'কতো টাকা', 'মূল্য', 'রেট'], ['price', 'pp', 'dam', 'daam', 'koto taka', 'rate', 'how much', 'cost', 'prc']],
+  ['price', ['দাম', 'প্রাইস', 'কত টাকা', 'কতো টাকা', 'মূল্য', 'রেট', 'হাদিয়া', 'হাদিয়া'], ['price', 'pp', 'dam', 'daam', 'koto taka', 'rate', 'how much', 'cost', 'prc', 'hadiya', 'hadia']],
   ['order', ['অর্ডার', 'নিব', 'নেব', 'নিতে চাই', 'কিনব', 'কিনতে', 'চাই', 'লিংক', 'লিঙ্ক', 'কিভাবে নিব'], ['order', 'nibo', 'nebo', 'kinbo', 'kinte', 'chai', 'link', 'buy', 'want']],
   ['stock', ['সাইজ', 'স্টক', 'কালার', 'রং', 'আছে', 'এভেইলেবল', 'পাওয়া যাবে'], ['size', 'stock', 'color', 'colour', 'ache', 'available', 'avilable', 'pawa jabe']],
   ['return', ['ফেরত', 'রিটার্ন', 'এক্সচেঞ্জ', 'বদল'], ['return', 'exchange', 'ferot', 'change kora']],
   ['location', ['ঠিকানা', 'কোথায়', 'কোথায়', 'লোকেশন', 'দোকান কই', 'শপ কোথায়'], ['address', 'location', 'kothay', 'kotha', 'shop kothay']],
   ['detail', ['বিস্তারিত', 'ডিটেইলস', 'ইনবক্স', 'ইনবক্সে'], ['details', 'detail', 'inbox', 'ib', 'dm']],
   ['greeting', ['আসসালামু', 'সালাম', 'হাই', 'হ্যালো', 'হ্যালো'], ['hi', 'hello', 'salam', 'assalamu', 'hey']],
-  ['praise', ['সুন্দর', 'অসাধারণ', 'ভালো', 'ভাল', 'দারুণ', 'চমৎকার', 'ধন্যবাদ', 'মাশাআল্লাহ'], ['nice', 'wow', 'awesome', 'great', 'love', 'beautiful', 'sundor', 'valo', 'thanks', 'thank you', 'osadharon', 'mashallah']],
+  ['praise', ['সুন্দর', 'অসাধারণ', 'ভালো', 'ভাল', 'দারুণ', 'চমৎকার', 'ধন্যবাদ', 'মাশাআল্লাহ', 'সন্তুষ্ট', 'আলহামদুলিল্লাহ'], ['nice', 'wow', 'awesome', 'great', 'love', 'beautiful', 'sundor', 'valo', 'thanks', 'thank you', 'osadharon', 'mashallah', 'excellent', 'perfect', 'tnks', 'thnx', 'satisfied']],
 ];
 const PRAISE_EMOJI = /[❤\u{1F60D}\u{1F970}\u{1F44D}\u{1F525}\u{1F44F}\u{1F496}\u{1F497}\u{1F498}\u{1F499}\u{1F49A}\u{1F49B}\u{1F49C}\u{1F90D}\u{1F929}\u{1F618}\u{2665}]/u;
 
@@ -97,6 +97,15 @@ function detectIntent(text) {
   }
   if (/\?|？/.test(raw) || /\b(ki|kno|keno|kivabe)\b/.test(norm) || /কি|কী|কেন|কিভাবে|কীভাবে/.test(norm)) return 'question';
   return PRAISE_EMOJI.test(raw) ? 'praise' : 'other';
+}
+
+/** A customer text that asks something, by a question mark or a question word. */
+function looksLikeQuestion(text) {
+  const raw = String(text || '');
+  if (/[?？]/.test(raw)) return true;
+  const norm = normalize(raw);
+  return /(^| )(কত|কী|কি|কেন|কিভাবে|কীভাবে|কবে|কোথায়|কোথায়|কোনটা|পাওয়া যাবে|পাওয়া যাবে)( |$)/.test(norm)
+    || /\b(koto|ki|kobe|keno|kivabe|kothay|price|dam|how|what|when|where|available)\b/.test(norm);
 }
 
 /** bn, banglish or en, from the letters a person used. */
@@ -379,7 +388,8 @@ function studyHistory({ pageId, posts = [], conversations = [] }) {
   const questionCounts = new Map();
   for (const q of customerQuestions) {
     const key = normalize(q);
-    if (!key || ['praise'].includes(detectIntent(q))) continue;
+    // Only real questions: reviews and thanks ("ডেলিভারি খুব ভালো ছিল") are not what customers ask.
+    if (!key || ['praise', 'greeting'].includes(detectIntent(q)) || !looksLikeQuestion(q)) continue;
     const e = questionCounts.get(key) || { text: stripPii(q).slice(0, 120), count: 0 };
     e.count += 1; questionCounts.set(key, e);
   }
@@ -464,6 +474,6 @@ module.exports = {
   EXAM_SIZE, examQuestions, examPassed,
   MATCH_THRESHOLD,
   normalize, words, stripPii, hasPii, mentionsMoney, similarity, toBnDigits,
-  detectIntent, detectLanguage, salutation, sizesInStock, findNamedProduct, bestKnowledge,
+  detectIntent, looksLikeQuestion, detectLanguage, salutation, sizesInStock, findNamedProduct, bestKnowledge,
   decide, buildCaption, studyHistory, readiness, productUrl,
 };
