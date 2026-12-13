@@ -298,3 +298,16 @@ test('the setup guide lists every permission the bot asks Facebook for, except M
   const graph = require('../src/services/sellerBot/graph');
   for (const scope of graph.SCOPES.filter((s) => s !== 'pages_messaging')) assert.match(view, new RegExp(`name: '${scope}'`));
 });
+
+test('page study lists only real questions, not reviews or thanks, and "হাদিয়া কত" is a price question', () => {
+  const brain = require('../src/services/sellerBot/brain');
+  const page = { id: 'P' };
+  const c = (id, message) => ({ id, message, from: { id: 'u' + id } });
+  const posts = [{ id: 'P_1', message: 'x', comments: { data: [
+    c(1, 'Excellent'), c(2, 'Tnks for your information'), c(3, 'Delivered with precision. Will order again inshallah.'),
+    c(4, 'আমার 5 লিটার তেল লাগবে, হাদিয়া কত?'), c(5, 'ডেলিভারি চার্জ কত?'), c(6, 'মডেল অনেক সেই'),
+  ] } }];
+  const { profile } = brain.studyHistory({ pageId: page.id, posts, conversations: [] });
+  assert.deepEqual(profile.topQuestions.map((q) => q.text).sort(), ['আমার 5 লিটার তেল লাগবে, হাদিয়া কত?', 'ডেলিভারি চার্জ কত?'].sort());
+  assert.equal(brain.detectIntent('হাদিয়া কত?'), 'price');
+});

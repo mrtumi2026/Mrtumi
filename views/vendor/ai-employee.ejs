@@ -69,7 +69,7 @@
 
     <section class="aie-card" aria-labelledby="h-work">
       <h2 id="h-work"><%= L('Working mode', 'কাজের ধরন') %></h2>
-      <p class="mb-2"><%= Number(me.bot_enabled) ? L('Employee is ON: it answers customers.', 'কর্মচারী চালু: কাস্টমারকে উত্তর দিচ্ছে।') : L('Employee is resting: you answer yourself.', 'কর্মচারী বিশ্রামে: আপনি নিজে উত্তর দিচ্ছেন।') %></p>
+      <p class="mb-2"><%= !Number(me.bot_enabled) ? L('Employee is resting: you answer yourself.', 'কর্মচারী বিশ্রামে: আপনি নিজে উত্তর দিচ্ছেন।') : (me.bot_mode === 'live' && me.exam_passed_at ? L('Employee is ON: it answers customers.', 'কর্মচারী চালু: কাস্টমারকে উত্তর দিচ্ছে।') : L('Employee is ON in practice mode: it only writes down what it would answer. Customers get nothing yet.', 'কর্মচারী চালু, তবে অনুশীলন মোডে: কী উত্তর দিত শুধু লিখে রাখছে, কাস্টমারকে এখনো কিছু পাঠাচ্ছে না।')) %></p>
       <form method="POST" action="/vendor/ai-employee/switch" class="d-inline" data-busy>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="on" value="<%= Number(me.bot_enabled) ? '0' : '1' %>" />
         <button type="submit" class="btn <%= Number(me.bot_enabled) ? 'btn-outline-secondary' : 'btn-forest' %> aie-btn"><%= Number(me.bot_enabled) ? L('I am here, rest now', 'আমি আছি, এখন বিশ্রাম নাও') : L('I am away, start answering', 'আমি নেই, উত্তর দেওয়া শুরু করো') %></button>
