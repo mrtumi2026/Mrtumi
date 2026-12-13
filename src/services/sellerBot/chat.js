@@ -37,6 +37,7 @@ const YES = /^(হ্যাঁ|হ্যা|হা|হুম|জি|জ্বি
 const NO = /^(না|নাহ|নো|no|na|nah|not|ভুল|wrong|বদল|change)( |$)/;
 const CANCEL = /(^| )(বাতিল|ক্যান্সেল|থাক|লাগবে না|নিব না|নেব না|cancel|stop|lagbe na|nibo na|thak)( |$)/;
 const BARGAIN = /(^| )(কম|কমান\S*|কমাবেন|কমানো\S*|কমে|কমবে|কমিয়ে\S*|কমাইয়া\S*|ছাড়|ছাড়|ডিসকাউন্ট|শেষ দাম|লাস্ট প্রাইস|ফাইনাল প্রাইস|বেশি দাম|দাম বেশি|kom|kome|kombe|komano|komay|komabe|discount|last price|lowest|final price|best price|ses dam|shesh dam|less|lower|reduce|cheaper|beshi dam)( |$)/;
+const CATALOGUE = /(কি কি|কী কী|কোন কোন|ki ki|kon kon|what products|which products|product list|প্রোডাক্ট লিস্ট|পণ্যের তালিকা|কি পাওয়া যায়|ki pawa jay|ki ki ache|কি কি আছে)/;
 const OFFER_VERB = /(দিব|দেব|দিবো|দেবো|দিলে|হবে|নিব|নেব|হয়|হয় না|dibo|debo|dile|hobe|nibo|chalbe|চলবে)/;
 
 function norm(text) { return brain.normalize(text); }
@@ -97,6 +98,7 @@ function namedProduct(text, products) {
 // ── Words ──
 const T = {
   bn: {
+    catalogue: (s, list) => `${s}, এখন যা পাওয়া যাচ্ছে:\n${list}\nযেটা পছন্দ, তার নাম লিখুন বা "অর্ডার" লিখুন।`,
     hello: 'আমি এই পেজের এআই সহকারী। দরকার হলে দোকানের মানুষও উত্তর দেবেন।',
     orderHint: 'অর্ডার করতে এখানেই "অর্ডার" লিখুন।',
     whichProduct: (s) => `${s}, কোন পণ্যটি নিতে চান? পণ্যের নাম লিখুন।`,
@@ -120,6 +122,7 @@ const T = {
     thanks: 'ধন্যবাদ! আর কিছু জানতে চাইলে লিখুন।',
   },
   banglish: {
+    catalogue: (s, list) => `${s}, ekhon ja pawa jacche:\n${list}\nJeta pochondo, tar nam likhun ba "order" likhun.`,
     hello: 'Ami ei page er AI assistant. Dorkar hole dokaner manush o uttor diben.',
     orderHint: 'Order korte ekhanei "order" likhun.',
     whichProduct: (s) => `${s}, kon product ta nite chan? Product er nam likhun.`,
@@ -143,6 +146,7 @@ const T = {
     thanks: 'Thank you! Ar kichu jante chaile likhun.',
   },
   en: {
+    catalogue: (s, list) => `${s}, here is what we have now:\n${list}\nType the name of the one you like, or type "order".`,
     hello: 'I am the AI assistant of this Page. A person from the shop can also answer when needed.',
     orderHint: 'To order, just type "order" here.',
     whichProduct: (s) => `${s}, which product would you like? Please type its name.`,
@@ -262,6 +266,12 @@ function chatTurn({ text, state: rawState, products = [], knowledge = [], site =
     if (!next || state.round >= MAX_ROUNDS) { state.offerPaisa = min; return out({ intent: 'bargain', reply: t.lastOffer(s, takaText(min, lang)), source: 'site' }); }
     state.round += 1; state.offerPaisa = next;
     return out({ intent: 'bargain', reply: next === min ? t.lastOffer(s, takaText(next, lang)) : t.offer(s, takaText(next, lang)), source: 'site' });
+  }
+
+  // ── "What do you have?": a short list of in-stock products with live prices ──
+  if (!named && CATALOGUE.test(n)) {
+    const list = products.filter((p) => p.is_in_stock).slice(0, 6).map((p) => `• ${p.name}: ${takaText(listPaisa(p, null), lang)}`);
+    if (list.length) return out({ intent: 'stock', reply: t.catalogue(s, list.join('\n')), source: 'site' });
   }
 
   // ── Starting an order ──

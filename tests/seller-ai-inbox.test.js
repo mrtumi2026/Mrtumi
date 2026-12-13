@@ -125,3 +125,8 @@ test('Messenger replies use the 24-hour RESPONSE type and the token stays out of
   const body = new URLSearchParams(seen.init.body);
   assert.equal(body.get('messaging_type'), 'RESPONSE'); assert.equal(JSON.parse(body.get('recipient')).id, '555');
 });
+
+test('"what do you have?" lists in-stock products with live prices', () => {
+  const r = chat.chatTurn({ ...base, text: 'tumar kache ki ki product ache', state: null });
+  assert.match(r.reply, /সুতি পাঞ্জাবি: ৳১২০০/); assert.match(r.reply, /নন-স্টিক ফ্রাই প্যান: ৳৮৫০/);
+});
