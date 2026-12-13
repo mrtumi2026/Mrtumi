@@ -93,3 +93,33 @@
 .aim-see svg { flex: 0 0 18px; margin-top: 2px; }
 .aim-next { border-left-color: #1d4ed8; background: #eef3fc; color: #1e2f55; }
 .aim-shots picture { display: block; }
+/* One-step-at-a-time mode (turned on by ai-manager-guide.js; without JS every step shows) */
+.aim-stepnav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.aim-stepnav-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: transparent; color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.aim-stepnav-btn.is-done { background: rgba(255,255,255,.18); border-color: #fff; }
+.aim-stepnav-btn.is-done .aim-stepnav-n { display: none; }
+.aim-stepnav-btn.is-done::after { content: "\2713"; }
+.aim-stepnav-btn[aria-current="step"] { background: #fff; border-color: #fff; color: #346E2D; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+.aim-stepnav-btn[aria-current="step"] .aim-stepnav-n { display: inline; }
+.aim-stepnav-btn[aria-current="step"]::after { content: none; }
+.aim-wiz .aim-step { display: none; }
+.aim-wiz .aim-step.is-current { display: block; }
+.aim-wiz .aim-before.is-hidden { display: none; }
+.aim-pager { display: flex; gap: 10px; justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid #e3e8e1; }
+.aim-pager [data-go="next"] { margin-left: auto; }
+.aim-pg { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.aim-pg svg { width: 18px; height: 18px; }
+/* "This link opens this page" preview */
+.aim-opens { display: flex; gap: 12px; align-items: center; border: 1px solid #c9d6c5; background: #EEF5EC; border-radius: 12px; padding: 10px; margin: 0 0 14px; color: #23431f; text-decoration: none; font-size: .95rem; }
+.aim-opens:hover { border-color: #346E2D; color: #23431f; }
+.aim-opens img { flex: 0 0 132px; width: 132px; height: auto; border-radius: 8px; border: 1px solid #dfe5dc; background: #fff; }
+@media (max-width: 420px) { .aim-opens { flex-direction: column; align-items: stretch; } .aim-opens img { width: 100%; flex-basis: auto; } }
+/* Step video */
+.aim-video { margin: 0 0 14px; }
+.aim-video video { display: block; width: 100%; height: auto; max-height: 75vh; border-radius: 12px; background: #EEF5EC; border: 1px solid #dfe5dc; }
+.aim-video figcaption { display: flex; gap: 6px; align-items: center; font-size: .85rem; color: #5b6559; margin-top: 6px; }
+.aim-video figcaption svg { width: 16px; height: 16px; flex: 0 0 16px; }
+@media (max-width: 767px) { .aim-video video { aspect-ratio: 4 / 5; } }
+.aim-todo-h { font-size: 1rem; font-weight: 800; margin: 0 0 6px; }
+.aim-stills { margin: 0 0 12px; }
+.aim-stills summary { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; color: #346E2D; font-weight: 700; }

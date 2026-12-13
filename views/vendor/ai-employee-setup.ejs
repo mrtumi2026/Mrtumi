@@ -1,6 +1,7 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
 <%
   const IMG = '/images/ai-manager-guide/';
+  const VID = '/videos/ai-manager-guide/';
   const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
   // Permissions MR.TUMI AI Manager needs. "ready" ones are already on in a new app.
   const perms = [
@@ -15,7 +16,7 @@
   const shot = (file, alt, w, h) => ({ file, alt, w, h });
   const steps = [
     {
-      id: 'dev', time: '৩', opens: L('The Meta for Developers page. The <b>Get Started</b> button is at the top right.', 'Meta for Developers পাতা খুলবে। ওপরে ডান কোণে <b>Get Started</b> বোতাম দেখবেন।'), after: L('When it is finished, the <b>My Apps</b> page opens with a green <b>Create App</b> button.', 'সব শেষ হলে <b>My Apps</b> পাতা আসবে, সেখানে সবুজ <b>Create App</b> বোতাম থাকবে।'), title: L('Become a Facebook developer', 'ফেসবুক ডেভেলপার হন'), note: L('First time only. Already done? Skip to step 2.', 'শুধু প্রথমবার। আগে করা থাকলে ধাপ ২-এ চলে যান।'),
+      id: 'dev', video: '1-dev', time: '৩', opens: L('The Meta for Developers page. The <b>Get Started</b> button is at the top right.', 'Meta for Developers পাতা খুলবে। ওপরে ডান কোণে <b>Get Started</b> বোতাম দেখবেন।'), after: L('When it is finished, the <b>My Apps</b> page opens with a green <b>Create App</b> button.', 'সব শেষ হলে <b>My Apps</b> পাতা আসবে, সেখানে সবুজ <b>Create App</b> বোতাম থাকবে।'), title: L('Become a Facebook developer', 'ফেসবুক ডেভেলপার হন'), note: L('First time only. Already done? Skip to step 2.', 'শুধু প্রথমবার। আগে করা থাকলে ধাপ ২-এ চলে যান।'),
       link: { href: 'https://developers.facebook.com/apps', label: L('Open developers.facebook.com', 'developers.facebook.com খুলুন') },
       todo: [L('Click <b class="aim-k">Get Started</b> at the top right.', 'ওপরে ডান কোণে <b class="aim-k">Get Started</b> চাপুন।'),
         L('Type your mobile number and click <b class="aim-k">Send Verification SMS</b>.', 'মোবাইল নম্বর লিখুন, তারপর <b class="aim-k">Send Verification SMS</b> চাপুন।'),
@@ -23,7 +24,7 @@
       shots: [shot('01-get-started', 'Get Started button', 1016, 560), shot('02-verify-phone', 'Mobile number and Send Verification SMS', 1016, 480)],
     },
     {
-      id: 'create', time: '২', opens: L('Your <b>My Apps</b> page. The green <b>Create App</b> button is on the right.', 'আপনার <b>My Apps</b> পাতা খুলবে। ডান পাশে সবুজ <b>Create App</b> বোতাম।'), after: L('After Next, the <b>Use cases</b> page opens with a long list of jobs.', 'Next চাপলে <b>Use cases</b> পাতা আসবে, সেখানে অনেকগুলো কাজের তালিকা।'), title: L('Create the app', 'অ্যাপ বানান'),
+      id: 'create', video: '2-create', time: '২', opens: L('Your <b>My Apps</b> page. The green <b>Create App</b> button is on the right.', 'আপনার <b>My Apps</b> পাতা খুলবে। ডান পাশে সবুজ <b>Create App</b> বোতাম।'), after: L('After Next, the <b>Use cases</b> page opens with a long list of jobs.', 'Next চাপলে <b>Use cases</b> পাতা আসবে, সেখানে অনেকগুলো কাজের তালিকা।'), title: L('Create the app', 'অ্যাপ বানান'),
       link: { href: 'https://developers.facebook.com/apps/creation/', label: L('Open "Create an app"', '"Create an app" পাতা খুলুন') },
       todo: [L('Click the green <b class="aim-k">Create App</b>.', 'সবুজ <b class="aim-k">Create App</b> বোতাম চাপুন।'),
         L('App name: your shop name + Bot, for example <b>Tumi Mart Bot</b>. Do not use the words Facebook or Meta.', 'App name-এ লিখুন দোকানের নাম + Bot, যেমন <b>Tumi Mart Bot</b>। Facebook বা Meta শব্দ দেবেন না।'),
@@ -31,14 +32,14 @@
       shots: [shot('03-create-app', 'Create App button', 1016, 540), shot('04-app-name', 'App name and Next', 1016, 500)],
     },
     {
-      id: 'usecase', time: '১', after: L('After Next, the <b>Business</b> page opens.', 'Next চাপলে <b>Business</b> পাতা আসবে।'), title: L('Choose what the app does', 'অ্যাপের কাজ বাছুন'),
+      id: 'usecase', video: '3-usecase', time: '১', after: L('After Next, the <b>Business</b> page opens.', 'Next চাপলে <b>Business</b> পাতা আসবে।'), title: L('Choose what the app does', 'অ্যাপের কাজ বাছুন'),
       todo: [L('On the left click <b class="aim-k">Content management</b>.', 'বাঁ পাশে <b class="aim-k">Content management</b> চাপুন।'),
         L('Tick <b class="aim-k">Manage everything on your Page</b>.', '<b class="aim-k">Manage everything on your Page</b>-এর ঘরে টিক দিন।'),
         L('Click <b class="aim-k">Next</b>.', '<b class="aim-k">Next</b> চাপুন।')],
       shots: [shot('05-use-case', 'Content management and Manage everything on your Page', 1016, 771)],
     },
     {
-      id: 'finish', time: '১', after: L('Your app’s <b>Dashboard</b> opens, with your app name at the top left.', 'আপনার অ্যাপের <b>Dashboard</b> খুলবে, ওপরে বাঁয়ে অ্যাপের নাম।'), title: L('Finish creating the app', 'অ্যাপ বানানো শেষ করুন'),
+      id: 'finish', video: '4-finish', time: '১', after: L('Your app’s <b>Dashboard</b> opens, with your app name at the top left.', 'আপনার অ্যাপের <b>Dashboard</b> খুলবে, ওপরে বাঁয়ে অ্যাপের নাম।'), title: L('Finish creating the app', 'অ্যাপ বানানো শেষ করুন'),
       todo: [L('Choose <b class="aim-k">I don’t want to connect a business portfolio yet</b>, click <b class="aim-k">Next</b>.', '<b class="aim-k">I don’t want to connect a business portfolio yet</b> বেছে <b class="aim-k">Next</b> চাপুন।'),
         L('On "Requirements" just click <b class="aim-k">Next</b>.', '"Requirements" পাতায় শুধু <b class="aim-k">Next</b> চাপুন।'),
         L('Scroll down and click <b class="aim-k">Create app</b>. Facebook may ask your password.', 'নিচে নেমে <b class="aim-k">Create app</b> চাপুন। ফেসবুক পাসওয়ার্ড চাইতে পারে।')],
@@ -46,7 +47,7 @@
       tip: L('Leave the app "Unpublished". No publishing or review is needed.', 'অ্যাপটা "Unpublished" থাকবে, এটাই ঠিক। Publish বা রিভিউ লাগবে না।'),
     },
     {
-      id: 'perms', time: '২', opens: L('A list of your apps. Click your app’s name and its Dashboard opens.', 'আপনার অ্যাপগুলোর তালিকা খুলবে। অ্যাপের নামে চাপলে Dashboard আসবে।'), after: L('After each + Add, the button turns into <b>Ready for testing</b>.', 'প্রতিটা + Add চাপার পর সেখানে <b>Ready for testing</b> লেখা আসবে।'), title: L('Turn on the permissions', 'অনুমতিগুলো চালু করুন'),
+      id: 'perms', video: '5-perms', time: '২', opens: L('A list of your apps. Click your app’s name and its Dashboard opens.', 'আপনার অ্যাপগুলোর তালিকা খুলবে। অ্যাপের নামে চাপলে Dashboard আসবে।'), after: L('After each + Add, the button turns into <b>Ready for testing</b>.', 'প্রতিটা + Add চাপার পর সেখানে <b>Ready for testing</b> লেখা আসবে।'), title: L('Turn on the permissions', 'অনুমতিগুলো চালু করুন'),
       link: { href: 'https://developers.facebook.com/apps/', label: L('Open My Apps on Facebook', 'ফেসবুকে My Apps খুলুন') }, linkNote: L('Then click your app\u2019s name to open its Dashboard.', 'তারপর আপনার অ্যাপের নামে চাপুন, Dashboard খুলবে।'),
       todo: [L('On the Dashboard click <b class="aim-k">Customize the Manage everything on your Page use case</b>.', 'Dashboard-এ <b class="aim-k">Customize the Manage everything on your Page use case</b> চাপুন।'),
         L('Find the 5 names marked "+ Add" in the list below and click <b class="aim-k">+ Add</b> next to each.', 'নিচের তালিকায় "+ Add" লেখা ৫টা নাম খুঁজে প্রতিটির পাশে <b class="aim-k">+ Add</b> চাপুন।'),
@@ -55,7 +56,7 @@
       perms: true,
     },
     {
-      id: 'secret', time: '১', opens: L('A list of your apps. Click your app’s name.', 'আপনার অ্যাপগুলোর তালিকা খুলবে। অ্যাপের নামে চাপুন।'), after: L('After Show and your password, the 8 dots turn into a long code. That is the App Secret.', 'Show চেপে পাসওয়ার্ড দিলে ৮টা ফোঁটার জায়গায় লম্বা একটা লেখা আসবে। ওটাই App Secret।'), title: L('Copy the App ID and App Secret', 'App ID আর App Secret কপি করুন'),
+      id: 'secret', video: '6-secret', time: '১', opens: L('A list of your apps. Click your app’s name.', 'আপনার অ্যাপগুলোর তালিকা খুলবে। অ্যাপের নামে চাপুন।'), after: L('After Show and your password, the 8 dots turn into a long code. That is the App Secret.', 'Show চেপে পাসওয়ার্ড দিলে ৮টা ফোঁটার জায়গায় লম্বা একটা লেখা আসবে। ওটাই App Secret।'), title: L('Copy the App ID and App Secret', 'App ID আর App Secret কপি করুন'),
       link: { href: 'https://developers.facebook.com/apps/', label: L('Open My Apps on Facebook', 'ফেসবুকে My Apps খুলুন') }, linkNote: L('Then click your app\u2019s name.', 'তারপর আপনার অ্যাপের নামে চাপুন।'),
       todo: [L('In the left menu open <b class="aim-k">App settings</b> → <b class="aim-k">Basic</b>.', 'বাঁ পাশের মেনুর নিচের দিকে <b class="aim-k">App settings</b> → <b class="aim-k">Basic</b> চাপুন।'),
         L('Copy the <b>App ID</b> (only digits) into the form at step 8.', '<b>App ID</b> (শুধু সংখ্যা) কপি করে ধাপ ৮-এর ফর্মে বসান।'),
@@ -64,7 +65,7 @@
       warn: L('Never send the App Secret to anyone by chat, SMS or email. Paste it only on this MR.TUMI page.', 'App Secret কাউকে চ্যাট, SMS বা ইমেইলে পাঠাবেন না। শুধু MR.TUMI-র এই পাতায় বসাবেন।'),
     },
     {
-      id: 'token', time: '২', opens: L('Graph API Explorer. On the right: Access Token, Meta App and Permissions.', 'Graph API Explorer খুলবে। ডান পাশে Access Token, Meta App আর Permissions ঘর।'), after: L('A small Facebook window opens: Continue, choose your Page, Save. Then a long code starting with <b>EAA</b> appears in the Access Token box.', 'ফেসবুকের একটা ছোট জানালা খুলবে: Continue → পেজ বাছুন → Save। তারপর Access Token ঘরে <b>EAA</b> দিয়ে শুরু লম্বা লেখা আসবে।'), title: L('Get the token', 'টোকেন নিন'),
+      id: 'token', video: '7-token', time: '২', opens: L('Graph API Explorer. On the right: Access Token, Meta App and Permissions.', 'Graph API Explorer খুলবে। ডান পাশে Access Token, Meta App আর Permissions ঘর।'), after: L('A small Facebook window opens: Continue, choose your Page, Save. Then a long code starting with <b>EAA</b> appears in the Access Token box.', 'ফেসবুকের একটা ছোট জানালা খুলবে: Continue → পেজ বাছুন → Save। তারপর Access Token ঘরে <b>EAA</b> দিয়ে শুরু লম্বা লেখা আসবে।'), title: L('Get the token', 'টোকেন নিন'),
       link: { href: 'https://developers.facebook.com/tools/explorer/', label: L('Open Graph API Explorer', 'Graph API Explorer খুলুন') },
       todo: [L('On the right, under <b class="aim-k">Meta App</b>, choose your app.', 'ডান পাশে <b class="aim-k">Meta App</b>-এ আপনার অ্যাপটা বাছুন।'),
         L('Open <b class="aim-k">Add a Permission</b> and tick all 7 names from step 5.', '<b class="aim-k">Add a Permission</b> খুলে ধাপ ৫-এর ৭টা নামেই টিক দিন।'),
@@ -86,7 +87,7 @@
       <h1 id="aim-h"><%= L('Connect your Facebook Page', 'আপনার ফেসবুক পেজ যুক্ত করুন') %></h1>
     </div>
   </div>
-  <p class="aim-hero-text"><%= L('Follow the pictures one by one. When a step is done, press "Done".', 'ছবি দেখে দেখে একটা একটা করে ধাপ করুন। একটা ধাপ শেষ হলে "শেষ হয়েছে" চাপুন।') %></p>
+  <p class="aim-hero-text"><%= L('Watch the video and do one step at a time. When a step is done, press "Done" and the next one opens.', 'ভিডিও দেখে একটা একটা করে ধাপ করুন। একটা ধাপ শেষ হলে "শেষ হয়েছে" চাপুন, পরের ধাপ খুলবে।') %></p>
   <ul class="aim-chips">
     <li><i data-feather="clock" aria-hidden="true"></i><%= L('About 15 minutes', 'প্রায় ১৫ মিনিট') %></li>
     <li><i data-feather="gift" aria-hidden="true"></i><%= L('Free', 'ফ্রি') %></li>
@@ -96,6 +97,9 @@
     <div class="aim-progress-row"><span id="aim-progress-text"><%= L('0 of 8 steps done', '৮টার মধ্যে ০টা ধাপ শেষ') %></span><a href="/vendor/ai-employee" class="aim-back"><i data-feather="arrow-left" aria-hidden="true"></i><%= L('Back', 'ফিরে যান') %></a></div>
     <progress id="aim-progress-bar" max="8" value="0"></progress>
   </div>
+  <nav class="aim-stepnav" aria-label="<%= L('Steps', 'ধাপগুলো') %>" hidden>
+    <% steps.concat([{ id: 'paste', title: L('Paste and connect', 'বসিয়ে কানেক্ট') }]).forEach((s, i) => { %><button type="button" class="aim-stepnav-btn" data-goto="<%= s.id %>" aria-label="<%= L('Step', 'ধাপ') %> <%= bnNum(i + 1) %>: <%= s.title %>"><span class="aim-stepnav-n"><%= bnNum(i + 1) %></span></button><% }) %>
+  </nav>
 </section>
 
 <section class="aim-card aim-before" aria-labelledby="aim-before-h">
@@ -119,7 +123,9 @@
       </div>
     </div>
     <% if (s.link) { %><div class="aim-open-wrap"><a class="btn btn-forest aim-open" href="<%= s.link.href %>" target="_blank" rel="noopener"><i data-feather="external-link" aria-hidden="true"></i><%= s.link.label %></a><span class="aim-small"><%= L('Opens in a new tab. Come back to this tab for the next step.', 'নতুন ট্যাবে খুলবে। পরের ধাপ দেখতে এই ট্যাবে ফিরে আসুন।') %><% if (s.linkNote) { %> <%= s.linkNote %><% } %></span></div><% } %>
-    <% if (s.opens) { %><p class="aim-see"><i data-feather="eye" aria-hidden="true"></i><span><b><%= L('When it opens:', 'খুললে যা দেখবেন:') %></b> <%- s.opens %></span></p><% } %>
+    <% if (s.opens) { %><a class="aim-opens" href="<%= s.link.href %>" target="_blank" rel="noopener"><img src="<%= IMG + s.shots[0].file %>.webp" alt="" width="<%= s.shots[0].w %>" height="<%= s.shots[0].h %>" loading="lazy" decoding="async" /><span><b><%= L('This page opens:', 'এই লিংকে চাপলে এই পাতা খুলবে:') %></b> <%- s.opens %></span></a><% } %>
+    <% if (s.video) { %><figure class="aim-video"><video controls playsinline preload="none" poster="<%= VID + s.video %>-d.webp" data-poster-m="<%= VID + s.video %>-m.webp" width="960" height="600"><source media="(max-width: 767px)" src="<%= VID + s.video %>-m.mp4" type="video/mp4" /><source src="<%= VID + s.video %>-d.mp4" type="video/mp4" /></video><figcaption><i data-feather="play-circle" aria-hidden="true"></i><%= L('Press play. The red circle shows where to click, in order.', 'প্লে চাপুন। লাল বৃত্ত দেখাবে কোথায় কোথায় চাপতে হবে, ক্রমানুসারে।') %></figcaption></figure><% } %>
+    <h3 class="aim-todo-h"><%= L('What to do', 'যা করবেন') %></h3>
     <ol class="aim-todo">
       <% s.todo.forEach((t) => { %><li><%- t %></li><% }) %>
     </ol>
@@ -133,6 +139,7 @@
     <% } %>
     <% if (s.warn) { %><p class="aim-warn"><i data-feather="alert-triangle" aria-hidden="true"></i><%= s.warn %></p><% } %>
     <% if (s.tip) { %><p class="aim-tip"><i data-feather="info" aria-hidden="true"></i><%= s.tip %></p><% } %>
+    <details class="aim-stills"><summary><%= L('See as pictures', 'ছবিতে দেখুন') %></summary>
     <div class="aim-shots">
       <% s.shots.forEach((sh, k) => { %>
         <figure>
@@ -141,7 +148,9 @@
         </figure>
       <% }) %>
     </div>
+    </details>
     <button type="button" class="btn btn-outline-success aim-done" data-done="<%= s.id %>" aria-pressed="false"><i data-feather="check-circle" aria-hidden="true"></i><span class="aim-done-off"><%= L('Done', 'শেষ হয়েছে') %></span><span class="aim-done-on"><%= L('Done ✓ (tap to undo)', 'শেষ ✓ (আবার চাপলে বাতিল)') %></span></button>
+    <div class="aim-pager" hidden><% if (i > 0) { %><button type="button" class="btn btn-outline-secondary aim-pg" data-go="prev"><i data-feather="arrow-left" aria-hidden="true"></i><%= L('Back', 'আগের ধাপ') %></button><% } %><button type="button" class="btn btn-forest aim-pg" data-go="next"><%= L('Next step', 'পরের ধাপ') %><i data-feather="arrow-right" aria-hidden="true"></i></button></div>
   </li>
   <% }) %>
 
@@ -161,6 +170,7 @@
       <p class="aim-see aim-next"><i data-feather="arrow-right-circle" aria-hidden="true"></i><span><b><%= L('What comes next:', 'এরপর যা আসবে:') %></b> <%= L('A list of your Pages. Choose your shop Page and MR.TUMI AI Manager starts reading it.', 'আপনার পেজের তালিকা আসবে। দোকানের পেজটা বাছুন, মিস্টার তুমি এআই ম্যানেজার পেজটা পড়া শুরু করবে।') %></span></p>
       <button type="submit" class="btn btn-forest aie-btn aim-submit"><i data-feather="link" aria-hidden="true"></i><%= L('Check and connect', 'যাচাই করে কানেক্ট করুন') %></button>
     </form>
+    <div class="aim-pager" hidden><button type="button" class="btn btn-outline-secondary aim-pg" data-go="prev"><i data-feather="arrow-left" aria-hidden="true"></i><%= L('Back', 'আগের ধাপ') %></button></div>
   </li>
 </ol>
 
