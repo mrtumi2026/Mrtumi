@@ -276,3 +276,17 @@ test('checking the Page every 2 minutes answers only new comments, once', async 
   assert.equal(calls.graph.filter((c) => c[0] === 'reply').length, 1);
   assert.equal(polled, '2026-12-13 04:10:30');
 });
+
+test('a shortened product name with a Bangla ending still finds the product, and an unclear one finds none', () => {
+  const brain = require('../src/services/sellerBot/brain');
+  const products = [
+    { id: 1, name_bn: 'নন-স্টিক ফ্রাই প্যান ২৪ সেমি', name_en: 'Non-stick Fry Pan 24cm' },
+    { id: 2, name_bn: 'স্টিলের পানির বোতল ১ লিটার', name_en: 'Steel Water Bottle 1L' },
+    { id: 3, name_bn: 'স্টিলের পানির জগ', name_en: 'Steel Water Jug' },
+  ];
+  assert.equal(brain.findNamedProduct('নন-স্টিক প্যানের দাম কত?', products)?.id, 1);
+  assert.equal(brain.findNamedProduct('fry pan price?', products)?.id, 1);
+  assert.equal(brain.findNamedProduct('পানির বোতলটা কত', products)?.id, 2);
+  assert.equal(brain.findNamedProduct('স্টিলের পানির দাম', products), null);
+  assert.equal(brain.findNamedProduct('লাল ছাতা আছে?', products), null);
+});

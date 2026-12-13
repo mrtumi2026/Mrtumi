@@ -115,9 +115,12 @@ const SALUTE = {
   en: { bhaiya_apu: 'Dear customer', sir_madam: 'Sir/Madam' },
 };
 
+/** The default unit "1 pc" says nothing to a customer, so only a real unit ("500 gm") is shown. */
+function shownUnit(p) { return p.unit && !/^1\s*pcs?$/i.test(String(p.unit).trim()) ? p.unit : ''; }
+
 const T = {
   bn: {
-    price: (s, p) => `${s}, ${p.name}${p.unit ? ` (${p.unit})` : ''} এর দাম ৳${toBnDigits(p.new_price)}${p.has_discount && p.old_price > p.new_price ? ` (আগের দাম ৳${toBnDigits(p.old_price)})` : ''}।`,
+    price: (s, p) => `${s}, ${p.name}${shownUnit(p) ? ` (${toBnDigits(shownUnit(p))})` : ''} এর দাম ৳${toBnDigits(p.new_price)}${p.has_discount && p.old_price > p.new_price ? ` (আগের দাম ৳${toBnDigits(p.old_price)})` : ''}।`,
     inStock: (sizes) => sizes.length ? `স্টকে আছে: ${sizes.join(', ')}।` : 'স্টকে আছে।',
     outOfStock: (s, p) => `${s}, দুঃখিত, ${p.name} এখন স্টকে নেই।`,
     similar: (list) => `এগুলো দেখতে পারেন: ${list}`,
@@ -175,7 +178,8 @@ function productUrl(origin, product) { return `${String(origin || '').replace(/\
 /** Sizes or colours that can be bought now. */
 function sizesInStock(product) {
   const variants = Array.isArray(product.variants) ? product.variants : [];
-  if (!variants.length) return product.is_in_stock ? (product.size_options || []).slice(0, 8) : [];
+  // Without variants the store lists the unit ("1 pc") as the only option, which is not a size.
+  if (!variants.length) return product.is_in_stock ? (product.size_options || []).filter((o) => o && o !== product.unit).slice(0, 8) : [];
   return [...new Set(variants.filter((v) => v.is_in_stock).map((v) => [v.size_label, v.color_label].filter(Boolean).join(' ')).filter(Boolean))].slice(0, 8);
 }
 
@@ -191,7 +195,30 @@ function findNamedProduct(text, products = []) {
       if (score > bestScore) { bestScore = score; best = product; }
     }
   }
-  return bestScore >= 0.75 ? best : null;
+  if (bestScore >= 0.75) return best;
+  return productByWords(norm, products);
+}
+
+/**
+ * Customers shorten names and add Bangla endings ("নন-স্টিক প্যানের দাম" for "নন-স্টিক ফ্রাই প্যান ২৪ সেমি").
+ * A product matches when at least two of its name words (half of them or more) begin a word of the
+ * question (words with digits, like sizes, are left out). Two products matching equally well is unclear, so then none is chosen.
+ */
+function productByWords(norm, products) {
+  const asked = norm.split(' ').filter(Boolean);
+  let best = null; let bestCount = 0; let tie = false;
+  for (const product of products) {
+    let top = 0;
+    for (const name of [product.name_bn, product.name_en, product.name].filter(Boolean)) {
+      const nameWords = [...new Set(words(name).filter((w) => w.length >= 2 && !/\d/.test(w)))];
+      if (!nameWords.length) continue;
+      const count = nameWords.filter((w) => asked.some((a) => a.startsWith(w))).length;
+      const enough = count >= 2 || (nameWords.length === 1 && count === 1 && nameWords[0].length >= 4);
+      if (enough && count * 2 >= nameWords.length && count > top) top = count;
+    }
+    if (top > bestCount) { best = product; bestCount = top; tie = false; } else if (top && top === bestCount) tie = true;
+  }
+  return best && !tie ? best : null;
 }
 
 function bestKnowledge(text, knowledge = []) {
