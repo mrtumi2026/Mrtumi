@@ -85,3 +85,6 @@
 .aim-submit { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; font-size: 1.05rem; }
 @media (min-width: 992px) { .aim-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aim-hero { padding: 28px; } .aim-hero h1 { font-size: 1.6rem; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.aim-open-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
+.aim-open-wrap .aim-open { margin-bottom: 0; }
+.aim-open-sm { margin: 8px 0 0; }

@@ -5,7 +5,7 @@
 <div class="content-page"><div class="content">
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-3">
     <div>
-      <h1 class="h4 fw-bold mb-0">সেলারদের MR.TUMI AI Manager</h1>
+      <h1 class="h4 fw-bold mb-0">সেলারদের মিস্টার তুমি এআই ম্যানেজার</h1>
       <p class="text-muted mb-0 small">সব সেলারের বট এখানে। বট চলে শুধু MR.TUMI-র সার্ভারে; MR.TUMI যেকোনো সেলারের বা সবার বট বন্ধ করতে পারে।</p>
     </div>
     <form method="POST" action="/admin/seller-ai-all">
@@ -13,9 +13,9 @@
       <button type="submit" class="btn <%= allOff ? 'btn-success' : 'btn-outline-danger' %>"><%= allOff ? 'সবার বট আবার চালু করুন' : 'সবার বট এখনই বন্ধ করুন' %></button>
     </form>
   </div>
-  <% if (allOff) { %><div class="alert alert-danger" role="alert">সব সেলারের MR.TUMI AI Manager এখন বন্ধ। কোনো কমেন্টের উত্তর বা পোস্ট যাচ্ছে না।</div><% } %>
+  <% if (allOff) { %><div class="alert alert-danger" role="alert">সব সেলারের মিস্টার তুমি এআই ম্যানেজার এখন বন্ধ। কোনো কমেন্টের উত্তর বা পোস্ট যাচ্ছে না।</div><% } %>
   <div class="card"><div class="card-body table-responsive">
-    <% if (!rows.length) { %><p class="text-muted mb-0">এখনো কোনো সেলার MR.TUMI AI Manager চালু করেননি।</p><% } else { %>
+    <% if (!rows.length) { %><p class="text-muted mb-0">এখনো কোনো সেলার মিস্টার তুমি এআই ম্যানেজার চালু করেননি।</p><% } else { %>
     <table class="table table-sm align-middle mb-0">
       <thead><tr><th scope="col">দোকান</th><th scope="col">ফেসবুক পেজ</th><th scope="col">অবস্থা</th><th scope="col">শেখা উত্তর</th><th scope="col">৭ দিনের কাজ</th><th scope="col">অপেক্ষমাণ প্রশ্ন</th><th scope="col">MR.TUMI নিয়ন্ত্রণ</th></tr></thead>
       <tbody>
