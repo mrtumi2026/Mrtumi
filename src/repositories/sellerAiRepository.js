@@ -5,6 +5,7 @@
  * employee never reads another seller's data. MR.TUMI admins read through the admin functions.
  */
 const { getPool, createQueryClient } = require('../db/mysqlPool');
+const crypto = require('node:crypto');
 const { encryptProviderToken, decryptProviderToken } = require('../utils/providerTokenSecurity');
 
 let override = null;
@@ -13,7 +14,7 @@ const db = () => override || createQueryClient(getPool());
 function useClient(client) { override = client; }
 
 const SETTINGS = {
-  bot_enabled: 'bool', auto_post: 'bool', review_first: 'bool', use_emoji: 'bool', use_hashtags: 'bool',
+  bot_enabled: 'bool', inbox_enabled: 'bool', bargain_enabled: 'bool', auto_post: 'bool', review_first: 'bool', use_emoji: 'bool', use_hashtags: 'bool',
   comment_mode: ['comment', 'inbox'], salutation: ['bhaiya_apu', 'sir_madam'], caption_lang: ['bn', 'banglish', 'en'], brand_voice: 'text',
 };
 
@@ -70,13 +71,13 @@ async function pageOwner(pageId) {
 
 async function connectPage(vendorId, page, { method = 'own_app', appId = null, appSecret = '' } = {}) {
   await db().execute(`UPDATE seller_ai_employees SET page_id=?, page_name=?, page_url=?, page_token=?, ig_user_id=?, connection_status='connected',
-      connect_method=?, own_app_id=?, own_app_secret=?, poll_since=NOW(), study_status='waiting', bot_mode='shadow', shadow_until=DATE_ADD(NOW(), INTERVAL 3 DAY), exam_passed_at=NULL WHERE vendor_id=?`,
+      connect_method=?, own_app_id=?, own_app_secret=?, poll_since=NOW(), inbox_since=NOW(), inbox_problem='', study_status='waiting', bot_mode='shadow', shadow_until=DATE_ADD(NOW(), INTERVAL 3 DAY), exam_passed_at=NULL WHERE vendor_id=?`,
   [page.id, page.name, page.link || '', encryptProviderToken(page.token), page.igUserId || null, method === 'login' ? 'login' : 'own_app',
     method === 'login' ? null : appId, method === 'login' || !appSecret ? null : encryptProviderToken(appSecret), vendorId]);
 }
 /** Employees whose Page is checked for new comments (no webhook arrives for customers without Meta review). */
 async function dueForPolling(limit = 20) {
-  return db().queryAll(`SELECT e.vendor_id FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id
+  return db().queryAll(`SELECT e.vendor_id, e.inbox_enabled FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id
     WHERE e.connection_status='connected' AND e.bot_enabled=1 AND e.admin_blocked=0 AND v.status=1 AND v.lifecycle_status='active'
       AND (e.last_polled_at IS NULL OR e.last_polled_at < DATE_SUB(NOW(), INTERVAL 2 MINUTE))
     ORDER BY e.last_polled_at IS NULL DESC, e.last_polled_at LIMIT ${Math.min(Number(limit) || 20, 100)}`);
@@ -93,8 +94,8 @@ async function markBroken(vendorId) {
 }
 async function saveSettings(vendorId, input) {
   const s = cleanSettings(input);
-  await db().execute(`UPDATE seller_ai_employees SET bot_enabled=?, auto_post=?, review_first=?, use_emoji=?, use_hashtags=?, comment_mode=?, salutation=?, caption_lang=?, brand_voice=?, settings_saved=1 WHERE vendor_id=?`,
-    [s.bot_enabled, s.auto_post, s.review_first, s.use_emoji, s.use_hashtags, s.comment_mode, s.salutation, s.caption_lang, s.brand_voice, vendorId]);
+  await db().execute(`UPDATE seller_ai_employees SET bot_enabled=?, inbox_enabled=?, bargain_enabled=?, auto_post=?, review_first=?, use_emoji=?, use_hashtags=?, comment_mode=?, salutation=?, caption_lang=?, brand_voice=?, settings_saved=1 WHERE vendor_id=?`,
+    [s.bot_enabled, s.inbox_enabled, s.bargain_enabled, s.auto_post, s.review_first, s.use_emoji, s.use_hashtags, s.comment_mode, s.salutation, s.caption_lang, s.brand_voice, vendorId]);
   return s;
 }
 async function setSwitch(vendorId, on) {
@@ -211,6 +212,92 @@ async function listPosts(vendorId, limit = 20) {
   return db().queryAll(`SELECT sp.id, sp.product_id, sp.status, sp.caption, sp.problem, sp.posted_at, sp.created_at, p.name_bn, p.name_en FROM seller_ai_posts sp JOIN products p ON p.id=sp.product_id WHERE sp.vendor_id=? ORDER BY sp.id DESC LIMIT ${Math.min(Number(limit) || 20, 100)}`, [vendorId]);
 }
 
+// ── Inbox ──
+/** Inbox checked: newest message time seen, and why Facebook refused (empty when it answered). */
+async function markInboxPolled(vendorId, { newestSeen = null, problem = '' } = {}) {
+  await db().execute(`UPDATE seller_ai_employees SET inbox_problem=?, inbox_since=${newestSeen ? 'GREATEST(COALESCE(inbox_since, ?), ?)' : 'COALESCE(inbox_since, NOW())'} WHERE vendor_id=?`,
+    newestSeen ? [String(problem).slice(0, 120), newestSeen, newestSeen, vendorId] : [String(problem).slice(0, 120), vendorId]);
+}
+/** Where one conversation stands. Gone 24 hours after the customer's last message. */
+async function getChat(vendorId, customerRef) {
+  const row = await db().queryOne('SELECT state_enc FROM seller_ai_chats WHERE vendor_id=? AND customer_ref=? AND expires_at > NOW() LIMIT 1', [vendorId, String(customerRef)]);
+  if (!row) return null;
+  try { return JSON.parse(decryptProviderToken(String(row.state_enc)) || 'null'); } catch (_e) { return null; }
+}
+async function saveChat(vendorId, customerRef, state) {
+  const enc = encryptProviderToken(JSON.stringify(state || {}));
+  await db().execute(`INSERT INTO seller_ai_chats (vendor_id, customer_ref, state_enc, expires_at) VALUES (?,?,?, DATE_ADD(NOW(), INTERVAL 24 HOUR))
+    ON DUPLICATE KEY UPDATE state_enc=VALUES(state_enc), expires_at=VALUES(expires_at)`, [vendorId, String(customerRef).slice(0, 64), enc]);
+}
+/** Removes finished conversations and old checkout links, so no customer details stay longer than needed. */
+async function purgeOld() {
+  await db().execute('DELETE FROM seller_ai_chats WHERE expires_at < NOW()');
+  await db().execute('UPDATE seller_ai_checkout_links SET prefill_enc=NULL WHERE prefill_enc IS NOT NULL AND expires_at < NOW()');
+}
+
+// ── Lowest prices for bargaining (hidden from customers) ──
+async function minPrices(vendorId) {
+  const rows = await db().queryAll('SELECT product_id, min_price_paisa FROM seller_ai_min_prices WHERE vendor_id=?', [vendorId]);
+  return Object.fromEntries(rows.map((r) => [Number(r.product_id), Number(r.min_price_paisa)]));
+}
+/** The seller's products with their lowest price, for the bargaining settings table. */
+async function listMinPriceProducts(vendorId, limit = 200) {
+  return db().queryAll(`SELECT p.id, p.name_bn, p.name_en, p.regular_price_paisa, p.sale_price_paisa, m.min_price_paisa
+    FROM products p LEFT JOIN seller_ai_min_prices m ON m.vendor_id=p.vendor_id AND m.product_id=p.id
+    WHERE p.vendor_id=? AND p.is_archived=0 AND p.approval_status='approved' ORDER BY p.id DESC LIMIT ${Math.min(Number(limit) || 200, 500)}`, [vendorId]);
+}
+/** Saves (or clears, with 0) one lowest price. Only for the seller's own product and below its price. */
+async function setMinPrice(vendorId, productId, minPaisa) {
+  const product = await db().queryOne('SELECT id, regular_price_paisa, sale_price_paisa FROM products WHERE id=? AND vendor_id=? LIMIT 1', [productId, vendorId]);
+  if (!product) return 'not-found';
+  const price = Number(product.sale_price_paisa) > 0 ? Number(product.sale_price_paisa) : Number(product.regular_price_paisa);
+  const min = Math.round(Number(minPaisa) || 0);
+  if (!min) { await db().execute('DELETE FROM seller_ai_min_prices WHERE vendor_id=? AND product_id=?', [vendorId, productId]); return 'cleared'; }
+  if (min < 100 || min >= price) return 'invalid';
+  await db().execute('INSERT INTO seller_ai_min_prices (vendor_id, product_id, min_price_paisa) VALUES (?,?,?) ON DUPLICATE KEY UPDATE min_price_paisa=VALUES(min_price_paisa)', [vendorId, productId, min]);
+  return 'saved';
+}
+
+// ── Checkout links ──
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+/**
+ * A bargained price as a coupon: one use, this product only, 24 hours. The seller pays it from the
+ * seller share (funded_by_vendor_id), so MR.TUMI's commission is not reduced.
+ */
+async function createBargainCoupon(vendorId, { productId, discountPaisa, minPurchasePaisa }) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = `AI${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    const result = await db().execute(`INSERT IGNORE INTO coupons (code, discount_type, discount_value, min_purchase_paisa, max_discount_paisa, usage_limit, used_count, expires_at, status, funded_by_vendor_id, only_product_id)
+      VALUES (?, 'fixed', ?, ?, ?, 1, 0, DATE_ADD(NOW(), INTERVAL 24 HOUR), 1, ?, ?)`, [code, discountPaisa, minPurchasePaisa, discountPaisa, vendorId, productId]);
+    if (Number(result.affectedRows)) return code;
+  }
+  throw new Error('Could not create a coupon code');
+}
+/** Returns the secret token for the link. Only its hash is stored; the details are encrypted. */
+async function createCheckoutLink(vendorId, { productId, variantId = null, qty = 1, couponCode = '', prefill = {} }) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  await db().execute(`INSERT INTO seller_ai_checkout_links (token_hash, vendor_id, product_id, variant_id, qty, coupon_code, prefill_enc, expires_at)
+    VALUES (?,?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL 24 HOUR))`, [hashToken(token), vendorId, productId, variantId || null, Math.max(1, Math.min(10, Number(qty) || 1)), couponCode, encryptProviderToken(JSON.stringify(prefill))]);
+  return token;
+}
+/**
+ * Opens a link once. Later opens work only in the same browser (the caller keeps the link id in the
+ * session), so a forwarded link cannot show the customer's details to someone else.
+ */
+async function openCheckoutLink(token, { allowIds = [] } = {}) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(token || ''))) return null;
+  const row = await db().queryOne('SELECT * FROM seller_ai_checkout_links WHERE token_hash=? AND expires_at > NOW() LIMIT 1', [hashToken(token)]);
+  if (!row) return null;
+  if (row.opened_at && !allowIds.map(Number).includes(Number(row.id))) return null;
+  if (!row.opened_at) {
+    const claimed = await db().execute('UPDATE seller_ai_checkout_links SET opened_at=NOW() WHERE id=? AND opened_at IS NULL', [row.id]);
+    if (!Number(claimed.affectedRows)) return null;
+  }
+  let prefill = {};
+  try { prefill = JSON.parse(decryptProviderToken(String(row.prefill_enc || '')) || '{}') || {}; } catch (_e) { prefill = {}; }
+  return { id: Number(row.id), vendorId: Number(row.vendor_id), productId: Number(row.product_id), variantId: row.variant_id ? Number(row.variant_id) : null, qty: Number(row.qty) || 1, couponCode: String(row.coupon_code || ''), prefill };
+}
+
 // ── MR.TUMI admin: sees every seller's employee and can stop any of them ──
 async function adminList({ limit = 200 } = {}) {
   return db().queryAll(`SELECT e.vendor_id, v.shop_name, e.page_name, e.page_url, e.connection_status, e.connect_method, e.study_status, e.bot_mode, e.bot_enabled, e.admin_blocked, e.admin_note,
@@ -228,7 +315,14 @@ async function adminSetBlocked(vendorId, blocked, note = '') {
 /** Live delivery charges and switched-on payment methods, exactly as checkout shows them. */
 async function siteFacts(settings = {}) {
   const gateways = await db().queryAll("SELECT name, code FROM payment_gateways WHERE status=1 AND is_active=1 ORDER BY id").catch(() => []);
-  const names = gateways.map((g) => String(g.code) === 'cod' ? 'ক্যাশ অন ডেলিভারি' : String(g.name)).filter(Boolean);
+  // Customers know the brands, not our gateway setup: "bKash Online" and "bKash Send Money" are both বিকাশ.
+  const brand = (g) => {
+    const code = String(g.code || '').toLowerCase();
+    if (code === 'cod') return 'ক্যাশ অন ডেলিভারি';
+    for (const [key, name] of [['bkash', 'বিকাশ'], ['nagad', 'নগদ'], ['rocket', 'রকেট'], ['bangla_qr', 'বাংলা QR']]) if (code.startsWith(key)) return name;
+    return String(g.name || '');
+  };
+  const names = gateways.map(brand).filter(Boolean);
   return { inside: Number(settings.inside_dhaka_charge || 0), outside: Number(settings.outside_dhaka_charge || 0), paymentMethods: [...new Set(names)] };
 }
 
@@ -238,4 +332,5 @@ module.exports = {
   recordEvent, finishEvent, isBotReply, findEvent, getEvent, resolveEvent, openQuestions, recentEvents,
   adminList, adminSetBlocked,
   postForProduct, productForPost, savePost, getPost, updatePost, listPosts, siteFacts,
+  markInboxPolled, getChat, saveChat, purgeOld, minPrices, listMinPriceProducts, setMinPrice, createBargainCoupon, createCheckoutLink, openCheckoutLink, hashToken,
 };

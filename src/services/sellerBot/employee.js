@@ -9,6 +9,7 @@ const { env } = require('../../config/env');
 const { logger } = require('../../utils/logger');
 const brain = require('./brain');
 const graph = require('./graph');
+const chat = require('./chat');
 
 function defaultDeps() {
   const storefront = require('../../repositories/storefrontRepository');
@@ -176,6 +177,115 @@ async function pollComments(vendorId, deps = {}) {
   return { checked: comments.length, handled };
 }
 
+// ── Inbox (Messenger) ──
+const INBOX_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Coupon for a bargained price (paid from the seller share) and the one-time checkout link. */
+async function makeCheckoutLink(employee, order, deps = {}) {
+  const d = withDeps(deps);
+  let couponCode = '';
+  if (order.agreedPaisa && order.agreedPaisa < order.listPaisa) {
+    couponCode = await d.repo.createBargainCoupon(employee.vendor_id, {
+      productId: order.productId, discountPaisa: (order.listPaisa - order.agreedPaisa) * order.qty, minPurchasePaisa: order.listPaisa * order.qty,
+    });
+  }
+  const token = await d.repo.createCheckoutLink(employee.vendor_id, {
+    productId: order.productId, variantId: order.variantId, qty: order.qty, couponCode, prefill: { name: order.name, phone: order.phone, address: order.address },
+  });
+  return `${String(publicOrigin(d.origin) || d.origin || '').replace(/\/+$/, '')}/o/${token}`;
+}
+
+/** Everything the inbox chat needs besides the message: live facts, memory, the seller's lowest prices. */
+async function chatInput(employee, d) {
+  const ctx = await context(employee, { d });
+  const bargainEnabled = Number(employee.bargain_enabled) === 1;
+  return { ...ctx, bargainEnabled, minPrices: bargainEnabled ? await d.repo.minPrices(employee.vendor_id) : {} };
+}
+
+/**
+ * One customer message in the Page inbox. msg: { id, from: { id }, message, created_time }.
+ * Same rules as comments: the seller's switch, MR.TUMI's stop, and practice mode until the exam is passed.
+ */
+async function handleMessage(employee, msg, deps = {}) {
+  const d = withDeps(deps);
+  const customer = String(msg.from?.id || '');
+  if (!customer || !msg.id || customer === String(employee.page_id)) return 'ignored';
+  const input = await chatInput(employee, d);
+  const active = Number(employee.vendor_status) === 1 && employee.lifecycle_status === 'active';
+  const working = active && Number(employee.bot_enabled) === 1 && Number(employee.inbox_enabled ?? 1) === 1 && !Number(employee.admin_blocked) && !allOff(input.siteSettings);
+  const shadow = employee.bot_mode !== 'live' || !employee.exam_passed_at;
+  const state = await d.repo.getChat(employee.vendor_id, customer);
+  const turn = chat.chatTurn({ text: msg.message || '', state, ...input });
+  const eventId = await d.repo.recordEvent(employee.vendor_id, {
+    channel: 'message', externalId: msg.id, productId: turn.productId, customerText: turn.logText, intent: turn.intent,
+    action: !working ? 'skipped' : shadow ? 'draft' : turn.action, replyText: turn.logReply, source: turn.source, needsSeller: turn.needsSeller,
+  });
+  if (!eventId) return 'duplicate';
+  if (!working) return 'switched-off';
+  let reply = turn.reply;
+  if (turn.action === 'checkout') reply = reply.replace('{LINK}', shadow ? '[checkout link]' : await makeCheckoutLink(employee, turn.checkout, d));
+  await d.repo.saveChat(employee.vendor_id, customer, turn.state);
+  if (shadow) return 'draft';
+  if (!reply || turn.action === 'skip') { await d.repo.finishEvent(employee.vendor_id, eventId, { action: 'skipped' }); return 'skip'; }
+  if (turn.knowledgeId) await d.repo.useKnowledge(employee.vendor_id, turn.knowledgeId);
+  try {
+    const sentId = await d.graph.sendMessage({ pageId: employee.page_id, recipientId: customer, message: reply, token: employee.token, appSecret: secretFor(employee, d), fetchImpl: d.fetchImpl });
+    await d.repo.finishEvent(employee.vendor_id, eventId, { action: turn.action === 'checkout' ? 'link_sent' : turn.action === 'reply' ? 'replied' : turn.action, replyExternalId: sentId });
+    return turn.action;
+  } catch (error) {
+    if (error.tokenBroken) await d.repo.markBroken(employee.vendor_id);
+    await d.repo.finishEvent(employee.vendor_id, eventId, { action: 'failed' });
+    logger.warn('Seller AI inbox reply failed', { vendorId: employee.vendor_id, problem: error.safe ? error.message : 'unexpected' });
+    return 'failed';
+  }
+}
+
+/** New inbox messages since the last check, oldest first. Old messages and those past 24 hours are never answered. */
+async function pollInbox(vendorId, deps = {}) {
+  const d = withDeps(deps);
+  const employee = await d.repo.getWorkingEmployee(vendorId);
+  if (!employee || employee.connection_status !== 'connected' || !employee.token || Number(employee.inbox_enabled ?? 1) !== 1) return { checked: 0 };
+  const since = asDate(employee.inbox_since);
+  // First check after this update: start from now, so nothing old is answered.
+  if (!since) { await d.repo.markInboxPolled(vendorId); return { checked: 0 }; }
+  let conversations;
+  try {
+    conversations = await d.graph.recentConversations({ pageId: employee.page_id, token: employee.token, appSecret: secretFor(employee, d), fetchImpl: d.fetchImpl });
+  } catch (error) {
+    if (error.tokenBroken) await d.repo.markBroken(vendorId);
+    await d.repo.markInboxPolled(vendorId, { problem: error.safe ? error.message : 'unexpected' });
+    return { checked: 0, problem: error.safe ? error.message : 'unexpected' };
+  }
+  const now = d.now().getTime();
+  const fresh = [];
+  let newest = null;
+  for (const conversation of conversations) {
+    for (const m of conversation.messages) {
+      const at = new Date(String(m.created_time || '').replace(/\+0000$/, 'Z'));
+      if (Number.isNaN(at.getTime()) || at <= since) continue;
+      if (!newest || at > newest) newest = at;
+      if (String(m.from?.id || '') === String(employee.page_id) || now - at.getTime() > INBOX_WINDOW_MS) continue;
+      fresh.push({ ...m, at });
+    }
+  }
+  fresh.sort((a, b) => a.at - b.at);
+  let handled = 0;
+  for (const m of fresh) {
+    await handleMessage(employee, m, d).catch((error) => logger.warn('Seller AI inbox item failed', { problem: error.safe ? error.message : 'unexpected' }));
+    handled += 1;
+  }
+  await d.repo.markInboxPolled(vendorId, { newestSeen: newest ? newest.toISOString().slice(0, 19).replace('T', ' ') : null });
+  return { checked: conversations.length, handled };
+}
+
+/** The seller tries the inbox chat (bargaining, ordering) as a customer. Nothing goes to Facebook, no link is made. */
+async function testInbox(vendorId, text, state, deps = {}) {
+  const d = withDeps(deps);
+  const employee = await d.repo.ensureEmployee(vendorId);
+  const turn = chat.chatTurn({ text: String(text || '').slice(0, 500), state, ...(await chatInput(employee, d)) });
+  return { ...turn, reply: turn.reply.replace('{LINK}', `${String(publicOrigin(d.origin) || d.origin || '').replace(/\/+$/, '')}/o/…`) };
+}
+
 const POLL_EVERY_MS = 2 * 60 * 1000;
 let polling = false; let lastPoll = 0; let timer = null;
 /** Checks every connected Page that is due. Safe to call often: runs at most once every 2 minutes. */
@@ -183,7 +293,11 @@ async function pollDue(deps = {}) {
   const d = withDeps(deps);
   if (allOff(await d.getSettings())) return 0;
   const due = await d.repo.dueForPolling(20);
-  for (const row of due) await pollComments(Number(row.vendor_id), deps).catch(() => {});
+  for (const row of due) {
+    await pollComments(Number(row.vendor_id), deps).catch(() => {});
+    if (Number(row.inbox_enabled ?? 1) === 1) await pollInbox(Number(row.vendor_id), deps).catch(() => {});
+  }
+  if (d.repo.purgeOld) await Promise.resolve(d.repo.purgeOld()).catch(() => {});
   return due.length;
 }
 function maybePoll() {
@@ -310,4 +424,4 @@ async function teachAnswer(vendorId, { eventId = null, question = '', answer = '
   return { ok: true, id };
 }
 
-module.exports = { allOff, pollComments, pollDue, maybePoll, startPolling, startExam, markExam, featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };
+module.exports = { allOff, pollComments, pollInbox, handleMessage, testInbox, makeCheckoutLink, pollDue, maybePoll, startPolling, startExam, markExam, featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };

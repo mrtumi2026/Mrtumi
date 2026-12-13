@@ -52,11 +52,11 @@
             <div class="row g-3">
               <div class="col-md-6">
                 <label for="ckName" class="form-label small fw-semibold"><%= t('store.fullName') %> *</label>
-                <input type="text" name="customer_name" id="ckName" class="form-control" placeholder="<%= t('store.fullNamePlaceholder') %>" required value="<%= typeof checkoutCustomer !== 'undefined' && checkoutCustomer ? checkoutCustomer.name : '' %>" />
+                <input type="text" name="customer_name" id="ckName" class="form-control" placeholder="<%= t('store.fullNamePlaceholder') %>" required value="<%= typeof checkoutCustomer !== 'undefined' && checkoutCustomer ? checkoutCustomer.name : (typeof botPrefill !== 'undefined' && botPrefill ? botPrefill.name : '') %>" />
               </div>
               <div class="col-md-6">
                 <label for="ckPhone" class="form-label small fw-semibold"><%= t('store.mobileNumber') %> *</label>
-                <input type="tel" name="phone" id="ckPhone" class="form-control" placeholder="<%= t('store.mobilePlaceholder') %>" minlength="11" required value="<%= typeof checkoutCustomer !== 'undefined' && checkoutCustomer ? checkoutCustomer.phone : '' %>" />
+                <input type="tel" name="phone" id="ckPhone" class="form-control" placeholder="<%= t('store.mobilePlaceholder') %>" minlength="11" required value="<%= typeof checkoutCustomer !== 'undefined' && checkoutCustomer && checkoutCustomer.phone ? checkoutCustomer.phone : (typeof botPrefill !== 'undefined' && botPrefill ? botPrefill.phone : '') %>" />
               </div>
               <%- include('partials/account-password', { fieldId: 'ckAccountPassword', columnClass: 'col-12' }) %>
               <% if (canonicalMysqlCheckout && checkoutCustomer && savedAddresses && savedAddresses.length) { %>
@@ -73,7 +73,7 @@
               <% } %>
               <div class="col-12">
                 <label for="ckAddress" class="form-label small fw-semibold"><%= t('store.fullAddress') %> *</label>
-                <textarea name="address" id="ckAddress" rows="2" class="form-control" placeholder="<%= t('store.addressPlaceholder') %>" required></textarea>
+                <textarea name="address" id="ckAddress" rows="2" class="form-control" placeholder="<%= t('store.addressPlaceholder') %>" required><%= typeof botPrefill !== 'undefined' && botPrefill ? botPrefill.address : '' %></textarea>
               </div>
               <div class="col-md-6">
                 <label for="ckShipping" class="form-label small fw-semibold"><%= t('store.shippingArea') %> *</label>

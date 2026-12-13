@@ -160,6 +160,31 @@ async function recentComments({ pageId, token, appSecret, fetchImpl, posts = 15 
   return out.sort((a, b) => String(a.created_time || '').localeCompare(String(b.created_time || '')));
 }
 
+/**
+ * Inbox conversations changed most recently, each with its newest messages (oldest first).
+ * Used every few minutes, like comments. Facebook answers only when the app may read the Page inbox.
+ */
+async function recentConversations({ pageId, token, appSecret, fetchImpl, limit = 20 }) {
+  const data = await call(`${pageId}/conversations`, {
+    token, appSecret, fetchImpl,
+    params: { platform: 'messenger', fields: 'id,updated_time,messages.limit(10){id,message,from,created_time}', limit },
+  });
+  return (data?.data || []).map((c) => ({
+    id: String(c.id || ''),
+    updated_time: c.updated_time || '',
+    messages: [...(c.messages?.data || [])].sort((a, b) => String(a.created_time || '').localeCompare(String(b.created_time || ''))),
+  }));
+}
+
+/** A reply to a customer who wrote within the last 24 hours (Meta's standard messaging window). */
+async function sendMessage({ pageId, recipientId, token, appSecret, message, fetchImpl }) {
+  const data = await call(`${pageId}/messages`, {
+    method: 'POST', token, appSecret, fetchImpl,
+    params: { recipient: JSON.stringify({ id: String(recipientId) }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: String(message).slice(0, 2000) }) },
+  });
+  return String(data?.message_id || '');
+}
+
 /** True when the X-Hub-Signature-256 header was made with our app secret over these exact bytes. */
 function validSignature(rawBody, header, appSecret) {
   if (!appSecret || !Buffer.isBuffer(rawBody) || typeof header !== 'string' || !header.startsWith('sha256=')) return false;
@@ -168,4 +193,4 @@ function validSignature(rawBody, header, appSecret) {
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
-module.exports = { VERSION, SCOPES, GraphError, call, loginUrl, exchangeCode, longLivedUserToken, recentComments, listPages, subscribePage, unsubscribePage, publishPost, replyToComment, likeComment, privateReply, fetchHistory, validSignature };
+module.exports = { VERSION, SCOPES, GraphError, call, loginUrl, exchangeCode, longLivedUserToken, recentComments, recentConversations, sendMessage, listPages, subscribePage, unsubscribePage, publishPost, replyToComment, likeComment, privateReply, fetchHistory, validSignature };
