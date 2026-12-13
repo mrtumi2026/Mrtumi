@@ -176,7 +176,7 @@ router.post('/vendor/ai-employee/own-app', gate, requireCsrf, notStopped, writeL
 }));
 
 router.get('/vendor/ai-employee/setup', gate, (req, res) => {
-  res.render('vendor/ai-employee-setup', { title: L(req, 'Connect your Page', 'পেজ যুক্ত করার নিয়ম'), callbackOrigin: origin() || 'https://mrtumi.com', scopes: graph.SCOPES.filter((s) => s !== 'business_management') });
+  res.render('vendor/ai-employee-setup', { title: L(req, 'Connect your Page', 'পেজ যুক্ত করার নিয়ম'), callbackOrigin: origin() || 'https://mrtumi.com' });
 });
 
 router.post('/vendor/ai-employee/pick', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {

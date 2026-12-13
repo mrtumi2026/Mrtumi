@@ -290,3 +290,11 @@ test('a shortened product name with a Bangla ending still finds the product, and
   assert.equal(brain.findNamedProduct('স্টিলের পানির দাম', products), null);
   assert.equal(brain.findNamedProduct('লাল ছাতা আছে?', products), null);
 });
+
+test('the setup guide lists every permission the bot asks Facebook for, except Messenger (not in the Page use case)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const view = fs.readFileSync(path.join(__dirname, '../views/vendor/ai-employee-setup.ejs'), 'utf8');
+  const graph = require('../src/services/sellerBot/graph');
+  for (const scope of graph.SCOPES.filter((s) => s !== 'pages_messaging')) assert.match(view, new RegExp(`name: '${scope}'`));
+});
