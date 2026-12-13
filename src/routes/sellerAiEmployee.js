@@ -58,7 +58,7 @@ async function sellerOnly(req, res, next) {
 async function notStopped(req, res, next) {
   try {
     const me = await repo.getEmployee(req.aiVendor.id);
-    if (me && Number(me.admin_blocked)) { req.flash('error', L(req, 'MR.TUMI has paused your MR.TUMI AI Manager. Contact MR.TUMI support.', 'MR.TUMI আপনার MR.TUMI AI Manager বন্ধ রেখেছে। MR.TUMI সাপোর্টে যোগাযোগ করুন।')); return res.redirect('/vendor/ai-employee'); }
+    if (me && Number(me.admin_blocked)) { req.flash('error', L(req, 'MR.TUMI has paused your MR.TUMI AI Manager. Contact MR.TUMI support.', 'MR.TUMI আপনার মিস্টার তুমি এআই ম্যানেজার বন্ধ রেখেছে। MR.TUMI সাপোর্টে যোগাযোগ করুন।')); return res.redirect('/vendor/ai-employee'); }
     return next();
   } catch (error) { return next(error); }
 }
@@ -76,7 +76,7 @@ router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
   delete req.session.aiTest;
   const pages = (req.session.aiPages && req.session.aiPages.until > Date.now()) ? req.session.aiPages.list.map(({ id: pid, name }) => ({ id: pid, name })) : [];
   res.render('vendor/ai-employee', {
-    title: L(req, 'MR.TUMI AI Manager', 'MR.TUMI AI Manager'), me, counts, open, events, posts, site, ready, pages,
+    title: L(req, 'MR.TUMI AI Manager', 'মিস্টার তুমি এআই ম্যানেজার'), me, counts, open, events, posts, site, ready, pages,
     featureReady: employee.featureReady(), publicAddress: Boolean(origin()), allOff: employee.allOff(res.locals.siteSettings || {}), vendorActive: req.aiVendor.lifecycle_status === 'active',
     testResult, minPriceProducts, inboxTest: req.session.aiInboxTest || null,
   });
@@ -123,7 +123,7 @@ router.post('/vendor/ai-employee/settings', gate, requireCsrf, notStopped, write
 router.post('/vendor/ai-employee/switch', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const on = req.body.on === '1';
   await repo.setSwitch(req.aiVendor.id, on);
-  req.flash('success', on ? L(req, 'Your AI Manager is answering now.', 'AI Manager এখন উত্তর দিচ্ছে।') : L(req, 'Your AI Manager is resting. You answer yourself.', 'AI Manager বিশ্রামে। এখন আপনি নিজে উত্তর দেবেন।'));
+  req.flash('success', on ? L(req, 'Your AI Manager is answering now.', 'এআই ম্যানেজার এখন উত্তর দিচ্ছে।') : L(req, 'Your AI Manager is resting. You answer yourself.', 'এআই ম্যানেজার বিশ্রামে। এখন আপনি নিজে উত্তর দেবেন।'));
   res.redirect('/vendor/ai-employee');
 }));
 
@@ -134,7 +134,7 @@ router.post('/vendor/ai-employee/mode', gate, requireCsrf, notStopped, writeLimi
     if (!me || !me.exam_passed_at) { req.flash('error', L(req, 'Pass the test-chat exam first.', 'আগে পরীক্ষার চ্যাটে পাস করতে হবে।')); return res.redirect('/vendor/ai-employee#exam'); }
   }
   await repo.setMode(req.aiVendor.id, live ? 'live' : 'shadow');
-  req.flash('success', live ? L(req, 'Your AI Manager will now reply to customers.', 'এখন থেকে AI Manager কাস্টমারকে নিজে উত্তর দেবে।') : L(req, 'Practice mode: replies are only shown to you.', 'অনুশীলন মোড: উত্তর শুধু আপনাকে দেখাবে, কাস্টমারকে পাঠাবে না।'));
+  req.flash('success', live ? L(req, 'Your AI Manager will now reply to customers.', 'এখন থেকে এআই ম্যানেজার কাস্টমারকে নিজে উত্তর দেবে।') : L(req, 'Practice mode: replies are only shown to you.', 'অনুশীলন মোড: উত্তর শুধু আপনাকে দেখাবে, কাস্টমারকে পাঠাবে না।'));
   return res.redirect('/vendor/ai-employee');
 }));
 
@@ -144,7 +144,7 @@ router.post('/vendor/ai-employee/exam/start', gate, requireCsrf, notStopped, wri
 }));
 router.post('/vendor/ai-employee/exam/:index/mark', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const result = await employee.markExam(req.aiVendor.id, req.params.index, req.body.ok === '1');
-  if (result.passed) req.flash('success', L(req, 'Passed! You can now let your AI Manager reply to customers.', 'পাস করেছে! এখন AI Manager-কে কাস্টমারের উত্তর দেওয়া চালু করতে পারেন।'));
+  if (result.passed) req.flash('success', L(req, 'Passed! You can now let your AI Manager reply to customers.', 'পাস করেছে! এখন এআই ম্যানেজারকে কাস্টমারের উত্তর দেওয়া চালু করতে পারেন।'));
   res.redirect('/vendor/ai-employee#exam');
 }));
 
@@ -233,7 +233,7 @@ router.post('/vendor/ai-employee/pick', gate, requireCsrf, notStopped, writeLimi
   delete req.session.aiPages;
   // First job: read the Page. Runs in the background; the page shows progress.
   setImmediate(() => { employee.runStudy(req.aiVendor.id).catch(() => {}); });
-  req.flash('success', L(req, `Connected to ${page.name}. Your AI Manager is now reading the Page.`, `${page.name} যুক্ত হয়েছে। AI Manager এখন পেজের পুরনো পোস্ট ও কমেন্ট পড়ছে।`));
+  req.flash('success', L(req, `Connected to ${page.name}. Your AI Manager is now reading the Page.`, `${page.name} যুক্ত হয়েছে। এআই ম্যানেজার এখন পেজের পুরনো পোস্ট ও কমেন্ট পড়ছে।`));
   return res.redirect('/vendor/ai-employee');
 }));
 
@@ -267,7 +267,7 @@ router.post('/vendor/ai-employee/posts/:id/reject', gate, requireCsrf, notStoppe
 router.get('/vendor/ai-employee/teach', gate, asyncHandler(async (req, res) => {
   await repo.ensureEmployee(req.aiVendor.id);
   const [open, knowledge] = await Promise.all([repo.openQuestions(req.aiVendor.id, 100), repo.listKnowledge(req.aiVendor.id)]);
-  res.render('vendor/ai-employee-teach', { title: L(req, 'Teach your AI Manager', 'AI Manager-কে শেখান'), open, knowledge, prefill: String(req.query.q || '').slice(0, 200) });
+  res.render('vendor/ai-employee-teach', { title: L(req, 'Teach your AI Manager', 'এআই ম্যানেজারকে শেখান'), open, knowledge, prefill: String(req.query.q || '').slice(0, 200) });
 }));
 router.post('/vendor/ai-employee/teach', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
   const result = await employee.teachAnswer(req.aiVendor.id, { eventId: id(req.body.event_id), question: req.body.question, answer: req.body.answer });
@@ -295,7 +295,7 @@ const { requireAdmin } = require('../middleware/auth');
 const adminGate = [requireAdmin, (req, res, next) => (mysqlActive() ? next() : res.redirect('/admin/dashboard'))];
 router.get('/admin/seller-ai', adminGate, asyncHandler(async (req, res) => {
   const rows = await repo.adminList();
-  res.render('admin/seller-ai', { title: 'MR.TUMI AI Manager: সব সেলার', rows, allOff: employee.allOff(res.locals.siteSettings || {}) });
+  res.render('admin/seller-ai', { title: 'মিস্টার তুমি এআই ম্যানেজার: সব সেলার', rows, allOff: employee.allOff(res.locals.siteSettings || {}) });
 }));
 router.get('/admin/seller-ai/:vendorId', adminGate, asyncHandler(async (req, res) => {
   const vendorId = id(req.params.vendorId);
@@ -303,19 +303,19 @@ router.get('/admin/seller-ai/:vendorId', adminGate, asyncHandler(async (req, res
   if (!me) return res.redirect('/admin/seller-ai');
   const [events, knowledge, posts, open] = await Promise.all([repo.recentEvents(vendorId, 100), repo.listKnowledge(vendorId), repo.listPosts(vendorId, 50), repo.openQuestions(vendorId, 100)]);
   const shop = await require('../db/mysqlPool').queryOne('SELECT shop_name FROM vendors WHERE id=?', [vendorId]);
-  res.render('admin/seller-ai-detail', { title: `MR.TUMI AI Manager: ${shop ? shop.shop_name : vendorId}`, me, shopName: shop ? shop.shop_name : '', events, knowledge, posts, open });
+  res.render('admin/seller-ai-detail', { title: `মিস্টার তুমি এআই ম্যানেজার: ${shop ? shop.shop_name : vendorId}`, me, shopName: shop ? shop.shop_name : '', events, knowledge, posts, open });
 }));
 router.post('/admin/seller-ai/:vendorId/stop', adminGate, requireCsrf, asyncHandler(async (req, res) => {
   const vendorId = id(req.params.vendorId);
   const stop = req.body.stop === '1';
   if (vendorId) await repo.adminSetBlocked(vendorId, stop, stop ? req.body.note : '');
-  req.flash('success', stop ? 'এই সেলারের MR.TUMI AI Manager বন্ধ করা হয়েছে।' : 'এই সেলারের MR.TUMI AI Manager আবার চালু করা যাবে।');
+  req.flash('success', stop ? 'এই সেলারের মিস্টার তুমি এআই ম্যানেজার বন্ধ করা হয়েছে।' : 'এই সেলারের মিস্টার তুমি এআই ম্যানেজার আবার চালু করা যাবে।');
   res.redirect(req.get('Referrer') || '/admin/seller-ai');
 }));
 router.post('/admin/seller-ai-all', adminGate, requireCsrf, asyncHandler(async (req, res) => {
   const off = req.body.off === '1';
   await require('../repositories/settingsRepository').setSetting('seller_ai_all_off', off ? '1' : '0');
-  req.flash('success', off ? 'সব সেলারের MR.TUMI AI Manager বন্ধ করা হয়েছে।' : 'সব সেলারের MR.TUMI AI Manager আবার চালু।');
+  req.flash('success', off ? 'সব সেলারের মিস্টার তুমি এআই ম্যানেজার বন্ধ করা হয়েছে।' : 'সব সেলারের মিস্টার তুমি এআই ম্যানেজার আবার চালু।');
   res.redirect('/admin/seller-ai');
 }));
 

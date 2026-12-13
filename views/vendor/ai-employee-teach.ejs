@@ -5,8 +5,8 @@
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
-    <h1 class="h4 fw-bold mb-0"><%= L('Teach your AI Manager', 'AI Manager-কে শেখান') %></h1>
-    <p class="aie-muted mb-0"><%= L('Answers you give here are used again without any AI cost.', 'এখানে যা শেখাবেন, পরের বার AI Manager নিজেই সেই উত্তর দেবে। কোনো AI খরচ নেই।') %></p>
+    <h1 class="h4 fw-bold mb-0"><%= L('Teach your AI Manager', 'এআই ম্যানেজারকে শেখান') %></h1>
+    <p class="aie-muted mb-0"><%= L('Answers you give here are used again without any AI cost.', 'এখানে যা শেখাবেন, পরের বার এআই ম্যানেজার নিজেই সেই উত্তর দেবে। কোনো AI খরচ নেই।') %></p>
   </div>
   <a href="/vendor/ai-employee" class="btn btn-outline-secondary aie-btn"><i data-feather="arrow-left" aria-hidden="true"></i><%= L('Back', 'ফিরে যান') %></a>
 </div>
@@ -37,7 +37,7 @@
     <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
     <div class="row g-2">
       <div class="col-md-5"><label class="form-label" for="nq"><%= L('If a customer says', 'কাস্টমার যদি বলে') %></label><input id="nq" name="question" class="form-control" maxlength="500" value="<%= typeof prefill !== 'undefined' ? prefill : '' %>" required placeholder="<%= L('e.g. Is the fabric cotton?', 'যেমন: কাপড় কি সুতি?') %>" /></div>
-      <div class="col-md-7"><label class="form-label" for="na"><%= L('Your AI Manager answers', 'AI Manager বলবে') %></label><input id="na" name="answer" class="form-control" maxlength="1000" required placeholder="<%= L('e.g. Yes, 100% cotton.', 'যেমন: জি, ১০০% সুতি কাপড়।') %>" /></div>
+      <div class="col-md-7"><label class="form-label" for="na"><%= L('Your AI Manager answers', 'এআই ম্যানেজার বলবে') %></label><input id="na" name="answer" class="form-control" maxlength="1000" required placeholder="<%= L('e.g. Yes, 100% cotton.', 'যেমন: জি, ১০০% সুতি কাপড়।') %>" /></div>
     </div>
     <p class="aie-muted small mt-2 mb-2"><%= L('Do not write prices or stock here: those always come live from MR.TUMI.', 'এখানে দাম বা স্টক লিখবেন না: সেগুলো সবসময় MR.TUMI থেকে লাইভ আসে।') %></p>
     <button type="submit" class="btn btn-forest aie-btn"><%= L('Save', 'সেভ করুন') %></button>
@@ -45,7 +45,7 @@
 </section>
 
 <section class="aie-card" aria-labelledby="h-known">
-  <h2 id="h-known"><%= L('What it knows', 'AI Manager যা জানে') %> <span class="aie-muted">(<%= knowledge.length %>)</span></h2>
+  <h2 id="h-known"><%= L('What it knows', 'এআই ম্যানেজার যা জানে') %> <span class="aie-muted">(<%= knowledge.length %>)</span></h2>
   <% if (knowledge.some((k) => k.status === 'review')) { %>
     <div class="alert alert-warning py-2" role="status"><%= L('Answers marked "check" mention a price or stock from the past. Edit or delete them; until you approve, they are not used.', '"যাচাই করুন" চিহ্নিত উত্তরে পুরনো দাম বা স্টকের কথা আছে। ঠিক করুন বা মুছে দিন; অনুমোদন না দেওয়া পর্যন্ত এগুলো ব্যবহার হবে না।') %></div>
   <% } %>

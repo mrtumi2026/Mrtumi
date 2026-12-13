@@ -11,26 +11,26 @@
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
-    <h1 class="h4 fw-bold mb-0"><%= L('Your MR.TUMI AI Manager', 'আপনার MR.TUMI AI Manager') %></h1>
+    <h1 class="h4 fw-bold mb-0"><%= L('Your MR.TUMI AI Manager', 'আপনার মিস্টার তুমি এআই ম্যানেজার') %></h1>
     <p class="aie-muted mb-0"><%= L('Posts your MR.TUMI products on your Facebook Page and answers comments and inbox messages in your name.', 'আপনার নামে ফেসবুক পেজে MR.TUMI-র পণ্য পোস্ট করে, কাস্টমারের কমেন্ট ও ইনবক্সের উত্তর দেয়।') %></p>
   </div>
   <a href="/vendor/ai-employee/teach" class="btn btn-forest aie-btn"><i data-feather="book-open" aria-hidden="true"></i><%= L('Teach', 'শেখান') %><% if (open.length) { %> <span class="badge bg-warning text-dark"><%= n(open.length) %></span><% } %></a>
 </div>
 
 <% if (Number(me.admin_blocked)) { %>
-  <div class="alert alert-danger" role="alert"><%= L('MR.TUMI has paused your MR.TUMI AI Manager. Contact MR.TUMI support.', 'MR.TUMI আপনার MR.TUMI AI Manager বন্ধ রেখেছে। MR.TUMI সাপোর্টে যোগাযোগ করুন।') %><% if (me.admin_note) { %> (<%= me.admin_note %>)<% } %></div>
+  <div class="alert alert-danger" role="alert"><%= L('MR.TUMI has paused your MR.TUMI AI Manager. Contact MR.TUMI support.', 'MR.TUMI আপনার মিস্টার তুমি এআই ম্যানেজার বন্ধ রেখেছে। MR.TUMI সাপোর্টে যোগাযোগ করুন।') %><% if (me.admin_note) { %> (<%= me.admin_note %>)<% } %></div>
 <% } else if (allOff) { %>
-  <div class="alert alert-warning" role="status"><%= L('MR.TUMI has paused all MR.TUMI AI Managers for now.', 'MR.TUMI এই মুহূর্তে সব MR.TUMI AI Manager বন্ধ রেখেছে।') %></div>
+  <div class="alert alert-warning" role="status"><%= L('MR.TUMI has paused all MR.TUMI AI Managers for now.', 'MR.TUMI এই মুহূর্তে সব মিস্টার তুমি এআই ম্যানেজার বন্ধ রেখেছে।') %></div>
 <% } %>
 <% if (me.connection_status === 'broken') { %>
   <div class="alert alert-danger" role="alert"><%= L('Facebook stopped accepting our access to your Page (for example after a password change). Connect again.', 'ফেসবুক আপনার পেজে আমাদের অনুমতি বন্ধ করেছে (যেমন পাসওয়ার্ড বদলালে)। আবার কানেক্ট করুন।') %></div>
 <% } %>
 <% if (connected && me.connect_method === 'own_app') { %>
   <p class="aie-muted small"><%= Number(me.inbox_enabled) ? L('Your Page is checked for new comments and inbox messages every 2 minutes.', 'প্রতি ২ মিনিটে আপনার পেজের নতুন কমেন্ট ও ইনবক্স মেসেজ দেখা হয়।') : L('Your Page is checked for new comments every 2 minutes.', 'প্রতি ২ মিনিটে আপনার পেজের নতুন কমেন্ট দেখা হয়।') %></p>
-  <% if (Number(me.inbox_enabled) && me.inbox_problem) { %><div class="alert alert-warning" role="status"><%= L('Facebook does not let your AI Manager read the Page inbox yet. In your Meta app, add the use case "Engage with customers on Messenger from Meta", then make a new token with pages_messaging ticked and connect again.', 'ফেসবুক এখনো AI Manager-কে পেজের ইনবক্স পড়তে দিচ্ছে না। আপনার Meta অ্যাপে "Engage with customers on Messenger from Meta" যোগ করুন, তারপর pages_messaging টিক দিয়ে নতুন টোকেন বানিয়ে আবার কানেক্ট করুন।') %></div><% } %>
+  <% if (Number(me.inbox_enabled) && me.inbox_problem) { %><div class="alert alert-warning" role="status"><%= L('Facebook does not let your AI Manager read the Page inbox yet. In your Meta app, add the use case "Engage with customers on Messenger from Meta", then make a new token with pages_messaging ticked and connect again.', 'ফেসবুক এখনো এআই ম্যানেজারকে পেজের ইনবক্স পড়তে দিচ্ছে না। আপনার Meta অ্যাপে "Engage with customers on Messenger from Meta" যোগ করুন, তারপর pages_messaging টিক দিয়ে নতুন টোকেন বানিয়ে আবার কানেক্ট করুন।') %></div><% } %>
 <% } %>
 <% if (connected && !vendorActive) { %>
-  <div class="alert alert-warning" role="status"><%= L('Your shop is waiting for approval. The AI Manager is learning now and starts answering once your shop is active.', 'আপনার দোকান অনুমোদনের অপেক্ষায়। AI Manager এখন শিখছে, দোকান চালু হলে উত্তর দেওয়া শুরু করবে।') %></div>
+  <div class="alert alert-warning" role="status"><%= L('Your shop is waiting for approval. The AI Manager is learning now and starts answering once your shop is active.', 'আপনার দোকান অনুমোদনের অপেক্ষায়। এআই ম্যানেজার এখন শিখছে, দোকান চালু হলে উত্তর দেওয়া শুরু করবে।') %></div>
 <% } %>
 
 <div class="row g-3">
@@ -60,7 +60,7 @@
           <form method="POST" action="/vendor/ai-employee/disconnect" data-busy><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button type="submit" class="btn btn-outline-danger aie-btn"><%= L('Disconnect', 'বিচ্ছিন্ন করুন') %></button></form>
         </div>
       <% } else { %>
-        <p class="aie-muted"><%= L('Connect your Page with your own free Meta app. It takes about 10 minutes once, needs no trade licence, and your AI Manager still works only inside MR.TUMI.', 'নিজের একটি ফ্রি Meta অ্যাপ দিয়ে পেজ যুক্ত করুন। একবারই প্রায় ১০ মিনিট লাগে, ট্রেড লাইসেন্স লাগে না। AI Manager কাজ করবে শুধু MR.TUMI-র ভেতর থেকে।') %></p>
+        <p class="aie-muted"><%= L('Connect your Page with your own free Meta app. It takes about 10 minutes once, needs no trade licence, and your AI Manager still works only inside MR.TUMI.', 'নিজের একটি ফ্রি Meta অ্যাপ দিয়ে পেজ যুক্ত করুন। একবারই প্রায় ১০ মিনিট লাগে, ট্রেড লাইসেন্স লাগে না। এআই ম্যানেজার কাজ করবে শুধু MR.TUMI-র ভেতর থেকে।') %></p>
         <a href="/vendor/ai-employee/setup" class="btn btn-forest aie-btn"><i data-feather="link" aria-hidden="true"></i><%= L('Connect my Page step by step', 'ধাপে ধাপে পেজ যুক্ত করুন') %></a>
         <% if (featureReady && publicAddress) { %>
           <a href="/vendor/ai-employee/connect" class="btn btn-outline-secondary aie-btn ms-md-2 mt-2 mt-md-0"><i data-feather="facebook" aria-hidden="true"></i><%= L('Or connect with Facebook', 'অথবা ফেসবুক দিয়ে কানেক্ট') %></a>
@@ -70,7 +70,7 @@
 
     <section class="aie-card" aria-labelledby="h-work">
       <h2 id="h-work"><%= L('Working mode', 'কাজের ধরন') %></h2>
-      <p class="mb-2"><%= !Number(me.bot_enabled) ? L('AI Manager is resting: you answer yourself.', 'AI Manager বিশ্রামে: আপনি নিজে উত্তর দিচ্ছেন।') : (me.bot_mode === 'live' && me.exam_passed_at ? L('AI Manager is ON: it answers customers.', 'AI Manager চালু: কাস্টমারকে উত্তর দিচ্ছে।') : L('AI Manager is ON in practice mode: it only writes down what it would answer. Customers get nothing yet.', 'AI Manager চালু, তবে অনুশীলন মোডে: কী উত্তর দিত শুধু লিখে রাখছে, কাস্টমারকে এখনো কিছু পাঠাচ্ছে না।')) %></p>
+      <p class="mb-2"><%= !Number(me.bot_enabled) ? L('AI Manager is resting: you answer yourself.', 'এআই ম্যানেজার বিশ্রামে: আপনি নিজে উত্তর দিচ্ছেন।') : (me.bot_mode === 'live' && me.exam_passed_at ? L('AI Manager is ON: it answers customers.', 'এআই ম্যানেজার চালু: কাস্টমারকে উত্তর দিচ্ছে।') : L('AI Manager is ON in practice mode: it only writes down what it would answer. Customers get nothing yet.', 'এআই ম্যানেজার চালু, তবে অনুশীলন মোডে: কী উত্তর দিত শুধু লিখে রাখছে, কাস্টমারকে এখনো কিছু পাঠাচ্ছে না।')) %></p>
       <form method="POST" action="/vendor/ai-employee/switch" class="d-inline" data-busy>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="on" value="<%= Number(me.bot_enabled) ? '0' : '1' %>" />
         <button type="submit" class="btn <%= Number(me.bot_enabled) ? 'btn-outline-secondary' : 'btn-forest' %> aie-btn"><%= Number(me.bot_enabled) ? L('I am here, rest now', 'আমি আছি, এখন বিশ্রাম নাও') : L('I am away, start answering', 'আমি নেই, উত্তর দেওয়া শুরু করো') %></button>
@@ -93,7 +93,7 @@
 
   <div class="col-lg-6">
     <section class="aie-card" aria-labelledby="h-ready">
-      <h2 id="h-ready"><%= L('How ready is your AI Manager?', 'AI Manager কতটা প্রস্তুত?') %></h2>
+      <h2 id="h-ready"><%= L('How ready is your AI Manager?', 'এআই ম্যানেজার কতটা প্রস্তুত?') %></h2>
       <div class="d-flex align-items-center gap-2"><progress class="aie-meter flex-grow-1" max="100" value="<%= ready.score %>" aria-label="<%= L('Readiness', 'প্রস্তুতি') %>"><%= ready.score %>%</progress><strong><%= n(ready.score) %>%</strong></div>
       <ul class="aie-steps">
         <% ready.items.forEach((item) => { %>
@@ -103,7 +103,7 @@
     </section>
 
     <section class="aie-card" aria-labelledby="h-learned">
-      <h2 id="h-learned"><%= L('What your AI Manager learned', 'AI Manager যা শিখেছে') %></h2>
+      <h2 id="h-learned"><%= L('What your AI Manager learned', 'এআই ম্যানেজার যা শিখেছে') %></h2>
       <% if (me.study_status !== 'done') { %>
         <p class="aie-muted mb-0"><%= L('After the Page is connected, it reads your old posts, comments and messages and shows here how you talk to customers.', 'পেজ কানেক্ট হলে আপনার পুরনো পোস্ট, কমেন্ট ও মেসেজ পড়ে এখানে দেখাবে আপনি কাস্টমারের সাথে কীভাবে কথা বলেন।') %></p>
       <% } else { %>
@@ -171,7 +171,7 @@
 
 <section class="aie-card" id="bargain" aria-labelledby="h-bargain">
   <h2 id="h-bargain"><%= L('Bargaining: your lowest prices', 'দামাদামি: আপনার সর্বনিম্ন দাম') %></h2>
-  <p class="aie-muted"><%= L('When a customer asks for less, your AI Manager comes down step by step and never goes below the lowest price you set here. Customers never see this price. The discount comes out of your share, not MR.TUMI\'s commission. Leave a box empty for a fixed price.', 'কাস্টমার দাম কমাতে বললে AI Manager ধাপে ধাপে কমাবে, কিন্তু এখানে দেওয়া সর্বনিম্ন দামের নিচে কখনো নামবে না। কাস্টমার এই দাম দেখতে পাবে না। ছাড়ের টাকা আপনার ভাগ থেকে যাবে, MR.TUMI-র কমিশন থেকে নয়। কোনো পণ্যের দাম ফিক্সড রাখতে ঘর খালি রাখুন।') %></p>
+  <p class="aie-muted"><%= L('When a customer asks for less, your AI Manager comes down step by step and never goes below the lowest price you set here. Customers never see this price. The discount comes out of your share, not MR.TUMI\'s commission. Leave a box empty for a fixed price.', 'কাস্টমার দাম কমাতে বললে এআই ম্যানেজার ধাপে ধাপে কমাবে, কিন্তু এখানে দেওয়া সর্বনিম্ন দামের নিচে কখনো নামবে না। কাস্টমার এই দাম দেখতে পাবে না। ছাড়ের টাকা আপনার ভাগ থেকে যাবে, MR.TUMI-র কমিশন থেকে নয়। কোনো পণ্যের দাম ফিক্সড রাখতে ঘর খালি রাখুন।') %></p>
   <% if (!Number(me.bargain_enabled)) { %><p><span class="aie-pill warn"><%= L('Bargaining is off', 'দামাদামি বন্ধ আছে') %></span> <a href="#settings"><%= L('Turn it on in Settings', 'সেটিংসে চালু করুন') %></a></p><% } %>
   <% if (!minPriceProducts.length) { %><p class="aie-muted mb-0"><%= L('You have no approved products yet.', 'আপনার এখনো কোনো অনুমোদিত পণ্য নেই।') %></p>
   <% } else { %>
@@ -191,7 +191,7 @@
 
 <section class="aie-card" id="exam" aria-labelledby="h-exam">
   <h2 id="h-exam"><%= L('Exam before starting work', 'কাজ শুরুর আগে পরীক্ষা') %></h2>
-  <p class="aie-muted"><%= L('Your AI Manager answers 10 questions. Mark each answer right or wrong; teach the wrong ones and take the exam again. It works on your Page only after all 10 are right.', 'AI Manager ১০টি প্রশ্নের উত্তর দেবে। প্রতিটি উত্তর ঠিক না ভুল চিহ্ন দিন; ভুলগুলো শিখিয়ে আবার পরীক্ষা নিন। ১০টিই ঠিক হলে তবেই আপনার পেজে কাজ শুরু করবে।') %></p>
+  <p class="aie-muted"><%= L('Your AI Manager answers 10 questions. Mark each answer right or wrong; teach the wrong ones and take the exam again. It works on your Page only after all 10 are right.', 'এআই ম্যানেজার ১০টি প্রশ্নের উত্তর দেবে। প্রতিটি উত্তর ঠিক না ভুল চিহ্ন দিন; ভুলগুলো শিখিয়ে আবার পরীক্ষা নিন। ১০টিই ঠিক হলে তবেই আপনার পেজে কাজ শুরু করবে।') %></p>
   <% if (me.exam_passed_at) { %><p><span class="aie-pill"><%= L('Passed', 'পাস করেছে') %></span></p><% } else if (exam) { %><p><strong><%= n(examRight) %>/<%= n(exam.items.length) %></strong> <%= L('right so far', 'টি ঠিক') %></p><% } %>
   <% if (exam) { exam.items.forEach((item, i) => { %>
     <div class="border-bottom py-2">
@@ -239,7 +239,7 @@
         <% }) %>
       </div>
     </div>
-    <p class="aie-muted mt-3 mb-2"><%= L('Price, stock, sizes, delivery charge and payment methods always come live from MR.TUMI. The AI Manager never invents them.', 'দাম, স্টক, সাইজ, ডেলিভারি চার্জ ও পেমেন্ট পদ্ধতি সবসময় MR.TUMI থেকে লাইভ নেয়। AI Manager নিজে বানিয়ে বলে না।') %></p>
+    <p class="aie-muted mt-3 mb-2"><%= L('Price, stock, sizes, delivery charge and payment methods always come live from MR.TUMI. The AI Manager never invents them.', 'দাম, স্টক, সাইজ, ডেলিভারি চার্জ ও পেমেন্ট পদ্ধতি সবসময় MR.TUMI থেকে লাইভ নেয়। এআই ম্যানেজার নিজে বানিয়ে বলে না।') %></p>
     <button type="submit" class="btn btn-forest aie-btn"><%= L('Save settings', 'সেটিংস সেভ করুন') %></button>
   </form>
 </section>
@@ -269,7 +269,7 @@
   <% if (!events.length) { %><p class="aie-muted mb-0"><%= L('Nothing yet. Comments and inbox messages on your Page appear here.', 'এখনো কিছু নেই। পেজের কমেন্ট ও ইনবক্স মেসেজ এলে এখানে দেখাবে।') %></p>
   <% } else { %>
     <div class="table-responsive"><table class="table aie-table mb-0">
-      <thead><tr><th scope="col"><%= L('Customer wrote', 'কাস্টমার লিখেছে') %></th><th scope="col"><%= L('AI Manager', 'AI Manager') %></th><th scope="col"><%= L('Reply', 'উত্তর') %></th></tr></thead>
+      <thead><tr><th scope="col"><%= L('Customer wrote', 'কাস্টমার লিখেছে') %></th><th scope="col"><%= L('AI Manager', 'এআই ম্যানেজার') %></th><th scope="col"><%= L('Reply', 'উত্তর') %></th></tr></thead>
       <tbody><% events.forEach((e) => { %><tr><td><span class="aie-pill"><%= e.channel === 'message' ? L('Inbox', 'ইনবক্স') : L('Comment', 'কমেন্ট') %></span> <%= e.customer_text %></td><td><span class="aie-pill <%= ['alert', 'failed', 'unanswered'].includes(e.action) ? 'warn' : '' %>"><%= actionLabel[e.action] || e.action %></span></td><td><%= e.reply_text %></td></tr><% }) %></tbody>
     </table></div>
   <% } %>

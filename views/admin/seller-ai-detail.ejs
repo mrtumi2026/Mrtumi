@@ -4,7 +4,7 @@
 <% const sum = me.study_summary || {}; %>
 <div class="content-page"><div class="content">
   <div class="my-3"><a href="/admin/seller-ai" class="btn btn-sm btn-outline-secondary">সব সেলার</a></div>
-  <h1 class="h4 fw-bold"><%= shopName %>: MR.TUMI AI Manager</h1>
+  <h1 class="h4 fw-bold"><%= shopName %>: মিস্টার তুমি এআই ম্যানেজার</h1>
   <p class="text-muted">পেজ: <%= me.page_name || '—' %> · <%= me.connection_status %> · মোড: <%= me.bot_mode %> · পরীক্ষা: <%= me.exam_passed_at ? 'পাস' : 'বাকি' %> · <%= Number(me.admin_blocked) ? 'MR.TUMI বন্ধ রেখেছে' : (Number(me.bot_enabled) ? 'সেলার চালু রেখেছে' : 'সেলার বন্ধ রেখেছে') %></p>
   <form method="POST" action="/admin/seller-ai/<%= me.vendor_id %>/stop" class="d-flex gap-2 mb-3 flex-wrap">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="stop" value="<%= Number(me.admin_blocked) ? '0' : '1' %>" />
