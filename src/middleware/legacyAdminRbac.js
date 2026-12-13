@@ -69,6 +69,8 @@ function policyForAdminRoute(method, pathname) {
   if (has(path,'/admin/employees') || has(path,'/admin/attendances') || has(path,'/admin/leaves')) return { key:'hr.manage', audit:write };
   if (has(path,'/admin/salaries') || has(path,'/admin/salary-payments') || has(path,'/admin/bonuses')) return { key:viewOrManage('finance.view','finance.manage'), audit:write };
   if (has(path,'/admin/fund') || has(path,'/admin/expenses') || has(path,'/admin/vendor-withdrawals') || has(path,'/admin/delivery-withdrawals')) return { key:viewOrManage('finance.view','finance.manage'), audit:write };
+  // AI কর্মচারী: every seller's bot, with stop switches.
+  if (has(path,'/admin/seller-ai') || has(path,'/admin/seller-ai-all')) return { key:'vendors.manage', audit:write };
   if (has(path,'/admin/vendors') || has(path,'/admin/vendor-verifications') || has(path,'/admin/vendor-applications') || has(path,'/admin/vendor-payout-accounts')) return { key:'vendors.manage', audit:write };
   if (has(path,'/admin/reseller-commerce') || has(path,'/admin/reseller-bonus') || has(path,'/admin/reseller-center')) return { key:write ? 'resellers.manage' : 'resellers.manage', audit:write };
   if (has(path,'/admin/partner-dues')) return { key:viewOrManage('finance.view','finance.manage'), audit:write };

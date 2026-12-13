@@ -1,0 +1,32 @@
+<%- include('partials/head', { title }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const sum = me.study_summary || {}; %>
+<div class="content-page"><div class="content">
+  <div class="my-3"><a href="/admin/seller-ai" class="btn btn-sm btn-outline-secondary">সব সেলার</a></div>
+  <h1 class="h4 fw-bold"><%= shopName %>: AI কর্মচারী</h1>
+  <p class="text-muted">পেজ: <%= me.page_name || '—' %> · <%= me.connection_status %> · মোড: <%= me.bot_mode %> · পরীক্ষা: <%= me.exam_passed_at ? 'পাস' : 'বাকি' %> · <%= Number(me.admin_blocked) ? 'MR.TUMI বন্ধ রেখেছে' : (Number(me.bot_enabled) ? 'সেলার চালু রেখেছে' : 'সেলার বন্ধ রেখেছে') %></p>
+  <form method="POST" action="/admin/seller-ai/<%= me.vendor_id %>/stop" class="d-flex gap-2 mb-3 flex-wrap">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input type="hidden" name="stop" value="<%= Number(me.admin_blocked) ? '0' : '1' %>" />
+    <% if (!Number(me.admin_blocked)) { %><label class="visually-hidden" for="note">কারণ</label><input id="note" name="note" class="form-control" style="max-width:320px" maxlength="200" placeholder="কারণ (ঐচ্ছিক)" /><% } %>
+    <button type="submit" class="btn <%= Number(me.admin_blocked) ? 'btn-success' : 'btn-danger' %>"><%= Number(me.admin_blocked) ? 'আবার চালু করার অনুমতি দিন' : 'এই বট বন্ধ করুন' %></button>
+  </form>
+  <% if (sum.posts !== undefined) { %><p class="small">শিখেছে: <%= sum.posts %> পোস্ট, <%= sum.customerComments %> কমেন্ট, <%= sum.conversations %> ইনবক্স চ্যাট থেকে।</p><% } %>
+
+  <div class="row g-3">
+    <div class="col-lg-6"><div class="card"><div class="card-body">
+      <h2 class="h6 fw-bold">সাম্প্রতিক কাজ</h2>
+      <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>কাস্টমার</th><th>কাজ</th><th>উত্তর</th></tr></thead><tbody>
+        <% events.forEach((e) => { %><tr><td><%= e.customer_text %></td><td><%= e.action %></td><td class="small"><%= e.reply_text %></td></tr><% }) %>
+      </tbody></table></div>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card"><div class="card-body">
+      <h2 class="h6 fw-bold">যা জানে (<%= knowledge.length %>)</h2>
+      <ul class="small mb-0"><% knowledge.forEach((k) => { %><li><strong><%= k.question %></strong>: <%= k.answer %> <span class="text-muted">(<%= k.source %>, <%= k.status %>)</span></li><% }) %></ul>
+    </div></div></div>
+  </div>
+  <% if (posts.length) { %><div class="card mt-3"><div class="card-body"><h2 class="h6 fw-bold">পেজের পোস্ট</h2>
+    <ul class="small mb-0"><% posts.forEach((p) => { %><li><%= p.name_bn || p.name_en %>: <%= p.status %><%= p.problem ? ' (' + p.problem + ')' : '' %></li><% }) %></ul>
+  </div></div><% } %>
+</div></div>
+<%- include('partials/footer') %>

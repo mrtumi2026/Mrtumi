@@ -88,6 +88,7 @@
             <ul id="side-menu">
               <% if (vendorLocked) { %>
               <li><a href="/vendor/onboarding"><i data-feather="check-circle"></i><span><%= locale === 'bn' ? 'দোকান যাচাই ও অনুমোদন' : 'Shop verification' %></span></a></li>
+              <li><a href="/vendor/ai-employee"><i data-feather="cpu"></i><span><%= locale === 'bn' ? 'AI কর্মচারী' : 'AI Employee' %></span></a></li>
               <li class="px-3 py-2 small" style="color:#cfe3d7;"><i class="fas fa-lock me-1" aria-hidden="true"></i><%= locale === 'bn' ? 'পণ্য, অর্ডার ও টাকা তোলার মেনু দোকান সক্রিয় হলে খুলবে।' : 'Product, order and payout menus open when your shop is active.' %></li>
               <% } else { %>
               <li><a href="/vendor/dashboard"><i data-feather="airplay"></i><span><%= t('vendor.dashboard') %></span></a></li>
@@ -96,6 +97,7 @@
               <li><a href="/vendor/orders"><i data-feather="shopping-cart"></i><span><%= t('vendor.orders') %></span></a></li>
               <li><a href="/vendor/digital-orders"><i data-feather="zap"></i><span><%= locale === 'bn' ? 'ডিজিটাল অর্ডার' : 'Digital Orders' %></span></a></li>
               <li><a href="/vendor/returns"><i data-feather="rotate-ccw"></i><span><%= locale === 'bn' ? 'ফেরত আসা পণ্য' : 'Returns' %><% if (typeof vendorReturnsWaiting !== 'undefined' && vendorReturnsWaiting > 0) { %> <span class="badge bg-warning text-dark ms-1"><%= vendorReturnsWaiting %></span><% } %></span></a></li>
+              <li><a href="/vendor/ai-employee"><i data-feather="cpu"></i><span><%= locale === 'bn' ? 'AI কর্মচারী' : 'AI Employee' %></span></a></li>
               <li><a href="/vendor/fraud-check"><i data-feather="shield"></i><span><%= locale === 'bn' ? 'কুরিয়ার ফ্রড চেক' : 'Courier Fraud Check' %></span></a></li>
               <li><a href="/vendor/blogs"><i data-feather="edit-3"></i><span><%= locale === 'bn' ? 'ব্লগ ও অফার পোস্ট' : 'Blog & Offers' %></span></a></li>
               <li><a href="/vendor/withdrawals"><i data-feather="dollar-sign"></i><span><%= t('vendor.payouts') %></span></a></li>
