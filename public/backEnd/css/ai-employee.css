@@ -88,3 +88,8 @@
 .aim-open-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
 .aim-open-wrap .aim-open { margin-bottom: 0; }
 .aim-open-sm { margin: 8px 0 0; }
+/* "When it opens" / "What comes next" lines in the setup guide */
+.aim-see { display: flex; gap: 8px; align-items: flex-start; border-left: 4px solid #346E2D; background: #EEF5EC; color: #23431f; border-radius: 0 10px 10px 0; padding: 10px 12px; margin: 0 0 12px; font-size: .95rem; }
+.aim-see svg { flex: 0 0 18px; margin-top: 2px; }
+.aim-next { border-left-color: #1d4ed8; background: #eef3fc; color: #1e2f55; }
+.aim-shots picture { display: block; }
