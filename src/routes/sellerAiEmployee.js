@@ -68,8 +68,8 @@ const writeLimiter = createRateLimiter({ keyPrefix: 'seller_ai_write', windowMs:
 router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
   const vendorId = req.aiVendor.id;
   const me = await repo.ensureEmployee(vendorId);
-  const [counts, open, events, posts, site] = await Promise.all([
-    repo.countKnowledge(vendorId), repo.openQuestions(vendorId, 20), repo.recentEvents(vendorId, 30), repo.listPosts(vendorId, 20), repo.siteFacts(res.locals.siteSettings || {}),
+  const [counts, open, events, posts, site, minPriceProducts] = await Promise.all([
+    repo.countKnowledge(vendorId), repo.openQuestions(vendorId, 20), repo.recentEvents(vendorId, 30), repo.listPosts(vendorId, 20), repo.siteFacts(res.locals.siteSettings || {}), repo.listMinPriceProducts(vendorId),
   ]);
   const ready = brain.readiness({ employee: me, activeKnowledge: counts.active, reviewKnowledge: counts.review, openQuestions: open.length, site });
   const testResult = req.session.aiTest || null;
@@ -78,8 +78,39 @@ router.get('/vendor/ai-employee', gate, asyncHandler(async (req, res) => {
   res.render('vendor/ai-employee', {
     title: L(req, 'MR.TUMI AI Manager', 'মিস্টার তুমি এআই ম্যানেজার'), me, counts, open, events, posts, site, ready, pages,
     featureReady: employee.featureReady(), publicAddress: Boolean(origin()), allOff: employee.allOff(res.locals.siteSettings || {}), vendorActive: req.aiVendor.lifecycle_status === 'active',
-    testResult,
+    testResult, minPriceProducts, inboxTest: req.session.aiInboxTest || null,
   });
+}));
+
+// The seller tries the inbox chat. The conversation is kept in the seller's own session only.
+router.post('/vendor/ai-employee/inbox-test', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
+  const text = String(req.body.message || '').trim().slice(0, 500);
+  if (text) {
+    const prev = req.session.aiInboxTest || { state: null, log: [] };
+    const turn = await employee.testInbox(req.aiVendor.id, text, prev.state);
+    req.session.aiInboxTest = { state: turn.state, log: [...prev.log, { q: text, a: turn.action === 'skip' ? '' : turn.reply, checkout: turn.action === 'checkout', needsSeller: turn.needsSeller }].slice(-12) };
+  }
+  res.redirect('/vendor/ai-employee#inbox-chat');
+}));
+router.post('/vendor/ai-employee/inbox-test/reset', gate, requireCsrf, (req, res) => {
+  delete req.session.aiInboxTest;
+  res.redirect('/vendor/ai-employee#inbox-chat');
+});
+
+// Lowest prices for bargaining: one box per product, empty = fixed price.
+router.post('/vendor/ai-employee/min-prices', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
+  let saved = 0; let invalid = 0;
+  for (const [key, value] of Object.entries(req.body || {}).slice(0, 600)) {
+    const match = /^min_(\d{1,12})$/.exec(key);
+    if (!match) continue;
+    const taka = String(value || '').trim();
+    if (taka && !/^\d{1,9}$/.test(taka)) { invalid += 1; continue; }
+    const result = await repo.setMinPrice(req.aiVendor.id, Number(match[1]), taka ? Number(taka) * 100 : 0);
+    if (result === 'invalid') invalid += 1; else if (result === 'saved') saved += 1;
+  }
+  if (invalid) req.flash('error', L(req, `${invalid} lowest price(s) were not saved: each must be below the product price.`, `${invalid}টি সর্বনিম্ন দাম সেভ হয়নি: দাম পণ্যের দামের চেয়ে কম হতে হবে।`));
+  else req.flash('success', L(req, 'Lowest prices saved.', 'সর্বনিম্ন দাম সেভ হয়েছে।'));
+  res.redirect('/vendor/ai-employee#bargain');
 }));
 
 router.post('/vendor/ai-employee/settings', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {

@@ -1438,6 +1438,55 @@ router.post('/checkout/withdraw-recovery-consent', requireCsrf, asyncHandler(asy
 }));
 
 // ─── Customer Checkout Page ───
+// ─── Checkout link sent by a seller's MR.TUMI AI Manager in Messenger ───
+// Opens checkout with the product, size, agreed price and the customer's details filled in.
+// The customer still chooses how to pay and confirms the order; the bot never places it.
+const LINK_PREVIEW_BOTS = /facebookexternalhit|facebot|meta-externalagent|whatsapp|telegrambot|twitterbot|slackbot|discordbot|linkedinbot/i;
+router.get('/o/:token', asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  if (!storefrontRepo.isMysqlMode()) return res.redirect('/');
+  // Messenger fetches a link to draw its preview. That must not use up the customer's one-time link.
+  if (LINK_PREVIEW_BOTS.test(String(req.get('user-agent') || ''))) return res.status(204).end();
+  const sellerAi = require('../repositories/sellerAiRepository');
+  const opened = Array.isArray(req.session.aiCheckoutLinks) ? req.session.aiCheckoutLinks : [];
+  const link = await sellerAi.openCheckoutLink(req.params.token, { allowIds: opened });
+  const en = req.locale === 'en';
+  if (!link) {
+    req.flash('error', en ? 'This order link has expired or was already used. Ask the shop for a new one in Messenger.' : 'এই অর্ডার লিংকের মেয়াদ শেষ বা আগেই ব্যবহার হয়েছে। মেসেঞ্জারে দোকানের কাছে নতুন লিংক চান।');
+    return res.redirect('/');
+  }
+  req.session.aiCheckoutLinks = [...new Set([...opened, link.id])].slice(-10);
+  const product = await storefrontRepo.findProductForCart(link.productId, { locale: req.locale });
+  const variant = link.variantId ? (product?.variants || []).find((row) => Number(row.id) === link.variantId) || null : null;
+  const available = product ? (variant ? Math.min(Number(product.available_stock), Number(variant.available_stock)) : Number(product.available_stock)) : 0;
+  if (!product || (link.variantId && !variant) || !(available > 0)) {
+    req.flash('error', en ? 'Sorry, this product is out of stock now.' : 'দুঃখিত, পণ্যটি এখন স্টকে নেই।');
+    return res.redirect(product ? `/product/${encodeURIComponent(product.slug)}` : '/');
+  }
+  const qty = Math.min(link.qty, available);
+  const line = { product_id: product.id, variant_id: variant ? variant.id : null };
+  if (!Array.isArray(req.session.cart)) req.session.cart = [];
+  // Only this product is ticked for ordering; anything already in the cart stays saved for later.
+  cartSelection.setSelected(req.session, req.session.cart, false);
+  if (req.customerUser?.id) {
+    await customerRepo.addCartLine(req.customerUser.id, { ...line, qty }, Math.min(99, available));
+    req.session.cart = await customerRepo.listCart(req.customerUser.id, req.locale);
+  } else if (!req.session.cart.some((it) => cartSelection.lineId(it) === cartSelection.lineId(line))) {
+    req.session.cart.push({
+      key: `${product.id}-${variant ? variant.id : 0}-${Date.now()}`, ...line, sku: variant ? variant.variant_sku : product.sku, name: product.name, slug: product.slug,
+      image: (variant && variant.image) || product.image, regular_price: Number(variant && variant.price > 0 ? variant.price : product.new_price),
+      price: resolveEffectiveUnitPrice(product, variant, qty), qty, size: variant ? variant.size_label : '', color: variant ? variant.color_label : '',
+    });
+  }
+  cartSelection.setSelected(req.session, [line], true);
+  if (link.couponCode) req.session.appliedCoupon = { code: link.couponCode };
+  else delete req.session.appliedCoupon;
+  const p = link.prefill || {};
+  req.session.botPrefill = { name: String(p.name || '').slice(0, 191), phone: String(p.phone || '').slice(0, 20), address: String(p.address || '').slice(0, 500), until: Date.now() + 24 * 60 * 60 * 1000 };
+  return res.redirect('/customer/checkout');
+}));
+
 router.get('/customer/checkout', asyncHandler(async (req, res) => {
   if (storefrontRepo.isMysqlMode()) {
     await refreshCustomerCart(req);
@@ -1481,10 +1530,12 @@ router.get('/customer/checkout', asyncHandler(async (req, res) => {
       checkoutWallet,
       savedLineCount: saved.length,
       cart, cartCount: quote.count, cartSubtotal: quote.subtotalPaisa / 100, discount,
-      appliedCoupon: req.session.appliedCoupon || null, gateways: methods,
+      // The view shows the coupon's amount, so pass the one just checked (the session keeps only the code).
+      appliedCoupon: req.session.appliedCoupon ? { ...req.session.appliedCoupon, discount } : null, gateways: methods,
       deliveryLocations: locations, savedAddresses, checkoutCustomer: req.customerUser || null,
       socialProviders: req.customerUser ? [] : require('../services/socialLoginService').readyProviders(res.locals.siteSettings || {}),
       checkoutAvailable: Boolean(locations.length && methods.length), canonicalMysqlCheckout: true, checkoutRequestKey: req.session.checkoutRequestKey,
+      botPrefill: req.session.botPrefill && req.session.botPrefill.until > Date.now() ? req.session.botPrefill : null,
       csrfToken: req.csrfToken(), siteSettings: { ...res.locals.siteSettings, free_shipping_min: 0 }, isEn: req.locale === 'en',
     });
   }

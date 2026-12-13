@@ -123,3 +123,8 @@
 .aim-todo-h { font-size: 1rem; font-weight: 800; margin: 0 0 6px; }
 .aim-stills { margin: 0 0 12px; }
 .aim-stills summary { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; color: #346E2D; font-weight: 700; }
+
+/* Inbox test chat and lowest prices */
+.aie-chat { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+.aie-pre { white-space: pre-line; }
+.aie-num { max-width: 140px; min-height: 44px; }

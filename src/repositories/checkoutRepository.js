@@ -106,6 +106,16 @@ function couponAmount(row,subtotal){
   if(row.max_discount_paisa!=null)amount=Math.min(amount,asSafeInteger(row.max_discount_paisa,'Coupon maximum discount'));
   return{amount:Math.min(subtotal,amount),code:String(row.code)};
 }
+/** A price agreed with a seller's AI Manager is a coupon for that one product; it does nothing without it. */
+function assertCouponProduct(row,lines){
+  if(row&&row.only_product_id&&!lines.some(l=>Number(l.productId)===Number(row.only_product_id)))throw new ValidationError('This coupon is only for the product it was given for. Add that product to your order.');
+}
+/** How much of one line's unit price the seller gives up for a coupon the seller funded (a bargained price). */
+function sellerFundedUnit(row,coupon,item,vendorId){
+  if(!row||!row.funded_by_vendor_id||!coupon.amount||Number(row.funded_by_vendor_id)!==Number(vendorId))return 0;
+  if(row.only_product_id&&Number(row.only_product_id)!==Number(item.productId))return 0;
+  return Math.floor(coupon.amount/Math.max(1,item.qty));
+}
 async function validateCoupon(code,cart,{locale='bn'}={}){
   assertMysql();const clean=String(code||'').trim().toUpperCase();if(!clean)throw new ValidationError('Enter a coupon code.');
   const lines=normalizeLines(cart);
@@ -113,7 +123,8 @@ async function validateCoupon(code,cart,{locale='bn'}={}){
     const loaded=await loadLines(tx,lines,locale,false);
     const subtotalPaisa=loaded.reduce((sum,line)=>sum+line.lineTotalPaisa,0);
     if(!Number.isSafeInteger(subtotalPaisa))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
-    const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? LIMIT 1',[clean]);
+    const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status,funded_by_vendor_id,only_product_id FROM coupons WHERE UPPER(code)=? LIMIT 1',[clean]);
+    assertCouponProduct(row,loaded);
     return{...couponAmount(row,subtotalPaisa),subtotalPaisa};
   },{isolationLevel:'REPEATABLE READ'});
 }
@@ -199,7 +210,8 @@ async function createOrder(input,options={}){
     // The admin can switch on free delivery for one campaign.
     const shipping=campaign&&Number(campaign.free_delivery)===1?0:asSafeInteger(zone.delivery_charge_paisa,'Delivery charge');
     let coupon={amount:0,code:''};const couponCode=String(input.coupon_code||'').trim().toUpperCase();
-    if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);coupon=couponAmount(row,subtotal);}
+    let couponRow=null;
+    if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status,funded_by_vendor_id,only_product_id FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);couponRow=row;assertCouponProduct(row,items);coupon=couponAmount(row,subtotal);}
     let customerId=null;
     if(sessionCustomer?.id){const customer=await tx.queryOne('SELECT id,phone,status,is_blocked FROM customers WHERE id=? FOR UPDATE',[requirePositiveInt(sessionCustomer.id,'customer ID')]);const socialOnly=Boolean(customer)&&isSocialPhone(customer.phone);if(!customer||Number(customer.status)!==1||Number(customer.is_blocked)===1||(!socialOnly&&normalizeBdPhone(customer.phone)!==phone))throw new ConflictError('Sign in with an account matching the delivery phone, or continue as a guest.');
       // A Google or Facebook account has no number of its own, but may not use a number that has a password account.
@@ -281,7 +293,8 @@ async function createOrder(input,options={}){
       if(!Number.isSafeInteger(bps)||bps<0||bps>10000)throw new ConflictError('Vendor commission configuration is invalid.');
       const affiliateRateBps=affiliate?Number(item.product.affiliate_rate_bps||0):0;
       const split=splitSaleUnit({unitPricePaisa:item.unitPricePaisa,vendorCommissionBps:bps,affiliateRateBps,couponPaisa:coupon.amount,subtotalPaisa:subtotal,isVendor:Boolean(vendorId)});
-      const feeUnit=split.feeUnit,entitlementUnit=split.vendorEntitlementUnit;
+      // A bargained price comes out of the seller's share, never out of MR.TUMI's commission.
+      const feeUnit=split.feeUnit,entitlementUnit=Math.max(0,split.vendorEntitlementUnit-sellerFundedUnit(couponRow,coupon,item,vendorId));
       if(split.affiliateUnit>0){
         await tx.execute('INSERT INTO order_item_affiliate_shares(order_item_id,order_id,affiliate_id,quantity,rate_bps,base_unit_paisa,commission_unit_paisa) VALUES(?,?,?,?,?,?,?)',[insertedItem.insertId,order.insertId,affiliate.id,item.qty,affiliateRateBps,split.affiliateBaseUnit,split.affiliateUnit]);
         affiliateBasePaisa+=split.affiliateBaseUnit*item.qty;
@@ -426,4 +439,4 @@ async function getOrderForSuccess(invoiceNo){
   assertMysql();const db=client();const order=await db.queryOne('SELECT id,invoice_no,customer_name,total_paisa,paid_paisa,cod_due_paisa,order_status,payment_status,created_at FROM orders WHERE invoice_no=?',[requireString(invoiceNo,'invoice number',{min:8,max:40})]);
   if(!order)return null;order.wallet_used_paisa=await require('../services/customerWalletService').getOrderWalletUsedPaisa(order.id,db);const items=await db.queryAll('SELECT oi.product_id,oi.product_name,oi.qty,oi.unit_price_paisa,oi.line_total_paisa,oi.size_label,oi.color_label,v.fb_pixel_id AS seller_pixel_id FROM order_items oi LEFT JOIN vendors v ON v.id=oi.vendor_id WHERE oi.order_id=? ORDER BY oi.id',[order.id]);return{order,items};
 }
-module.exports={normalizeLines,unitPrice,quoteCart,fallbackDeliveryLocations,listDeliveryLocations,listCheckoutMethods,couponAmount,validateCoupon,resolveQuickOrderVariant,quoteQuickOrder,createOrder,getOrderForSuccess,getOrderForCancellation,createCampaignOrder};
+module.exports={assertCouponProduct,sellerFundedUnit,normalizeLines,unitPrice,quoteCart,fallbackDeliveryLocations,listDeliveryLocations,listCheckoutMethods,couponAmount,validateCoupon,resolveQuickOrderVariant,quoteQuickOrder,createOrder,getOrderForSuccess,getOrderForCancellation,createCampaignOrder};

@@ -12,6 +12,7 @@
     { name: 'pages_manage_engagement', ready: false, en: 'reply to and like comments', bn: 'কমেন্টে উত্তর আর লাইক দেওয়া' },
     { name: 'pages_manage_posts', ready: false, en: 'post your products on the Page', bn: 'পেজে পণ্যের পোস্ট দেওয়া' },
     { name: 'pages_manage_metadata', ready: false, en: 'keep the app linked to the Page', bn: 'অ্যাপটাকে পেজের সাথে যুক্ত রাখা' },
+    { name: 'pages_messaging', ready: false, en: 'answer inbox messages (in the Messenger use case)', bn: 'ইনবক্সের মেসেজের উত্তর দেওয়া (Messenger use case-এ)' },
   ];
   const shot = (file, alt, w, h) => ({ file, alt, w, h });
   const steps = [
@@ -50,8 +51,10 @@
       id: 'perms', video: '5-perms', time: '২', opens: L('A list of your apps. Click your app’s name and its Dashboard opens.', 'আপনার অ্যাপগুলোর তালিকা খুলবে। অ্যাপের নামে চাপলে Dashboard আসবে।'), after: L('After each + Add, the button turns into <b>Ready for testing</b>.', 'প্রতিটা + Add চাপার পর সেখানে <b>Ready for testing</b> লেখা আসবে।'), title: L('Turn on the permissions', 'অনুমতিগুলো চালু করুন'),
       link: { href: 'https://developers.facebook.com/apps/', label: L('Open My Apps on Facebook', 'ফেসবুকে My Apps খুলুন') }, linkNote: L('Then click your app\u2019s name to open its Dashboard.', 'তারপর আপনার অ্যাপের নামে চাপুন, Dashboard খুলবে।'),
       todo: [L('On the Dashboard click <b class="aim-k">Customize the Manage everything on your Page use case</b>.', 'Dashboard-এ <b class="aim-k">Customize the Manage everything on your Page use case</b> চাপুন।'),
-        L('Find the 5 names marked "+ Add" in the list below and click <b class="aim-k">+ Add</b> next to each.', 'নিচের তালিকায় "+ Add" লেখা ৫টা নাম খুঁজে প্রতিটির পাশে <b class="aim-k">+ Add</b> চাপুন।'),
-        L('Each one now shows <b>Ready for testing</b>. Done.', 'প্রতিটার পাশে <b>Ready for testing</b> দেখালেই হয়ে গেল।')],
+        L('Find the 5 names marked "+ Add" in the list below (all but pages_messaging) and click <b class="aim-k">+ Add</b> next to each.', 'নিচের তালিকায় "+ Add" লেখা ৫টা নাম (pages_messaging বাদে) খুঁজে প্রতিটির পাশে <b class="aim-k">+ Add</b> চাপুন।'),
+        L('Each one now shows <b>Ready for testing</b>.', 'প্রতিটার পাশে <b>Ready for testing</b> দেখাবে।'),
+        L('For the inbox: in the left menu click <b class="aim-k">Use cases</b>, then <b class="aim-k">Add use cases</b>. Tick <b class="aim-k">Engage with customers on Messenger from Meta</b> and add it.', 'ইনবক্সের জন্য: বাঁ পাশের মেনুতে <b class="aim-k">Use cases</b> চাপুন, তারপর <b class="aim-k">Add use cases</b>। <b class="aim-k">Engage with customers on Messenger from Meta</b>-এ টিক দিয়ে যোগ করুন।'),
+        L('Next to that use case click <b class="aim-k">Customize</b> and click <b class="aim-k">+ Add</b> next to <b>pages_messaging</b>. Done.', 'ওই use case-এর পাশে <b class="aim-k">Customize</b> চাপুন, <b>pages_messaging</b>-এর পাশে <b class="aim-k">+ Add</b> চাপুন। হয়ে গেল।')],
       shots: [shot('09-dashboard', 'Customize the use case', 1016, 540), shot('10-add-permission', 'Click + Add', 1016, 771), shot('11-permission-ready', 'Ready for testing', 1016, 771)],
       perms: true,
     },
@@ -68,7 +71,7 @@
       id: 'token', video: '7-token', time: '২', opens: L('Graph API Explorer. On the right: Access Token, Meta App and Permissions.', 'Graph API Explorer খুলবে। ডান পাশে Access Token, Meta App আর Permissions ঘর।'), after: L('A small Facebook window opens: Continue, choose your Page, Save. Then a long code starting with <b>EAA</b> appears in the Access Token box.', 'ফেসবুকের একটা ছোট জানালা খুলবে: Continue → পেজ বাছুন → Save। তারপর Access Token ঘরে <b>EAA</b> দিয়ে শুরু লম্বা লেখা আসবে।'), title: L('Get the token', 'টোকেন নিন'),
       link: { href: 'https://developers.facebook.com/tools/explorer/', label: L('Open Graph API Explorer', 'Graph API Explorer খুলুন') },
       todo: [L('On the right, under <b class="aim-k">Meta App</b>, choose your app.', 'ডান পাশে <b class="aim-k">Meta App</b>-এ আপনার অ্যাপটা বাছুন।'),
-        L('Open <b class="aim-k">Add a Permission</b> and tick all 7 names from step 5.', '<b class="aim-k">Add a Permission</b> খুলে ধাপ ৫-এর ৭টা নামেই টিক দিন।'),
+        L('Open <b class="aim-k">Add a Permission</b> and tick all 8 names from step 5.', '<b class="aim-k">Add a Permission</b> খুলে ধাপ ৫-এর ৮টা নামেই টিক দিন।'),
         L('Click the blue <b class="aim-k">Generate Access Token</b>. Click Continue, choose your shop Page, then Save.', 'নীল <b class="aim-k">Generate Access Token</b> চাপুন। Continue চাপুন, দোকানের পেজ বাছুন, তারপর Save।'),
         L('Click the copy icon next to the token and paste it into step 8.', 'টোকেনের পাশের কপি আইকন চেপে ধাপ ৮-এ বসান।')],
       shots: [shot('13-explorer-permissions', 'Meta App, Add a Permission', 1016, 771), shot('14-explorer-token', 'Generate Access Token and copy', 1016, 771)],
