@@ -75,7 +75,7 @@ async function listReturns(status=''){
   assertMysql();const valid=['requested','approved','rejected','escalated','inspected','completed'];if(status&&!valid.includes(status))throw new ValidationError('Invalid return status filter.');
   return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone,o.reseller_id,TIMESTAMPDIFF(HOUR,(SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id=r.order_id AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),r.created_at) AS hours_after_delivery,(SELECT GROUP_CONCAT(DISTINCT v.shop_name ORDER BY v.shop_name SEPARATOR ', ') FROM customer_return_items ri2 JOIN order_items oi2 ON oi2.id=ri2.order_item_id JOIN vendors v ON v.id=oi2.vendor_id WHERE ri2.return_request_id=r.id) AS vendor_names FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
 }
-async function listReturnItems(returnId){return client().queryAll('SELECT ri.*,oi.product_name,oi.vendor_id,oi.product_id FROM customer_return_items ri JOIN order_items oi ON oi.id=ri.order_item_id WHERE ri.return_request_id=? ORDER BY ri.id',[requirePositiveInt(returnId,'return ID')]);}
+async function listReturnItems(returnId){return client().queryAll('SELECT ri.*,oi.product_name,oi.vendor_id,oi.product_id,oi.unit_price_paisa FROM customer_return_items ri JOIN order_items oi ON oi.id=ri.order_item_id WHERE ri.return_request_id=? ORDER BY ri.id',[requirePositiveInt(returnId,'return ID')]);}
 async function decideReturn(id,status,note,actor={},pickup={}){
   assertMysql();const returnId=requirePositiveInt(id,'return ID'),target=String(status||'');
   if(!['approved','rejected','escalated'].includes(target))throw new ValidationError('Invalid return decision.');
@@ -84,9 +84,15 @@ async function decideReturn(id,status,note,actor={},pickup={}){
     const row=await tx.queryOne('SELECT id,order_id,status,claim_type FROM customer_return_requests WHERE id=? FOR UPDATE',[returnId]);if(!row)throw new NotFoundError('Return request not found.');
     if(row.status!=='requested'&&!(row.status==='escalated'&&target!=='escalated'))throw new ConflictError('Return request is already decided.');
     if(target==='approved')await logistics.savePlanTx(tx,returnId,row.claim_type,pickup);
-    await tx.execute('UPDATE customer_return_requests SET status=?,decision_note=?,reviewed_by_user_id=? WHERE id=?',[target,reason,actor.id||null,returnId]);
+    // The admin decides how much of the product price goes back: 100 for a full refund, less when the customer keeps the item or the fault is small.
+    let refundPercent=100;
+    if(target==='approved'&&pickup.refundPercent!==undefined&&String(pickup.refundPercent).trim()!==''){
+      refundPercent=Number(pickup.refundPercent);
+      if(!Number.isInteger(refundPercent)||refundPercent<0||refundPercent>100)throw new ValidationError('ফেরতের শতাংশ ০ থেকে ১০০-র মধ্যে পূর্ণ সংখ্যা হতে হবে।');
+    }
+    await tx.execute('UPDATE customer_return_requests SET status=?,decision_note=?,reviewed_by_user_id=?,refund_percent=? WHERE id=?',[target,reason,actor.id||null,refundPercent,returnId]);
     await tx.execute('INSERT INTO customer_return_events(return_request_id,from_status,to_status,note,actor_user_id) VALUES(?,?,?,?,?)',[returnId,row.status,target,reason,actor.id||null]);
-    await tx.execute('INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,after_json,ip_address,user_agent) VALUES(?,?,?,?,?,?,?,?)',[ 'admin',actor.id||null,`return.${target}`,'customer_return',String(returnId),JSON.stringify({status:target,note:reason}),String(actor.ip||'').slice(0,64),String(actor.userAgent||'').slice(0,255)]);
+    await tx.execute('INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,after_json,ip_address,user_agent) VALUES(?,?,?,?,?,?,?,?)',[ 'admin',actor.id||null,`return.${target}`,'customer_return',String(returnId),JSON.stringify({status:target,note:reason,refundPercent}),String(actor.ip||'').slice(0,64),String(actor.userAgent||'').slice(0,255)]);
     if(target==='rejected')await orders.restoreAfterReturnTx(tx,Number(row.order_id),{id:actor.id||null,ip:actor.ip,userAgent:actor.userAgent,type:'admin'},'Return request rejected');
     return {id:returnId,status:target};
   });

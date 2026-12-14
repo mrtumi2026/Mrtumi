@@ -114,9 +114,20 @@
       <input type="hidden" name="items_json" id="returnItemsJson">
       <label class="form-label" for="claimType"><%= isEn ? 'Claim type' : 'দাবির ধরন' %></label><select class="form-select mb-3" name="claim_type" id="claimType" required><% if (!wasDelivered) { %><option value="wrong"><%= isEn ? 'The product does not match its description (no delivery charge)' : 'বিবরণের সাথে পণ্য মিলছে না (ডেলিভারি চার্জ লাগবে না)' %></option><option value="damaged"><%= isEn ? 'The product is faulty or has a problem (no delivery charge)' : 'পণ্যে ত্রুটি বা সমস্যা আছে (ডেলিভারি চার্জ লাগবে না)' %></option><option value="reasonable"><%= isEn ? 'Another reasonable cause (no delivery charge)' : 'অন্য যৌক্তিক কারণ (ডেলিভারি চার্জ লাগবে না)' %></option><option value="refusal"><%= isEn ? 'Any other reason (you pay the delivery charge)' : 'অন্য কোনো কারণে ফেরত (ডেলিভারি চার্জ আপনি দেবেন)' %></option><% } else { %><option value="wrong"><%= isEn ? 'Wrong item' : 'ভুল পণ্য' %></option><option value="damaged"><%= isEn ? 'Damaged' : 'ক্ষতিগ্রস্ত' %></option><option value="expired"><%= isEn ? 'Expired' : 'মেয়াদোত্তীর্ণ' %></option><option value="missing"><%= isEn ? 'Missing item' : 'অনুপস্থিত পণ্য' %></option><% } %></select>
       <label class="form-label" for="returnReason"><%= isEn ? 'Reason' : 'কারণ' %></label><textarea class="form-control mb-3" name="reason" id="returnReason" minlength="5" maxlength="500" required></textarea>
-      <label class="form-label" for="returnEvidence"><%= isEn ? 'Private evidence image (optional)' : 'ব্যক্তিগত প্রমাণের ছবি (ঐচ্ছিক)' %></label><input class="form-control mb-3" type="file" name="evidence" id="returnEvidence" accept="image/jpeg,image/png,image/webp,image/gif">
+      <label class="form-label" for="returnEvidence"><%= isEn ? 'Photos (up to 3, 5 MB each) — optional' : 'ছবি (সর্বোচ্চ ৩টি, প্রতিটি ৫ MB) — ঐচ্ছিক' %></label><input class="form-control mb-3" type="file" name="evidence" id="returnEvidence" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-max-files="3" data-max-mb="5">
+      <label class="form-label" for="returnVideo"><%= isEn ? 'Video (1 file, up to 10 MB) — optional' : 'ভিডিও (১টি, সর্বোচ্চ ১০ MB) — ঐচ্ছিক' %></label><input class="form-control mb-1" type="file" name="evidence_video" id="returnVideo" accept="video/mp4,video/webm,video/quicktime" data-max-files="1" data-max-mb="10">
+      <p class="small text-muted mb-3"><%= isEn ? 'Photos and video are private. Only you and the Mr. Tumi review team can see them.' : 'ছবি ও ভিডিও গোপন থাকে; শুধু আপনি ও Mr. Tumi-র পর্যালোচনা দল দেখতে পায়।' %></p>
       <button class="btn btn-success align-self-start" type="submit"><%= isEn ? 'Submit for review' : 'পর্যালোচনার জন্য জমা দিন' %></button>
     </form></details>
+    <script>
+      document.querySelectorAll('#returnEvidence,#returnVideo').forEach(function (input) {
+        input.addEventListener('change', function () {
+          var max = Number(input.dataset.maxFiles), mb = Number(input.dataset.maxMb), bad = input.files.length > max;
+          Array.prototype.forEach.call(input.files, function (f) { if (f.size > mb * 1024 * 1024) bad = true; });
+          if (bad) { alert(<%- JSON.stringify(isEn ? 'Too many files or a file is too large. Photos: up to 3, 5 MB each. Video: 1 file, 10 MB.' : 'ফাইল বেশি বা বড়। ছবি: সর্বোচ্চ ৩টি, প্রতিটি ৫ MB। ভিডিও: ১টি, ১০ MB।') %>); input.value = ''; }
+        });
+      });
+    </script>
     <script>
       document.getElementById('returnRequestForm').addEventListener('submit', function(event) {
         const selected = [...this.querySelectorAll('.return-line:checked')].map((checkbox) => ({

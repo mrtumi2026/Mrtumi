@@ -19,7 +19,7 @@ function percentToBps(body){if(body.commission_percent===undefined)return body.c
 function takaField(body,from,to){if(body[from]===undefined)return body;const text=String(body[from]).trim();return {...body,[to]:/^\d{1,11}(\.\d{1,2})?$/.test(text)?bdtToPaisa(text):'invalid'};}
 function requireSettlementAccess(req,_res,next){const user=req.adminUser||req.session?.adminUser;if(hasPermission(user,'settlements.prepare')||hasPermission(user,'settlements.approve'))return next();return next(new AuthorizationError());}
 router.get('/admin/d7/returns',requirePermission('returns.review'),asyncHandler(async(req,res)=>{const rows=await d7.listReturns(String(req.query.status||''));for(const row of rows)row.items=await d7.listReturnItems(row.id);const attention=await logistics.adminAttentionCounts();res.render('admin/d7-returns',{attention,rows,status:String(req.query.status||''),isEn:isEn(req),csrfToken:req.csrfToken()});}));
-router.post('/admin/d7/returns/:id/decision',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await d7.decideReturn(req.params.id,req.body.status,req.body.note,actor(req),{pickupMethod:req.body.pickup_method,courier:req.body.pickup_courier,tracking:req.body.pickup_tracking,feePayer:req.body.fee_payer,costTaka:req.body.pickup_cost});req.flash('success',req.locale === 'en' ? 'Return decision recorded.' : 'রিটার্নের সিদ্ধান্ত সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
+router.post('/admin/d7/returns/:id/decision',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await d7.decideReturn(req.params.id,req.body.status,req.body.note,actor(req),{pickupMethod:req.body.pickup_method,courier:req.body.pickup_courier,tracking:req.body.pickup_tracking,feePayer:req.body.fee_payer,costTaka:req.body.pickup_cost,refundPercent:req.body.refund_percent});req.flash('success',req.locale === 'en' ? 'Return decision recorded.' : 'রিটার্নের সিদ্ধান্ত সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
 router.post('/admin/d7/returns/:id/items/:itemId/inspect',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await d7.inspectReturnItem(req.params.id,req.params.itemId,req.body.disposition,actor(req),{keepPartnerMoney:req.body.keep_partner_money==='yes',keepReason:req.body.keep_reason});req.flash('success',req.locale === 'en' ? 'Inspection and disposition recorded.' : 'পরীক্ষার ফল সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
 router.post('/admin/d7/returns/:id/pickup',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await logistics.updatePickup(req.params.id,{pickupMethod:req.body.pickup_method,courier:req.body.pickup_courier,tracking:req.body.pickup_tracking,feePayer:req.body.fee_payer,costTaka:req.body.pickup_cost},actor(req));req.flash('success','রিটার্ন সংগ্রহের তথ্য সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
 router.post('/admin/d7/returns/items/:itemId/handback',requirePermission('returns.review'),requireCsrf,asyncHandler(async(req,res)=>{await logistics.recordHandback(req.params.itemId,'collected',{by:'admin',actor:actor(req)});req.flash('success','ভেন্ডর পণ্য নিয়ে গেছেন বলে সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/returns');}));
@@ -39,4 +39,19 @@ router.post('/admin/d7/settlements/prepare',requirePermission('settlements.prepa
 router.post('/admin/d7/settlements/adjustments',requirePermission('settlements.prepare'),requireCsrf,asyncHandler(async(req,res)=>{await d7.createAdjustment(req.body.vendor_id,takaField(req.body,'amount_bdt','amount_paisa'),actor(req));req.flash('success', req.locale === 'en' ? 'Adjustment submitted pending independent approval.' : 'সমন্বয় জমা হয়েছে, আলাদা অনুমোদন লাগবে।');res.redirect('/admin/d7/settlements');}));
 router.post('/admin/d7/settlements/adjustments/:id/decision',requirePermission('settlements.approve'),requireCsrf,asyncHandler(async(req,res)=>{await d7.decideAdjustment(req.params.id,req.body.status,req.body.note,actor(req));req.flash('success', req.locale === 'en' ? 'Adjustment decision recorded.' : 'সমন্বয়ের সিদ্ধান্ত সংরক্ষণ হয়েছে।');res.redirect('/admin/d7/settlements');}));
 router.post('/admin/d7/settlements/:id/approve',requirePermission('settlements.approve'),requireCsrf,asyncHandler(async(req,res)=>{await d7.approveSettlement(req.params.id,actor(req));req.flash('success', req.locale === 'en' ? 'Settlement approved; no payout was sent.' : 'হিসাব অনুমোদন হয়েছে; কোনো টাকা পাঠানো হয়নি।');res.redirect('/admin/d7/settlements');}));
+
+// The photos and video a customer attached are kept outside the public folder; staff open them here.
+router.get('/admin/d7/returns/:id/evidence/:n',requirePermission('returns.review'),asyncHandler(async(req,res)=>{
+  const evidenceStore=require('../middleware/customerReturnEvidence');
+  const id=Number(req.params.id),n=Number(req.params.n);
+  if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(n)||n<0)return res.sendStatus(404);
+  const row=await require('../db/mysqlPool').queryOne('SELECT evidence_path FROM customer_return_requests WHERE id=?',[id]);
+  const key=evidenceStore.splitKeys(row&&row.evidence_path)[n];
+  if(!key)return res.sendStatus(404);
+  let fullPath;try{fullPath=evidenceStore.resolveEvidencePath(key);}catch(_e){return res.sendStatus(404);}
+  if(!require('fs').existsSync(fullPath))return res.sendStatus(404);
+  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
+  return res.sendFile(fullPath);
+}));
+
 module.exports=router;

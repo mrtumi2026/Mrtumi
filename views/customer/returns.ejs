@@ -17,8 +17,9 @@
       <div class="mtp-line-top"><a href="/customer/account/orders/<%= row.order_id %>" class="mtp-line-title"><%= row.invoice_no %></a><span class="mtp-pill is-wait"><%= row.statusLabel %></span></div>
       <div class="mtp-line-sub"><span>#<%= row.id %> · <%= claim ? claim[isEn ? 1 : 0] : row.claim_type %> · <%= row.dateLabel %></span></div>
       <p><%= row.reason %></p>
+      <% if (['approved','inspected'].includes(row.status) && Number(row.refund_percent) < 100) { %><p class="small"><b><%= isEn ? 'Refund share:' : 'ফেরতের হার:' %></b> <%= Number(row.refund_percent) %>% <%= isEn ? 'of the product price' : 'পণ্যের দামের' %></p><% } %>
       <% if (row.decision_note) { %><p class="mtp-reply-note"><b><%= isEn ? 'Review note:' : 'পর্যালোচনা নোট:' %></b> <%= row.decision_note %></p><% } %>
-      <% if (row.evidenceAvailable) { %><a class="small" href="/customer/account/returns/<%= row.id %>/evidence"><i class="fas fa-paperclip" aria-hidden="true"></i> <%= isEn ? 'Evidence: download securely' : 'প্রমাণ: নিরাপদে ডাউনলোড' %></a><% } else if (row.evidence_path) { %><small class="text-muted"><%= isEn ? 'Legacy evidence is not served here' : 'পুরোনো প্রমাণ এখানে পরিবেশন করা হয় না' %></small><% } %>
+      <% if (row.evidenceAvailable) { %><% row.evidenceFiles.forEach(function (file) { %><a class="small d-inline-block me-3" href="/customer/account/returns/<%= row.id %>/evidence?n=<%= file.n %>"><i class="fas <%= file.video ? 'fa-video' : 'fa-image' %>" aria-hidden="true"></i> <%= file.video ? (isEn ? 'Video' : 'ভিডিও') : (isEn ? 'Photo ' : 'ছবি ') + (file.n + 1) %></a><% }) %><% } else if (row.evidence_path) { %><small class="text-muted"><%= isEn ? 'Legacy evidence is not served here' : 'পুরোনো প্রমাণ এখানে পরিবেশন করা হয় না' %></small><% } %>
     </li>
     <% }) %>
   </ul>

@@ -479,7 +479,7 @@ router.get('/customer/account/orders/:id', requireCustomer, asyncHandler(async (
   // Only cash actually received (paid_paisa) can be refunded, whatever the payment method.
   const refundable = phase08.REFUNDABLE_ORDER_STATES.includes(details.order.order_status) && !details.order.reseller_id && refundRemainingPaisa > 0;
   const refundRequestKey = require('node:crypto').randomBytes(24).toString('hex');
-  const returns = details.returns.map((item) => ({ ...item, costLabel: moneyLabel(item.pickup_cost_paisa || 0, req.locale), evidenceAvailable: /^return-evidence\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|gif)$/i.test(String(item.evidence_path || '')), statusLabel: statusLabel(item.status, isEn(req)), dateLabel: evidenceDate(item.created_at, req.locale), history: details.returnEvents.filter((event) => Number(event.return_request_id) === Number(item.id) && !/^(item_|handback_)/.test(String(event.to_status))).map((event) => ({ ...event, fromLabel: statusLabel(event.from_status, isEn(req)), toLabel: statusLabel(event.to_status, isEn(req)), dateLabel: evidenceDate(event.created_at, req.locale) })) }));
+  const returns = details.returns.map((item) => ({ ...item, costLabel: moneyLabel(item.pickup_cost_paisa || 0, req.locale), evidenceFiles: evidenceFilesOf(item.evidence_path), evidenceAvailable: evidenceFilesOf(item.evidence_path).length > 0, statusLabel: statusLabel(item.status, isEn(req)), dateLabel: evidenceDate(item.created_at, req.locale), history: details.returnEvents.filter((event) => Number(event.return_request_id) === Number(item.id) && !/^(item_|handback_)/.test(String(event.to_status))).map((event) => ({ ...event, fromLabel: statusLabel(event.from_status, isEn(req)), toLabel: statusLabel(event.to_status, isEn(req)), dateLabel: evidenceDate(event.created_at, req.locale) })) }));
   // Ownership was checked by getOrderSelfServiceDetails above.
   const parcels = await require('../services/courierTrackingService').safeOrderParcels(id, { locale: req.locale });
   const { reachedStep } = require('../services/customerOrderTracking');
@@ -526,41 +526,57 @@ router.post('/customer/account/orders/:id/cancel', requireCustomer, requireCsrf,
   req.flash('success',isEn(req)?'Your pre-dispatch cancellation was recorded.':'ডিসপ্যাচের আগের বাতিলের অনুরোধ গ্রহণ করা হয়েছে।');
   return res.redirect(`/customer/account/orders/${encodeURIComponent(req.params.id)}`);
 }));
+// A return can carry up to 3 photos and 1 video; only keys with the expected private-storage shape are offered.
+function evidenceFilesOf(value) {
+  return customerReturnEvidence.splitKeys(value)
+    .map((key, n) => ({ key, n, video: customerReturnEvidence.isVideoKey(key) }))
+    .filter((file) => /^return-evidence\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|gif|mp4|webm|mov)$/i.test(file.key));
+}
 function requireCsrfAfterEvidenceUpload(req, res, next) {
   return requireCsrf(req, res, (error) => {
-    if (error && req.file) customerReturnEvidence.removeUploadedEvidence(req.file);
+    if (error) customerReturnEvidence.removeAllUploaded(req);
     return next(error);
   });
 }
+// A failed upload (too many or wrong files) must clean up what was already saved.
+function acceptEvidenceUpload(req, res, next) {
+  return customerReturnEvidence.multi(req, res, (error) => {
+    if (error) { customerReturnEvidence.removeAllUploaded(req); return next(error); }
+    return next();
+  });
+}
 
-router.post('/customer/account/orders/:id/returns', requireCustomer, customerReturnEvidence.single, requireCsrfAfterEvidenceUpload, asyncHandler(async(req,res)=>{
+router.post('/customer/account/orders/:id/returns', requireCustomer, acceptEvidenceUpload, requireCsrfAfterEvidenceUpload, asyncHandler(async(req,res)=>{
   let evidencePath='';
   let persisted=false;
   try {
-    evidencePath=customerReturnEvidence.evidenceKey(req.file);
+    evidencePath=customerReturnEvidence.evidenceKeys(req);
     let items;try{items=JSON.parse(String(req.body.items_json||'[]'));}catch{throw new ValidationError('Return items are invalid.');}
     const result=await d7.requestReturn(req.session.customerUser.id,req.params.id,{claimType:req.body.claim_type,reason:req.body.reason,items,evidencePath});
     persisted=true;
     req.flash('success',isEn(req)?`Return request #${result.id} submitted for review.`:`রিটার্ন অনুরোধ #${result.id} পর্যালোচনার জন্য জমা হয়েছে।`);
     return res.redirect(`/customer/account/orders/${encodeURIComponent(req.params.id)}`);
-  } catch(error) { if(req.file && !persisted)upload.safeUnlink(req.file.path); throw error; }
+  } catch(error) { if(!persisted)customerReturnEvidence.removeAllUploaded(req); throw error; }
 }));
 router.get('/customer/account/returns/:id/evidence', requireCustomer, asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(404);
   const evidence = await customers.getReturnEvidence(req.session.customerUser.id, id);
   if (!evidence || !evidence.evidence_path) return res.sendStatus(404);
+  const keys = customerReturnEvidence.splitKeys(evidence.evidence_path);
+  const index = Math.max(0, Number.parseInt(req.query.n, 10) || 0);
+  if (!keys[index]) return res.sendStatus(404);
   let fullPath;
-  try { fullPath = customerReturnEvidence.resolveEvidencePath(evidence.evidence_path); } catch (_error) { return res.sendStatus(404); }
+  try { fullPath = customerReturnEvidence.resolveEvidencePath(keys[index]); } catch (_error) { return res.sendStatus(404); }
   if (!fs.existsSync(fullPath)) return res.sendStatus(404);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Disposition', `attachment; filename="return-evidence-${id}${path.extname(fullPath)}"`);
+  res.setHeader('Content-Disposition', `attachment; filename="return-evidence-${id}-${index + 1}${path.extname(fullPath)}"`);
   return new Promise((resolve, reject) => res.sendFile(fullPath, (error) => error ? reject(error) : resolve()));
 }));
 router.get('/customer/account/returns', requireCustomer, asyncHandler(async (req, res) => {
   const rows = await d7.listCustomerReturns(req.session.customerUser.id);
-  const returns = rows.map((item) => ({ ...item, statusLabel: statusLabel(item.status, isEn(req)), dateLabel: evidenceDate(item.created_at, req.locale), evidenceAvailable: /^return-evidence\/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|gif)$/i.test(String(item.evidence_path || '')) }));
+  const returns = rows.map((item) => ({ ...item, statusLabel: statusLabel(item.status, isEn(req)), dateLabel: evidenceDate(item.created_at, req.locale), evidenceFiles: evidenceFilesOf(item.evidence_path), evidenceAvailable: evidenceFilesOf(item.evidence_path).length > 0 }));
   return res.render('customer/returns', { returns, isEn: isEn(req) });
 }));
 router.post('/customer/account/orders/:id/refunds', requireCustomer, requireCsrf, asyncHandler(async (req, res) => {

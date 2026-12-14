@@ -81,8 +81,8 @@ test('multipart return requests parse the CSRF field after upload and remove unt
   const fs = require('node:fs');
   const path = require('node:path');
   const route = fs.readFileSync(path.join(__dirname, '../src/routes/customerAccount.js'), 'utf8');
-  assert.match(route, /router\.post\('\/customer\/account\/orders\/:id\/returns',\s*requireCustomer,\s*customerReturnEvidence\.single,\s*requireCsrfAfterEvidenceUpload/);
-  assert.match(route, /if \(error && req\.file\) customerReturnEvidence\.removeUploadedEvidence\(req\.file\)/);
+  assert.match(route, /router\.post\('\/customer\/account\/orders\/:id\/returns',\s*requireCustomer,\s*acceptEvidenceUpload,\s*requireCsrfAfterEvidenceUpload/);
+  assert.match(route, /if \(error\) customerReturnEvidence\.removeAllUploaded\(req\)/);
 });
 
 test('customer return evidence uses a private directory and rejects arbitrary filesystem paths', () => {
