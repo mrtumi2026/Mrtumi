@@ -76,6 +76,37 @@
       <div><button class="btn btn-outline-success" type="submit" <%= Number(product.is_archived) ? 'disabled' : '' %>><%= locale === 'en' ? 'Save gallery order' : 'গ্যালারির ক্রম সংরক্ষণ' %></button></div>
     </form><% } %>
   </div></section>
+  <section class="card shadow-sm mt-4" id="size-chart"><div class="card-header"><h2 class="h5 mb-0"><%= locale === 'en' ? 'Sizes and size chart' : 'সাইজ ও মাপের চার্ট' %></h2></div><div class="card-body">
+    <form method="post" action="/admin/phase06/products/<%= product.id %>/size-chart" class="vstack gap-2 mb-4" id="chartForm">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="form-label mb-0" for="chartSet"><%= locale === 'en' ? 'Size set' : 'সাইজ সেট' %></label>
+      <select class="form-select" id="chartSet" name="size_set_id"><option value=""><%= locale === 'en' ? 'None' : 'নেই' %></option><% sizeSets.forEach(function (set) { %><option value="<%= set.id %>" data-chart="<%= set.items.map(function (i) { return i.label + (i.measure ? ' | ' + i.measure : ''); }).join('\n') %>" <%= Number(product.size_set_id) === Number(set.id) ? 'selected' : '' %>><%= set.name_bn %></option><% }) %></select>
+      <label class="form-label mb-0" for="chartText"><%= locale === 'en' ? 'Size chart for this product (one per line: size | measurement)' : 'এই পণ্যের মাপের চার্ট (প্রতি লাইনে: সাইজ | মাপ)' %></label>
+      <textarea class="form-control" id="chartText" name="chart" rows="6"><%= sizeChart.map(function (r) { return r.label + (r.measure ? ' | ' + r.measure : ''); }).join('\n') %></textarea>
+      <div class="d-flex gap-2 flex-wrap"><button class="btn btn-success"><%= locale === 'en' ? 'Save chart' : 'চার্ট সংরক্ষণ' %></button><button class="btn btn-outline-secondary" type="button" id="chartFill"><%= locale === 'en' ? 'Fill from the set' : 'সেট থেকে ভরুন' %></button></div>
+    </form>
+    <form method="post" action="/admin/phase06/products/<%= product.id %>/add-sizes" class="vstack gap-2">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <strong><%= locale === 'en' ? 'Add sizes to this product' : 'এই পণ্যে সাইজ যোগ করুন' %></strong>
+      <p class="small text-muted mb-1"><%= locale === 'en' ? 'Each size is added for every existing colour with zero stock. To drop a size, switch its option off in the list below.' : 'প্রতিটি সাইজ বিদ্যমান সব রঙে স্টক ০ নিয়ে যোগ হবে। কোনো সাইজ বাদ দিতে নিচের তালিকায় সেই অপশন বন্ধ করুন।' %></p>
+      <div id="addSizeChips"></div>
+      <input class="form-control" name="sizes" id="addSizesText" placeholder="<%= locale === 'en' ? 'e.g. XL, XXL, 46 (comma separated)' : 'যেমন XL, XXL, 46 (কমা দিয়ে)' %>" required>
+      <button class="btn btn-outline-success align-self-start"><%= locale === 'en' ? 'Add sizes' : 'সাইজ যোগ করুন' %></button>
+    </form>
+    <script>
+      (function () {
+        var sel = document.getElementById('chartSet'), txt = document.getElementById('chartText');
+        document.getElementById('chartFill').addEventListener('click', function () { var o = sel.selectedOptions[0]; if (o && o.dataset.chart && (!txt.value.trim() || confirm('<%= locale === 'en' ? 'Replace the chart text with the set?' : 'চার্টের লেখা সেটের লেখা দিয়ে বদলাবেন?' %>'))) txt.value = o.dataset.chart; });
+        var chips = document.getElementById('addSizeChips'), box = document.getElementById('addSizesText');
+        sel.addEventListener('change', function () {
+          chips.innerHTML = ''; var o = sel.selectedOptions[0]; if (!o || !o.dataset.chart) return;
+          o.dataset.chart.split('\n').forEach(function (line) { var label = line.split('|')[0].trim(); if (!label) return; var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary me-1 mb-1'; b.textContent = '+ ' + label; b.addEventListener('click', function () { box.value = (box.value ? box.value + ', ' : '') + label; }); chips.appendChild(b); });
+        });
+        sel.dispatchEvent(new Event('change'));
+      })();
+    </script>
+  </div></section>
+
   <section class="card shadow-sm mt-4" id="variants"><div class="card-header"><h2 class="h5 mb-0"><%= locale === 'en' ? 'Product variants' : 'পণ্যের ভ্যারিয়েন্ট' %></h2></div><div class="card-body">
     <p class="alert alert-info"><%= locale === 'en' ? 'Variant SKU is globally unique and immutable after creation. This schema has no variant barcode field. New variants start with zero stock; stock and reservations are read-only here. Deactivation preserves cart, order, reservation and ledger references; it only prevents new storefront selection.' : 'ভ্যারিয়েন্ট SKU পুরো সিস্টেমে অনন্য এবং তৈরির পর অপরিবর্তনীয়। এই স্কিমায় ভ্যারিয়েন্ট বারকোড ফিল্ড নেই। নতুন ভ্যারিয়েন্টের স্টক শূন্য; স্টক ও রিজার্ভেশন এখানে শুধু দেখা যাবে। নিষ্ক্রিয় করলেও কার্ট, অর্ডার, রিজার্ভেশন ও লেজার রেফারেন্স অক্ষত থাকে; শুধু নতুন storefront নির্বাচন বন্ধ হয়।' %></p>
     <% if (!Number(product.is_archived)) { %>
@@ -95,7 +126,7 @@
       <th><%= locale === 'en' ? 'Price override (BDT)' : 'দামের বিকল্প (টাকা)' %></th><th><%= locale === 'en' ? 'On hand / reserved' : 'মজুত / রিজার্ভ' %></th><th><%= locale === 'en' ? 'Status' : 'অবস্থা' %></th><th><%= locale === 'en' ? 'Action' : 'কাজ' %></th>
     </tr></thead><tbody><% variants.forEach(function(v) { %><tr><td colspan="7"><form method="post" action="/admin/phase06/products/<%= product.id %>/variants/<%= v.id %>" enctype="multipart/form-data" class="row g-2 align-items-center">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="col-md-2"><input class="form-control" value="<%= v.variant_sku %>" readonly aria-label="Variant SKU"></div>
+        <div class="col-md-2"><input class="form-control" value="<%= v.variant_sku %>" readonly aria-label="Variant SKU"><% if (v.supplier_sku) { %><div class="form-text"><%= locale === 'en' ? 'Supplier SKU' : 'সাপ্লায়ার SKU' %>: <%= v.supplier_sku %></div><% } %></div>
         <div class="col-md-2"><input class="form-control" name="size_label" maxlength="80" value="<%= v.size_label || '' %>" aria-label="Size or option" <%= Number(product.is_archived) ? 'disabled' : '' %>></div>
         <div class="col-md-2"><input class="form-control" name="color_label" maxlength="80" value="<%= v.color_label || '' %>" aria-label="Color or option" <%= Number(product.is_archived) ? 'disabled' : '' %>></div>
         <div class="col-md-2"><input class="form-control" name="price_bdt" type="number" min="0" step="0.01" value="<%= paisaToBdtString(Number(v.price_paisa || 0)) %>" aria-label="Variant price in BDT" <%= Number(product.is_archived) ? 'disabled' : '' %>></div>

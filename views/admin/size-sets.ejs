@@ -1,0 +1,70 @@
+<%- include('partials/head', { title: pageTitle }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const L = (en, bn) => (locale === 'en' ? en : bn); %>
+<div class="content-page"><div class="content container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div><h1 class="h3 mb-1"><%= pageTitle %></h1><p class="text-muted mb-0"><%= L('Reusable lists of sizes. Pick one when you add a product; the size chart is filled from it and you can still edit it per product.', 'সাইজের তৈরি তালিকা। পণ্য যোগ করার সময় একটা বাছলেই সাইজ ও মাপের চার্ট আগে থেকে ভরা থাকে; প্রতিটি পণ্যে বদলানো যায়।') %></p></div>
+    <div class="d-flex gap-2"><a class="btn btn-success" href="/admin/phase06/easy-product"><%= L('Add product (easy form)', 'পণ্য যোগ (সহজ ফর্ম)') %></a><a class="btn btn-outline-secondary" href="/admin/phase06"><%= L('Products', 'পণ্য') %></a></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <section class="card shadow-sm mb-3"><div class="card-header"><h2 class="h5 mb-0"><%= L('Size sets', 'সাইজ সেট') %></h2></div>
+        <div class="list-group list-group-flush">
+          <% sets.forEach((set) => { %>
+          <div class="list-group-item <%= Number(set.status) ? '' : 'bg-light text-muted' %>">
+            <div class="d-flex justify-content-between gap-2 flex-wrap">
+              <div><strong><%= set.name_bn %></strong> <% if (!Number(set.status)) { %><span class="badge bg-secondary"><%= L('hidden', 'লুকানো') %></span><% } %>
+                <div class="small mt-1"><%= set.items.length ? set.items.map((i) => i.label + (i.measure ? ' (' + i.measure + ')' : '')).join(' · ') : L('No sizes (one size only)', 'সাইজ নেই (শুধু একটাই)') %></div></div>
+              <div class="d-flex gap-2 align-items-start">
+                <a class="btn btn-sm btn-outline-primary" href="/admin/phase06/size-sets?edit=<%= set.id %>#set-form"><%= L('Edit', 'সম্পাদনা') %></a>
+                <% if (Number(set.status)) { %><form method="post" action="/admin/phase06/size-sets/<%= set.id %>/archive" onsubmit="return confirm('<%= L('Hide this set? Products keep their sizes.', 'সেটটি লুকাবেন? পণ্যের সাইজ থাকবে।') %>')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-secondary"><%= L('Hide', 'লুকান') %></button></form><% } %>
+              </div>
+            </div>
+          </div>
+          <% }) %>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="card shadow-sm mb-3" id="set-form"><div class="card-header"><h2 class="h5 mb-0"><%= editing ? L('Edit set', 'সেট সম্পাদনা') : L('New set', 'নতুন সেট') %></h2></div><div class="card-body">
+        <form method="post" action="/admin/phase06/size-sets" class="vstack gap-3">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (editing) { %><input type="hidden" name="id" value="<%= editing.id %>"><% } %>
+          <label class="form-label mb-0"><%= L('Set name (Bangla)', 'সেটের নাম (বাংলা)') %> *<input class="form-control" name="name_bn" maxlength="120" required value="<%= editing ? editing.name_bn : '' %>"></label>
+          <label class="form-label mb-0"><%= L('Set name (English)', 'সেটের নাম (ইংরেজি)') %><input class="form-control" name="name_en" maxlength="120" value="<%= editing ? editing.name_en : '' %>"></label>
+          <label class="form-label mb-0"><%= L('Sizes, one per line', 'সাইজ, প্রতি লাইনে একটা') %>
+            <textarea class="form-control" name="items" rows="8" placeholder="M | <%= L('Chest 38 in, Length 27 in', 'বুক ৩৮ ইঞ্চি, লম্বা ২৭ ইঞ্চি') %>&#10;L | <%= L('Chest 40 in', 'বুক ৪০ ইঞ্চি') %>"><%= editing ? editing.items.map((i) => i.label + (i.measure ? ' | ' + i.measure : '')).join('\n') : '' %></textarea>
+            <span class="form-text"><%= L('Write the size, then | and the measurement (optional).', 'সাইজ লিখে | দিয়ে মাপ লিখুন (মাপ ঐচ্ছিক)।') %></span></label>
+          <div class="d-flex gap-2"><button class="btn btn-success"><%= L('Save set', 'সেট সংরক্ষণ') %></button><% if (editing) { %><a class="btn btn-outline-secondary" href="/admin/phase06/size-sets"><%= L('Cancel', 'বাতিল') %></a><% } %></div>
+        </form>
+      </div></section>
+    </div>
+  </div>
+
+  <section class="card shadow-sm mb-4"><div class="card-header"><h2 class="h5 mb-0"><%= L('Default set for a category', 'ক্যাটাগরির ডিফল্ট সেট') %></h2></div><div class="card-body">
+    <p class="text-muted small"><%= L('When a category is picked on the product form, its default set is chosen for you. A sub-category default wins over the category default.', 'পণ্য ফর্মে ক্যাটাগরি বাছলে তার ডিফল্ট সেট নিজে নির্বাচিত হয়। সাব-ক্যাটাগরির ডিফল্ট থাকলে সেটাই আগে ধরা হয়।') %></p>
+    <% const activeSets = sets.filter((s) => Number(s.status)); %>
+    <div class="row g-3">
+      <div class="col-lg-6"><h3 class="h6"><%= L('Categories', 'ক্যাটাগরি') %></h3>
+        <% defaults.categories.forEach((cat) => { %>
+        <form method="post" action="/admin/phase06/size-sets/default" class="d-flex gap-2 mb-2 align-items-center"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="level" value="category"><input type="hidden" name="target_id" value="<%= cat.id %>">
+          <span class="flex-grow-1 small"><%= cat.name %></span>
+          <select class="form-select form-select-sm w-auto" name="size_set_id"><option value=""><%= L('None', 'নেই') %></option><% activeSets.forEach((s) => { %><option value="<%= s.id %>" <%= Number(cat.default_size_set_id) === Number(s.id) ? 'selected' : '' %>><%= s.name_bn %></option><% }) %></select>
+          <button class="btn btn-sm btn-outline-success"><%= L('Save', 'সেভ') %></button></form>
+        <% }) %>
+      </div>
+      <div class="col-lg-6"><h3 class="h6"><%= L('Sub-categories', 'সাব-ক্যাটাগরি') %></h3>
+        <% defaults.subcategories.forEach((sub) => { %>
+        <form method="post" action="/admin/phase06/size-sets/default" class="d-flex gap-2 mb-2 align-items-center"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="level" value="subcategory"><input type="hidden" name="target_id" value="<%= sub.id %>">
+          <span class="flex-grow-1 small"><%= sub.category_name %> › <%= sub.name %></span>
+          <select class="form-select form-select-sm w-auto" name="size_set_id"><option value=""><%= L('None', 'নেই') %></option><% activeSets.forEach((s) => { %><option value="<%= s.id %>" <%= Number(sub.default_size_set_id) === Number(s.id) ? 'selected' : '' %>><%= s.name_bn %></option><% }) %></select>
+          <button class="btn btn-sm btn-outline-success"><%= L('Save', 'সেভ') %></button></form>
+        <% }) %>
+      </div>
+    </div>
+  </div></section>
+</div></div>
+<%- include('partials/footer') %>

@@ -196,19 +196,53 @@
           <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
           <input type="hidden" name="product_id" value="<%= product.id %>" />
 
-          <% if (structuredVariants.length > 0) { %>
-            <fieldset class="mb-3">
-              <legend class="form-label fw-semibold small mb-2"><%= t('store.selectSizeVariant') %></legend>
-              <div class="d-flex flex-wrap gap-2">
-                <% const firstBuyable = Math.max(0, structuredVariants.findIndex((one) => one.is_in_stock)); %>
-                <% structuredVariants.forEach(function(vr, idx) { %>
-                  <% const vrLabel = [vr.size_label, vr.color_label].filter(Boolean).join(' • ') || vr.variant_sku; %>
+          <% if (structuredVariants.length > 0) {
+            // Buyers choose a colour first, then a size. The supplier's code that older products carry in the colour name, like "Pink (33873)", is not shown.
+            const cleanColor = function (label) { const text = String(label || '').trim(); return text.replace(/\s*[([]\s*(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{3,}\s*[)\]]\s*$/, '').trim() || text; };
+            const colorKeys = [], colorInfo = {}, sizeKeys = [], colorId = {};
+            structuredVariants.forEach(function (vr) {
+              const ck = vr.color_label || '', sk = vr.size_label || '';
+              if (!colorInfo[ck]) { colorInfo[ck] = { image: '' }; colorKeys.push(ck); colorId[ck] = 'c' + (colorKeys.length - 1); }
+              if (!colorInfo[ck].image && vr.image) colorInfo[ck].image = vr.image;
+              if (sizeKeys.indexOf(sk) < 0) sizeKeys.push(sk);
+            });
+            const hasColors = colorKeys.some(Boolean), hasSizes = sizeKeys.some(Boolean);
+            const chart = Array.isArray(product.size_chart) ? product.size_chart : [];
+            const measureOf = {}; chart.forEach(function (row) { measureOf[row.label] = row.measure; });
+            const firstBuyable = Math.max(0, structuredVariants.findIndex((one) => one.is_in_stock));
+          %>
+            <div id="pvPicker" data-measures="<%= JSON.stringify(measureOf) %>">
+              <% if (hasColors) { %>
+              <div class="mb-3">
+                <div class="form-label fw-semibold small mb-2"><%= t('store.selectColorGrade') %>: <span id="pvColorName" class="text-success"></span></div>
+                <div class="d-flex flex-wrap gap-2" role="group" aria-label="<%= t('store.selectColorGrade') %>">
+                  <% colorKeys.forEach(function (ck) { %>
+                    <button type="button" class="btn btn-outline-secondary p-1 pv-color" data-color="<%= colorId[ck] %>" title="<%= cleanColor(ck) %>" aria-label="<%= cleanColor(ck) %>" style="width:64px;min-height:64px;">
+                      <% if (colorInfo[ck].image) { %><img src="<%= colorInfo[ck].image %>" alt="" width="52" height="52" style="object-fit:cover;border-radius:6px;"><% } else { %><span class="small"><%= cleanColor(ck) %></span><% } %>
+                    </button>
+                  <% }) %>
+                </div>
+              </div>
+              <% } %>
+              <% if (hasSizes) { %>
+              <div class="mb-3">
+                <div class="d-flex align-items-center gap-3 mb-2 flex-wrap"><span class="form-label fw-semibold small mb-0"><%= t('store.selectSizeVariant') %>:</span><span id="pvMeasure" class="small text-muted"></span>
+                  <% if (chart.length) { %><button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="pvChartBtn"><i class="fas fa-ruler" aria-hidden="true"></i> <%= locale === 'bn' ? 'সাইজ চার্ট' : 'Size chart' %></button><% } %></div>
+                <div class="d-flex flex-wrap gap-2" role="group" aria-label="<%= t('store.selectSizeVariant') %>">
+                  <% sizeKeys.forEach(function (sk) { %><button type="button" class="btn btn-outline-success btn-sm px-3 pv-size" data-size="<%= sk %>"><%= sk %></button><% }) %>
+                </div>
+              </div>
+              <% } %>
+              <div class="visually-hidden">
+                <% structuredVariants.forEach(function (vr, idx) { %>
+                  <% const vrLabel = [vr.size_label, cleanColor(vr.color_label)].filter(Boolean).join(' • ') || vr.variant_sku; %>
                   <input
                     type="radio"
                     class="btn-check js-variant-radio"
                     name="variant_id"
                     id="vr_<%= vr.id %>"
                     value="<%= vr.id %>"
+                    aria-label="<%= vrLabel %>"
                     data-price="<%= vr.price > 0 ? vr.price : product.new_price %>"
                     data-price-formatted="<%= fmt.bdt(vr.price > 0 ? vr.price : product.new_price) %>"
                     data-sku="<%= vr.variant_sku %>"
@@ -218,24 +252,56 @@
                     data-stock-class="<%= !vr.is_in_stock ? 'bg-danger' : (vrLow ? 'bg-warning text-dark' : 'bg-success') %>"
                     data-stock-text="<%= !vr.is_in_stock ? t('common.outOfStock') : t(vrLow ? 'store.lowStockBadge' : 'store.stockAvailableCount', { count: fmt.number(vr.available_stock) }) %>"
                     data-size="<%= vr.size_label %>"
-                    data-color="<%= vr.color_label %>"
+                    data-color="<%= colorId[vr.color_label || ''] %>"
+                    data-color-name="<%= cleanColor(vr.color_label) %>"
                     data-image="<%= vr.image || '' %>"
                     <%= idx === firstBuyable ? 'checked' : '' %>
                     required
                   />
-                  <label class="btn btn-outline-success btn-sm px-3 <%= !vr.is_in_stock ? 'opacity-50' : '' %>" for="vr_<%= vr.id %>">
-                    <% if (vr.image) { %><img src="<%= vr.image %>" alt="" width="28" height="28" class="rounded-1 me-1" style="object-fit:cover;"><% } %>
-                    <%= vrLabel %>
-                    <% if (vr.price > 0 && vr.price !== product.new_price) { %>
-                      (<%= fmt.bdt(vr.price) %>)
-                    <% } %>
-                    <% if (!vr.is_in_stock) { %>
-                      — <%= t('common.outOfStock') %>
-                    <% } %>
-                  </label>
                 <% }) %>
               </div>
-            </fieldset>
+            </div>
+            <% if (chart.length) { %>
+            <dialog id="pvChartDialog" style="max-width:min(92vw,420px);border:1px solid #cbd5e1;border-radius:.75rem;padding:1rem;">
+              <h2 class="h6"><%= locale === 'bn' ? 'মাপের চার্ট' : 'Size chart' %></h2>
+              <table class="table table-sm mb-2"><tbody><% chart.forEach(function (row) { %><tr><th scope="row"><%= row.label %></th><td><%= row.measure || '—' %></td></tr><% }) %></tbody></table>
+              <form method="dialog"><button class="btn btn-sm btn-success"><%= locale === 'bn' ? 'বন্ধ করুন' : 'Close' %></button></form>
+            </dialog>
+            <% } %>
+            <script>
+              (function () {
+                var radios = [].slice.call(document.querySelectorAll('.js-variant-radio'));
+                var colorBtns = [].slice.call(document.querySelectorAll('.pv-color')), sizeBtns = [].slice.call(document.querySelectorAll('.pv-size'));
+                var measures = {}; try { measures = JSON.parse(document.getElementById('pvPicker').getAttribute('data-measures') || '{}'); } catch (e) {}
+                var start = radios.filter(function (r) { return r.checked; })[0] || radios[0];
+                var selC = start.getAttribute('data-color') || '', selS = start.getAttribute('data-size') || '';
+                function find(c, s) { return radios.filter(function (r) { return (r.getAttribute('data-color') || '') === c && (r.getAttribute('data-size') || '') === s; })[0]; }
+                function inStock(r) { return !!r && Number(r.getAttribute('data-stock')) > 0; }
+                function update() {
+                  colorBtns.forEach(function (b) {
+                    var c = b.getAttribute('data-color'), any = radios.some(function (r) { return (r.getAttribute('data-color') || '') === c && inStock(r); });
+                    b.classList.toggle('active', c === selC); b.classList.toggle('border-success', c === selC); b.classList.toggle('opacity-50', !any);
+                  });
+                  sizeBtns.forEach(function (b) {
+                    var s = b.getAttribute('data-size'), r = find(selC, s), ok = inStock(r);
+                    b.disabled = !ok; b.classList.toggle('active', s === selS && ok);
+                  });
+                  var cur = find(selC, selS);
+                  if (cur && !cur.checked) { cur.checked = true; cur.dispatchEvent(new Event('change', { bubbles: true })); }
+                  var nameEl = document.getElementById('pvColorName'); if (nameEl && cur) nameEl.textContent = cur.getAttribute('data-color-name') || '';
+                  var mEl = document.getElementById('pvMeasure'); if (mEl) mEl.textContent = measures[selS] || '';
+                }
+                colorBtns.forEach(function (b) { b.addEventListener('click', function () {
+                  selC = b.getAttribute('data-color');
+                  if (!inStock(find(selC, selS))) { var alt = radios.filter(function (r) { return (r.getAttribute('data-color') || '') === selC && inStock(r); })[0]; if (alt) selS = alt.getAttribute('data-size') || ''; }
+                  update();
+                }); });
+                sizeBtns.forEach(function (b) { b.addEventListener('click', function () { if (!b.disabled) { selS = b.getAttribute('data-size'); update(); } }); });
+                var chartBtn = document.getElementById('pvChartBtn'), dlg = document.getElementById('pvChartDialog');
+                if (chartBtn && dlg) chartBtn.addEventListener('click', function () { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); });
+                update();
+              })();
+            </script>
           <% } else { %>
             <% if (sizeList.length > 0) { %>
               <fieldset class="mb-3">

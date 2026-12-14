@@ -13,6 +13,7 @@ const { recordAuditLog } = require('../repositories/auditLogRepository');
 const { ConflictError, ValidationError } = require('../utils/errors');
 const adminDelete = require('../repositories/adminDeleteRepository');
 const facebookPage = require('../services/facebookPageService');
+const sizeSets = require('../repositories/sizeSetRepository');
 const router = express.Router();
 router.use('/admin/phase06', requireAdmin);
 
@@ -144,10 +145,10 @@ router.post('/admin/phase06/products/import/commit', requireCsrf, asyncRoute(asy
 }));
 
 router.get('/admin/phase06/products/:id/edit', asyncRoute(async (req,res) => {
-  const [product, options, variants, gallery] = await Promise.all([repo.getProductForEdit(req.params.id), repo.listProductEditOptions(), repo.listProductVariants(req.params.id), repo.getProductGalleryForEdit(req.params.id)]);
+  const [product, options, variants, gallery, productSizeSets] = await Promise.all([repo.getProductForEdit(req.params.id), repo.listProductEditOptions(), repo.listProductVariants(req.params.id), repo.getProductGalleryForEdit(req.params.id), sizeSets.listSets()]);
   const { paisaToBdtString } = require('../utils/money');
   res.render('admin/phase06-product-edit', {
-    product, categories:options.categories, subcategories:options.subcategories, childcategories:options.childcategories, brands:options.brands, variants, galleryPaths:gallery.paths, galleryBlockedCount:gallery.blockedCount, paisaToBdtString,
+    product, categories:options.categories, subcategories:options.subcategories, childcategories:options.childcategories, brands:options.brands, variants, sizeSets:productSizeSets, sizeChart:sizeSets.readChart(product.size_chart_json), galleryPaths:gallery.paths, galleryBlockedCount:gallery.blockedCount, paisaToBdtString,
     pageTitle: req.locale === 'en' ? `Edit ${product.sku}` : `${product.sku} সম্পাদনা`, csrfToken:req.csrfToken(), locale:req.locale,
   });
 }));
@@ -212,10 +213,11 @@ router.post('/admin/phase06/products', withProductPhotos('image_file'), asyncRou
     throw err;
   }
   // Not awaited: a slow or failing Facebook must not delay saving the product.
-  facebookPage.announceProduct(created.id,{settings:res.locals.siteSettings||{},actor:actor(req)});
+  if (String(req.body.save_as_draft || '') !== '1') facebookPage.announceProduct(created.id,{settings:res.locals.siteSettings||{},actor:actor(req)});
   if (wantsJson(req)) return res.status(201).json({ success:true, product:created });
-  req.flash('success', req.locale === 'en' ? `Product ${created.product.sku} created.` : `পণ্য ${created.product.sku} তৈরি হয়েছে।`);
-  return res.redirect('/admin/phase06');
+  const wasDraft = String(req.body.save_as_draft || '') === '1';
+  req.flash('success', req.locale === 'en' ? `Product ${created.product.sku} ${wasDraft ? 'saved as a draft' : 'created'}.` : `পণ্য ${created.product.sku} ${wasDraft ? 'ড্রাফট হিসেবে রাখা হয়েছে' : 'তৈরি হয়েছে'}।`);
+  return res.redirect(req.body.return_to === 'easy' ? '/admin/phase06/easy-product' : '/admin/phase06');
 }));
 
 router.post('/admin/phase06/products/:id/archive', requireCsrf, asyncRoute(async (req,res) => {
@@ -313,6 +315,75 @@ router.get('/admin/phase06/inventory.json', asyncRoute(async (_req,res) => {
   const [inventory,summary]=await Promise.all([repo.listInventory(),repo.getInventorySummary()]);
   res.setHeader('Cache-Control','no-store');
   res.json({success:true,summary,inventory});
+}));
+
+
+// ---- Size sets: reusable lists of sizes (with measurements) for products -------------------------------
+router.get('/admin/phase06/size-sets', asyncRoute(async (req,res) => {
+  const [sets, defaults] = await Promise.all([sizeSets.listSets({ includeArchived: true }), sizeSets.listCategoryDefaults()]);
+  const editing = req.query.edit ? sets.find((set) => Number(set.id) === Number(req.query.edit)) || null : null;
+  res.render('admin/size-sets', { sets, defaults, editing, pageTitle: req.locale === 'en' ? 'Size sets' : 'সাইজ সেট', csrfToken: req.csrfToken() });
+}));
+router.post('/admin/phase06/size-sets', requireCsrf, asyncRoute(async (req,res) => {
+  await sizeSets.saveSet(req.body);
+  req.flash('success', req.locale === 'en' ? 'Size set saved.' : 'সাইজ সেট সংরক্ষণ হয়েছে।');
+  res.redirect('/admin/phase06/size-sets');
+}));
+router.post('/admin/phase06/size-sets/:id/archive', requireCsrf, asyncRoute(async (req,res) => {
+  await sizeSets.archiveSet(req.params.id);
+  req.flash('success', req.locale === 'en' ? 'Size set hidden. Products keep their sizes.' : 'সেটটি লুকানো হয়েছে। পণ্যের সাইজ অক্ষত আছে।');
+  res.redirect('/admin/phase06/size-sets');
+}));
+router.post('/admin/phase06/size-sets/default', requireCsrf, asyncRoute(async (req,res) => {
+  const level = req.body.level === 'subcategory' ? 'subcategory' : 'category';
+  await sizeSets.setDefault(level, req.body.target_id, req.body.size_set_id);
+  req.flash('success', req.locale === 'en' ? 'Default size set saved.' : 'ডিফল্ট সাইজ সেট সংরক্ষণ হয়েছে।');
+  res.redirect('/admin/phase06/size-sets');
+}));
+// Which set a category (or sub-category) uses by default; the product forms ask for it when a category is picked.
+router.get('/admin/phase06/size-sets/for-category', asyncRoute(async (req,res) => {
+  const setId = await sizeSets.defaultSetFor(req.query.category_id, req.query.subcategory_id);
+  res.set('Cache-Control', 'no-store').json({ setId });
+}));
+router.post('/admin/phase06/products/:id/size-chart', requireCsrf, asyncRoute(async (req,res) => {
+  await sizeSets.saveProductChart(req.params.id, { setId: req.body.size_set_id, chart: req.body.chart });
+  req.flash('success', req.locale === 'en' ? 'Size chart saved.' : 'মাপের চার্ট সংরক্ষণ হয়েছে।');
+  res.redirect(`/admin/phase06/products/${encodeURIComponent(req.params.id)}/edit#size-chart`);
+}));
+
+
+router.get('/admin/phase06/easy-product', asyncRoute(async (req,res) => {
+  const [options, sets, drafts] = await Promise.all([repo.listProductEditOptions(), sizeSets.listSets(), repo.listDraftProducts()]);
+  res.render('admin/phase06-easy-product', { categories:options.categories, subcategories:options.subcategories, brands:options.brands, sizeSets:sets, drafts,
+    pageTitle: req.locale === 'en' ? 'Add product (easy form)' : 'পণ্য যোগ (সহজ ফর্ম)', csrfToken:req.csrfToken(), locale:req.locale });
+}));
+router.post('/admin/phase06/products/:id/publish', requireCsrf, asyncRoute(async (req,res) => {
+  await repo.publishDraftProduct(req.params.id, actor(req));
+  facebookPage.announceProduct(Number(req.params.id),{settings:res.locals.siteSettings||{},actor:actor(req)});
+  req.flash('success', req.locale === 'en' ? 'Product published.' : 'পণ্য প্রকাশ হয়েছে।');
+  res.redirect('/admin/phase06/easy-product');
+}));
+
+
+// Add sizes (from a set or typed) to a product that already exists: one new option per colour, zero stock.
+router.post('/admin/phase06/products/:id/add-sizes', requireCsrf, asyncRoute(async (req,res) => {
+  const labels = sizeSets.parseItems([].concat(req.body.sizes || []).join('\n').split(',').join('\n')).map((i) => i.label);
+  if (!labels.length) throw new ValidationError('কমপক্ষে একটি সাইজ বাছুন বা লিখুন।');
+  const [product, variants] = await Promise.all([repo.getProductForEdit(req.params.id), repo.listProductVariants(req.params.id)]);
+  const colours = [...new Set(variants.map((v) => v.color_label || ''))];
+  if (!colours.length) colours.push('');
+  const have = new Set(variants.map((v) => `${String(v.color_label || '').toLowerCase()}|${String(v.size_label || '').toLowerCase()}`));
+  let added = 0;
+  for (const colour of colours) {
+    for (const label of labels) {
+      if (have.has(`${colour.toLowerCase()}|${label.toLowerCase()}`)) continue;
+      const sku = `${String(product.sku).slice(0, 60)}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      await repo.createProductVariant(req.params.id, { variant_sku: sku, size_label: label, color_label: colour, price_bdt: '0' }, actor(req));
+      added += 1;
+    }
+  }
+  req.flash('success', req.locale === 'en' ? `${added} option(s) added with zero stock.` : `${added}টি অপশন যোগ হয়েছে (স্টক ০)।`);
+  res.redirect(`/admin/phase06/products/${encodeURIComponent(req.params.id)}/edit#variants`);
 }));
 
 module.exports = router;

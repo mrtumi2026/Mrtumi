@@ -11,8 +11,8 @@ test('a one-kind product creates no variants, even if rows were left on the form
 
 test('size rows become variants; a blank price means the sale price and blank rows are skipped', () => {
   assert.deepEqual(readNewVariants(options(), 10000), [
-    { size: '500 g', color: '', pricePaisa: 10000, stock: 5, image: '' },
-    { size: '1 kg', color: '', pricePaisa: 18050, stock: 3, image: '' },
+    { size: '500 g', color: '', pricePaisa: 10000, stock: 5, image: '', supplierSku: '' },
+    { size: '1 kg', color: '', pricePaisa: 18050, stock: 3, image: '', supplierSku: '' },
   ]);
 });
 

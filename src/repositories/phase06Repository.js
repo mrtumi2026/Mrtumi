@@ -250,9 +250,12 @@ async function getSupplierPurchaseHistory(idInput,pageInput=1) {
 }
 
 async function listProducts() {
-  if (isMysql()) return require('../db/mysqlPool').queryAll(`SELECT id, sku, name_bn, name_en, stock_on_hand, vendor_stock_on_hand, low_stock_threshold,
-    regular_price_paisa, sale_price_paisa, cost_price_paisa, vendor_id, is_archived
-    FROM products WHERE is_archived=0 ORDER BY id DESC LIMIT 1000`);
+  if (isMysql()) return require('../db/mysqlPool').queryAll(`SELECT p.id, p.sku, p.name_bn, p.name_en,
+    CASE WHEN v.option_count>0 AND p.vendor_id IS NULL THEN v.option_on_hand ELSE p.stock_on_hand END AS stock_on_hand,
+    CASE WHEN v.option_count>0 AND p.vendor_id IS NOT NULL THEN v.option_on_hand ELSE p.vendor_stock_on_hand END AS vendor_stock_on_hand,
+    p.low_stock_threshold, p.regular_price_paisa, p.sale_price_paisa, p.cost_price_paisa, p.vendor_id, p.is_archived
+    FROM products p LEFT JOIN (SELECT product_id,COUNT(*) AS option_count,SUM(stock_on_hand) AS option_on_hand FROM product_variants WHERE status=1 GROUP BY product_id) v ON v.product_id=p.id
+    WHERE p.is_archived=0 ORDER BY p.id DESC LIMIT 1000`);
   return sqlite.all(`SELECT id, code AS sku, name AS name_bn, name AS name_en, stock AS stock_on_hand, vendor_stock_on_hand,
     low_stock_threshold, old_price, new_price, purchase_price, vendor_id, is_archived FROM products WHERE is_archived=0 ORDER BY id DESC LIMIT 1000`);
 }
@@ -270,10 +273,13 @@ async function listInventoryPage(filters={}) {
   const table='products';
   const sku=mysql?'p.sku':'p.code';
   const nameBn=mysql?'p.name_bn':'p.name';
-  const stock=mysql?'p.stock_on_hand':'p.stock';
-  const reserved='p.stock_reserved';
+  // A product sold in sizes/colours keeps its stock on the options, not on the product row, so the options are added up.
+  const hasOptions=mysql?'v.option_count>0':'0';
+  const stock=mysql?`CASE WHEN ${hasOptions} AND p.vendor_id IS NULL THEN v.option_on_hand ELSE p.stock_on_hand END`:'p.stock';
+  const reserved=mysql?`CASE WHEN ${hasOptions} AND p.vendor_id IS NULL THEN v.option_reserved ELSE p.stock_reserved END`:'p.stock_reserved';
   const image=mysql?'p.image_url':'p.image';
   const available=`(${stock}-${reserved})`;
+  const optionJoin=mysql?'LEFT JOIN (SELECT product_id,COUNT(*) AS option_count,SUM(stock_on_hand) AS option_on_hand,SUM(stock_reserved) AS option_reserved FROM product_variants WHERE status=1 GROUP BY product_id) v ON v.product_id=p.id':'';
   const sortSql={
     newest:'p.id DESC',
     sku:`${sku} ASC,p.id DESC`,
@@ -286,7 +292,7 @@ async function listInventoryPage(filters={}) {
   if(q){where.push(`(${sku} LIKE ? ESCAPE '!' OR ${nameBn} LIKE ? ESCAPE '!' OR p.name_en LIKE ? ESCAPE '!')`);params.push(pattern,pattern,pattern);}
   if(filter==='low')where.push(`${available}<=p.low_stock_threshold`);
   const whereSql=where.join(' AND ');
-  const countSql=`SELECT COUNT(*) AS total FROM ${table} p WHERE ${whereSql}`;
+  const countSql=`SELECT COUNT(*) AS total FROM ${table} p ${optionJoin} WHERE ${whereSql}`;
   const count= mysql
     ? Number((await require('../db/mysqlPool').queryOne(countSql,params)).total)
     : Number(sqlite.get(countSql,...params).total);
@@ -294,8 +300,11 @@ async function listInventoryPage(filters={}) {
   const page=Math.min(requestedPage,totalPages);
   const sql=`SELECT p.id,${sku} AS sku,${nameBn} AS name_bn,p.name_en,${image} AS image_url,p.low_stock_threshold,
     ${stock} AS stock_on_hand,${reserved} AS stock_reserved,${available} AS warehouse_available,
-    p.vendor_stock_on_hand,p.vendor_stock_reserved,(p.vendor_stock_on_hand-p.vendor_stock_reserved) AS vendor_available
-    FROM ${table} p WHERE ${whereSql} ORDER BY ${sortSql} LIMIT ? OFFSET ?`;
+    ${mysql?`CASE WHEN ${hasOptions} AND p.vendor_id IS NOT NULL THEN v.option_on_hand ELSE p.vendor_stock_on_hand END`:'p.vendor_stock_on_hand'} AS vendor_stock_on_hand,
+    ${mysql?`CASE WHEN ${hasOptions} AND p.vendor_id IS NOT NULL THEN v.option_reserved ELSE p.vendor_stock_reserved END`:'p.vendor_stock_reserved'} AS vendor_stock_reserved,
+    ${mysql?`(CASE WHEN ${hasOptions} AND p.vendor_id IS NOT NULL THEN v.option_on_hand-v.option_reserved ELSE p.vendor_stock_on_hand-p.vendor_stock_reserved END)`:'(p.vendor_stock_on_hand-p.vendor_stock_reserved)'} AS vendor_available,
+    ${mysql?'COALESCE(v.option_count,0)':'0'} AS option_count
+    FROM ${table} p ${optionJoin} WHERE ${whereSql} ORDER BY ${sortSql} LIMIT ? OFFSET ?`;
   const values=[...params,pageSize,(page-1)*pageSize];
   const rows=mysql?await require('../db/mysqlPool').queryAll(sql,values):sqlite.all(sql,...values);
   return {rows,total:count,page,pageSize,totalPages,q,filter,sort,hasPrevious:page>1,hasNext:page<totalPages};
@@ -307,7 +316,7 @@ async function getProductForEdit(idInput) {
     const product = await require('../db/mysqlPool').queryOne(`SELECT id,sku,barcode,slug,product_type,name_bn,name_en,category_id,subcategory_id,childcategory_id,brand_id,
       regular_price_paisa,sale_price_paisa,cost_price_paisa,wholesale_price_paisa,wholesale_min_qty,low_stock_threshold,unit_label,
       image_url,short_desc_bn,short_desc_en,description_bn,description_en,stock_on_hand,vendor_stock_on_hand,is_archived,status,is_returnable,
-      vendor_id,affiliate_rate_bps,reseller_mode,reseller_rate_bps,reseller_price_paisa,
+      vendor_id,affiliate_rate_bps,reseller_mode,reseller_rate_bps,reseller_price_paisa,size_set_id,size_chart_json,approval_status,
       (SELECT commission_rate_bps FROM vendors v WHERE v.id=products.vendor_id) AS vendor_commission_bps
       FROM products WHERE id=?`, [id]);
     if (!product) throw new NotFoundError('Product not found.');
@@ -646,7 +655,7 @@ async function listProductVariants(productIdInput) {
   if (isMysql()) {
     const pool = require('../db/mysqlPool');
     if (!await pool.queryOne('SELECT id FROM products WHERE id=?', [productId])) throw new NotFoundError('Product not found.');
-    return pool.queryAll(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url,created_at
+    return pool.queryAll(`SELECT id,product_id,variant_sku,supplier_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url,created_at
       FROM product_variants WHERE product_id=? ORDER BY id`, [productId]);
   }
   if (!sqlite.get('SELECT id FROM products WHERE id=?', productId)) throw new NotFoundError('Product not found.');
@@ -796,6 +805,8 @@ async function createProduct(input, actor = {}) {
   if (product.wholesale > 0 && (!product.minQty || product.wholesale >= (product.sale || product.regular))) throw new ValidationError('Wholesale price requires a minimum quantity and must be lower than selling price.');
   // Sizes and colours typed on the create form; their stock is counted row by row.
   const newVariants = readNewVariants(input, product.sale || product.regular, input.variant_photos);
+  // A draft is saved but hidden from the shop until it is published.
+  const draft = String(input.save_as_draft || '') === '1';
   if (newVariants.length && !isMysql()) throw new ValidationError('Variant management requires MySQL.');
   if (isMysql()) {
     // The shop's own product: the shop pays the affiliate and the reseller itself.
@@ -813,16 +824,20 @@ async function createProduct(input, actor = {}) {
       const result = await tx.execute(`INSERT INTO products (sku, barcode, slug, product_type, name_bn, name_en, category_id, subcategory_id, childcategory_id, brand_id,
         regular_price_paisa, sale_price_paisa, cost_price_paisa, wholesale_price_paisa, wholesale_min_qty, low_stock_threshold,
         unit_label, image_url, short_desc_bn, short_desc_en, description_bn, description_en, approval_status, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', 1)`,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [product.sku, product.barcode || null, product.slug, product.type, product.nameBn, product.nameEn, product.categoryId, product.subcategoryId, product.childcategoryId, product.brandId,
           product.regular, product.sale, product.cost, product.wholesale, product.minQty, product.threshold, product.unit,
-          product.image, product.shortBn, product.shortEn, product.descriptionBn, product.descriptionEn]);
+          product.image, product.shortBn, product.shortEn, product.descriptionBn, product.descriptionEn, draft ? 'draft' : 'approved', draft ? 0 : 1]);
       if (product.returnable) await tx.execute('UPDATE products SET is_returnable=1 WHERE id=?', [result.insertId]);
       await tx.execute(OFFER_UPDATE_SQL, offerParams(offer, result.insertId));
+      if (input.size_set_id || input.size_chart) {
+        const rows = require('./sizeSetRepository').parseItems(input.size_chart);
+        await tx.execute('UPDATE products SET size_set_id=?,size_chart_json=? WHERE id=?', [input.size_set_id ? Number(input.size_set_id) : null, rows.length ? JSON.stringify(rows) : null, result.insertId]);
+      }
       Object.assign(product, offer);
       for (const [index, v] of newVariants.entries()) {
-        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,image_url,status) VALUES (?,?,?,?,?,?,?,1)',
-          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock, v.image]);
+        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,image_url,supplier_sku,status) VALUES (?,?,?,?,?,?,?,?,1)',
+          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock, v.image, v.supplierSku || '']);
         if (v.stock) await tx.execute(`INSERT INTO stock_ledger (product_id,variant_id,stock_pool,movement_type,qty_delta,balance_after,unit_cost_paisa,reference_type,reference_id,reason,actor_user_id)
           VALUES (?,?,'warehouse','opening',?,?,?,'product',?,'Initial opening stock',?)`, [result.insertId, added.insertId, v.stock, v.stock, product.cost, result.insertId, actor.id || null]);
       }
@@ -1207,4 +1222,23 @@ async function archiveProduct(idInput, archive, actor = {}) {
   return {id,archived:Boolean(archive)};
 }
 
-module.exports = { createSupplier,listSuppliers,getSupplierForEdit,updateSupplier,getSupplierPurchaseHistory,createProduct,normalizeProductEditInput,listProducts,getProductForEdit,listProductEditOptions,updateProduct,getProductGalleryForEdit,updateProductGallery,appendProductGalleryImages,listProductVariants,createProductVariant,updateProductVariant,adjustStock,adjustVariantStock,listInventory,getInventorySummary,listInventoryPage,listStockLedger,createPurchase,listPurchases,receivePurchase,archiveProduct };
+
+// Drafts are saved with approval_status 'draft' and stay out of the shop until published.
+async function listDraftProducts() {
+  if (!isMysql()) return [];
+  return require('../db/mysqlPool').queryAll("SELECT id,sku,name_bn,name_en,created_at FROM products WHERE approval_status='draft' AND is_archived=0 ORDER BY id DESC LIMIT 100");
+}
+async function publishDraftProduct(idInput, actor = {}) {
+  const id = positiveId(idInput, 'Product');
+  if (!isMysql()) throw new ValidationError('Drafts require MySQL.');
+  return withTransaction(async (tx) => {
+    const row = await tx.queryOne('SELECT id,approval_status FROM products WHERE id=? FOR UPDATE', [id]);
+    if (!row) throw new NotFoundError('Product not found.');
+    if (row.approval_status !== 'draft') throw new ConflictError('এটি ড্রাফট নয়।');
+    await tx.execute("UPDATE products SET approval_status='approved',status=1 WHERE id=?", [id]);
+    await recordAuditLog({ actorType:'admin',actorId:actor.id||null,action:'product.publish_draft',entityType:'product',entityId:id,afterState:{status:1,approvalStatus:'approved'},ipAddress:actor.ip||'',userAgent:actor.userAgent||'' }, tx);
+    return { id };
+  }, { pool: require('../db/mysqlPool').getPool() });
+}
+
+module.exports = { listDraftProducts,publishDraftProduct,createSupplier,listSuppliers,getSupplierForEdit,updateSupplier,getSupplierPurchaseHistory,createProduct,normalizeProductEditInput,listProducts,getProductForEdit,listProductEditOptions,updateProduct,getProductGalleryForEdit,updateProductGallery,appendProductGalleryImages,listProductVariants,createProductVariant,updateProductVariant,adjustStock,adjustVariantStock,listInventory,getInventorySummary,listInventoryPage,listStockLedger,createPurchase,listPurchases,receivePurchase,archiveProduct };

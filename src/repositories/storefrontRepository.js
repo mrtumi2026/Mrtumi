@@ -186,7 +186,7 @@ function normalizeMysqlProduct(row, variants = [], locale = 'bn') {
   const colorSet = new Set();
   for (const v of normalizedVariants) {
     if (v.size_label) sizeSet.add(v.size_label);
-    if (v.color_label) colorSet.add(v.color_label);
+    if (v.color_label) colorSet.add(require('../utils/colorName').displayColorName(v.color_label));
   }
   const unitLabel = String(row.unit_label || '').trim();
   if (sizeSet.size === 0 && unitLabel) {
@@ -255,6 +255,7 @@ function normalizeMysqlProduct(row, variants = [], locale = 'bn') {
     short_desc: pickLocalizedText(locale, row.short_desc_bn, row.short_desc_en, ''),
     description: pickLocalizedText(locale, row.description_bn, row.description_en, ''),
     variants: normalizedVariants,
+    size_chart: (() => { try { const rows = JSON.parse(String(row.size_chart_json || '[]')); return Array.isArray(rows) ? rows.filter((r) => r && r.label).map((r) => ({ label: String(r.label), measure: String(r.measure || '') })) : []; } catch (_e) { return []; } })(),
     size_options: sizeOptions,
     color_options: colorOptions,
     sizes: sizeOptions.join(','),

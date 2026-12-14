@@ -1,0 +1,266 @@
+<%- include('partials/head', { title: pageTitle }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const L = (en, bn) => (locale === 'en' ? en : bn); %>
+<style>
+  .ep-step{border-left:4px solid #16a34a;padding-left:.9rem}
+  .ep-step h2{font-size:1.1rem}
+  .ep-num{display:inline-flex;width:1.7rem;height:1.7rem;border-radius:50%;background:#16a34a;color:#fff;align-items:center;justify-content:center;font-size:.9rem;margin-right:.4rem}
+  .ep-drop{border:2px dashed #94a3b8;border-radius:.75rem;padding:1.2rem;text-align:center;cursor:pointer;background:#f8fafc}
+  .ep-drop.over{border-color:#16a34a;background:#f0fdf4}
+  .ep-color{border:1px solid #e2e8f0;border-radius:.6rem;padding:.5rem;background:#fff}
+  .ep-color img{width:100%;height:110px;object-fit:contain;background:#f1f5f9;border-radius:.4rem}
+  .ep-size-chip{display:inline-flex;align-items:center;gap:.3rem;border:1px solid #cbd5e1;border-radius:2rem;padding:.2rem .7rem;margin:0 .3rem .4rem 0;background:#fff}
+  #epVariants td input{min-width:70px}
+  .ep-sticky{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:.7rem 0;z-index:5}
+</style>
+<div class="content-page"><div class="content container-fluid py-3" style="max-width:980px">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div><h1 class="h3 mb-1"><%= pageTitle %></h1><p class="text-muted mb-0"><%= L('Four steps on one page. Colour × size options are made for you.', 'এক পাতায় চার ধাপ। রঙ × সাইজের অপশন নিজে তৈরি হবে।') %></p></div>
+    <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="/admin/phase06/size-sets"><%= L('Size sets', 'সাইজ সেট') %></a><a class="btn btn-outline-secondary" href="/admin/phase06"><%= L('All products', 'সব পণ্য') %></a></div>
+  </div>
+
+  <% if (drafts.length) { %>
+  <section class="card shadow-sm mb-3"><div class="card-header"><strong><%= L('Saved drafts', 'সংরক্ষিত ড্রাফট') %> (<%= drafts.length %>)</strong></div>
+    <ul class="list-group list-group-flush">
+      <% drafts.forEach((d) => { %><li class="list-group-item d-flex justify-content-between align-items-center gap-2 flex-wrap"><span><%= d.name_bn || d.name_en %> <small class="text-muted"><%= d.sku %></small></span>
+        <span class="d-flex gap-2"><a class="btn btn-sm btn-outline-primary" href="/admin/phase06/products/<%= d.id %>/edit"><%= L('Edit', 'সম্পাদনা') %></a>
+        <form method="post" action="/admin/phase06/products/<%= d.id %>/publish"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-success"><%= L('Publish', 'প্রকাশ করুন') %></button></form></span></li><% }) %>
+    </ul></section>
+  <% } %>
+
+  <form method="post" action="/admin/phase06/products" enctype="multipart/form-data" id="easyForm" autocomplete="off">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="return_to" value="easy">
+    <input type="hidden" name="is_returnable" value="1" id="epReturnable">
+    <input type="hidden" name="size_set_id" id="epSetId">
+    <input type="hidden" name="size_chart" id="epChartHidden">
+
+    <section class="card shadow-sm mb-3"><div class="card-body ep-step">
+      <h2><span class="ep-num">1</span><%= L('Name, category and description', 'নাম, ক্যাটাগরি ও বিবরণ') %></h2>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="epNameBn"><%= L('Product name (Bangla)', 'পণ্যের নাম (বাংলা)') %> *</label><input class="form-control" id="epNameBn" name="name_bn" maxlength="255" required></div>
+        <div class="col-md-6"><label class="form-label" for="epNameEn"><%= L('Product name (English)', 'পণ্যের নাম (ইংরেজি)') %> *</label><input class="form-control" id="epNameEn" name="name_en" maxlength="255" required pattern="[^ঀ-৿]*[A-Za-z][^ঀ-৿]*" placeholder="Kids Cotton T-shirt"></div>
+        <div class="col-md-4"><label class="form-label" for="epCategory"><%= L('Category', 'ক্যাটাগরি') %></label><select class="form-select" id="epCategory" name="category_id"><option value=""><%= L('No category', 'ক্যাটাগরি নেই') %></option><% categories.forEach(function (c) { %><option value="<%= c.id %>"><%= c.name_bn || c.name %></option><% }) %></select></div>
+        <div class="col-md-4"><label class="form-label" for="epSub"><%= L('Sub-category', 'সাব-ক্যাটাগরি') %></label><select class="form-select" id="epSub" name="subcategory_id"><option value=""><%= L('None', 'নেই') %></option><% subcategories.forEach(function (c) { %><option value="<%= c.id %>" data-category-id="<%= c.category_id %>"><%= c.name_bn || c.name %></option><% }) %></select></div>
+        <div class="col-md-4"><label class="form-label" for="epType"><%= L('Product type', 'পণ্যের ধরন') %></label><select class="form-select" id="epType" name="product_type"><option value="clothing"><%= L('Clothing', 'পোশাক') %></option><option value="general"><%= L('General product', 'সাধারণ পণ্য') %></option></select></div>
+        <div class="col-12"><label class="form-label" for="epDesc"><%= L('Description (paste here)', 'বিবরণ (এখানে পেস্ট করুন)') %></label><textarea class="form-control" id="epDesc" name="description_bn" rows="4" maxlength="20000"></textarea></div>
+      </div>
+    </div></section>
+
+    <section class="card shadow-sm mb-3"><div class="card-body ep-step">
+      <h2><span class="ep-num">2</span><%= L('Colours and photos', 'রঙ ও ছবি') %></h2>
+      <p class="text-muted small mb-2"><%= L('Drop many photos at once. Each photo becomes one colour card. The first photo is the main photo. Skip this if the product has no colours.', 'একসাথে অনেক ছবি টেনে আনুন; প্রতি ছবিতে একটা রঙের কার্ড হবে। প্রথম ছবিটি মূল ছবি। রঙ না থাকলে এই ধাপ বাদ দিন।') %></p>
+      <div class="ep-drop" id="epDrop" tabindex="0" role="button"><strong><%= L('Drag photos here or tap to choose', 'ছবি এখানে টেনে আনুন বা ট্যাপ করে বাছুন') %></strong><div class="small text-muted"><%= L('JPG, PNG or WebP, up to 5 MB each', 'JPG, PNG বা WebP, প্রতিটি সর্বোচ্চ ৫ MB') %></div></div>
+      <input type="file" id="epPicker" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+      <div class="row g-2 mt-2" id="epColors"></div>
+    </div></section>
+
+    <section class="card shadow-sm mb-3"><div class="card-body ep-step">
+      <h2><span class="ep-num">3</span><%= L('Sizes', 'সাইজ') %></h2>
+      <div class="row g-3 align-items-end">
+        <div class="col-md-6"><label class="form-label" for="epSetPick"><%= L('Size set', 'সাইজ সেট') %></label><select class="form-select" id="epSetPick"><option value=""><%= L('No size', 'সাইজ নেই') %></option><% sizeSets.forEach((s) => { %><option value="<%= s.id %>"><%= s.name_bn %></option><% }) %></select></div>
+        <div class="col-md-6"><label class="form-label" for="epExtra"><%= L('Other sizes (comma separated)', 'অন্য সাইজ (কমা দিয়ে)') %></label><input class="form-control" id="epExtra" placeholder="XXL, 46"></div>
+      </div>
+      <div class="mt-2" id="epSizes"></div>
+      <details class="mt-2" id="epChartBox"><summary><%= L('Size chart (editable)', 'মাপের চার্ট (বদলানো যাবে)') %></summary>
+        <textarea class="form-control mt-2" id="epChart" rows="5" placeholder="M | <%= L('Chest 38 in', 'বুক ৩৮ ইঞ্চি') %>"></textarea>
+        <div class="form-text"><%= L('One size per line: size | measurement. Filled from the set; change it for this product.', 'প্রতি লাইনে: সাইজ | মাপ। সেট থেকে আগে ভরা; এই পণ্যের জন্য বদলানো যায়।') %></div></details>
+    </div></section>
+
+    <section class="card shadow-sm mb-3"><div class="card-body ep-step">
+      <h2><span class="ep-num">4</span><%= L('Prices and stock', 'দাম ও স্টক') %></h2>
+      <div class="row g-3">
+        <div class="col-6 col-md-3"><label class="form-label" for="epCost"><%= L('Buying price (৳)', 'কেনা দাম (৳)') %> *</label><input class="form-control" id="epCost" name="cost_price_bdt" inputmode="decimal" required></div>
+        <div class="col-6 col-md-3"><label class="form-label" for="epSale"><%= L('Selling price (৳)', 'বিক্রির দাম (৳)') %> *</label><input class="form-control" id="epSale" name="sale_price_bdt" inputmode="decimal" required></div>
+        <div class="col-6 col-md-3"><label class="form-label" for="epStock"><%= L('Stock for every option', 'প্রতি অপশনে স্টক') %></label><input class="form-control" id="epStock" name="opening_stock" type="number" min="0" step="1" value="0"></div>
+        <div class="col-6 col-md-3"><label class="form-label"><%= L('Profit per piece', 'প্রতি পিসে লাভ') %></label><div class="form-control bg-light fw-bold" id="epProfit">—</div></div>
+      </div>
+      <div class="alert alert-warning py-2 mt-2 mb-2 d-none" id="epLoss"><%= L('The selling price is below the buying price: you lose money on every sale.', 'বিক্রির দাম কেনা দামের চেয়ে কম: প্রতি বিক্রিতে লোকসান হবে।') %></div>
+      <div class="mt-2"><%- include('../partials/offer-fields', { offer: offerFormValues({}), marketPct: null, priceInput: '#epSale', idPrefix: 'e-offer', forVendor: false }) %></div>
+
+      <div class="mt-3 d-none" id="epVariantBox">
+        <h3 class="h6"><%= L('Options that will be created', 'যে অপশনগুলো তৈরি হবে') %>: <span class="badge bg-success" id="epCount">0</span></h3>
+        <p class="small text-muted mb-1"><%= L('Leave a box empty to use the common price/stock. Fill it only where one option differs.', 'আলাদা না হলে ঘর ফাঁকা রাখুন; শুধু যেটা আলাদা সেখানে লিখুন।') %></p>
+        <div class="table-responsive"><table class="table table-sm align-middle" id="epVariants"><thead><tr><th><%= L('Option', 'অপশন') %></th><th><%= L('Price (৳)', 'দাম (৳)') %></th><th><%= L('Stock', 'স্টক') %></th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <details class="mt-3"><summary><%= L('More options', 'আরও অপশন') %></summary>
+        <div class="row g-3 mt-1">
+          <div class="col-md-4"><label class="form-label"><%= L('SKU (empty = automatic)', 'SKU (ফাঁকা = নিজে হবে)') %></label><input class="form-control" name="sku" maxlength="64"></div>
+          <div class="col-md-4"><label class="form-label"><%= L('Barcode', 'বারকোড') %></label><input class="form-control" name="barcode" maxlength="64"></div>
+          <div class="col-md-4"><label class="form-label"><%= L('Brand', 'ব্র্যান্ড') %></label><select class="form-select" name="brand_id"><option value=""><%= L('No brand', 'ব্র্যান্ড নেই') %></option><% brands.forEach(function (b) { %><option value="<%= b.id %>"><%= b.name_bn || b.name %></option><% }) %></select></div>
+          <div class="col-md-4"><label class="form-label"><%= L('Regular (cut) price (৳)', 'নিয়মিত (কাটা) দাম (৳)') %></label><input class="form-control" id="epRegular" name="regular_price_bdt" inputmode="decimal" placeholder="<%= L('Same as selling price', 'বিক্রির দামের সমান') %>"></div>
+          <div class="col-md-4"><label class="form-label"><%= L('Unit', 'একক') %></label><input class="form-control" name="unit_label" value="1 pc" maxlength="50"></div>
+          <div class="col-md-4"><label class="form-label"><%= L('Low-stock alert at', 'কম স্টকের সতর্কতা') %></label><input class="form-control" name="low_stock_threshold" type="number" min="0" value="0"></div>
+          <div class="col-md-6"><label class="form-label"><%= L('Can it be returned?', 'ফেরত নেওয়া যাবে?') %></label><select class="form-select" id="epRetSel"><option value="1"><%= L('Yes', 'হ্যাঁ') %></option><option value="0"><%= L('No', 'না') %></option></select></div>
+          <div class="col-md-6"><label class="form-label"><%= L('Short description', 'সংক্ষিপ্ত বিবরণ') %></label><input class="form-control" name="short_desc_bn" maxlength="2000"></div>
+          <div class="col-md-6"><label class="form-label"><%= L('Main photo (if there are no colour cards)', 'মূল ছবি (রঙের কার্ড না থাকলে)') %></label><input class="form-control" type="file" name="image_file" id="epMainFile" accept="image/jpeg,image/png,image/webp,image/gif"></div>
+        </div>
+      </details>
+    </div></section>
+
+    <div class="ep-sticky d-flex gap-2 flex-wrap">
+      <button class="btn btn-success flex-grow-1" type="submit"><%= L('Publish product', 'পণ্য প্রকাশ করুন') %></button>
+      <button class="btn btn-outline-secondary" type="submit" name="save_as_draft" value="1"><%= L('Save as draft', 'ড্রাফট রাখুন') %></button>
+    </div>
+  </form>
+</div></div>
+
+<script>
+(function () {
+  var isEn = <%= locale === 'en' ? 'true' : 'false' %>;
+  var SETS = <%- JSON.stringify(sizeSets.map((s) => ({ id: s.id, items: s.items }))).replace(/</g, '\\u003c') %>;
+  var form = document.getElementById('easyForm');
+  var colors = [];            // { file, url, name, sku }
+  var overrides = {};         // "colorIndex|size" -> { price, stock }
+  var chartDirty = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var money = function (v) { var n = parseFloat(String(v || '').replace(/,/g, '')); return isFinite(n) ? n : NaN; };
+
+  /* ---- step 2: colour cards ---- */
+  function addFiles(list) {
+    Array.prototype.forEach.call(list, function (file) {
+      if (!/^image\//.test(file.type)) return;
+      if (file.size > 5 * 1024 * 1024) { alert((isEn ? 'Too big (max 5 MB): ' : 'বড় (সর্বোচ্চ ৫ MB): ') + file.name); return; }
+      if (colors.length >= 30) { alert(isEn ? 'At most 30 colours.' : 'সর্বোচ্চ ৩০টি রঙ।'); return; }
+      colors.push({ file: file, url: URL.createObjectURL(file), name: '', sku: '' });
+    });
+    renderColors(); rebuild();
+  }
+  function renderColors() {
+    var host = $('epColors'); host.innerHTML = '';
+    colors.forEach(function (c, i) {
+      var col = document.createElement('div'); col.className = 'col-6 col-md-3';
+      col.innerHTML = '<div class="ep-color"><img alt=""><input class="form-control form-control-sm mt-1" data-f="name" maxlength="80" placeholder="' + (isEn ? 'Colour name *' : 'রঙের নাম *') + '"><input class="form-control form-control-sm mt-1" data-f="sku" maxlength="80" placeholder="' + (isEn ? 'Supplier SKU' : 'সাপ্লায়ার SKU') + '"><button type="button" class="btn btn-sm btn-link text-danger p-0 mt-1">' + (isEn ? 'Remove' : 'বাদ দিন') + '</button></div>';
+      col.querySelector('img').src = c.url;
+      col.querySelector('[data-f=name]').value = c.name; col.querySelector('[data-f=sku]').value = c.sku;
+      col.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { c[inp.dataset.f] = inp.value; rebuild(); }); });
+      col.querySelector('button').addEventListener('click', function () { colors.splice(i, 1); renderColors(); rebuild(); });
+      host.appendChild(col);
+    });
+  }
+  var drop = $('epDrop'), picker = $('epPicker');
+  drop.addEventListener('click', function () { picker.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } });
+  picker.addEventListener('change', function () { addFiles(picker.files); picker.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
+
+  /* ---- step 3: sizes ---- */
+  function currentSet() { var id = $('epSetPick').value; return SETS.filter(function (s) { return String(s.id) === id; })[0] || null; }
+  function renderSizes() {
+    var set = currentSet(), host = $('epSizes'); host.innerHTML = '';
+    var old = {}; (host.dataset.picked || '').split('\n').forEach(function (l) { if (l) old[l] = 1; });
+    (set ? set.items : []).forEach(function (item) {
+      var chip = document.createElement('label'); chip.className = 'ep-size-chip';
+      chip.innerHTML = '<input type="checkbox" checked> <span></span>'; chip.querySelector('span').textContent = item.label;
+      chip.querySelector('input').dataset.label = item.label; chip.querySelector('input').dataset.measure = item.measure || '';
+      chip.querySelector('input').addEventListener('change', function () { refreshChart(); rebuild(); });
+      host.appendChild(chip);
+    });
+    $('epSetId').value = set ? set.id : '';
+    refreshChart();
+  }
+  function pickedSizes() {
+    var out = [];
+    document.querySelectorAll('#epSizes input:checked').forEach(function (i) { out.push({ label: i.dataset.label, measure: i.dataset.measure }); });
+    $('epExtra').value.split(',').forEach(function (t) { t = t.trim(); if (t && !out.some(function (o) { return o.label.toLowerCase() === t.toLowerCase(); })) out.push({ label: t, measure: '' }); });
+    return out;
+  }
+  function refreshChart() {
+    if (chartDirty) return;
+    $('epChart').value = pickedSizes().map(function (s) { return s.label + (s.measure ? ' | ' + s.measure : ''); }).join('\n');
+  }
+  $('epChart').addEventListener('input', function () { chartDirty = true; });
+  $('epSetPick').addEventListener('change', function () { chartDirty = false; renderSizes(); rebuild(); });
+  $('epExtra').addEventListener('input', function () { refreshChart(); rebuild(); });
+
+  // The category's default set is chosen when the category (or sub-category) changes.
+  function applyDefaultSet() {
+    fetch('/admin/phase06/size-sets/for-category?category_id=' + encodeURIComponent($('epCategory').value) + '&subcategory_id=' + encodeURIComponent($('epSub').value), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d && d.setId) { $('epSetPick').value = String(d.setId); chartDirty = false; renderSizes(); rebuild(); } }).catch(function () {});
+  }
+  $('epCategory').addEventListener('change', function () {
+    var cat = $('epCategory').value;
+    Array.prototype.forEach.call($('epSub').options, function (o) { o.hidden = !!(o.dataset.categoryId && o.dataset.categoryId !== cat); });
+    if ($('epSub').selectedOptions[0] && $('epSub').selectedOptions[0].hidden) $('epSub').value = '';
+    applyDefaultSet();
+  });
+  $('epSub').addEventListener('change', applyDefaultSet);
+
+  /* ---- step 4: variants, profit ---- */
+  function combos() {
+    var cs = colors.map(function (c, i) { return { i: i, name: c.name.trim() }; });
+    var ss = pickedSizes().map(function (s) { return s.label; });
+    if (!cs.length && !ss.length) return [];
+    if (!cs.length) cs = [{ i: -1, name: '' }];
+    if (!ss.length) ss = [''];
+    var rows = [];
+    cs.forEach(function (c) { ss.forEach(function (s) { rows.push({ ci: c.i, color: c.name, size: s }); }); });
+    return rows;
+  }
+  function rebuild() {
+    var rows = combos(), body = document.querySelector('#epVariants tbody');
+    $('epVariantBox').classList.toggle('d-none', !rows.length);
+    $('epCount').textContent = rows.length;
+    body.innerHTML = '';
+    rows.forEach(function (r) {
+      var key = r.ci + '|' + r.size, o = overrides[key] || {};
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td><input class="form-control form-control-sm" data-k="price" inputmode="decimal"></td><td><input class="form-control form-control-sm" data-k="stock" type="number" min="0"></td>';
+      tr.children[0].textContent = [r.color || (r.ci >= 0 ? (isEn ? '(no colour name)' : '(রঙের নাম নেই)') : ''), r.size].filter(Boolean).join(' / ');
+      tr.querySelector('[data-k=price]').value = o.price || ''; tr.querySelector('[data-k=price]').placeholder = $('epSale').value || '';
+      tr.querySelector('[data-k=stock]').value = o.stock || ''; tr.querySelector('[data-k=stock]').placeholder = $('epStock').value || '0';
+      tr.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { overrides[key] = overrides[key] || {}; overrides[key][inp.dataset.k] = inp.value; }); });
+      body.appendChild(tr);
+    });
+    profit();
+  }
+  function profit() {
+    var sale = money($('epSale').value), cost = money($('epCost').value);
+    var el = $('epProfit');
+    if (!isFinite(sale) || !isFinite(cost)) { el.textContent = '—'; $('epLoss').classList.add('d-none'); return; }
+    var p = sale - cost; el.textContent = '৳' + p.toFixed(2); el.className = 'form-control fw-bold ' + (p < 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success');
+    $('epLoss').classList.toggle('d-none', p >= 0);
+    document.querySelectorAll('#epVariants [data-k=price]').forEach(function (i) { i.placeholder = $('epSale').value || ''; });
+  }
+  $('epSale').addEventListener('input', profit); $('epCost').addEventListener('input', profit);
+  $('epStock').addEventListener('input', function () { document.querySelectorAll('#epVariants [data-k=stock]').forEach(function (i) { i.placeholder = $('epStock').value || '0'; }); });
+  $('epRetSel').addEventListener('change', function () { $('epReturnable').value = $('epRetSel').value; });
+
+  /* ---- submit: turn the cards and the table into the fields the server already understands ---- */
+  form.addEventListener('submit', function (e) {
+    form.querySelectorAll('[data-gen]').forEach(function (n) { n.remove(); });
+    var add = function (name, value) { var i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; i.dataset.gen = '1'; form.appendChild(i); };
+    var rows = combos();
+    if (rows.length > 30) { e.preventDefault(); alert(isEn ? 'At most 30 options at a time. Remove some sizes or colours.' : 'একবারে সর্বোচ্চ ৩০টি অপশন। কিছু সাইজ বা রঙ কমান।'); return; }
+    if (colors.some(function (c) { return !c.name.trim(); })) { e.preventDefault(); alert(isEn ? 'Give every colour card a name.' : 'প্রতিটি রঙের কার্ডে নাম দিন।'); return; }
+    var names = colors.map(function (c) { return c.name.trim().toLowerCase(); });
+    if (names.some(function (n, i) { return names.indexOf(n) !== i; })) { e.preventDefault(); alert(isEn ? 'Two colour cards have the same name.' : 'দুটি রঙের কার্ডে একই নাম।'); return; }
+    if (!$('epRegular').value) $('epRegular').value = $('epSale').value;
+    if (rows.length) {
+      add('sell_mode', 'options');
+      var seenColor = {};
+      rows.forEach(function (r, idx) {
+        var o = overrides[r.ci + '|' + r.size] || {};
+        add('variant_size', r.size); add('variant_color', r.color);
+        add('variant_price', (o.price || '').trim());
+        add('variant_stock', String((o.stock !== undefined && o.stock !== '') ? o.stock : ($('epStock').value || '0')));
+        add('variant_supplier_sku', r.ci >= 0 ? colors[r.ci].sku.trim() : '');
+        if (r.ci >= 0 && !seenColor[r.ci] && window.DataTransfer) {
+          seenColor[r.ci] = 1;
+          var fi = document.createElement('input'); fi.type = 'file'; fi.name = 'variant_photo_' + idx; fi.hidden = true; fi.dataset.gen = '1';
+          var dt = new DataTransfer(); dt.items.add(colors[r.ci].file); fi.files = dt.files; form.appendChild(fi);
+        }
+      });
+      $('epStock').disabled = true;   // option stock is sent per option
+    }
+    if (colors.length && window.DataTransfer) { var main = $('epMainFile'); var dt2 = new DataTransfer(); dt2.items.add(colors[0].file); main.files = dt2.files; }
+    $('epChartHidden').value = $('epChart').value;
+  });
+  renderSizes(); rebuild();
+})();
+</script>
+<%- include('partials/footer') %>

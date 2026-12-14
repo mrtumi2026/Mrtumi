@@ -23,9 +23,10 @@ function readNewVariants(input, basePricePaisa, photos = {}) {
   const colors = list(input.variant_color);
   const prices = list(input.variant_price);
   const stocks = list(input.variant_stock);
+  const supplierSkus = list(input.variant_supplier_sku);
   const rows = [];
   const seen = new Set();
-  const length = Math.max(sizes.length, colors.length, prices.length, stocks.length);
+  const length = Math.max(sizes.length, colors.length, prices.length, stocks.length, supplierSkus.length);
   for (let i = 0; i < length; i += 1) {
     const size = sizes[i] || '';
     const color = colors[i] || '';
@@ -41,7 +42,8 @@ function readNewVariants(input, basePricePaisa, photos = {}) {
     if (seen.has(key)) throw new ValidationError(`অপশন ${row}: একই সাইজ ও রং দুইবার দেওয়া হয়েছে।`);
     seen.add(key);
     // `photos` is keyed by the row's place on the form, which blank rows do not shift.
-    rows.push({ size, color, pricePaisa: price, stock: Number(stockText), image: String((photos && photos[i]) || '') });
+    if ((supplierSkus[i] || '').length > 80) throw new ValidationError(`অপশন ${row}: সাপ্লায়ার SKU ৮০ অক্ষরের মধ্যে রাখুন।`);
+    rows.push({ size, color, pricePaisa: price, stock: Number(stockText), image: String((photos && photos[i]) || ''), supplierSku: supplierSkus[i] || '' });
   }
   if (!rows.length) throw new ValidationError('কমপক্ষে একটি সাইজ বা রং যোগ করুন, অথবা “এক রকমই” বেছে নিন।');
   if (rows.length > MAX_ROWS) throw new ValidationError(`একবারে সর্বোচ্চ ${MAX_ROWS}টি অপশন যোগ করা যায়।`);
@@ -54,6 +56,10 @@ function readNewVariants(input, basePricePaisa, photos = {}) {
   const byColor = new Map();
   for (const r of rows) if (r.color && r.image && !byColor.has(r.color.toLowerCase())) byColor.set(r.color.toLowerCase(), r.image);
   for (const r of rows) if (!r.image && r.color) r.image = byColor.get(r.color.toLowerCase()) || '';
+  // The supplier's code belongs to the colour, so every size of that colour carries it.
+  const skuByColor = new Map();
+  for (const r of rows) if (r.color && r.supplierSku && !skuByColor.has(r.color.toLowerCase())) skuByColor.set(r.color.toLowerCase(), r.supplierSku);
+  for (const r of rows) if (!r.supplierSku && r.color) r.supplierSku = skuByColor.get(r.color.toLowerCase()) || '';
   return rows;
 }
 
