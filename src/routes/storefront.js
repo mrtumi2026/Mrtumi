@@ -1364,6 +1364,7 @@ router.get('/customer/checkout', asyncHandler(async (req, res) => {
       checkoutWallet,
       savedLineCount: saved.length,
       cart, cartCount: quote.count, cartSubtotal: quote.subtotalPaisa / 100, discount,
+      sellerOf: Object.fromEntries(quote.items.map((item) => [String(item.product_id), item.seller_key])), sellerCount: quote.sellerCount || 1,
       appliedCoupon: req.session.appliedCoupon || null, gateways: methods,
       deliveryLocations: locations, savedAddresses, checkoutCustomer: req.customerUser || null,
       socialProviders: req.customerUser ? [] : require('../services/socialLoginService').readyProviders(res.locals.siteSettings || {}),

@@ -68,9 +68,12 @@ async function loadLines(tx,lines,locale='bn',lock=true){
   }
   return result;
 }
+// One delivery charge per seller: each vendor ships and books its own courier; Mr. Tumi's own stock counts as one seller.
+const{displayColorName}=require('../utils/colorName');
+function sellerKeyOf(product){return product&&product.vendor_id?`v${Number(product.vendor_id)}`:'own';}
 async function quoteCart(cart,{locale='bn'}={}){
   assertMysql();const lines=normalizeLines(cart);const tx=client();const loaded=await loadLines(tx,lines,locale,false);
-  return{items:loaded.map(x=>({product_id:x.productId,variant_id:x.variantId,qty:x.qty,name:x.name,image:x.image,price_paisa:x.unitPricePaisa,price:x.unitPricePaisa/100,size:x.size,color:x.color})),subtotalPaisa:loaded.reduce((s,x)=>s+x.lineTotalPaisa,0),count:loaded.reduce((s,x)=>s+x.qty,0)};
+  return{items:loaded.map(x=>({product_id:x.productId,variant_id:x.variantId,qty:x.qty,name:x.name,image:x.image,price_paisa:x.unitPricePaisa,price:x.unitPricePaisa/100,size:x.size,color:x.color,seller_key:sellerKeyOf(x.product)})),subtotalPaisa:loaded.reduce((s,x)=>s+x.lineTotalPaisa,0),count:loaded.reduce((s,x)=>s+x.qty,0),sellerCount:new Set(loaded.map(x=>sellerKeyOf(x.product))).size};
 }
 function fallbackDeliveryLocations(siteSettings={}){
   const chargePaisa=(value,fallback)=>{
@@ -121,7 +124,7 @@ async function resolveQuickOrderVariant(productId,size,color){
   assertMysql();const id=requirePositiveInt(productId,'product ID');const selectedSize=String(size||'').trim().slice(0,191);const selectedColor=String(color||'').trim().slice(0,191);
   const variants=await client().queryAll('SELECT id,size_label,color_label,status FROM product_variants WHERE product_id=? ORDER BY id',[id]);
   if(!variants.length)return null;
-  const matches=variants.filter(v=>Number(v.status)===1).filter(v=>{const vSize=String(v.size_label||'').trim(),vColor=String(v.color_label||'').trim();return(!vSize||vSize===selectedSize)&&(!vColor||vColor===selectedColor);});
+  const matches=variants.filter(v=>Number(v.status)===1).filter(v=>{const vSize=String(v.size_label||'').trim(),vColor=String(v.color_label||'').trim();return(!vSize||vSize===selectedSize)&&(!vColor||vColor===selectedColor||displayColorName(vColor)===displayColorName(selectedColor));});
   if(matches.length!==1)throw new ConflictError('The selected product size/color is no longer available. Refresh the product and choose a valid option.');
   return Number(matches[0].id);
 }
@@ -185,7 +188,9 @@ async function createOrder(input,options={}){
     if(campaign){const offer=asSafeInteger(campaign.offer_price_paisa,'Campaign offer price');if(offer<1)throw new ConflictError('This campaign has no valid offer price.');items[0].unitPricePaisa=offer;items[0].lineTotalPaisa=offer*items[0].qty;if(!Number.isSafeInteger(items[0].lineTotalPaisa))throw new ValidationError('Campaign line total exceeds the safe calculation range.');}
     const subtotal=items.reduce((s,x)=>s+x.lineTotalPaisa,0);if(!Number.isSafeInteger(subtotal))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
     // The admin can switch on free delivery for one campaign.
-    const shipping=campaign&&Number(campaign.free_delivery)===1?0:asSafeInteger(zone.delivery_charge_paisa,'Delivery charge');
+    const chargePerSeller=campaign&&Number(campaign.free_delivery)===1?0:asSafeInteger(zone.delivery_charge_paisa,'Delivery charge');
+    const sellerCount=new Set(items.map(x=>sellerKeyOf(x.product))).size||1;
+    const shipping=chargePerSeller*sellerCount;if(!Number.isSafeInteger(shipping))throw new ValidationError('Delivery charge exceeds the supported calculation range.');
     let coupon={amount:0,code:''};const couponCode=String(input.coupon_code||'').trim().toUpperCase();
     if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);coupon=couponAmount(row,subtotal);}
     let customerId=null;
@@ -290,7 +295,8 @@ async function createOrder(input,options={}){
     let allocatedCod=0;
     for(let index=0;index<subOrders.length;index++){
       const subOrder=subOrders[index];
-      let subOrderCodDue=subtotal>0?Number((BigInt(subOrder.customerSubtotalPaisa)*BigInt(total))/BigInt(subtotal)):0;
+      // Each seller's parcel carries that seller's own delivery charge; the discount is shared by product value.
+      let subOrderCodDue=subtotal>0?Number((BigInt(subOrder.customerSubtotalPaisa)*BigInt(subtotal-discount))/BigInt(subtotal))+chargePerSeller:0;
       if(index===subOrders.length-1&&vendorSubtotal===subtotal)subOrderCodDue=total-allocatedCod;
       allocatedCod+=subOrderCodDue;
       const vendorOrderNo=`${invoice}-${subOrder.vendorId}`;

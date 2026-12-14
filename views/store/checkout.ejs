@@ -205,7 +205,7 @@
                 <strong>৳<span id="ckSubtotal"><%= Number(cartSubtotal).toLocaleString('en-IN') %></span></strong>
               </div>
               <div class="d-flex justify-content-between py-1 small">
-                <span><%= L('Delivery charge:', 'ডেলিভারি চার্জ:') %></span>
+                <span><%= L('Delivery charge:', 'ডেলিভারি চার্জ:') %> <small class="text-muted" id="ckSellerNote"></small></span>
                 <strong>৳<span id="ckShipVal"><%= siteSettings.inside_dhaka_charge || 60 %></span></strong>
               </div>
               <div class="d-flex justify-content-between py-1 small text-danger">
@@ -285,6 +285,8 @@
   var baseSubtotal = <%= Number(cartSubtotal || 0) %>;
   var currentDiscount = <%= Number(appliedCoupon ? appliedCoupon.discount : 0) %>;
   var freeShippingMin = <%= Number(siteSettings.free_shipping_min || 0) %>;
+  var sellerOf = <%- JSON.stringify(typeof sellerOf !== 'undefined' ? sellerOf : {}).replace(/</g, '\\u003c') %>;
+  var sellerCountNow = <%= Number(typeof sellerCount !== 'undefined' ? sellerCount : 1) %>;
   var canonicalMysqlCheckout = <%= canonicalMysqlCheckout ? 'true' : 'false' %>;
   var checkoutIsEn = <%= checkoutEnglish ? 'true' : 'false' %>;
   var walletBalancePaisa = <%= wallet ? Number(wallet.balancePaisa) : 0 %>;
@@ -295,7 +297,11 @@
     if (!sel) return;
     var opt = sel.options[sel.selectedIndex];
     var ship = Number(opt.getAttribute('data-charge') || (canonicalMysqlCheckout ? 0 : 60));
+    // Every seller ships its own parcel, so the charge is counted once per seller.
+    ship = ship * Math.max(1, sellerCountNow);
     if (freeShippingMin > 0 && baseSubtotal >= freeShippingMin) ship = 0;
+    var sellerNote = document.getElementById('ckSellerNote');
+    if (sellerNote) sellerNote.textContent = sellerCountNow > 1 ? (checkoutIsEn ? '(' + sellerCountNow + ' sellers, ৳' + (ship / sellerCountNow) + ' each)' : '(' + sellerCountNow + ' জন বিক্রেতা, প্রতিজনের ৳' + (ship / sellerCountNow) + ')') : '';
     document.getElementById('ckSubtotal').textContent = baseSubtotal.toLocaleString('en-IN');
     document.getElementById('ckShipVal').textContent = ship;
     document.getElementById('ckDiscVal').textContent = currentDiscount;
@@ -324,6 +330,9 @@
       return;
     }
     baseSubtotal = Number(state.cartSubtotal || 0);
+    var sellersLeft = {};
+    state.cart.forEach(function(it) { sellersLeft[sellerOf[String(it.product_id)] || 'own'] = 1; });
+    sellerCountNow = Math.max(1, Object.keys(sellersLeft).length);
     if (typeof state.discount === 'number') {
       currentDiscount = state.discount;
     }
