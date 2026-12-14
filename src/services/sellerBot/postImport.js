@@ -4,7 +4,8 @@
  * MR.TUMI AI Manager: turns the seller's own Facebook Page posts into draft products.
  *
  * Safe by default:
- *  - It runs only when the seller presses the button. New posts are never imported by themselves.
+ *  - It runs when the seller presses the button, and by itself every few minutes for posts made after the seller's
+ *    auto_import_since (switched on by default, the seller can switch it off). The automatic run never reads older posts.
  *  - A post becomes a draft that only the seller sees. Category and stock are left for the seller.
  *  - When the seller submits the draft, the product waits for MR.TUMI admin approval like any new product.
  *  - The bot's own posts (website products it posted) and posts read before are skipped.
@@ -301,9 +302,11 @@ function isOurProductPost(post, host) {
  * Reads the Page's newest posts and saves new drafts. Returns a summary:
  * { made, skipped: { mine, before, noPrice, noPhoto, notProduct }, problem }.
  */
-async function importFromPage(vendorId, deps = {}) {
+/** `since` (a Date) makes it the automatic run: only posts made after it are read, the rest are left for the button. */
+async function importFromPage(vendorId, deps = {}, { since = null } = {}) {
   const d = withDeps(deps);
-  const result = { made: 0, skipped: { mine: 0, before: 0, noPrice: 0, noPhoto: 0, notProduct: 0 }, more: false, problem: '' };
+  const auto = since instanceof Date && !Number.isNaN(since.getTime());
+  const result = { made: 0, skipped: { mine: 0, before: 0, noPrice: 0, noPhoto: 0, notProduct: 0, older: 0 }, more: false, problem: '', auto };
   const employee = await d.repo.getWorkingEmployee(vendorId);
   if (!employee || employee.connection_status !== 'connected' || !employee.token) return { ...result, problem: 'not-connected' };
   if (!(await d.repo.startImport(vendorId, STALE_RUN_MINUTES))) return { ...result, problem: 'busy' };
@@ -313,6 +316,10 @@ async function importFromPage(vendorId, deps = {}) {
     const [botPosts, seen] = await Promise.all([d.repo.botPostIds(vendorId, ids), d.repo.importedPostIds(vendorId, ids)]);
     const host = siteHost(d.origin);
     for (const post of posts) {
+      if (auto) {
+        const at = new Date(String(post.created_time || '').replace(/\+0000$/, 'Z'));
+        if (Number.isNaN(at.getTime()) || at <= since) { result.skipped.older += 1; continue; }
+      }
       if (botPosts.has(post.id) || isOurProductPost(post, host)) { result.skipped.mine += 1; continue; }
       if (seen.has(post.id)) { result.skipped.before += 1; continue; }
       if (!post.photos.length) { result.skipped.noPhoto += 1; continue; }
@@ -331,7 +338,8 @@ async function importFromPage(vendorId, deps = {}) {
       });
       if (saved) result.made += 1; else result.skipped.before += 1;
     }
-    await d.repo.finishImport(vendorId, 'done', result);
+    // An automatic check that found nothing new keeps the seller's last result on screen.
+    await d.repo.finishImport(vendorId, 'done', auto && !result.made ? undefined : result);
     return result;
   } catch (error) {
     if (error.tokenBroken) await Promise.resolve(d.repo.markBroken(vendorId)).catch(() => {});

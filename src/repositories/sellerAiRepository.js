@@ -71,7 +71,7 @@ async function pageOwner(pageId) {
 
 async function connectPage(vendorId, page, { method = 'own_app', appId = null, appSecret = '' } = {}) {
   await db().execute(`UPDATE seller_ai_employees SET page_id=?, page_name=?, page_url=?, page_token=?, ig_user_id=?, connection_status='connected',
-      connect_method=?, own_app_id=?, own_app_secret=?, poll_since=NOW(), inbox_since=NOW(), inbox_problem='', study_status='waiting', bot_mode='shadow', shadow_until=DATE_ADD(NOW(), INTERVAL 3 DAY), exam_passed_at=NULL WHERE vendor_id=?`,
+      connect_method=?, own_app_id=?, own_app_secret=?, poll_since=NOW(), inbox_since=NOW(), auto_import_since=NOW(), inbox_problem='', study_status='waiting', bot_mode='shadow', shadow_until=DATE_ADD(NOW(), INTERVAL 3 DAY), exam_passed_at=NULL WHERE vendor_id=?`,
   [page.id, page.name, page.link || '', encryptProviderToken(page.token), page.igUserId || null, method === 'login' ? 'login' : 'own_app',
     method === 'login' ? null : appId, method === 'login' || !appSecret ? null : encryptProviderToken(appSecret), vendorId]);
 }
@@ -333,8 +333,11 @@ async function startImport(vendorId, staleMinutes = 15) {
     WHERE vendor_id=? AND (import_status<>'running' OR import_started_at IS NULL OR import_started_at < DATE_SUB(NOW(), INTERVAL ? MINUTE))`, [vendorId, Math.max(1, Number(staleMinutes) || 15)]);
   return Number(result.affectedRows) === 1;
 }
+/** Without a summary the last result stays as it was. */
 async function finishImport(vendorId, status, summary) {
-  await db().execute('UPDATE seller_ai_employees SET import_status=?, import_result_json=? WHERE vendor_id=?', [status === 'failed' ? 'failed' : 'done', JSON.stringify(summary || {}), vendorId]);
+  const done = status === 'failed' ? 'failed' : 'done';
+  if (summary === undefined) await db().execute('UPDATE seller_ai_employees SET import_status=? WHERE vendor_id=?', [done, vendorId]);
+  else await db().execute('UPDATE seller_ai_employees SET import_status=?, import_result_json=? WHERE vendor_id=?', [done, JSON.stringify(summary || {}), vendorId]);
 }
 async function idSet(sql, vendorId, ids) {
   const list = [...new Set((ids || []).map((x) => String(x)).filter(Boolean))].slice(0, 200);
@@ -384,6 +387,19 @@ async function dismissImport(vendorId, importId) {
   const result = await db().execute("UPDATE seller_ai_imports SET status='dismissed' WHERE id=? AND vendor_id=? AND status='draft'", [importId, vendorId]);
   return Number(result.affectedRows) === 1;
 }
+/** Sellers whose new Page posts are read by themselves, at most once every `everyMinutes`. */
+async function dueForAutoImport(limit = 3, everyMinutes = 5) {
+  return db().queryAll(`SELECT e.vendor_id, e.auto_import_since, e.connect_method FROM seller_ai_employees e JOIN vendors v ON v.id=e.vendor_id
+    WHERE e.connection_status='connected' AND e.auto_import=1 AND e.auto_import_since IS NOT NULL AND e.admin_blocked=0
+      AND v.status=1 AND v.lifecycle_status IN ('pending','active','action_required')
+      AND (e.import_started_at IS NULL OR e.import_started_at < DATE_SUB(NOW(), INTERVAL ? MINUTE))
+    ORDER BY e.import_started_at IS NULL DESC, e.import_started_at LIMIT ${Math.min(Number(limit) || 3, 20)}`, [Math.max(1, Number(everyMinutes) || 5)]);
+}
+/** Switching it back on starts from now, so posts made while it was off are left for the button. */
+async function setAutoImport(vendorId, on) {
+  if (on) await db().execute('UPDATE seller_ai_employees SET auto_import_since=IF(auto_import=0 OR auto_import_since IS NULL, NOW(), auto_import_since), auto_import=1 WHERE vendor_id=?', [vendorId]);
+  else await db().execute('UPDATE seller_ai_employees SET auto_import=0 WHERE vendor_id=?', [vendorId]);
+}
 /** The post's other photos, shown under the main one. Only on the seller's own product while it waits for approval. */
 async function setImportGallery(vendorId, productId, photos) {
   const list = (photos || []).filter((p) => /^\/uploads\/custom\/[\w.-]+$/.test(String(p))).slice(0, 10);
@@ -397,6 +413,6 @@ module.exports = {
   recordEvent, finishEvent, isBotReply, findEvent, getEvent, resolveEvent, openQuestions, recentEvents,
   adminList, adminSetBlocked,
   postForProduct, productForPost, savePost, getPost, updatePost, listPosts, siteFacts,
-  startImport, finishImport, botPostIds, importedPostIds, saveImport, listImports, getImport, claimImport, releaseImport, finishSubmit, dismissImport, setImportGallery,
+  startImport, finishImport, botPostIds, importedPostIds, saveImport, listImports, getImport, claimImport, releaseImport, finishSubmit, dismissImport, setImportGallery, dueForAutoImport, setAutoImport,
   markInboxPolled, getChat, saveChat, purgeOld, minPrices, listMinPriceProducts, setMinPrice, createBargainCoupon, createCheckoutLink, openCheckoutLink, hashToken,
 };
