@@ -376,7 +376,7 @@ function normalizeProductEditInput(input, productId = null) {
     nameBn: cleanText(input.name_bn, 255, 'Bangla product name', true),
     nameEn: cleanText(input.name_en, 255, 'English product name'),
     slug: generateSafeProductSlug(input.slug || input.name_bn, input.name_en, input.sku, productId),
-    type: cleanText(input.product_type || 'grocery', 32, 'Product type', true),
+    type: input.product_type ? cleanText(input.product_type, 32, 'Product type', true) : '',
     categoryId: positiveId(input.category_id, 'Category'),
     subcategoryId: input.subcategory_id ? positiveId(input.subcategory_id, 'Subcategory') : null,
     childcategoryId: input.childcategory_id ? positiveId(input.childcategory_id, 'Child category') : null,
@@ -430,7 +430,7 @@ async function updateProduct(idInput, input, actor = {}) {
       await tx.execute(`UPDATE products SET slug=?,product_type=?,name_bn=?,name_en=?,category_id=?,subcategory_id=?,childcategory_id=?,brand_id=?,regular_price_paisa=?,
         sale_price_paisa=?,cost_price_paisa=?,wholesale_price_paisa=?,wholesale_min_qty=?,low_stock_threshold=?,unit_label=?,image_url=?,
         short_desc_bn=?,short_desc_en=?,description_bn=?,description_en=? WHERE id=?`,
-        [product.slug,product.type,product.nameBn,product.nameEn,product.categoryId,product.subcategoryId,product.childcategoryId,product.brandId,product.regular,product.sale,
+        [product.slug,product.type||before.product_type||'grocery',product.nameBn,product.nameEn,product.categoryId,product.subcategoryId,product.childcategoryId,product.brandId,product.regular,product.sale,
           product.cost,product.wholesale,product.minQty,product.threshold,product.unit,product.image,product.shortBn,product.shortEn,
           product.descriptionBn,product.descriptionEn,id]);
       if (product.returnable !== undefined) await tx.execute('UPDATE products SET is_returnable=? WHERE id=?', [product.returnable, id]);
@@ -456,7 +456,7 @@ async function updateProduct(idInput, input, actor = {}) {
     if (sqlite.get('SELECT id FROM products WHERE slug=? AND id<>?', product.slug, id)) throw new AppError('DUPLICATE_PRODUCT_SLUG', 'Product slug is already in use.', 409);
     sqlite.run(`UPDATE products SET slug=?,product_type=?,name=?,name_en=?,category_id=?,subcategory_id=?,childcategory_id=?,brand_id=?,old_price=?,new_price=?,purchase_price=?,
       wholesale_price=?,wholesale_min_qty=?,low_stock_threshold=?,unit=?,image=?,short_desc=?,short_desc_en=?,description=?,description_en=? WHERE id=?`,
-      product.slug,product.type,product.nameBn,product.nameEn,product.categoryId,product.subcategoryId,product.childcategoryId,product.brandId,product.regular/100,product.sale/100,
+      product.slug,product.type||before.product_type||'grocery',product.nameBn,product.nameEn,product.categoryId,product.subcategoryId,product.childcategoryId,product.brandId,product.regular/100,product.sale/100,
       product.cost/100,product.wholesale/100,product.minQty,product.threshold,product.unit,product.image,product.shortBn,product.shortEn,
       product.descriptionBn,product.descriptionEn,id);
     sqlite.run(`INSERT INTO audit_logs (actor_type,actor_id,action,entity_type,entity_id,before_json,after_json,ip_address,user_agent)
