@@ -216,6 +216,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   });
 
   test('reseller earning on our own product follows the units that are kept', async () => {
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('d7_default_return_days','30') ON DUPLICATE KEY UPDATE setting_value='30'");
     await noSaleFee();
     const partly = await makeOrder({ reseller: true });
     await deliver(partly);

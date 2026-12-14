@@ -95,7 +95,7 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
 
   test('only delivered, paid, past-window, never-returned orders earn a bonus', async () => {
     const { leader, member } = await teamOf(20);
-    const early = await order(member.id, { daysAgo: 1 });
+    const early = await order(member.id, { daysAgo: 0 });
     const unpaid = await order(member.id, { paid: false });
     const returned = await order(member.id);
     await claim(returned);

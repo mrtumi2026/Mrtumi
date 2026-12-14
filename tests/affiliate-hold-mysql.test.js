@@ -68,7 +68,7 @@ describe('Affiliate hold and release', { skip: !MYSQL_HOST }, () => {
   });
 
   test('it becomes available only after the return window and the wallet figures show it', async () => {
-    await db.execute('INSERT INTO reseller_commerce_settings (id,return_window_days) VALUES (1,7) ON DUPLICATE KEY UPDATE return_window_days = 7');
+    await db.execute("INSERT INTO settings(setting_key,setting_value) VALUES('d7_default_return_days','7') ON DUPLICATE KEY UPDATE setting_value='7'");
     const a = await affiliate(); const o = await placed(a);
     await svc.creditOrderAffiliateCommission(o);
     await aging(o, 3);

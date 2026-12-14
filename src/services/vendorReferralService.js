@@ -10,7 +10,7 @@ const mysql = require('../db/mysqlPool');
 
 const DEFAULT_BONUS_PAISA = 10000; // ৳100 each
 const DEFAULT_WINDOW_DAYS = 30;
-const DEFAULT_RETURN_WINDOW_DAYS = 7;
+const DEFAULT_RETURN_WINDOW_DAYS = 1;
 const defaultClient = (client) => client || mysql.createQueryClient(mysql.getPool());
 const localPhone = (value) => String(value || '').replace(/\D/g, '').slice(-10);
 
@@ -29,8 +29,7 @@ async function getSettings(client = null) {
 }
 
 async function getReturnWindowDays(client) {
-  const row = await client.queryOne('SELECT return_window_days FROM reseller_commerce_settings WHERE id = 1 LIMIT 1').catch(() => null);
-  return row && Number(row.return_window_days) >= 0 ? Number(row.return_window_days) : DEFAULT_RETURN_WINDOW_DAYS;
+  return require('./returnWindow').getBuyerReturnDays(client);
 }
 
 async function knownIdentity(client, vendorId) {

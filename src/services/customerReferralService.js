@@ -12,7 +12,7 @@ const mysql = require('../db/mysqlPool');
 
 const DEFAULT_THRESHOLD_PAISA = 200000; // ৳2000
 const DEFAULT_REWARD_PAISA = 5000; // ৳50 each
-const DEFAULT_RETURN_WINDOW_DAYS = 7;
+const DEFAULT_RETURN_WINDOW_DAYS = 1;
 const BONUS_TX = 'referral_bonus';
 
 const localPhone = (value) => String(value || '').replace(/\D/g, '').slice(-10);
@@ -34,8 +34,7 @@ async function getSettings(client = null) {
 }
 
 async function getReturnWindowDays(client) {
-  const row = await client.queryOne('SELECT return_window_days FROM reseller_commerce_settings WHERE id = 1 LIMIT 1').catch(() => null);
-  return row && Number(row.return_window_days) >= 0 ? Number(row.return_window_days) : DEFAULT_RETURN_WINDOW_DAYS;
+  return require('./returnWindow').getBuyerReturnDays(client);
 }
 
 // Every phone number and IP this person is known by. Used to catch a person ordering for themselves.

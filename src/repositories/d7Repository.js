@@ -48,10 +48,13 @@ async function requestReturn(customerId, orderId, input={}){
       // Goods that cannot be returned are checked in front of the delivery person.
       throw new ConflictError('এই পণ্যে রিটার্ন নেই; ডেলিভারির সময় দেখে নিতে হয়।');
     }
-    if(claim==='standard'){
-      const days=Number(await setting('d7_default_return_days','7'));
+    // Every return claim, a change of mind or a wrong/damaged/expired/missing item, must come within the same window (default 24 hours).
+    if(claim!=='refusal'){
+      const days=Number(await setting('d7_default_return_days','1'));
       const elapsed=(Date.now()-new Date(delivered?.created_at||order.created_at).getTime())/86400000;
-      if(elapsed<0||elapsed>days)throw new ConflictError(`Standard returns are limited to ${days} days after delivery.`);
+      if(elapsed<0||elapsed>days)throw new ConflictError(days===1?'Returns must be requested within 24 hours of delivery.':`Returns must be requested within ${days} days of delivery.`);
+    }
+    if(claim==='standard'){
       for(const row of lines){
         // A category rule is optional: it can close a whole category or give it a shorter window.
         const policy=await tx.queryOne('SELECT eligible,window_days FROM return_category_policies WHERE category_id=?',[row.category_id]);

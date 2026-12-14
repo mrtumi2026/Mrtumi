@@ -273,8 +273,8 @@ async function releaseOwnProductEarningsTx(tx, days, actor = {}) {
 async function releaseWaitDays(commerceDays) {
   const row = await mysql.createQueryClient(mysql.getPool())
     .queryOne("SELECT setting_value FROM settings WHERE setting_key='d7_default_return_days'");
-  const buyerDays = Number(row?.setting_value ?? 7);
-  return Math.max(Number(commerceDays) || 0, Number.isInteger(buyerDays) && buyerDays > 0 ? buyerDays : 7);
+  const buyerDays = Number(row?.setting_value ?? 1);
+  return Math.max(Number(commerceDays) || 0, Number.isInteger(buyerDays) && buyerDays > 0 ? buyerDays : 1);
 }
 
 // The buyer's clock starts when the whole order is delivered, which can be later than one
