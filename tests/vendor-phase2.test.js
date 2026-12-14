@@ -35,7 +35,7 @@ test('admin phone override, tier controls and approved-product edit review are e
   const repository=fs.readFileSync(path.join(root,'src/repositories/vendorOnboardingRepository.js'),'utf8');
   assert.match(repository,/vendor\.phone\.admin_verified/);assert.match(repository,/identity_verified_at/);assert.match(repository,/vendor\.trust_level\.changed/);
   const portal=fs.readFileSync(path.join(root,'src/repositories/vendorPortalRepository.js'),'utf8');
-  assert.match(portal,/approval\.trust_level==='trusted'\?'approved':'pending'/);// Owner rule: any content edit to a product is reviewed again, whatever the vendor's trust level.
+  assert.match(portal,/approval\.trust_level==='trusted'&&!forceReview\?'approved':'pending'/);// Owner rule: any content edit to a product is reviewed again, whatever the vendor's trust level.
   assert.match(portal,/reviewRequired=existing\.approval_status==='rejected'\|\|edited;/);
 });
 

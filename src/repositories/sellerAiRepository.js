@@ -36,7 +36,7 @@ function parseJson(value) {
 function shape(row) {
   if (!row) return null;
   const { page_token: token, own_app_secret: secret, ...rest } = row;
-  return { ...rest, study_summary: parseJson(row.study_summary_json), exam: parseJson(row.exam_json), has_token: Boolean(token) };
+  return { ...rest, study_summary: parseJson(row.study_summary_json), exam: parseJson(row.exam_json), import_result: parseJson(row.import_result_json), has_token: Boolean(token) };
 }
 
 /** Called at seller registration and on first visit: every seller gets one employee. */
@@ -326,11 +326,77 @@ async function siteFacts(settings = {}) {
   return { inside: Number(settings.inside_dhaka_charge || 0), outside: Number(settings.outside_dhaka_charge || 0), paymentMethods: [...new Set(names)] };
 }
 
+// ── Products read from the seller's Facebook posts (drafts only the seller sees) ──
+/** Claims the import for this seller. False while another import is running (a stuck one is taken over after `staleMinutes`). */
+async function startImport(vendorId, staleMinutes = 15) {
+  const result = await db().execute(`UPDATE seller_ai_employees SET import_status='running', import_started_at=NOW()
+    WHERE vendor_id=? AND (import_status<>'running' OR import_started_at IS NULL OR import_started_at < DATE_SUB(NOW(), INTERVAL ? MINUTE))`, [vendorId, Math.max(1, Number(staleMinutes) || 15)]);
+  return Number(result.affectedRows) === 1;
+}
+async function finishImport(vendorId, status, summary) {
+  await db().execute('UPDATE seller_ai_employees SET import_status=?, import_result_json=? WHERE vendor_id=?', [status === 'failed' ? 'failed' : 'done', JSON.stringify(summary || {}), vendorId]);
+}
+async function idSet(sql, vendorId, ids) {
+  const list = [...new Set((ids || []).map((x) => String(x)).filter(Boolean))].slice(0, 200);
+  if (!list.length) return new Set();
+  const rows = await db().queryAll(`${sql} AND fb_post_id IN (${list.map(() => '?').join(',')})`, [vendorId, ...list]);
+  return new Set(rows.map((r) => String(r.fb_post_id)));
+}
+/** Posts the AI Manager itself made from website products. */
+const botPostIds = (vendorId, ids) => idSet('SELECT fb_post_id FROM seller_ai_posts WHERE vendor_id=?', vendorId, ids);
+/** Posts read before, whatever became of them (a dismissed post is not brought back). */
+const importedPostIds = (vendorId, ids) => idSet('SELECT fb_post_id FROM seller_ai_imports WHERE vendor_id=?', vendorId, ids);
+const fbTime = (value) => { const t = new Date(String(value || '').replace(/\+0000$/, 'Z')); return Number.isNaN(t.getTime()) ? null : t.toISOString().slice(0, 19).replace('T', ' '); };
+/** Saves one draft. Returns its id, or 0 when the post was already saved. */
+async function saveImport(vendorId, { fbPostId, postText = '', postUrl = '', postedAt = null, draft = {}, photos = [], readBy = 'rules' }) {
+  const result = await db().execute(`INSERT IGNORE INTO seller_ai_imports (vendor_id, fb_post_id, status, post_text, post_url, posted_at, draft_json, photos_json, read_by)
+    VALUES (?,?,'draft',?,?,?,?,?,?)`, [vendorId, String(fbPostId).slice(0, 120), String(postText).slice(0, 5000), String(postUrl).slice(0, 300), fbTime(postedAt),
+    JSON.stringify(draft || {}), JSON.stringify((photos || []).slice(0, 10)), readBy === 'ai' ? 'ai' : 'rules']);
+  return Number(result.affectedRows) === 1 ? Number(result.insertId) : 0;
+}
+function shapeImport(row) {
+  if (!row) return null;
+  const { draft_json: draft, photos_json: photos, ...rest } = row;
+  const list = parseJson(photos);
+  return { ...rest, draft: parseJson(draft) || {}, photos: Array.isArray(list) ? list.filter((p) => /^\/uploads\/custom\/[\w.-]+$/.test(String(p))) : [] };
+}
+async function listImports(vendorId, limit = 30) {
+  const rows = await db().queryAll(`SELECT i.id, i.fb_post_id, i.status, i.post_url, i.posted_at, i.draft_json, i.photos_json, i.read_by, i.product_id, i.created_at, p.approval_status
+    FROM seller_ai_imports i LEFT JOIN products p ON p.id=i.product_id WHERE i.vendor_id=? AND i.status IN ('draft','submitting','submitted') ORDER BY i.id DESC LIMIT ${Math.min(Number(limit) || 30, 100)}`, [vendorId]);
+  return rows.map(shapeImport);
+}
+async function getImport(vendorId, importId) {
+  return shapeImport(await db().queryOne('SELECT * FROM seller_ai_imports WHERE id=? AND vendor_id=?', [importId, vendorId]));
+}
+/** One submit at a time: a double click cannot make two products. A submit cut off midway is freed after 10 minutes. */
+async function claimImport(vendorId, importId) {
+  const result = await db().execute(`UPDATE seller_ai_imports SET status='submitting' WHERE id=? AND vendor_id=?
+    AND (status='draft' OR (status='submitting' AND updated_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)))`, [importId, vendorId]);
+  return Number(result.affectedRows) === 1;
+}
+async function releaseImport(vendorId, importId) {
+  await db().execute("UPDATE seller_ai_imports SET status='draft' WHERE id=? AND vendor_id=? AND status='submitting'", [importId, vendorId]);
+}
+async function finishSubmit(vendorId, importId, productId) {
+  await db().execute("UPDATE seller_ai_imports SET status='submitted', product_id=? WHERE id=? AND vendor_id=? AND status='submitting'", [productId, importId, vendorId]);
+}
+async function dismissImport(vendorId, importId) {
+  const result = await db().execute("UPDATE seller_ai_imports SET status='dismissed' WHERE id=? AND vendor_id=? AND status='draft'", [importId, vendorId]);
+  return Number(result.affectedRows) === 1;
+}
+/** The post's other photos, shown under the main one. Only on the seller's own product while it waits for approval. */
+async function setImportGallery(vendorId, productId, photos) {
+  const list = (photos || []).filter((p) => /^\/uploads\/custom\/[\w.-]+$/.test(String(p))).slice(0, 10);
+  if (!list.length) return;
+  await db().execute("UPDATE products SET gallery_json=? WHERE id=? AND vendor_id=? AND approval_status='pending'", [JSON.stringify(list), productId, vendorId]);
+}
+
 module.exports = {
   useClient, cleanSettings, ensureEmployee, getEmployee, getWorkingEmployee, getWorkingEmployeeByPage, pageOwner, connectPage, disconnectPage, markBroken, dueForPolling, markPolled, saveSettings, setSwitch, setMode, setStudy, saveExam,
   listKnowledge, countKnowledge, addKnowledge, replacePageHistory, updateKnowledge, deleteKnowledge, useKnowledge,
   recordEvent, finishEvent, isBotReply, findEvent, getEvent, resolveEvent, openQuestions, recentEvents,
   adminList, adminSetBlocked,
   postForProduct, productForPost, savePost, getPost, updatePost, listPosts, siteFacts,
+  startImport, finishImport, botPostIds, importedPostIds, saveImport, listImports, getImport, claimImport, releaseImport, finishSubmit, dismissImport, setImportGallery,
   markInboxPolled, getChat, saveChat, purgeOld, minPrices, listMinPriceProducts, setMinPrice, createBargainCoupon, createCheckoutLink, openCheckoutLink, hashToken,
 };

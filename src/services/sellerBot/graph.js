@@ -176,6 +176,37 @@ async function recentConversations({ pageId, token, appSecret, fetchImpl, limit 
   }));
 }
 
+const FB_IMAGE_HOST = /(^|\.)fbcdn\.net$/;
+/** Only Facebook's own picture servers, over https. Anything else in a post is ignored. */
+function photoUrl(src) {
+  try { const url = new URL(String(src || '')); return url.protocol === 'https:' && FB_IMAGE_HOST.test(url.hostname) ? url.toString() : ''; } catch (_e) { return ''; }
+}
+function postPhotos(post, max = 10) {
+  const found = [];
+  const take = (a) => { if (a && (a.media_type === 'photo' || a.type === 'photo')) { const u = photoUrl(a.media?.image?.src); if (u && !found.includes(u)) found.push(u); } };
+  for (const a of post.attachments?.data || []) {
+    if (a.media_type === 'album' || a.subattachments) for (const sub of a.subattachments?.data || []) take(sub);
+    else take(a);
+  }
+  if (!found.length && post.full_picture && (post.attachments?.data || []).some((a) => a.media_type === 'photo' || a.media_type === 'album')) { const u = photoUrl(post.full_picture); if (u) found.push(u); }
+  return found.slice(0, max);
+}
+/**
+ * The Page's own newest posts with their photos, for turning them into draft products.
+ * Needs only pages_read_engagement, which the AI Manager already asks for.
+ */
+async function productPosts({ pageId, token, appSecret, fetchImpl, limit = 25 }) {
+  const data = await call(`${pageId}/posts`, {
+    token, appSecret, fetchImpl,
+    params: { fields: 'id,message,created_time,permalink_url,full_picture,attachments{media_type,type,media{image{src}},subattachments.limit(10){media_type,type,media{image{src}}}}', limit: Math.min(50, limit) },
+  });
+  return (data?.data || []).filter((p) => p && p.id).map((p) => {
+    let link = '';
+    try { const u = new URL(String(p.permalink_url || '')); if (u.protocol === 'https:' && /(^|\.)facebook\.com$/.test(u.hostname)) link = u.toString().slice(0, 300); } catch (_e) { link = ''; }
+    return { id: String(p.id).slice(0, 120), message: String(p.message || ''), created_time: p.created_time || '', permalink_url: link, photos: postPhotos(p) };
+  });
+}
+
 /** A reply to a customer who wrote within the last 24 hours (Meta's standard messaging window). */
 async function sendMessage({ pageId, recipientId, token, appSecret, message, fetchImpl }) {
   const data = await call(`${pageId}/messages`, {
@@ -193,4 +224,4 @@ function validSignature(rawBody, header, appSecret) {
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
-module.exports = { VERSION, SCOPES, GraphError, call, loginUrl, exchangeCode, longLivedUserToken, recentComments, recentConversations, sendMessage, listPages, subscribePage, unsubscribePage, publishPost, replyToComment, likeComment, privateReply, fetchHistory, validSignature };
+module.exports = { VERSION, SCOPES, GraphError, call, productPosts, photoUrl, loginUrl, exchangeCode, longLivedUserToken, recentComments, recentConversations, sendMessage, listPages, subscribePage, unsubscribePage, publishPost, replyToComment, likeComment, privateReply, fetchHistory, validSignature };

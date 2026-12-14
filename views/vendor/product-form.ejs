@@ -2,16 +2,24 @@
 <%- include('partials/layout-top', { title: product ? 'Edit Product' : 'Add Product' }) %>
 <% const formDraft = typeof draft !== 'undefined' && draft ? draft : null; %>
 <% const vals = Object.assign({}, product || {}, formDraft || {}); %>
+<% const fromPost = typeof importDraft !== 'undefined' && importDraft ? importDraft : null; %>
 <% const val = (key) => (vals[key] === undefined || vals[key] === null ? '' : vals[key]); %>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <h4 class="fw-bold mb-0"><%= product ? L('Edit product', 'পণ্য সম্পাদনা করুন') : L('Add new product', 'নতুন পণ্য যোগ করুন') %></h4>
+    <h4 class="fw-bold mb-0"><%= fromPost ? L('Product from your Facebook post', 'Facebook পোস্ট থেকে পণ্য') : product ? L('Edit product', 'পণ্য সম্পাদনা করুন') : L('Add new product', 'নতুন পণ্য যোগ করুন') %></h4>
     <p class="text-muted small mb-0"><%= L('Give a correct photo, price and stock information', 'সঠিক ছবি, মূল্য ও স্টক তথ্য প্রদান করুন') %></p>
   </div>
   <a href="/vendor/products" class="btn btn-outline-secondary btn-sm"><%= L('← Back', '← ফিরে যান') %></a>
 </div>
 
+<% if (fromPost) { %>
+  <div class="alert alert-info small" role="note">
+    <%= fromPost.readBy === 'ai' ? L('Your AI Manager read this from your Facebook post with AI help.', 'আপনার এআই ম্যানেজার AI-এর সাহায্যে আপনার Facebook পোস্ট থেকে এটি পড়েছে।') : L('Your AI Manager read this from your Facebook post.', 'আপনার এআই ম্যানেজার আপনার Facebook পোস্ট থেকে এটি পড়েছে।') %>
+    <%= L('Check every field, choose the category and enter the stock. After you submit, MR.TUMI admin checks it before it shows in the shop.', 'প্রতিটি ঘর মিলিয়ে দেখুন, ক্যাটাগরি বেছে নিন আর স্টক লিখুন। জমা দেওয়ার পর MR.TUMI অ্যাডমিন যাচাই করলে তবেই দোকানে দেখাবে।') %>
+    <% if (fromPost.postUrl) { %><a href="<%= fromPost.postUrl %>" target="_blank" rel="noopener noreferrer"><%= L('Open the post', 'পোস্টটি দেখুন') %></a><% } %>
+  </div>
+<% } %>
 <% if (product && product.approval_status === 'approved') { %>
   <div class="alert alert-info small" role="note"><%= L('If you change the name, photo, price, description, category, brand, unit or a variant, the admin checks the product again. It stays hidden from the shop until approved. Stock changes do not need approval.', 'নাম, ছবি, দাম, বিবরণ, ক্যাটাগরি, ব্র্যান্ড, একক বা ভ্যারিয়েন্ট বদলালে অ্যাডমিন পণ্যটি আবার যাচাই করবেন। অনুমোদন না হওয়া পর্যন্ত পণ্যটি দোকানে দেখা যাবে না। স্টক বদলাতে অনুমোদন লাগে না।') %></div>
 <% } else if (product && product.approval_status === 'pending') { %>
@@ -19,7 +27,7 @@
 <% } %>
 
 <% if (typeof formError !== 'undefined' && formError) { %>
-  <div class="alert alert-danger" role="alert"><%= formError %> <%= L('Choose the photo again if you had selected one.', 'ছবি বেছে থাকলে আবার বেছে নিন।') %></div>
+  <div class="alert alert-danger" role="alert"><%= formError %><% if (!fromPost) { %> <%= L('Choose the photo again if you had selected one.', 'ছবি বেছে থাকলে আবার বেছে নিন।') %><% } %></div>
 <% } %>
 
 <link rel="stylesheet" href="/shared/css/mt-sell.css?v=<%= locals.assetV || '' %>">
@@ -35,7 +43,7 @@
   <div class="form-text"><%= L('Applies to new sales only. If a service breaks inside the period and you do not replace it in time, your account is flagged and you cannot sell.', 'শুধু নতুন বিক্রিতে প্রযোজ্য। সময়ের মধ্যে সার্ভিস নষ্ট হলে ও সময়মতো না বদলালে আপনার অ্যাকাউন্ট ফ্ল্যাগ হবে এবং বিক্রি বন্ধ থাকবে।') %></div>
 </div></div>
 <% } %>
-<form action="<%= product ? ('/vendor/products/edit/' + product.id) : '/vendor/products/create' %>" method="POST" enctype="multipart/form-data" class="tbl-card p-4">
+<form action="<%= fromPost ? fromPost.action : product ? ('/vendor/products/edit/' + product.id) : '/vendor/products/create' %>" method="POST" enctype="<%= fromPost ? 'application/x-www-form-urlencoded' : 'multipart/form-data' %>" class="tbl-card p-4">
   <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
   <div class="row g-3">
     <div class="col-md-6">
@@ -49,7 +57,8 @@
     </div>
     <div class="col-md-3">
       <label class="form-label fw-semibold small"><%= L('Category *', 'ক্যাটাগরি *') %></label>
-      <select name="category_id" class="form-select">
+      <select name="category_id" class="form-select"<%= fromPost ? ' required' : '' %>>
+        <% if (fromPost) { %><option value=""><%= L('Choose', 'বেছে নিন') %></option><% } %>
         <% categories.forEach(function(c) { %>
           <option value="<%= c.id %>" <%= String(val('category_id')) === String(c.id) ? 'selected' : '' %>><%= c.name %></option>
         <% }) %>
@@ -119,10 +128,27 @@
         <option value="0" <%= returnValue === '0' ? 'selected' : '' %>><%= L('Not returnable', 'ফেরতযোগ্য নয়') %></option>
       </select>
     </div>
+    <% if (fromPost) { %>
+    <div class="col-12">
+      <fieldset>
+        <legend class="form-label fw-semibold small"><%= L('Main photo (the others show under it)', 'মূল ছবি (বাকিগুলো এর নিচে দেখাবে)') %></legend>
+        <div class="d-flex flex-wrap gap-2">
+          <% fromPost.photos.forEach(function (photo, i) { %>
+            <label class="border rounded p-1 text-center" style="cursor:pointer">
+              <img src="<%= photo %>" alt="<%= L('Photo', 'ছবি') %> <%= i + 1 %>" width="96" height="96" style="object-fit:cover;display:block" loading="lazy">
+              <input type="radio" name="main_photo" value="<%= photo %>" <%= (fromPost.main || fromPost.photos[0]) === photo ? 'checked' : '' %>>
+            </label>
+          <% }) %>
+        </div>
+        <div class="form-text"><%= L('You can change the photo later from your product list.', 'পরে পণ্য তালিকা থেকে ছবি বদলাতে পারবেন।') %></div>
+      </fieldset>
+    </div>
+    <% } else { %>
     <div class="col-md-6">
       <label class="form-label fw-semibold small"><%= L('Upload product photo', 'পণ্যের ছবি আপলোড') %></label>
       <input type="file" name="image" accept="image/*" class="form-control" />
     </div>
+    <% } %>
 
     <div class="col-12">
       <%- include('../partials/offer-fields', { offer: offerFormValues(product, formDraft), marketPct: typeof vendorMarketPct === 'number' ? vendorMarketPct : 0, priceInput: 'input[name="new_price"]', idPrefix: 'vp-offer', forVendor: true }) %>
@@ -135,12 +161,12 @@
 
     <% if (!product) { %>
       <div class="col-12">
-        <%- include('../partials/sell-options', { unitInput: '#v-unit', stockInput: 'input[name="stock"]' }) %>
+        <%- include('../partials/sell-options', { unitInput: '#v-unit', stockInput: 'input[name="stock"]', noVariantPhotos: Boolean(fromPost) }) %>
       </div>
     <% } %>
 
     <div class="col-12 pt-2">
-      <button type="submit" class="btn btn-forest px-5 py-2 fw-bold"><%= L('✓ Save', '✓ সংরক্ষণ করুন') %></button>
+      <button type="submit" class="btn btn-forest px-5 py-2 fw-bold"><%= fromPost ? L('✓ Submit for approval', '✓ অনুমোদনের জন্য জমা দিন') : L('✓ Save', '✓ সংরক্ষণ করুন') %></button>
     </div>
   </div>
 </form>
