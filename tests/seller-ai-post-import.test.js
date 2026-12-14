@@ -120,7 +120,7 @@ describe('one import run', () => {
   const run = (posts, repo, extra = {}) => postImport.importFromPage(7, {
     repo, graph: { ...graph, productPosts: async () => posts }, ai: null, meta: { appSecret: 's' }, origin: 'https://mrtumi.com',
     fetchImpl: async () => photoResponse(JPEG), uploadDir: () => extra.dir, optimize: () => {}, getSettings: async () => ({}), ...extra.deps,
-  });
+  }, extra.opts);
   const post = (id, message, photos = [photo]) => ({ id, message, created_time: '2026-12-01T10:00:00+0000', permalink_url: '', photos });
 
   test('skips bot posts, posts read before, posts without a price or photo; saves the rest as drafts', async () => {
@@ -131,7 +131,8 @@ describe('one import run', () => {
       post('nophoto', PANJABI, []), post('greet', 'ঈদ মোবারক'), post('new', PANJABI),
     ], repo, { dir });
     assert.equal(result.made, 1);
-    assert.deepEqual(result.skipped, { mine: 2, before: 1, noPrice: 1, noPhoto: 1, notProduct: 0 });
+    assert.deepEqual(result.skipped, { mine: 2, before: 1, noPrice: 1, noPhoto: 1, notProduct: 0, older: 0 });
+    assert.equal(result.auto, false);
     assert.equal(repo.saved[0].fbPostId, 'new');
     assert.equal(repo.saved[0].draft.price, 1250);
     assert.doesNotMatch(repo.saved[0].postText, /01712345678/);
@@ -154,9 +155,55 @@ describe('one import run', () => {
     assert.equal(result.problem, 'busy');
     assert.equal(repo.saved.length, 0);
   });
+  test('the automatic run reads only posts made after it was switched on', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fbimport-'));
+    const repo = fakeRepo();
+    const at = (id, time) => ({ ...post(id, PANJABI), created_time: time });
+    const result = await run([at('before', '2026-12-14T09:59:00+0000'), at('same', '2026-12-14T10:00:00+0000'), at('after', '2026-12-14T10:05:00+0000'), at('notime', '')], repo, { dir, opts: { since: new Date('2026-12-14T10:00:00Z') } });
+    assert.equal(result.auto, true);
+    assert.equal(result.made, 1);
+    assert.equal(result.skipped.older, 3);
+    assert.deepEqual(repo.saved.map((r) => r.fbPostId), ['after']);
+    assert.equal(repo.finished.summary.made, 1);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  test('an automatic run that finds nothing new keeps the seller\'s last result', async () => {
+    const repo = fakeRepo();
+    await run([{ ...post('x', PANJABI), created_time: '2026-12-01T10:00:00+0000' }], repo, { dir: os.tmpdir(), opts: { since: new Date('2026-12-14T10:00:00Z') } });
+    assert.equal(repo.finished.status, 'done');
+    assert.equal(repo.finished.summary, undefined);
+  });
   test('a seller without a connected Page gets nothing', async () => {
     const repo = fakeRepo({ getWorkingEmployee: async () => null });
     assert.equal((await run([post('new', PANJABI)], repo, { dir: os.tmpdir() })).problem, 'not-connected');
+  });
+});
+
+describe('new posts read by themselves', () => {
+  const employee = require('../src/services/sellerBot/employee');
+  const calls = [];
+  const deps = (rows, meta = { appId: 'a', appSecret: 's' }) => ({
+    meta, repo: { dueForAutoImport: async (limit, every) => { calls.push(['due', limit, every]); return rows; } },
+    importFromPage: async (vendorId, _d, opts) => { calls.push(['import', vendorId, opts.since.toISOString()]); return { made: 0 }; },
+  });
+  test('each due seller is read from the time it was switched on', async () => {
+    calls.length = 0;
+    const ran = await employee.autoImportDue(deps([
+      { vendor_id: 4, auto_import_since: '2026-12-14 10:00:00', connect_method: 'own_app' },
+      { vendor_id: 5, auto_import_since: null, connect_method: 'own_app' },
+    ]));
+    assert.equal(ran, 1);
+    assert.deepEqual(calls, [['due', 3, 5], ['import', 4, '2026-12-14T10:00:00.000Z']]);
+  });
+  test('a seller on MR.TUMI\'s app is skipped while that app is not set up', async () => {
+    calls.length = 0;
+    const ran = await employee.autoImportDue(deps([{ vendor_id: 6, auto_import_since: '2026-12-14 10:00:00', connect_method: 'login' }], { appId: '', appSecret: '' }));
+    assert.equal(ran, 0);
+  });
+  test('the regular Page check also runs it, and the admin switch for all sellers stops it', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../src/services/sellerBot/employee.js'), 'utf8');
+    const body = src.slice(src.indexOf('async function pollDue'), src.indexOf('async function autoImportDue'));
+    assert.ok(body.indexOf('allOff(') < body.indexOf('autoImportDue('));
   });
 });
 
@@ -255,6 +302,12 @@ describe('import records in the database', () => {
       const pageHtml = await page.text();
       assert.match(pageHtml, /id="imports"/);
       assert.match(pageHtml, new RegExp(`/vendor/ai-employee/imports/${id}`));
+      assert.equal((await post('/vendor/ai-employee/imports/auto', me, { auto_import: '0' })).headers.get('location'), '/vendor/ai-employee#imports');
+      assert.equal(Number((await repo.getEmployee(vendor)).auto_import), 0);
+      await post('/vendor/ai-employee/imports/auto', me, { auto_import: '1' });
+      assert.equal(Number((await repo.getEmployee(vendor)).auto_import), 1);
+      assert.equal(Number((await repo.getEmployee(trusted)).auto_import), 1);
+      assert.equal((await post('/vendor/ai-employee/imports/auto', { ...me, token: 'bad' }, { auto_import: '0' })).status, 403);
 
       const form = await get(`/vendor/ai-employee/imports/${id}`, me);
       assert.equal(form.status, 200);
@@ -284,6 +337,31 @@ describe('import records in the database', () => {
     } finally {
       await require('../scripts/qa/demo-e2e-cleanup').closeHttpServer(server);
     }
+  });
+
+  test('new posts: due once every few minutes, switched off and back on from now', { skip }, async () => {
+    await db.execute("UPDATE seller_ai_employees SET connection_status='connected', page_id=?, auto_import=1, auto_import_since='2026-01-01 00:00:00', import_status='idle', import_started_at=NULL WHERE vendor_id=?", [`p${suffix}`, vendor]);
+    const dueIds = async () => (await repo.dueForAutoImport(20, 5)).map((r) => Number(r.vendor_id));
+    assert.ok((await dueIds()).includes(vendor));
+    assert.equal(await repo.startImport(vendor), true);
+    await repo.finishImport(vendor, 'done', undefined);
+    assert.equal((await repo.getEmployee(vendor)).import_status, 'done');
+    assert.ok(!(await dueIds()).includes(vendor), 'not again within 5 minutes');
+    await db.execute('UPDATE seller_ai_employees SET import_started_at=NOW() - INTERVAL 6 MINUTE WHERE vendor_id=?', [vendor]);
+    assert.ok((await dueIds()).includes(vendor));
+    await repo.setAutoImport(vendor, false);
+    assert.ok(!(await dueIds()).includes(vendor));
+    await repo.setAutoImport(vendor, true);
+    const age = async () => Number((await db.queryOne('SELECT TIMESTAMPDIFF(SECOND, auto_import_since, NOW()) AS age FROM seller_ai_employees WHERE vendor_id=?', [vendor])).age);
+    assert.equal(Number((await repo.getEmployee(vendor)).auto_import), 1);
+    assert.ok(await age() < 60, 'switched back on: starts from now');
+    await db.execute("UPDATE seller_ai_employees SET auto_import_since='2026-02-02 00:00:00' WHERE vendor_id=?", [vendor]);
+    await repo.setAutoImport(vendor, true);
+    assert.ok(await age() > 86400, 'already on: unchanged');
+    await db.execute('UPDATE vendors SET status=0 WHERE id=?', [vendor]);
+    assert.ok(!(await dueIds()).includes(vendor));
+    await db.execute('UPDATE vendors SET status=1 WHERE id=?', [vendor]);
+    await db.execute("UPDATE seller_ai_employees SET connection_status='not_connected', page_id=NULL WHERE vendor_id=?", [vendor]);
   });
 
   test('a failed submit frees the draft for another try', { skip }, async () => {

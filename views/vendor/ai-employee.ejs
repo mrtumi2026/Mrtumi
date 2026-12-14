@@ -247,15 +247,21 @@
 <% const imp = me.import_result || null; const importRunning = me.import_status === 'running'; %>
 <section class="aie-card" id="imports" aria-labelledby="h-imports">
   <h2 id="h-imports"><%= L('Products from your Facebook posts', 'Facebook পোস্ট থেকে পণ্য') %></h2>
-  <p class="small text-muted mb-2"><%= L('Your AI Manager reads your Page\'s newest posts and makes a draft product from each post that has a photo and a price: name, price, sizes, colours and photos. Nothing goes to the shop by itself: you add the category and stock and submit, then MR.TUMI admin approves it. Posts it made from your website products are skipped.', 'আপনার এআই ম্যানেজার পেজের নতুন পোস্টগুলো পড়ে, যে পোস্টে ছবি আর দাম আছে তা থেকে খসড়া পণ্য বানাবে: নাম, দাম, সাইজ, কালার আর ছবি। নিজে থেকে কিছুই দোকানে যাবে না: আপনি ক্যাটাগরি ও স্টক দিয়ে জমা দেবেন, তারপর MR.TUMI অ্যাডমিন অনুমোদন দেবেন। ওয়েবসাইটের পণ্য থেকে বট যে পোস্ট দিয়েছে, সেগুলো বাদ থাকবে।') %></p>
-  <% if (connected) { %>
+  <p class="small text-muted mb-2"><%= L('Your AI Manager reads your Page\'s posts and makes a draft product from each post that has a photo and a price: name, price, sizes, colours and photos. A new post becomes a draft by itself within a few minutes. Nothing goes to the shop by itself: you add the category and stock and submit, then MR.TUMI admin approves it. Posts it made from your website products are skipped.', 'আপনার এআই ম্যানেজার পেজের পোস্টগুলো পড়ে, যে পোস্টে ছবি আর দাম আছে তা থেকে খসড়া পণ্য বানায়: নাম, দাম, সাইজ, কালার আর ছবি। নতুন পোস্ট দিলে কয়েক মিনিটের মধ্যে নিজে থেকেই খসড়া হয়ে যায়। নিজে থেকে কিছুই দোকানে যাবে না: আপনি ক্যাটাগরি ও স্টক দিয়ে জমা দেবেন, তারপর MR.TUMI অ্যাডমিন অনুমোদন দেবেন। ওয়েবসাইটের পণ্য থেকে বট যে পোস্ট দিয়েছে, সেগুলো বাদ থাকবে।') %></p>
+  <% if (connected) { const autoOn = Number(me.auto_import ?? 1) === 1; %>
+    <form method="POST" action="/vendor/ai-employee/imports/auto" class="mb-2 d-flex align-items-center gap-2 flex-wrap" id="auto-import">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <input type="hidden" name="auto_import" value="<%= autoOn ? '0' : '1' %>" />
+      <span class="aie-pill <%= autoOn ? '' : 'warn' %>"><%= autoOn ? L('New posts: read by themselves', 'নতুন পোস্ট: নিজে থেকে পড়া চালু') : L('New posts: not read by themselves', 'নতুন পোস্ট: নিজে থেকে পড়া বন্ধ') %></span>
+      <button type="submit" class="btn btn-outline-secondary btn-sm"><%= autoOn ? L('Switch off', 'বন্ধ করুন') : L('Switch on', 'চালু করুন') %></button>
+    </form>
     <form method="POST" action="/vendor/ai-employee/imports/fetch" class="mb-2" data-busy>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-      <button type="submit" class="btn btn-forest aie-btn" <%= importRunning ? 'disabled' : '' %>><%= importRunning ? L('Reading your posts…', 'পোস্ট পড়া চলছে…') : L('Read my newest posts', 'আমার নতুন পোস্টগুলো পড়ুন') %></button>
+      <button type="submit" class="btn btn-forest aie-btn" <%= importRunning ? 'disabled' : '' %>><%= importRunning ? L('Reading your posts…', 'পোস্ট পড়া চলছে…') : L('Read my posts now', 'এখনই পোস্টগুলো পড়ুন') %></button>
     </form>
     <% if (importRunning) { %><p class="small mb-2"><%= L('Refresh this page in a minute to see the drafts.', 'এক মিনিট পরে পেজটি রিফ্রেশ করলে খসড়াগুলো দেখবেন।') %></p><% } %>
     <% if (imp && !importRunning) { const sk = imp.skipped || {}; %>
-      <p class="small mb-2"><%= imp.problem ? L('Last time Facebook did not answer. Try again later.', 'গতবার Facebook উত্তর দেয়নি। পরে আবার চেষ্টা করুন।') : L(`Last time: ${n(imp.made || 0)} new draft(s). Skipped ${n(sk.before || 0)} read before, ${n(sk.mine || 0)} posted by the bot, ${n((sk.noPrice || 0) + (sk.notProduct || 0))} without a price, ${n(sk.noPhoto || 0)} without a photo.`, `গতবার: নতুন খসড়া ${n(imp.made || 0)}টি। বাদ: আগে পড়া ${n(sk.before || 0)}টি, বটের পোস্ট ${n(sk.mine || 0)}টি, দাম নেই ${n((sk.noPrice || 0) + (sk.notProduct || 0))}টি, ছবি নেই ${n(sk.noPhoto || 0)}টি।`) %><%= imp.more ? L(' Press again for more.', ' আরও পেতে আবার চাপুন।') : '' %></p>
+      <p class="small mb-2"><%= imp.auto && !imp.problem ? L('Read by itself. ', 'নিজে থেকে পড়া হয়েছে। ') : '' %><%= imp.problem ? L('Last time Facebook did not answer. Try again later.', 'গতবার Facebook উত্তর দেয়নি। পরে আবার চেষ্টা করুন।') : L(`Last time: ${n(imp.made || 0)} new draft(s). Skipped ${n(sk.before || 0)} read before, ${n(sk.mine || 0)} posted by the bot, ${n((sk.noPrice || 0) + (sk.notProduct || 0))} without a price, ${n(sk.noPhoto || 0)} without a photo.`, `গতবার: নতুন খসড়া ${n(imp.made || 0)}টি। বাদ: আগে পড়া ${n(sk.before || 0)}টি, বটের পোস্ট ${n(sk.mine || 0)}টি, দাম নেই ${n((sk.noPrice || 0) + (sk.notProduct || 0))}টি, ছবি নেই ${n(sk.noPhoto || 0)}টি।`) %><%= imp.more ? L(' Press again for more.', ' আরও পেতে আবার চাপুন।') : '' %></p>
     <% } %>
   <% } else { %>
     <p class="small mb-2"><%= L('Connect your Facebook Page first.', 'আগে আপনার ফেসবুক পেজ কানেক্ট করুন।') %></p>

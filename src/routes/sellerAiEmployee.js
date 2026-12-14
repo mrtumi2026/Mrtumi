@@ -277,6 +277,17 @@ router.post('/vendor/ai-employee/imports/fetch', gate, requireCsrf, notStopped, 
   res.redirect('/vendor/ai-employee#imports');
 }));
 
+// New posts read by themselves: on by default, the seller can switch it off. Switching back on starts from now.
+router.post('/vendor/ai-employee/imports/auto', gate, requireCsrf, notStopped, writeLimiter, asyncHandler(async (req, res) => {
+  await repo.ensureEmployee(req.aiVendor.id);
+  const on = String(req.body.auto_import || '') === '1';
+  await repo.setAutoImport(req.aiVendor.id, on);
+  req.flash('success', on
+    ? L(req, 'Your new posts will now become drafts by themselves within a few minutes.', 'এখন থেকে নতুন পোস্ট দিলে কয়েক মিনিটের মধ্যে নিজে থেকেই খসড়া হয়ে যাবে।')
+    : L(req, 'New posts will not be read by themselves. You can still press the button.', 'নতুন পোস্ট আর নিজে থেকে পড়া হবে না। বাটন চেপে পড়াতে পারবেন।'));
+  res.redirect('/vendor/ai-employee#imports');
+}));
+
 /** The product form, opened with what the post said. Category and stock stay empty for the seller. */
 async function importForm(req, res, item, { draft, formError = '', status = 200 } = {}) {
   const sql = require('../db/mysqlPool');

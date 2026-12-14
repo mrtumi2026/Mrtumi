@@ -298,7 +298,26 @@ async function pollDue(deps = {}) {
     if (Number(row.inbox_enabled ?? 1) === 1) await pollInbox(Number(row.vendor_id), deps).catch(() => {});
   }
   if (d.repo.purgeOld) await Promise.resolve(d.repo.purgeOld()).catch(() => {});
+  await autoImportDue(deps).catch((error) => logger.warn('Post auto-import failed', { problem: error.safe ? error.message : 'unexpected' }));
   return due.length;
+}
+
+/** New Page posts become draft products by themselves: a few sellers per pass, each at most once every 5 minutes. */
+async function autoImportDue(deps = {}) {
+  const d = withDeps(deps);
+  if (!d.repo.dueForAutoImport) return 0;
+  const importFromPage = d.importFromPage || require('./postImport').importFromPage;
+  const rows = await d.repo.dueForAutoImport(3, 5);
+  let ran = 0;
+  for (const row of rows) {
+    const since = asDate(row.auto_import_since);
+    if (!since) continue;
+    // A seller connected through MR.TUMI's app needs that app to be set up; the seller's own app works by itself.
+    if (row.connect_method === 'login' && !featureReady(d.meta)) continue;
+    await importFromPage(Number(row.vendor_id), deps, { since }).catch(() => {});
+    ran += 1;
+  }
+  return ran;
 }
 function maybePoll() {
   if (env.db.client !== 'mysql' || env.isTest || process.env.NODE_ENV === 'test') return;
@@ -424,4 +443,4 @@ async function teachAnswer(vendorId, { eventId = null, question = '', answer = '
   return { ok: true, id };
 }
 
-module.exports = { allOff, pollComments, pollInbox, handleMessage, testInbox, makeCheckoutLink, pollDue, maybePoll, startPolling, startExam, markExam, featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };
+module.exports = { allOff, autoImportDue, pollComments, pollInbox, handleMessage, testInbox, makeCheckoutLink, pollDue, maybePoll, startPolling, startExam, markExam, featureReady, runStudy, handleComment, handleWebhook, announceVendorProduct, publishDraft, testChat, teachAnswer, learnFromSeller };
