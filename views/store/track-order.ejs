@@ -34,7 +34,7 @@
 
         <% order.parcels.forEach(function (parcel, index) { %>
           <details class="mtp-parcel" <%= position === 0 ? 'open' : '' %>>
-            <summary><i class="fas fa-truck me-2" aria-hidden="true"></i><%= order.parcels.length > 1 ? tr('Parcel ' + (index + 1), 'পার্সেল ' + fmt.number(index + 1)) : tr('Delivery news', 'ডেলিভারির খবর') %><% if (parcel.stage) { %> · <%= parcel.stage %><% } %></summary>
+            <summary><i class="fas fa-truck me-2" aria-hidden="true"></i><%= order.parcels.length > 1 ? tr('Parcel ' + (index + 1), 'পার্সেল ' + fmt.number(index + 1)) : tr('Delivery news', 'ডেলিভারির খবর') %><% if (order.parcels.length > 1 && parcel.shopName) { %> · <%= parcel.shopName %><% } %><% if (parcel.stage) { %> · <%= parcel.stage %><% } %></summary>
             <% if (parcel.trackingId) { %><p class="small mb-2"><%= parcel.courierName %> · <code><%= parcel.trackingId %></code></p><% } %>
             <%- include('../partials/courier-timeline', { parcel: parcel, showReason: false }) %>
           </details>
