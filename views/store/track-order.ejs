@@ -5,6 +5,7 @@
 
 <main id="mainContent" class="mtp">
   <h1 class="mtp-page-title">📦 <%= t('store.trackHeading') %></h1>
+  <div class="alert alert-warning small"><strong><%= tr('Delivery person with you?', 'ডেলিভারি ম্যান সামনে আছেন?') %></strong> <%= tr('Complain about the product right now.', 'পণ্যে সমস্যা থাকলে এখনই অভিযোগ করুন।') %> <a href="/delivery-complaint"><%= tr('Complain at delivery', 'ডেলিভারির সময় অভিযোগ') %></a></div>
 
   <% if (!signedIn) { %>
     <section class="mtp-card text-center">

@@ -150,7 +150,7 @@
           <% } %>
         </dl>
         <% if (product.is_returnable !== null && product.is_returnable !== undefined) { %>
-          <p class="store-prod-return <%= product.is_returnable ? 'is-yes' : '' %>"><i class="fas <%= product.is_returnable ? 'fa-rotate-left' : 'fa-circle-info' %>" aria-hidden="true"></i> <%= product.is_returnable ? (locale === 'bn' ? 'ফেরতযোগ্য' : 'Returnable') : (locale === 'bn' ? 'রিটার্ন নেই, ডেলিভারির সময় দেখে নিন' : 'No return: check at delivery') %></p>
+          <p class="store-prod-return <%= product.is_returnable ? 'is-yes' : '' %>"><i class="fas <%= product.is_returnable ? 'fa-rotate-left' : 'fa-circle-info' %>" aria-hidden="true"></i> <%= product.is_returnable ? (locale === 'bn' ? 'ত্রুটি থাকলে ২৪ ঘণ্টার মধ্যে ফেরতযোগ্য' : 'Faulty items returnable within 24 hours') : (locale === 'bn' ? 'রিটার্ন নেই: ডেলিভারি ম্যানের সামনে দেখে নিন, সমস্যা থাকলে তখনই অভিযোগ করুন' : 'No return: check in front of the delivery person and complain right then if there is a problem') %></p>
         <% } %>
 
         <!-- Price Block -->

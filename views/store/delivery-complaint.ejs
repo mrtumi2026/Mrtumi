@@ -1,0 +1,72 @@
+<%- include('partials/header', { title: locale === 'en' ? 'Complain at delivery' : 'ডেলিভারির সময় অভিযোগ' }) %>
+<% const tr = (en, bn) => (locale === 'en' ? en : bn); %>
+<link href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>" rel="stylesheet">
+
+<main id="mainContent" class="mtp">
+  <h1 class="mtp-page-title">📦 <%= tr('Complain at delivery', 'ডেলিভারির সময় অভিযোগ') %></h1>
+
+  <section class="mtp-card">
+    <p class="mb-2"><strong><%= tr('Keep the delivery person with you.', 'ডেলিভারি ম্যানকে সামনে রাখুন।') %></strong>
+      <%= tr('If the product does not match its description, is faulty, or has another reasonable problem, send the complaint now and hand it back: no delivery charge. If you return it for any other reason, you pay the delivery charge.', 'পণ্য বিবরণের সাথে না মিললে, ত্রুটি থাকলে বা অন্য কোনো যৌক্তিক সমস্যা থাকলে এখনই অভিযোগ জমা দিয়ে পণ্য ফিরিয়ে দিন, ডেলিভারি চার্জ লাগবে না। অন্য কারণে ফেরত দিলে ডেলিভারি চার্জ দিতে হবে।') %></p>
+    <p class="small text-muted mb-0"><%= tr('Already signed in? Open the order in your account instead.', 'লগইন করা থাকলে অ্যাকাউন্টে অর্ডারটি খুলেও অভিযোগ করতে পারেন।') %> <a href="/customer/account"><%= tr('My account', 'আমার অ্যাকাউন্ট') %></a></p>
+  </section>
+
+  <% if (error) { %><div class="alert alert-danger mt-3" role="alert"><%= error %></div><% } %>
+
+  <% if (step === 'find') { %>
+    <form class="mtp-card mt-3" method="post" action="/delivery-complaint/code">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="form-label" for="dcInvoice"><%= tr('Order number', 'অর্ডার নম্বর') %></label>
+      <input class="form-control mb-3" id="dcInvoice" name="invoice" value="<%= invoice %>" maxlength="60" required autocomplete="off">
+      <label class="form-label" for="dcPhone"><%= tr('Phone number used for the order', 'অর্ডারে দেওয়া ফোন নম্বর') %></label>
+      <input class="form-control mb-3" id="dcPhone" name="phone" value="<%= phone %>" inputmode="tel" maxlength="20" required autocomplete="tel">
+      <button class="btn btn-success w-100" type="submit"><%= tr('Send me a code', 'আমাকে কোড পাঠান') %></button>
+    </form>
+  <% } else if (step === 'code') { %>
+    <form class="mtp-card mt-3" method="post" action="/delivery-complaint/verify">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p><%= tr('We sent a 6-digit code to your phone.', 'আপনার ফোনে ৬ সংখ্যার একটি কোড পাঠানো হয়েছে।') %></p>
+      <label class="form-label" for="dcCode"><%= tr('Code', 'কোড') %></label>
+      <input class="form-control mb-3" id="dcCode" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="one-time-code">
+      <button class="btn btn-success w-100" type="submit"><%= tr('Continue', 'এগিয়ে যান') %></button>
+    </form>
+  <% } else if (step === 'form') { %>
+    <form class="mtp-card mt-3" method="post" action="/delivery-complaint/submit" id="dcForm">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p class="mb-2"><strong><%= tr('Order', 'অর্ডার') %> <%= order.invoice_no %></strong></p>
+      <fieldset class="mb-3"><legend class="form-label"><%= tr('Select item(s)', 'পণ্য নির্বাচন করুন') %></legend>
+        <% items.forEach((item) => { %>
+          <div class="form-check d-flex align-items-center gap-2 mb-2">
+            <input class="form-check-input dc-line" type="checkbox" value="<%= item.id %>" id="dcItem<%= item.id %>">
+            <label class="form-check-label flex-grow-1" for="dcItem<%= item.id %>"><%= item.product_name %> × <%= item.qty %></label>
+            <input class="form-control form-control-sm dc-qty" style="width:72px" type="number" min="1" max="<%= item.qty %>" value="<%= item.qty %>" aria-label="<%= tr('Quantity', 'পরিমাণ') %>">
+          </div>
+        <% }) %>
+      </fieldset>
+      <input type="hidden" name="items_json" id="dcItemsJson">
+      <label class="form-label" for="dcClaim"><%= tr('What is the problem?', 'সমস্যা কী?') %></label>
+      <select class="form-select mb-3" name="claim_type" id="dcClaim" required>
+        <option value="wrong"><%= tr('The product does not match its description (no delivery charge)', 'বিবরণের সাথে পণ্য মিলছে না (ডেলিভারি চার্জ লাগবে না)') %></option>
+        <option value="damaged"><%= tr('The product is faulty or has a problem (no delivery charge)', 'পণ্যে ত্রুটি বা সমস্যা আছে (ডেলিভারি চার্জ লাগবে না)') %></option>
+        <option value="reasonable"><%= tr('Another reasonable cause (no delivery charge)', 'অন্য যৌক্তিক কারণ (ডেলিভারি চার্জ লাগবে না)') %></option>
+        <option value="refusal"><%= tr('Any other reason (you pay the delivery charge)', 'অন্য কোনো কারণে ফেরত (ডেলিভারি চার্জ আপনি দেবেন)') %></option>
+      </select>
+      <label class="form-label" for="dcReason"><%= tr('Tell us what is wrong', 'কী সমস্যা, লিখুন') %></label>
+      <textarea class="form-control mb-3" name="reason" id="dcReason" minlength="5" maxlength="500" required></textarea>
+      <button class="btn btn-success w-100" type="submit"><%= tr('Send the complaint', 'অভিযোগ জমা দিন') %></button>
+    </form>
+    <script>
+      document.getElementById('dcForm').addEventListener('submit', function (event) {
+        const picked = [...this.querySelectorAll('.dc-line:checked')].map((box) => ({ orderItemId: Number(box.value), qty: Number(box.closest('.form-check').querySelector('.dc-qty').value) }));
+        if (!picked.length) { event.preventDefault(); alert(<%- JSON.stringify(tr('Select at least one item.', 'কমপক্ষে একটি পণ্য নির্বাচন করুন।')) %>); return; }
+        document.getElementById('dcItemsJson').value = JSON.stringify(picked);
+      });
+    </script>
+  <% } else if (step === 'done') { %>
+    <section class="mtp-card mt-3 text-center">
+      <p class="fs-5 mb-2">✅ <%= tr('Your complaint is submitted', 'আপনার অভিযোগ জমা হয়েছে') %> (#<%= done.id %>)</p>
+      <p class="mb-0"><%= tr('Hand the product back to the delivery person. We will review the complaint and call you if we need anything.', 'পণ্যটি ডেলিভারি ম্যানকে ফিরিয়ে দিন। আমরা অভিযোগ যাচাই করব, প্রয়োজনে আপনাকে ফোন করব।') %></p>
+    </section>
+  <% } %>
+</main>
+<%- include('partials/footer') %>

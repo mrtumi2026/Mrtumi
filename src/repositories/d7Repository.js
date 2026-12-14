@@ -29,7 +29,7 @@ async function cancelOrder(orderId, customerId, reason, actor={}){
 async function requestReturn(customerId, orderId, input={}){
   assertMysql();const customer=requirePositiveInt(customerId,'customer ID'), orderIdNum=requirePositiveInt(orderId,'order ID');
   const claim=String(input.claimType||'').trim();
-  if(!['standard','wrong','damaged','expired','missing','refusal'].includes(claim))throw new ValidationError('Return claim type is invalid.');
+  if(!['wrong','damaged','expired','missing','reasonable','refusal'].includes(claim))throw new ValidationError(claim==='standard'?'মত বদলের রিটার্ন এখন নেওয়া হয় না। পণ্যে সমস্যা থাকলে ডেলিভারির ২৪ ঘণ্টার মধ্যে অভিযোগ করুন।':'Return claim type is invalid.');
   const reason=requireString(input.reason,'return reason',{min:5,max:500});
   if(!Array.isArray(input.items)||input.items.length<1||input.items.length>50)throw new ValidationError('Select at least one order item.');
   const normalized=input.items.map(row=>({id:requirePositiveInt(row.orderItemId,'order item ID'),qty:requirePositiveInt(row.qty,'quantity',{max:1000})}));
@@ -42,19 +42,19 @@ async function requestReturn(customerId, orderId, input={}){
     const lines=await tx.queryAll(`SELECT oi.id,oi.qty,oi.product_id,p.category_id,COALESCE(oi.is_returnable,p.is_returnable) AS is_returnable FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? AND oi.id IN (${ids.map(()=>'?').join(',')}) FOR UPDATE`,[orderIdNum,...ids]);
     if(lines.length!==normalized.length)throw new NotFoundError('One or more selected items do not belong to this order.');
     const delivered=await tx.queryOne("SELECT created_at FROM order_status_history WHERE order_id=? AND to_status='delivered' ORDER BY id ASC LIMIT 1",[orderIdNum]);
+    // Two moments exist. At the door (shipped, not yet delivered) the customer, with the delivery person present, can refuse the parcel
+    // or complain about it: a mismatch, a fault or another reasonable cause. After delivery only a fault claim is taken, within 24 hours.
     if(claim==='refusal'){
       if(delivered)throw new ConflictError('ডেলিভারি নেওয়ার পর প্রত্যাখ্যান করা যায় না।');
-    }else if(lines.some(row=>Number(row.is_returnable)!==1)){
-      // Goods that cannot be returned are checked in front of the delivery person.
-      throw new ConflictError('এই পণ্যে রিটার্ন নেই; ডেলিভারির সময় দেখে নিতে হয়।');
-    }
-    // Every return claim, a change of mind or a wrong/damaged/expired/missing item, must come within the same window (default 24 hours).
-    if(claim!=='refusal'){
+    }else if(delivered){
+      if(claim==='reasonable')throw new ConflictError('ডেলিভারি নেওয়ার পর এই ধরনের অভিযোগ নেওয়া হয় না; ডেলিভারি ম্যানের সামনেই জানাতে হয়।');
+      if(lines.some(row=>Number(row.is_returnable)!==1)){
+        // Goods that cannot be returned are checked in front of the delivery person.
+        throw new ConflictError('এই পণ্যে রিটার্ন নেই; ডেলিভারির সময় দেখে নিতে হয়।');
+      }
       const days=Number(await setting('d7_default_return_days','1'));
-      const elapsed=(Date.now()-new Date(delivered?.created_at||order.created_at).getTime())/86400000;
-      if(elapsed<0||elapsed>days)throw new ConflictError(days===1?'Returns must be requested within 24 hours of delivery.':`Returns must be requested within ${days} days of delivery.`);
-    }
-    if(claim==='standard'){
+      const elapsed=(Date.now()-new Date(delivered.created_at).getTime())/86400000;
+      if(elapsed<0||elapsed>days)throw new ConflictError(days===1?'ডেলিভারির ২৪ ঘণ্টার মধ্যে অভিযোগ করতে হয়; সময় পেরিয়ে গেছে।':`ডেলিভারির ${days} দিনের মধ্যে অভিযোগ করতে হয়; সময় পেরিয়ে গেছে।`);
       for(const row of lines){
         // A category rule is optional: it can close a whole category or give it a shorter window.
         const policy=await tx.queryOne('SELECT eligible,window_days FROM return_category_policies WHERE category_id=?',[row.category_id]);
@@ -73,7 +73,7 @@ async function requestReturn(customerId, orderId, input={}){
 async function listCustomerReturns(customerId){assertMysql();return client().queryAll('SELECT r.*,o.invoice_no FROM customer_return_requests r JOIN orders o ON o.id=r.order_id WHERE r.customer_id=? ORDER BY r.id DESC',[requirePositiveInt(customerId,'customer ID')]);}
 async function listReturns(status=''){
   assertMysql();const valid=['requested','approved','rejected','escalated','inspected','completed'];if(status&&!valid.includes(status))throw new ValidationError('Invalid return status filter.');
-  return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone,o.reseller_id,TIMESTAMPDIFF(HOUR,(SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id=r.order_id AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),r.created_at) AS hours_after_delivery FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
+  return client().queryAll(`SELECT r.*,o.invoice_no,o.customer_name,o.customer_phone,o.reseller_id,TIMESTAMPDIFF(HOUR,(SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id=r.order_id AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),r.created_at) AS hours_after_delivery,(SELECT GROUP_CONCAT(DISTINCT v.shop_name ORDER BY v.shop_name SEPARATOR ', ') FROM customer_return_items ri2 JOIN order_items oi2 ON oi2.id=ri2.order_item_id JOIN vendors v ON v.id=oi2.vendor_id WHERE ri2.return_request_id=r.id) AS vendor_names FROM customer_return_requests r JOIN orders o ON o.id=r.order_id ${status?'WHERE r.status=?':''} ORDER BY r.id DESC LIMIT 200`,status?[status]:[]);
 }
 async function listReturnItems(returnId){return client().queryAll('SELECT ri.*,oi.product_name,oi.vendor_id,oi.product_id FROM customer_return_items ri JOIN order_items oi ON oi.id=ri.order_item_id WHERE ri.return_request_id=? ORDER BY ri.id',[requirePositiveInt(returnId,'return ID')]);}
 async function decideReturn(id,status,note,actor={},pickup={}){

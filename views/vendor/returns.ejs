@@ -1,6 +1,6 @@
 <% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
 <% const taka = (paisa) => '৳' + (Number(paisa || 0) / 100).toLocaleString('en-IN'); %>
-<% const claimText = { standard: L('Change of mind', 'মত বদল'), wrong: L('Wrong item', 'ভুল পণ্য'), damaged: L('Damaged', 'ক্ষতিগ্রস্ত'), expired: L('Expired', 'মেয়াদোত্তীর্ণ'), missing: L('Missing item', 'অনুপস্থিত পণ্য'), refusal: L('Delivery refusal', 'ডেলিভারি প্রত্যাখ্যান') }; %>
+<% const claimText = { standard: L('Change of mind', 'মত বদল'), wrong: L('Wrong item', 'ভুল পণ্য'), damaged: L('Damaged', 'ক্ষতিগ্রস্ত'), expired: L('Expired', 'মেয়াদোত্তীর্ণ'), missing: L('Missing item', 'অনুপস্থিত পণ্য'), reasonable: L('Other reasonable problem', 'অন্য যৌক্তিক সমস্যা'), refusal: L('Delivery refusal', 'ডেলিভারি প্রত্যাখ্যান') }; %>
 <%- include('partials/layout-top', { title: L('Returned products', 'ফেরত আসা পণ্য') }) %>
 
 <div class="tbl-card p-4 mb-3">

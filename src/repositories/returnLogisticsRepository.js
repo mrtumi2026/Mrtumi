@@ -10,7 +10,7 @@ const customerWalletService = require('../services/customerWalletService');
 
 const PICKUP_METHODS = Object.freeze(['courier', 'own_rider', 'customer_send', 'none']);
 const FEE_PAYERS = Object.freeze(['customer', 'vendor', 'company']);
-const FAULT_CLAIMS = Object.freeze(['wrong', 'damaged', 'expired', 'missing']);
+const FAULT_CLAIMS = Object.freeze(['wrong', 'damaged', 'expired', 'missing', 'reasonable']);
 
 const client = () => mysql.createQueryClient(mysql.getPool());
 

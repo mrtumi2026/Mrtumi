@@ -2256,6 +2256,84 @@ ${urls.map((u) => `  <url><loc>${escapeXml(u)}</loc></url>`).join('\n')}
 router.get('/wishlist', (req, res) => res.redirect('/cart'));
 
 // ─── Canonical Root-Level Vendor Storefront (/:slug) ───
+// Complaint in front of the delivery person, for a customer who is not signed in.
+// The order number and the order's phone number are checked, then an SMS code proves the phone. Only a parcel that is on its way can be complained about here.
+const doorOrder = async (invoice, phone) => {
+  const { normalizeBdPhone } = require('../utils/validator');
+  const mysql = require('../db/mysqlPool');
+  const normalized = normalizeBdPhone(phone);
+  const clean = String(invoice || '').replace(/[#\s]/g, '').slice(0, 60);
+  if (!clean || !/^01[3-9]\d{8}$/.test(normalized)) return null;
+  const row = await mysql.queryOne('SELECT id,customer_id,invoice_no,order_status,customer_phone FROM orders WHERE invoice_no=? LIMIT 1', [clean]);
+  if (!row || normalizeBdPhone(row.customer_phone) !== normalized) return null;
+  return { ...row, phone: normalized };
+};
+const doorItems = (orderId) => require('../db/mysqlPool').queryAll('SELECT id,product_name,qty FROM order_items WHERE order_id=? ORDER BY id', [orderId]);
+
+router.get('/delivery-complaint', asyncHandler(async (req, res) => {
+  delete req.session.doorComplaint;
+  return res.render('store/delivery-complaint', { step: 'find', csrfToken: req.csrfToken(), error: '', done: null, order: null, items: [], invoice: String(req.query.invoice || '').slice(0, 60), phone: '' });
+}));
+
+router.post('/delivery-complaint/code', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const base = { csrfToken: req.csrfToken(), done: null, items: [], invoice: String(req.body.invoice || '').slice(0, 60), phone: String(req.body.phone || '').slice(0, 20) };
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).render('store/delivery-complaint', { ...base, step: 'find', order: null, error: '' });
+  const order = await doorOrder(req.body.invoice, req.body.phone);
+  const isEn = req.locale === 'en';
+  if (!order) return res.render('store/delivery-complaint', { ...base, step: 'find', order: null, error: isEn ? 'No order matches this order number and phone number.' : 'এই অর্ডার নম্বর ও ফোন নম্বরে কোনো অর্ডার পাওয়া যায়নি।' });
+  if (order.order_status !== 'shipped') return res.render('store/delivery-complaint', { ...base, step: 'find', order: null, error: isEn ? 'A complaint at delivery can be filed only while the parcel is out for delivery. For a delivered order, sign in and use the return form within 24 hours.' : 'ডেলিভারির সময় অভিযোগ শুধু পার্সেল ডেলিভারির পথে থাকলে দেওয়া যায়। ডেলিভারি হয়ে গেলে লগইন করে ২৪ ঘণ্টার মধ্যে রিটার্ন ফর্ম ব্যবহার করুন।' });
+  const orderOtpService = require('../services/orderOtpService');
+  await orderOtpService.requestCheckoutOtp({ phone: order.phone, sessionSid: req.sessionID, customerId: order.customer_id ? Number(order.customer_id) : null });
+  req.session.doorComplaintPending = { orderId: Number(order.id), phone: order.phone, at: Date.now() };
+  return res.render('store/delivery-complaint', { ...base, step: 'code', order: { invoice_no: order.invoice_no }, error: '' });
+}));
+
+router.post('/delivery-complaint/verify', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const base = { csrfToken: req.csrfToken(), done: null, invoice: '', phone: '' };
+  const pending = req.session.doorComplaintPending;
+  const isEn = req.locale === 'en';
+  if (!pending || Date.now() - pending.at > 20 * 60 * 1000) return res.redirect('/delivery-complaint');
+  const orderOtpService = require('../services/orderOtpService');
+  let result;
+  try {
+    result = await orderOtpService.verifyCheckoutOtp({ phone: pending.phone, code: req.body.code, sessionSid: req.sessionID, customerId: null });
+  } catch (error) {
+    return res.render('store/delivery-complaint', { ...base, step: 'code', items: [], order: { invoice_no: '' }, error: error.message });
+  }
+  if (!result || !result.success) return res.render('store/delivery-complaint', { ...base, step: 'code', items: [], order: { invoice_no: '' }, error: (result && result.message) || (isEn ? 'The code is not correct.' : 'কোডটি ঠিক নয়।') });
+  req.session.doorComplaint = { orderId: pending.orderId, at: Date.now() };
+  delete req.session.doorComplaintPending;
+  const mysql = require('../db/mysqlPool');
+  const order = await mysql.queryOne('SELECT id,invoice_no,order_status FROM orders WHERE id=?', [pending.orderId]);
+  return res.render('store/delivery-complaint', { ...base, step: 'form', order, items: await doorItems(pending.orderId), error: '' });
+}));
+
+router.post('/delivery-complaint/submit', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  const ok = req.session.doorComplaint;
+  const isEn = req.locale === 'en';
+  if (!ok || Date.now() - ok.at > 30 * 60 * 1000) return res.redirect('/delivery-complaint');
+  const mysql = require('../db/mysqlPool');
+  const order = await mysql.queryOne('SELECT id,customer_id,invoice_no,order_status FROM orders WHERE id=?', [ok.orderId]);
+  const base = { csrfToken: req.csrfToken(), done: null, invoice: '', phone: '', order, items: await doorItems(ok.orderId) };
+  let items;
+  try { items = JSON.parse(String(req.body.items_json || '[]')); } catch (_e) { items = []; }
+  try {
+    if (!order || !order.customer_id) throw new ValidationError(isEn ? 'This order cannot take a complaint here.' : 'এই অর্ডারে এখানে অভিযোগ নেওয়া যাবে না।');
+    const claim = String(req.body.claim_type || '');
+    if (!['wrong', 'damaged', 'reasonable', 'refusal'].includes(claim)) throw new ValidationError(isEn ? 'Choose what is wrong.' : 'সমস্যা বেছে নিন।');
+    const result = await require('../repositories/d7Repository').requestReturn(Number(order.customer_id), Number(order.id), { claimType: claim, reason: req.body.reason, items, evidencePath: '' });
+    delete req.session.doorComplaint;
+    return res.render('store/delivery-complaint', { ...base, step: 'done', done: { id: result.id, claim }, error: '' });
+  } catch (error) {
+    const errs = require('../utils/errors');
+    if (error instanceof errs.ValidationError || error instanceof errs.ConflictError || error instanceof errs.NotFoundError) {
+      return res.render('store/delivery-complaint', { ...base, step: 'form', error: error.message });
+    }
+    throw error;
+  }
+}));
+
+
 router.get(
   '/:slug',
   asyncHandler(async (req, res, next) => {

@@ -1,6 +1,6 @@
 <%- include('../store/partials/header', { title: isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' }) %>
 <link rel="stylesheet" href="/shared/css/mt-panel.css?v=<%= locals.assetV || '' %>">
-<% const claimNames = { standard: ['মত বদল', 'Change of mind'], wrong: ['ভুল পণ্য', 'Wrong item'], damaged: ['ক্ষতিগ্রস্ত', 'Damaged'], expired: ['মেয়াদোত্তীর্ণ', 'Expired'], missing: ['অনুপস্থিত পণ্য', 'Missing item'], refusal: ['ডেলিভারি প্রত্যাখ্যান', 'Delivery refusal'] }; %>
+<% const claimNames = { standard: ['মত বদল', 'Change of mind'], wrong: ['ভুল পণ্য', 'Wrong item'], damaged: ['ক্ষতিগ্রস্ত', 'Damaged'], expired: ['মেয়াদোত্তীর্ণ', 'Expired'], missing: ['অনুপস্থিত পণ্য', 'Missing item'], reasonable: ['অন্য যৌক্তিক সমস্যা', 'Other reasonable problem'], refusal: ['ডেলিভারি প্রত্যাখ্যান', 'Delivery refusal'] }; %>
 <main id="mainContent" class="mtp mtp-order-page">
   <h1 class="mtp-title mtp-page-title"><%= isEn ? 'Return requests' : 'রিটার্ন অনুরোধ' %></h1>
   <% if (!returns.length) { %>

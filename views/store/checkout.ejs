@@ -229,6 +229,7 @@
               </div>
             </div>
 
+            <div class="alert alert-light border small mb-2" role="note"><i class="fas fa-box-open me-1" aria-hidden="true"></i> <%= checkoutEnglish ? 'Check the product in front of the delivery person. If it does not match the description, is faulty, or has any other reasonable problem, file a complaint right then and hand it back: no delivery charge. If you return it for any other reason, you pay the delivery charge.' : 'ডেলিভারি ম্যানের সামনে পণ্য দেখে নিন। বিবরণের সাথে অমিল, ত্রুটি বা যৌক্তিক কোনো সমস্যা থাকলে তখনই অভিযোগ জমা দিয়ে ফেরত দিন, ডেলিভারি চার্জ লাগবে না। অন্য কারণে ফেরত দিলে ডেলিভারি চার্জ দিতে হবে।' %> <a href="/returns-refunds" target="_blank" rel="noopener"><%= checkoutEnglish ? 'Return policy' : 'রিটার্ন পলিসি' %></a></div>
             <% if (canonicalMysqlCheckout) { %>
               <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" id="confirmOrder" name="confirm_order" value="yes" required /><label class="form-check-label" for="confirmOrder"><%= checkoutEnglish ? 'I reviewed the contact, delivery, items and total above and confirm this order.' : 'উপরের যোগাযোগ, ডেলিভারি, পণ্য ও মোট মূল্য যাচাই করে অর্ডারটি নিশ্চিত করছি।' %></label></div>
             <% } %>

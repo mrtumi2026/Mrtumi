@@ -73,7 +73,10 @@ describe('Return collection, vendor hand-back and vendor blog — MySQL', { skip
 
   test('change of mind: the customer fee and first delivery charge are not refunded', async () => {
     const order = await makeOrder();
-    const request = await ask(order, 'standard');
+    // New change-of-mind requests are no longer accepted, but an older one can still be in the queue.
+    await assert.rejects(() => ask(order, 'standard'), /এখন নেওয়া হয় না/);
+    const request = await ask(order, 'damaged');
+    await db.execute("UPDATE customer_return_requests SET claim_type='standard' WHERE id=?", [request.id]);
     await assert.rejects(() => approve(request, { pickupMethod: 'courier', feePayer: 'vendor', costTaka: '80' }), /ভেন্ডর/);
     await assert.rejects(() => approve(request, { pickupMethod: 'courier', costTaka: '' }), /কুরিয়ার খরচ/);
     await approve(request, { pickupMethod: 'courier', courier: 'Pathao', tracking: 'T-1', costTaka: '80' });

@@ -57,14 +57,15 @@ describe('Terms features — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: My
     // Switching the product on later does not change what the buyer was shown.
     await db.execute('UPDATE products SET is_returnable=1 WHERE id=?', [final]);
     // Goods without a return are checked at delivery, whatever the complaint.
-    await assert.rejects(() => ask(no, 'standard'), /রিটার্ন নেই/);
+    await assert.rejects(() => ask(no, 'standard'), /মত বদলের রিটার্ন এখন নেওয়া হয় না/);
     await assert.rejects(() => ask(no, 'damaged'), /রিটার্ন নেই/);
     await assert.rejects(() => ask(no, 'refusal'), /প্রত্যাখ্যান করা যায় না/);
     await db.execute('UPDATE products SET is_returnable=0 WHERE id=?', [final]);
 
     const yes = await delivered(kept);
     assert.equal(yes.snapshot, 1);
-    await ask(yes, 'standard');
+    await assert.rejects(() => ask(yes, 'standard'), /মত বদলের রিটার্ন এখন নেওয়া হয় না/);
+    await ask(yes, 'damaged');
   });
 
   test('a refund paid by hand is recorded without adding wallet money', async () => {
@@ -95,5 +96,31 @@ describe('Terms features — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: My
     assert.deepEqual(await money('terms-paid'), [40000, 6000, 46000]);
     const page = await storefront.getCampaignBySlug('terms-free', 'bn', getPool(), { db: { client: 'mysql' } });
     assert.equal(Number(page.campaign.free_delivery), 1);
+  });
+
+  test('at the door a complaint is taken on any product, after delivery only a fault within 24 hours', async () => {
+    // A parcel that is out for delivery, however old the order is, can be complained about with the delivery person present.
+    const door = await place(final);
+    for (const to of ['confirmed', 'processing', 'shipped']) {
+      await phase08.transitionOrder(door.id, to, `door ${to}`, actor, `door-${door.id}-${to}`);
+    }
+    await db.execute("UPDATE orders SET created_at=DATE_SUB(created_at,INTERVAL 10 DAY) WHERE id=?", [door.id]);
+    const doorItem = await one('SELECT id FROM order_items WHERE order_id=?', [door.id]);
+    const askDoor = (claimType) => d7.requestReturn(buyer, door.id, { claimType, reason: 'Delivery person is here', items: [{ orderItemId: Number(doorItem.id), qty: 1 }] });
+    await assert.rejects(() => askDoor('standard'), /এখন নেওয়া হয় না/);
+    const first = await askDoor('reasonable');
+    assert.equal(first.status, 'requested');
+    // The admin list names the seller the complaint is against, or the own-product label when there is none.
+    const row = (await d7.listReturns()).find((r) => Number(r.id) === first.id);
+    assert.equal(row.hours_after_delivery, null);
+    assert.ok('vendor_names' in row);
+
+    // After delivery: a fault is taken inside 24 hours, a reasonable-cause complaint is not, and the clock runs from delivery.
+    const late = await delivered(kept);
+    await assert.rejects(() => ask(late, 'reasonable'), /ডেলিভারি ম্যানের সামনেই/);
+    await db.execute("UPDATE order_status_history SET created_at=DATE_SUB(created_at,INTERVAL 2 DAY) WHERE order_id=? AND to_status='delivered'", [late.id]);
+    await assert.rejects(() => ask(late, 'damaged'), /২৪ ঘণ্টা/);
+    const fresh = await delivered(kept);
+    await ask(fresh, 'damaged');
   });
 });
