@@ -117,9 +117,9 @@ describe('Return collection, vendor hand-back and vendor blog — MySQL', { skip
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(await vendorStock(), stock + 2, 'added exactly once');
-    // The vendor was at fault, so the customer loses only the first delivery charge.
-    await assert.rejects(() => refund(order, 100001, 'over'), /not refunded/);
-    await refund(order, 100000, 'exact');
+    // A justified complaint: the customer keeps the delivery charge too, so the whole order comes back.
+    await assert.rejects(() => refund(order, 106001, 'over'), /exceeds the remaining/);
+    await refund(order, 106000, 'exact');
   });
 
   test('a customer who sends a faulty item is paid the courier cost once', async () => {
