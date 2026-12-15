@@ -114,6 +114,31 @@ describe('Size sets, seller delivery charge and return evidence', () => {
     assert.equal(line.supplier_sku, 'SUP-77');
   });
 
+  test('an option can carry its own buying and reseller price; blank keeps the product price', { skip }, async () => {
+    const { priceResellerUnit } = require('../src/services/resellerOffer');
+    const made = await phase06.createProduct({ sku: `VP-${suffix}`, name_bn: 'প্যান্ট', name_en: 'Pants', regular_price_bdt: '1000', sale_price_bdt: '1000', cost_price_bdt: '600', is_returnable: '1',
+      sell_mode: 'options', variant_size: ['M', 'L'], variant_color: ['Red', 'Red'], variant_price: ['', ''], variant_stock: ['5', '5'],
+      variant_cost: ['', '700'], variant_reseller_price: ['', '850'] }, { id: null });
+    const rows = await db.queryAll('SELECT size_label,cost_price_paisa,reseller_price_paisa FROM product_variants WHERE product_id=? ORDER BY id', [made.id]);
+    assert.deepEqual(rows.map((r) => [r.size_label, r.cost_price_paisa === null ? null : Number(r.cost_price_paisa), r.reseller_price_paisa === null ? null : Number(r.reseller_price_paisa)]),
+      [['M', null, null], ['L', 70000, 85000]]);
+    const settings = { official_price_mode_enabled: 1, reseller_price_mode_enabled: 1, platform_fee_type: 'fixed', platform_fee_paisa: 0, minimum_price_paisa: null, maximum_price_paisa: null };
+    const product = { vendor_id: null, regular_price_paisa: 100000, sale_price_paisa: 100000, reseller_mode: 'price', reseller_price_paisa: 80000 };
+    const plain = priceResellerUnit({ product, variant: { price_paisa: 100000, reseller_price_paisa: null }, settings, mode: 'reseller_price', quantity: 1, sellingUnitPricePaisa: 100000 });
+    const own = priceResellerUnit({ product, variant: { price_paisa: 100000, reseller_price_paisa: 85000 }, settings, mode: 'reseller_price', quantity: 1, sellingUnitPricePaisa: 100000 });
+    assert.equal(plain.basePaisa, 80000);
+    assert.equal(own.basePaisa, 85000);
+    // the cost frozen on an order follows the chosen option
+    const costOf = async (variantRow, phone) => {
+      const order = await place([{ product_id: made.id, variant_id: Number(variantRow.id), qty: 1 }], phone);
+      return Number((await db.queryOne('SELECT unit_cost_paisa FROM order_items WHERE order_id=?', [order.id])).unit_cost_paisa);
+    };
+    const [m, l] = await db.queryAll('SELECT id FROM product_variants WHERE product_id=? ORDER BY id', [made.id]);
+    assert.equal(await costOf(m, '01712345691'), 60000);
+    assert.equal(await costOf(l, '01712345692'), 70000);
+    await assert.rejects(async () => require('../src/utils/productVariantsInput').readNewVariants({ sell_mode: 'options', variant_size: ['M'], variant_color: [''], variant_price: [''], variant_stock: ['1'], variant_reseller_price: ['2000'] }, 100000), /রিসেলার দাম/);
+  });
+
   test('delivery charge is counted once per seller', { skip }, async () => {
     const one = await place([{ product_id: ownProduct, qty: 1 }], '01712345672');
     const oneRow = await db.queryOne('SELECT shipping_paisa,total_paisa FROM orders WHERE id=?', [one.id]);

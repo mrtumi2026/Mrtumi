@@ -24,9 +24,11 @@ function readNewVariants(input, basePricePaisa, photos = {}) {
   const prices = list(input.variant_price);
   const stocks = list(input.variant_stock);
   const supplierSkus = list(input.variant_supplier_sku);
+  const costs = list(input.variant_cost);
+  const resellerPrices = list(input.variant_reseller_price);
   const rows = [];
   const seen = new Set();
-  const length = Math.max(sizes.length, colors.length, prices.length, stocks.length, supplierSkus.length);
+  const length = Math.max(sizes.length, colors.length, prices.length, stocks.length, supplierSkus.length, costs.length, resellerPrices.length);
   for (let i = 0; i < length; i += 1) {
     const size = sizes[i] || '';
     const color = colors[i] || '';
@@ -43,7 +45,11 @@ function readNewVariants(input, basePricePaisa, photos = {}) {
     seen.add(key);
     // `photos` is keyed by the row's place on the form, which blank rows do not shift.
     if ((supplierSkus[i] || '').length > 80) throw new ValidationError(`অপশন ${row}: সাপ্লায়ার SKU ৮০ অক্ষরের মধ্যে রাখুন।`);
-    rows.push({ size, color, pricePaisa: price, stock: Number(stockText), image: String((photos && photos[i]) || ''), supplierSku: supplierSkus[i] || '' });
+    // Blank = the product's own buying / reseller price.
+    const costPaisa = costs[i] ? priceOf(costs[i], null, row) : null;
+    const resellerPaisa = resellerPrices[i] ? priceOf(resellerPrices[i], null, row) : null;
+    if (resellerPaisa !== null && resellerPaisa > price) throw new ValidationError(`অপশন ${row}: রিসেলার দাম বিক্রয় মূল্যের বেশি হতে পারবে না।`);
+    rows.push({ size, color, pricePaisa: price, stock: Number(stockText), image: String((photos && photos[i]) || ''), supplierSku: supplierSkus[i] || '', costPaisa, resellerPaisa });
   }
   if (!rows.length) throw new ValidationError('কমপক্ষে একটি সাইজ বা রং যোগ করুন, অথবা “এক রকমই” বেছে নিন।');
   if (rows.length > MAX_ROWS) throw new ValidationError(`একবারে সর্বোচ্চ ${MAX_ROWS}টি অপশন যোগ করা যায়।`);

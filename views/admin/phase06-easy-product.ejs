@@ -82,7 +82,7 @@
       <div class="mt-3 d-none" id="epVariantBox">
         <h3 class="h6"><%= L('Options that will be created', 'যে অপশনগুলো তৈরি হবে') %>: <span class="badge bg-success" id="epCount">0</span></h3>
         <p class="small text-muted mb-1"><%= L('Leave a box empty to use the common price/stock. Fill it only where one option differs.', 'আলাদা না হলে ঘর ফাঁকা রাখুন; শুধু যেটা আলাদা সেখানে লিখুন।') %></p>
-        <div class="table-responsive"><table class="table table-sm align-middle" id="epVariants"><thead><tr><th><%= L('Option', 'অপশন') %></th><th><%= L('Price (৳)', 'দাম (৳)') %></th><th><%= L('Stock', 'স্টক') %></th></tr></thead><tbody></tbody></table></div>
+        <div class="table-responsive"><table class="table table-sm align-middle" id="epVariants"><thead><tr><th><%= L('Option', 'অপশন') %></th><th><%= L('Selling price (৳)', 'বিক্রয় দাম (৳)') %></th><th><%= L('Buying price (৳)', 'কেনা দাম (৳)') %></th><th><%= L('Reseller price (৳)', 'রিসেলার দাম (৳)') %></th><th><%= L('Stock', 'স্টক') %></th></tr></thead><tbody></tbody></table></div>
       </div>
 
       <details class="mt-3"><summary><%= L('More options', 'আরও অপশন') %></summary>
@@ -209,15 +209,18 @@
     rows.forEach(function (r) {
       var key = r.ci + '|' + r.size, o = overrides[key] || {};
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td></td><td><input class="form-control form-control-sm" data-k="price" inputmode="decimal"></td><td><input class="form-control form-control-sm" data-k="stock" type="number" min="0"></td>';
+      tr.innerHTML = '<td></td><td><input class="form-control form-control-sm" data-k="price" inputmode="decimal"></td><td><input class="form-control form-control-sm" data-k="cost" inputmode="decimal"></td><td><input class="form-control form-control-sm" data-k="reseller" inputmode="decimal"></td><td><input class="form-control form-control-sm" data-k="stock" type="number" min="0"></td>';
       tr.children[0].textContent = [r.color || (r.ci >= 0 ? (isEn ? '(no colour name)' : '(রঙের নাম নেই)') : ''), r.size].filter(Boolean).join(' / ');
       tr.querySelector('[data-k=price]').value = o.price || ''; tr.querySelector('[data-k=price]').placeholder = $('epSale').value || '';
+      tr.querySelector('[data-k=cost]').value = o.cost || ''; tr.querySelector('[data-k=cost]').placeholder = $('epCost').value || '';
+      tr.querySelector('[data-k=reseller]').value = o.reseller || ''; tr.querySelector('[data-k=reseller]').placeholder = commonReseller();
       tr.querySelector('[data-k=stock]').value = o.stock || ''; tr.querySelector('[data-k=stock]').placeholder = $('epStock').value || '0';
-      tr.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { overrides[key] = overrides[key] || {}; overrides[key][inp.dataset.k] = inp.value; }); });
+      tr.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { overrides[key] = overrides[key] || {}; overrides[key][inp.dataset.k] = inp.value; profit(); }); });
       body.appendChild(tr);
     });
     profit();
   }
+  function commonReseller() { var el = document.querySelector('[name=reseller_price_bdt]'); return el ? (el.value || '') : ''; }
   function profit() {
     var sale = money($('epSale').value), cost = money($('epCost').value);
     var el = $('epProfit');
@@ -225,6 +228,12 @@
     var p = sale - cost; el.textContent = '৳' + p.toFixed(2); el.className = 'form-control fw-bold ' + (p < 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success');
     $('epLoss').classList.toggle('d-none', p >= 0);
     document.querySelectorAll('#epVariants [data-k=price]').forEach(function (i) { i.placeholder = $('epSale').value || ''; });
+    document.querySelectorAll('#epVariants [data-k=cost]').forEach(function (i) { i.placeholder = $('epCost').value || ''; });
+    document.querySelectorAll('#epVariants [data-k=reseller]').forEach(function (i) { i.placeholder = commonReseller(); });
+    document.querySelectorAll('#epVariants tbody tr').forEach(function (tr) {
+      var pr = money(tr.querySelector('[data-k=price]').value || $('epSale').value), co = money(tr.querySelector('[data-k=cost]').value || $('epCost').value);
+      tr.classList.toggle('table-danger', isFinite(pr) && isFinite(co) && pr < co);
+    });
   }
   $('epSale').addEventListener('input', profit); $('epCost').addEventListener('input', profit);
   $('epStock').addEventListener('input', function () { document.querySelectorAll('#epVariants [data-k=stock]').forEach(function (i) { i.placeholder = $('epStock').value || '0'; }); });
@@ -247,6 +256,8 @@
         var o = overrides[r.ci + '|' + r.size] || {};
         add('variant_size', r.size); add('variant_color', r.color);
         add('variant_price', (o.price || '').trim());
+        add('variant_cost', (o.cost || '').trim());
+        add('variant_reseller_price', (o.reseller || '').trim());
         add('variant_stock', String((o.stock !== undefined && o.stock !== '') ? o.stock : ($('epStock').value || '0')));
         add('variant_supplier_sku', r.ci >= 0 ? colors[r.ci].sku.trim() : '');
         if (r.ci >= 0 && !seenColor[r.ci] && window.DataTransfer) {

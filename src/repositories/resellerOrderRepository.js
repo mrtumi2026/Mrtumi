@@ -69,7 +69,7 @@ async function create(input,{resellerId,shippingPaisa,ip='',pool}={}){
 }
 // A product with variants can only be sold as one of them.
 async function pickVariantTx(tx,productId,variantId,lock){
-  const rows=await tx.queryAll(`SELECT id,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status FROM product_variants WHERE product_id=? ORDER BY id ${lock?'FOR UPDATE':''}`,[productId]);
+  const rows=await tx.queryAll(`SELECT id,size_label,color_label,price_paisa,reseller_price_paisa,stock_on_hand,stock_reserved,status FROM product_variants WHERE product_id=? ORDER BY id ${lock?'FOR UPDATE':''}`,[productId]);
   const active=rows.filter(v=>Number(v.status)===1);
   if(!active.length){if(variantId)throw new ConflictError('Selected variant is unavailable.');return null;}
   if(!variantId)throw new ConflictError('Please select an explicit product variant before placing this reseller order.');

@@ -655,7 +655,7 @@ async function listProductVariants(productIdInput) {
   if (isMysql()) {
     const pool = require('../db/mysqlPool');
     if (!await pool.queryOne('SELECT id FROM products WHERE id=?', [productId])) throw new NotFoundError('Product not found.');
-    return pool.queryAll(`SELECT id,product_id,variant_sku,supplier_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url,created_at
+    return pool.queryAll(`SELECT id,product_id,variant_sku,supplier_sku,size_label,color_label,price_paisa,cost_price_paisa,reseller_price_paisa,stock_on_hand,stock_reserved,status,image_url,created_at
       FROM product_variants WHERE product_id=? ORDER BY id`, [productId]);
   }
   if (!sqlite.get('SELECT id FROM products WHERE id=?', productId)) throw new NotFoundError('Product not found.');
@@ -836,8 +836,8 @@ async function createProduct(input, actor = {}) {
       }
       Object.assign(product, offer);
       for (const [index, v] of newVariants.entries()) {
-        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,image_url,supplier_sku,status) VALUES (?,?,?,?,?,?,?,?,1)',
-          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock, v.image, v.supplierSku || '']);
+        const added = await tx.execute('INSERT INTO product_variants (product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,image_url,supplier_sku,cost_price_paisa,reseller_price_paisa,status) VALUES (?,?,?,?,?,?,?,?,?,?,1)',
+          [result.insertId, variantSku(product.sku, index), v.size, v.color, v.pricePaisa, v.stock, v.image, v.supplierSku || '', v.costPaisa ?? null, v.resellerPaisa ?? null]);
         if (v.stock) await tx.execute(`INSERT INTO stock_ledger (product_id,variant_id,stock_pool,movement_type,qty_delta,balance_after,unit_cost_paisa,reference_type,reference_id,reason,actor_user_id)
           VALUES (?,?,'warehouse','opening',?,?,?,'product',?,'Initial opening stock',?)`, [result.insertId, added.insertId, v.stock, v.stock, product.cost, result.insertId, actor.id || null]);
       }

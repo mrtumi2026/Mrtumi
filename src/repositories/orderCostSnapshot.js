@@ -9,8 +9,10 @@
 async function recordOrderCostsTx(tx, orderId) {
   await tx.execute(
     `UPDATE order_items oi JOIN products p ON p.id=oi.product_id
-     SET oi.unit_cost_paisa=p.cost_price_paisa
-     WHERE oi.order_id=? AND oi.unit_cost_paisa IS NULL AND oi.vendor_id IS NULL AND p.cost_price_paisa>0`,
+     LEFT JOIN product_variants v ON v.id=oi.variant_id
+     SET oi.unit_cost_paisa=COALESCE(NULLIF(v.cost_price_paisa,0),p.cost_price_paisa)
+     WHERE oi.order_id=? AND oi.unit_cost_paisa IS NULL AND oi.vendor_id IS NULL
+       AND COALESCE(NULLIF(v.cost_price_paisa,0),p.cost_price_paisa)>0`,
     [orderId]
   );
   await tx.execute(

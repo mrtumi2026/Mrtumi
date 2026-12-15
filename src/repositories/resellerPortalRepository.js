@@ -378,7 +378,7 @@ async function listPublicProducts(search = '', pool) {
   );
   const ids = rows.map((row) => Number(row.id));
   const variants = ids.length ? await db.queryAll(
-    `SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand-stock_reserved AS available
+    `SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,reseller_price_paisa,stock_on_hand-stock_reserved AS available
      FROM product_variants WHERE status=1 AND product_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids
   ) : [];
   const { offeredMode, variantRetailPaisa, variantResellerPricePaisa } = require('../services/resellerOffer');

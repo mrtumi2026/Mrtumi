@@ -31,6 +31,8 @@ const variantRetailPaisa = (product, variant) => (variant && Number(variant.pric
 
 // A variant with its own price gets the reseller price in the same proportion.
 function variantResellerPricePaisa(product, variant) {
+  // A price typed for this option wins over the proportional one.
+  if (variant && Number(variant.reseller_price_paisa) > 0) return Number(variant.reseller_price_paisa);
   const base = offerFromRow(product).resellerPricePaisa;
   const retail = retailPaisa(product);
   const own = variantRetailPaisa(product, variant);
