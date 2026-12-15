@@ -73,7 +73,7 @@ function returns(en, f) {
       { id: 'how', icon: 'fa-box', title: 'How to return a product', steps: [
         ['fa-user-check', 'At the door', 'Keep the delivery person with you. On the website open Complain at delivery (sign in, or give the order number and your phone with an OTP) and send the complaint while the delivery person is still there.'],
         ['fa-rotate-left', 'Choose what is wrong', 'Choose the product and the reason: it does not match the description, it is faulty, or another reasonable cause. Hand the product back to the delivery person.'],
-        ['fa-camera', 'Add proof', 'Attach a clear photo if you can. For a video, send it on WhatsApp.'],
+        ['fa-camera', 'Add proof', 'In the return form of your signed-in account you can attach up to 3 photos (5 MB each) and 1 video (10 MB).'],
         ['fa-user-check', 'We review it', 'We approve the request, or reject it and tell you why. You can follow the status in your account.'],
         ['fa-truck-ramp-box', 'Collection', 'After approval we tell you how the product comes back: by courier, by our rider, or sent by you. Your account shows the cost and tracking. Pack everything that came with it.'],
         ['fa-clipboard-check', 'Check and refund', 'We check the returned product and then refund you.'],
@@ -111,7 +111,7 @@ function returns(en, f) {
       { id: 'how', icon: 'fa-box', title: 'পণ্য ফেরত দেওয়ার ধাপ', steps: [
         ['fa-user-check', 'ডেলিভারি ম্যানের সামনে', 'ডেলিভারি ম্যানকে সঙ্গে রাখুন। ওয়েবসাইটে ডেলিভারির সময় অভিযোগ পাতা খুলুন (লগইন করে, অথবা অর্ডার নম্বর ও ফোন নম্বরে OTP দিয়ে) এবং ডেলিভারি ম্যান থাকা অবস্থাতেই অভিযোগ পাঠান।'],
         ['fa-rotate-left', 'সমস্যা বেছে নিন', 'পণ্য ও কারণ বেছে নিন: বিবরণের সাথে মিলছে না, ত্রুটি আছে, অথবা অন্য যৌক্তিক কারণ। এরপর পণ্য ডেলিভারি ম্যানকে ফিরিয়ে দিন।'],
-        ['fa-camera', 'প্রমাণ দিন', 'সম্ভব হলে পরিষ্কার ছবি যোগ করুন। ভিডিও থাকলে WhatsApp-এ পাঠান।'],
+        ['fa-camera', 'প্রমাণ দিন', 'লগইন করা অ্যাকাউন্টের রিটার্ন ফর্মে সর্বোচ্চ ৩টি ছবি (৫MB করে) ও ১টি ভিডিও (১০MB) যোগ করতে পারবেন।'],
         ['fa-user-check', 'আমরা যাচাই করব', 'আবেদন অনুমোদন করব, অথবা কারণসহ বাতিল করব। অ্যাকাউন্টে অবস্থা দেখতে পারবেন।'],
         ['fa-truck-ramp-box', 'পণ্য সংগ্রহ', 'অনুমোদনের পর পণ্য কীভাবে আসবে জানাব: কুরিয়ার, আমাদের রাইডার, অথবা আপনি নিজে পাঠাবেন। অ্যাকাউন্টে খরচ ও ট্র্যাকিং দেখতে পাবেন। পণ্যের সাথে পাওয়া সবকিছু প্যাক করে রাখুন।'],
         ['fa-clipboard-check', 'পরীক্ষা ও টাকা ফেরত', 'ফেরত আসা পণ্য পরীক্ষা করে আপনার টাকা ফেরত দেব।'],

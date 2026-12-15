@@ -28,14 +28,16 @@ test('help pages have matching Bangla and English structure', () => {
 
 test('returns page states who pays and what is not refunded', () => {
   const en = JSON.stringify(buildHelpPage('returns', true, facts));
-  assert.match(en, /justified return costs you nothing/);
-  assert.match(en, /customer pays the return fee/);
-  assert.match(en, /first delivery charge is not refunded/);
-  assert.match(en, /does not take a return or complaint/);
+  assert.match(en, /costs you no delivery charge/);
+  assert.match(en, /Any other reason, you pay the delivery charge/);
+  assert.match(en, /bears the courier cost/);
+  assert.match(en, /change-of-mind return is not taken/);
+  assert.match(en, /up to 3 photos/);
   assert.doesNotMatch(en, /completely free/i);
   const bn = JSON.stringify(buildHelpPage('returns', false, facts));
-  assert.match(bn, /রিটার্ন ফি গ্রাহক দেবেন/);
-  assert.match(bn, /প্রথম ডেলিভারি চার্জ ফেরত দেওয়া হয় না/);
+  assert.match(bn, /ডেলিভারি চার্জ গ্রাহক দেবেন/);
+  assert.match(bn, /ডেলিভারি ম্যানের সামনে/);
+  assert.match(bn, /৩টি ছবি/);
   assert.doesNotMatch(bn, /সম্পূর্ণ ফ্রি/);
 });
 
