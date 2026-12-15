@@ -179,3 +179,29 @@ test('partial item return reverses only the selected item snapshot and consumes 
   assert.ok(calls.some(({ sql, params }) => sql.includes('financial_reversals') && params[0] === 41));
   assert.ok(!calls.some(({ params }) => params.includes(42)), 'unreturned sibling item was not mutated');
 });
+
+test('a partial refund percent reverses only that share of the vendor and reseller amounts', async (t) => {
+  const tx = {
+    async queryOne(sql) {
+      if (sql.includes('FROM financial_reversals WHERE idempotency_key')) return null;
+      if (sql.includes('FROM order_items oi') && sql.includes('order_price_snapshots')) return {
+        id: 41, order_id: 2, qty: 3, vendor_id: 8, reseller_id: 9, snapshot_vendor_id: 8, snapshot_reseller_id: 9,
+        vendor_entitlement_unit_paisa: 1000, reseller_margin_unit_paisa: 400, vendor_sub_order_id: 7,
+      };
+      if (sql.includes('SUM(quantity) AS reversed_qty')) return { reversed_qty: 0 };
+      if (sql.includes('FROM partner_transactions WHERE sub_order_id')) return { has_earning: 1, released: 0 };
+      if (sql.includes('FROM vendor_transactions WHERE sub_order_id')) return { has_earning: 1, released: 0 };
+      if (sql.includes('FROM partner_wallets')) return { pending_balance: 5000, available_balance: 5000 };
+      if (sql.includes('FROM vendor_wallets')) return { pending_settlement: 5000, available_balance: 5000 };
+      return null;
+    },
+    async execute() { return { insertId: 99, affectedRows: 1 }; },
+  };
+  const full = await reversals.reverseOrderItemTx(tx, { itemId: 41, qty: 2, type: 'item_refund', key: 'k-full-000001' });
+  assert.equal(full.vendorAmountPaisa, 2000);
+  const part = await reversals.reverseOrderItemTx(tx, { itemId: 41, qty: 2, type: 'item_refund', key: 'k-part-000001', percent: 40 });
+  assert.equal(part.vendorAmountPaisa, 800);
+  assert.equal(part.resellerAmountPaisa, 320);
+  const none = await reversals.reverseOrderItemTx(tx, { itemId: 41, qty: 2, type: 'item_refund', key: 'k-zero-000001', percent: 0 });
+  assert.equal(none.vendorAmountPaisa, 0);
+});

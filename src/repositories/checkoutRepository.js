@@ -50,7 +50,7 @@ async function loadLines(tx,lines,locale='bn',lock=true){
   const vendors=vendorIds.length?await tx.queryAll(`SELECT id,lifecycle_status,status,commission_rate_bps FROM vendors WHERE id IN (${vendorIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,vendorIds):[];
   const vendorMap=new Map(vendors.map(v=>[Number(v.id),v]));
   const variantIds=lines.filter(x=>x.variantId).map(x=>x.variantId);
-  const variants=variantIds.length?await tx.queryAll(`SELECT id,product_id,variant_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url FROM product_variants WHERE id IN (${variantIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,variantIds):[];
+  const variants=variantIds.length?await tx.queryAll(`SELECT id,product_id,variant_sku,supplier_sku,size_label,color_label,price_paisa,stock_on_hand,stock_reserved,status,image_url FROM product_variants WHERE id IN (${variantIds.map(()=>'?').join(',')}) ORDER BY id ${lock?'FOR UPDATE':''}`,variantIds):[];
   const variantMap=new Map(variants.map(v=>[Number(v.id),v]));
   const result=[];
   for(const line of lines){
@@ -269,6 +269,7 @@ async function createOrder(input,options={}){
     const vendorSubOrders=new Map();
     for(const item of items){
       const insertedItem=await tx.execute('INSERT INTO order_items (order_id,product_id,variant_id,vendor_id,product_name,product_image,unit_price_paisa,qty,line_total_paisa,size_label,color_label) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[order.insertId,item.productId,item.variantId,item.product.vendor_id||null,item.name,item.image,item.unitPricePaisa,item.qty,item.lineTotalPaisa,item.size,item.color]);
+      if(item.variantId&&item.variant&&item.variant.supplier_sku)await tx.execute('UPDATE order_items SET supplier_sku=? WHERE id=?',[String(item.variant.supplier_sku).slice(0,80),insertedItem.insertId]);
       const vendorId=item.product.vendor_id?Number(item.product.vendor_id):null;
       const bps=vendorId?Number(item.vendorCommissionRateBps):0;
       if(!Number.isSafeInteger(bps)||bps<0||bps>10000)throw new ConflictError('Vendor commission configuration is invalid.');

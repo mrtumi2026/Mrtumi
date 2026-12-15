@@ -105,6 +105,15 @@ describe('Size sets, seller delivery charge and return evidence', () => {
     assert.equal(low.rows.length, 0);
   });
 
+  test('the supplier SKU of the chosen option is kept on the order line', { skip }, async () => {
+    const made = await phase06.createProduct({ sku: `SK-${suffix}`, name_bn: 'শার্ট', name_en: 'Shirt', regular_price_bdt: '400', sale_price_bdt: '400', cost_price_bdt: '250', is_returnable: '1',
+      sell_mode: 'options', variant_size: ['M'], variant_color: ['Pink (33873)'], variant_price: [''], variant_stock: ['5'], variant_supplier_sku: ['SUP-77'] }, { id: null });
+    const v = await db.queryOne('SELECT id FROM product_variants WHERE product_id=?', [made.id]);
+    const order = await place([{ product_id: made.id, variant_id: Number(v.id), qty: 1 }], '01712345690');
+    const line = await db.queryOne('SELECT supplier_sku,color_label FROM order_items WHERE order_id=?', [order.id]);
+    assert.equal(line.supplier_sku, 'SUP-77');
+  });
+
   test('delivery charge is counted once per seller', { skip }, async () => {
     const one = await place([{ product_id: ownProduct, qty: 1 }], '01712345672');
     const oneRow = await db.queryOne('SELECT shipping_paisa,total_paisa FROM orders WHERE id=?', [one.id]);

@@ -131,12 +131,14 @@ async function reverseReferralTx(tx, orderId, totals) {
 async function applyReturnReversalTx(tx, { requestId, orderId, claimType = '', actor = {} }) {
   const lines = await tx.queryAll('SELECT id,order_item_id,qty FROM customer_return_items WHERE return_request_id=? ORDER BY order_item_id', [requestId]);
   const waived = await waivedLineIds(tx, requestId);
-  const summary = { requestId, vendorPaisa: 0, resellerPaisa: 0, affiliatePaisa: 0, referralPaisa: 0, waivedLines: waived.size };
+  const rp = await tx.queryOne('SELECT refund_percent FROM customer_return_requests WHERE id=?', [requestId]);
+  const percent = rp && rp.refund_percent != null ? Number(rp.refund_percent) : 100;
+  const summary = { requestId, refundPercent: percent, vendorPaisa: 0, resellerPaisa: 0, affiliatePaisa: 0, referralPaisa: 0, waivedLines: waived.size };
   for (const line of lines) {
     const result = await reverseOrderItemTx(tx, {
       itemId: Number(line.order_item_id), qty: Number(line.qty), type: claimType === 'refusal' ? 'return_to_origin' : 'item_refund',
       key: `return-rev:${requestId}:${Number(line.order_item_id)}`, actorId: actor.id || null,
-      waivePartner: waived.has(Number(line.id)), requireSnapshot: false,
+      waivePartner: waived.has(Number(line.id)), requireSnapshot: false, percent,
     });
     if (result.replayed) continue;
     summary.vendorPaisa += result.vendorAmountPaisa;

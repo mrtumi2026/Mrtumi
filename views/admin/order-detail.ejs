@@ -63,7 +63,7 @@
                         <span class="fw-semibold"><%= it.product_name %></span>
                       </div>
                     </td>
-                    <td><%= it.size || '—' %> <%= it.color ? ('/ ' + it.color) : '' %></td>
+                    <td><%= it.size || '—' %> <%= it.color ? ('/ ' + it.color) : '' %><% if (it.supplier_sku) { %><div class="small text-muted">সাপ্লায়ার কোড: <%= it.supplier_sku %></div><% } %></td>
                     <td>৳<%= it.price %></td>
                     <td class="text-center">
                       <form action="/admin/order/<%= order.id %>/item-update/<%= it.id %>" method="POST" class="d-inline-flex align-items-center gap-1">

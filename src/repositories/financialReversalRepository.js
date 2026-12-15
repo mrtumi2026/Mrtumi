@@ -102,7 +102,8 @@ async function debitVendor(tx, { vendorId, subOrderId, amount, baseKey, actorId 
 // Reverses `quantity` units of one order line inside the caller's transaction. With
 // `waivePartner` the units are recorded as returned but the vendor and reseller keep their money.
 // A line without a price snapshot (nothing was ever owed on it) is recorded with zero amounts.
-async function reverseOrderItemTx(tx, { itemId, qty, type, key, actorId = null, waivePartner = false, requireSnapshot = true }) {
+async function reverseOrderItemTx(tx, { itemId, qty, type, key, actorId = null, waivePartner = false, requireSnapshot = true, percent = 100 }) {
+  const share = Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : 100;
   const prior = await tx.queryOne('SELECT id,order_item_id,quantity,reason,vendor_amount_paisa,reseller_amount_paisa FROM financial_reversals WHERE idempotency_key=? FOR UPDATE', [key]);
   if (prior) {
     if (Number(prior.order_item_id) !== itemId || Number(prior.quantity) !== qty || prior.reason !== type) throw new ConflictError('Reversal idempotency key was already used for different details.');
@@ -122,8 +123,8 @@ async function reverseOrderItemTx(tx, { itemId, qty, type, key, actorId = null, 
   if (qty + Number(priorQty?.reversed_qty || 0) > Number(row.qty)) throw new ConflictError('Reversal quantity exceeds the item quantity not yet reversed.');
   const vendorId = row.snapshot_vendor_id || row.vendor_id;
   const resellerId = row.snapshot_reseller_id || row.reseller_id;
-  const vendorAmount = waivePartner || !vendorId ? 0 : paisa(Number(row.vendor_entitlement_unit_paisa || 0) * qty, 'Vendor reversal');
-  const resellerAmount = waivePartner || !resellerId ? 0 : paisa(Number(row.reseller_margin_unit_paisa || 0) * qty, 'Reseller reversal');
+  const vendorAmount = waivePartner || !vendorId ? 0 : paisa(Math.round(Number(row.vendor_entitlement_unit_paisa || 0) * qty * share / 100), 'Vendor reversal');
+  const resellerAmount = waivePartner || !resellerId ? 0 : paisa(Math.round(Number(row.reseller_margin_unit_paisa || 0) * qty * share / 100), 'Reseller reversal');
   const subOrderId = row.vendor_sub_order_id ? Number(row.vendor_sub_order_id) : null;
   const result = await tx.execute(
     `INSERT INTO financial_reversals(order_item_id,quantity,reason,idempotency_key,vendor_amount_paisa,reseller_amount_paisa,created_by_user_id)

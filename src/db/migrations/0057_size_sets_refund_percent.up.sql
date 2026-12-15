@@ -2,6 +2,9 @@
 ALTER TABLE `customer_return_requests`
   ADD COLUMN `refund_percent` TINYINT UNSIGNED NOT NULL DEFAULT 100;
 
+ALTER TABLE `order_items`
+  ADD COLUMN `supplier_sku` VARCHAR(80) NULL;
+
 CREATE TABLE IF NOT EXISTS `size_sets` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name_bn` VARCHAR(120) NOT NULL,

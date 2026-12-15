@@ -32,7 +32,7 @@ async function getAdminInvoice(orderId, poolOverride = null) {
   if (!row) return null;
 
   const items = await client.queryAll(
-    `SELECT id,product_name,product_image,qty,size_label AS size,
+    `SELECT id,product_name,product_image,qty,size_label AS size,color_label AS color,supplier_sku,
             unit_price_paisa,line_total_paisa
        FROM order_items
       WHERE order_id=? ORDER BY id ASC`,
