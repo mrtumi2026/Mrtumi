@@ -240,7 +240,9 @@ async function loadLayoutNavigationContext(isAdminPath = false, poolOverride = n
   let pendingOrdersList = [];
   let pendingReviewsCount = 0;
   let pendingVendorProductsCount = 0;
+  let qualityFlagsCount = 0;
   if (isAdminPath) {
+    qualityFlagsCount = await client.queryOne("SELECT COUNT(*) AS cnt FROM `partner_quality_flags` WHERE `status` = 'open'").then((row) => Number(row?.cnt || 0)).catch(() => 0);
     const [pendingRow, rawOrders, reviewsRow, vendorProductsRow] = await Promise.all([
       client.queryOne("SELECT COUNT(*) AS cnt FROM `orders` WHERE `order_status` = 'pending'"),
       client.queryAll(
@@ -267,6 +269,7 @@ async function loadLayoutNavigationContext(isAdminPath = false, poolOverride = n
     pendingOrdersList,
     pendingReviewsCount,
     pendingVendorProductsCount,
+    qualityFlagsCount,
   };
 }
 

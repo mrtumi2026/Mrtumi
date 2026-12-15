@@ -15,6 +15,7 @@ if (MYSQL_HOST) {
   process.env.DB_USER = process.env.MYSQL_TEST_USER || 'mrtumi_test';
   process.env.DB_PASSWORD = process.env.MYSQL_TEST_PASSWORD || 'mrtumi_test_pw';
 }
+const { fileReturn } = require('./helpers/legacyReturn');
 const { getPool, createQueryClient, closePool } = require('../src/db/mysqlPool');
 const { resetDisposableMysqlDatabase } = require('../scripts/qa/mysql-test-database');
 const phase08 = require('../src/repositories/phase08Repository');
@@ -48,7 +49,8 @@ describe('Return collection, vendor hand-back and vendor blog — MySQL', { skip
     await db.execute("UPDATE orders SET payment_status='paid',paid_paisa=total_paisa WHERE id=?", [order.insertId]);
     return { id: Number(order.insertId), itemId: Number(item.insertId) };
   }
-  const ask = (order, claimType, qty = 2) => d7.requestReturn(ids.buyer, order.id, { claimType, reason: 'Please take it back', items: [{ orderItemId: order.itemId, qty }] });
+  const ask = (order, claimType, qty = 2) => fileReturn(ids.buyer, order.id, { claimType, reason: 'Please take it back', items: [{ orderItemId: order.itemId, qty }] });
+  const askLive = (order, claimType, qty = 2) => d7.requestReturn(ids.buyer, order.id, { claimType, reason: 'Please take it back', items: [{ orderItemId: order.itemId, qty }] });
   const approve = (request, plan) => d7.decideReturn(request.id, 'approved', 'Accepted', actor, plan);
   async function inspect(request, disposition) {
     const [line] = await d7.listReturnItems(request.id);
@@ -74,7 +76,8 @@ describe('Return collection, vendor hand-back and vendor blog — MySQL', { skip
   test('change of mind: the customer fee and first delivery charge are not refunded', async () => {
     const order = await makeOrder();
     // New change-of-mind requests are no longer accepted, but an older one can still be in the queue.
-    await assert.rejects(() => ask(order, 'standard'), /এখন নেওয়া হয় না/);
+    await assert.rejects(() => askLive(order, 'standard'), /এখন নেওয়া হয় না/);
+    await assert.rejects(() => askLive(order, 'damaged'), /ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না/);
     const request = await ask(order, 'damaged');
     await db.execute("UPDATE customer_return_requests SET claim_type='standard' WHERE id=?", [request.id]);
     await assert.rejects(() => approve(request, { pickupMethod: 'courier', feePayer: 'vendor', costTaka: '80' }), /ভেন্ডর/);

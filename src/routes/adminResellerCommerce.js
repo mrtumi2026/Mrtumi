@@ -18,6 +18,7 @@ router.use('/admin/reseller-commerce', requireAdmin, requirePermission('reseller
 router.use('/admin/reseller-commerce', (req, res, next) => { res.locals.offerFormValues = offerFormValues; next(); });
 router.use('/admin/reseller-bonus', requireAdmin, requirePermission('resellers.manage'));
 router.use('/admin/reseller-center', requireAdmin, requirePermission('resellers.manage'));
+router.use('/admin/partner-quality', requireAdmin, requirePermission('resellers.manage'));
 const write = (handler) => [requireCsrf, asyncHandler(handler)];
 
 router.get('/admin/reseller-center', asyncHandler(async (req, res) => {
@@ -39,6 +40,25 @@ router.get('/admin/reseller-commerce', asyncHandler(async (req, res) => {
   ]);
   res.render('admin/reseller-commerce', { title: 'Reseller Commerce Operations', regFee, regFeeStatuses, settings, releaseDays, products, resellers, subOrders, codShipments, wallets, settlements, withdrawals, audit, ownEarnings,
     query: req.query });
+}));
+
+router.get('/admin/partner-quality', asyncHandler(async (req, res) => {
+  if (env.db.client !== 'mysql') return res.status(503).render('admin/error', { message: 'Quality reports require MySQL.' });
+  const mysql = require('../db/mysqlPool');
+  const quality = require('../services/partnerQualityService');
+  const db = mysql.createQueryClient(mysql.getPool());
+  await quality.refreshFlags(db);
+  const [flags, board] = await Promise.all([quality.listFlags(db), quality.allQuality(db)]);
+  res.render('admin/partner-quality', { flags, board, limit: quality.RETURN_LIMIT });
+}));
+router.post('/admin/partner-quality/:id/decide', ...write(async (req, res) => {
+  const mysql = require('../db/mysqlPool');
+  const quality = require('../services/partnerQualityService');
+  const db = mysql.createQueryClient(mysql.getPool());
+  const ok = await quality.decideFlag(db, Number(req.params.id), String(req.body.decision || ''), req.body.note, actor(req).id);
+  const en = req.locale === 'en';
+  req.session.flash = { type: ok ? 'success' : 'danger', message: ok ? (en ? 'Saved. The bonus follows your decision at the next cycle.' : 'সেভ হয়েছে। পরের বোনাস চক্রে আপনার সিদ্ধান্ত অনুযায়ী বোনাস চলবে।') : (en ? 'Flag not found.' : 'ফ্ল্যাগ পাওয়া যায়নি।') };
+  res.redirect('/admin/partner-quality');
 }));
 
 router.post('/admin/reseller-commerce/settings', ...write(async (req, res) => {

@@ -51,21 +51,21 @@ describe('Terms features — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: My
   }
   const ask = (order, claimType) => d7.requestReturn(buyer, order.id, { claimType, reason: 'Please take it back', items: [{ orderItemId: order.itemId, qty: 1 }] });
 
-  test('a change-of-mind return follows the product choice made at order time', async () => {
+  test('after delivery no return or complaint is taken, whatever the product choice', async () => {
     const no = await delivered(final);
     assert.equal(no.snapshot, 0);
     // Switching the product on later does not change what the buyer was shown.
     await db.execute('UPDATE products SET is_returnable=1 WHERE id=?', [final]);
     // Goods without a return are checked at delivery, whatever the complaint.
     await assert.rejects(() => ask(no, 'standard'), /মত বদলের রিটার্ন এখন নেওয়া হয় না/);
-    await assert.rejects(() => ask(no, 'damaged'), /রিটার্ন নেই/);
-    await assert.rejects(() => ask(no, 'refusal'), /প্রত্যাখ্যান করা যায় না/);
+    await assert.rejects(() => ask(no, 'damaged'), /ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না/);
+    await assert.rejects(() => ask(no, 'refusal'), /ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না/);
     await db.execute('UPDATE products SET is_returnable=0 WHERE id=?', [final]);
 
     const yes = await delivered(kept);
     assert.equal(yes.snapshot, 1);
     await assert.rejects(() => ask(yes, 'standard'), /মত বদলের রিটার্ন এখন নেওয়া হয় না/);
-    await ask(yes, 'damaged');
+    await assert.rejects(() => ask(yes, 'damaged'), /ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না/);
   });
 
   test('a refund paid by hand is recorded without adding wallet money', async () => {
@@ -98,7 +98,7 @@ describe('Terms features — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: My
     assert.equal(Number(page.campaign.free_delivery), 1);
   });
 
-  test('at the door a complaint is taken on any product, after delivery only a fault within 24 hours', async () => {
+  test('at the door a complaint is taken on any product, after delivery none', async () => {
     // A parcel that is out for delivery, however old the order is, can be complained about with the delivery person present.
     const door = await place(final);
     for (const to of ['confirmed', 'processing', 'shipped']) {
@@ -115,12 +115,9 @@ describe('Terms features — MySQL', { skip: !MYSQL_HOST && 'SKIPPED locally: My
     assert.equal(row.hours_after_delivery, null);
     assert.ok('vendor_names' in row);
 
-    // After delivery: a fault is taken inside 24 hours, a reasonable-cause complaint is not, and the clock runs from delivery.
+    // After delivery nothing is taken, not even a fault claim.
     const late = await delivered(kept);
-    await assert.rejects(() => ask(late, 'reasonable'), /ডেলিভারি ম্যানের সামনেই/);
-    await db.execute("UPDATE order_status_history SET created_at=DATE_SUB(created_at,INTERVAL 2 DAY) WHERE order_id=? AND to_status='delivered'", [late.id]);
-    await assert.rejects(() => ask(late, 'damaged'), /২৪ ঘণ্টা/);
-    const fresh = await delivered(kept);
-    await ask(fresh, 'damaged');
+    await assert.rejects(() => ask(late, 'reasonable'), /ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না/);
+    await assert.rejects(() => ask(late, 'damaged'), /ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না/);
   });
 });

@@ -64,11 +64,10 @@ function returns(en, f) {
     badge: 'Easy returns',
     tabs: [['how', 'fa-box', 'How to return'], ['cost', 'fa-scale-balanced', 'Who pays'], ['policy', 'fa-circle-info', 'Return policy'], ['refund', 'fa-money-bill-transfer', 'Refund policy']],
     highlights: [
-      ['good', 'fa-clock', '24 hours', 'After delivery, only a faulty product can be sent back, within 24 hours of receiving it.'],
+      ['good', 'fa-box-open', 'Check at the door', 'Check the product in front of the delivery person. After you accept the delivery, a return or complaint is not taken.'],
       ['good', 'fa-shield-halved', 'Complaint at the door', 'Mismatch, fault or another reasonable problem, raised in front of the delivery person: no delivery charge.'],
       ['warn', 'fa-truck', 'Any other reason', 'You pay the delivery charge.'],
-      ['warn', 'fa-magnifying-glass', 'No-return product', 'Check it in front of the delivery person and complain right then.'],
-    ],
+          ],
     sections: [
       { id: 'how', icon: 'fa-box', title: 'How to return a product', steps: [
         ['fa-user-check', 'At the door', 'Keep the delivery person with you. On the website open Complain at delivery (sign in, or give the order number and your phone with an OTP) and send the complaint while the delivery person is still there.'],
@@ -84,11 +83,8 @@ function returns(en, f) {
       ] },
       { id: 'policy', icon: 'fa-circle-info', title: 'Return policy', list: [
         'Check the product at delivery. With Cash on Delivery, check first and then pay. If there is a problem, file the complaint on the website right then, in front of the delivery person, and hand the product back.',
-        'The seller or Mr. Tumi decides whether each product can be returned. It is shown on the product page.',
-        'After delivery, a returnable product that is wrong, damaged, broken, expired or incomplete: complain within 24 hours of receiving it, with a photo or video. We tell you the refund decision after checking.',
-        'A change-of-mind return is not taken after delivery.',
-        'A product with no return must be checked in front of the delivery person. After you accept it, the website does not take a return or complaint for it.',
-      ], subTitle: 'Not accepted for return', subList: ['Damage caused by the customer.', 'Opened or used food and personal-use products, unless wrong, damaged or expired.', 'Requests made after the 24 hours.', 'A change of mind after delivery.', 'A no-return product after you have accepted delivery.'] },
+        'Every product is checked in front of the delivery person. After you accept the delivery, the website does not take a return or complaint.',
+      ], subTitle: 'Not accepted for return', subList: ['A return or complaint after you have accepted the delivery.', 'A change of mind after delivery.'] },
       { id: 'refund', icon: 'fa-money-bill-transfer', title: 'Refund policy', list: [
         'When a delivered order is returned, the first delivery charge is not refunded.',
         'If you refuse a parcel for a reason other than a complaint raised in front of the delivery person, you pay the delivery charge.',
@@ -102,10 +98,9 @@ function returns(en, f) {
     badge: 'সহজ রিটার্ন',
     tabs: [['how', 'fa-box', 'কীভাবে ফেরত দেবেন'], ['cost', 'fa-scale-balanced', 'খরচ কে দেবে'], ['policy', 'fa-circle-info', 'রিটার্ন পলিসি'], ['refund', 'fa-money-bill-transfer', 'রিফান্ড পলিসি']],
     highlights: [
-      ['good', 'fa-clock', '২৪ ঘণ্টা', 'ডেলিভারি নেওয়ার পর শুধু ত্রুটিপূর্ণ পণ্য ফেরত হয়, পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে।'],
+      ['good', 'fa-box-open', 'ডেলিভারির সময় দেখে নিন', 'ডেলিভারি ম্যানের সামনে পণ্য দেখে নিন। ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না।'],
       ['good', 'fa-shield-halved', 'ডেলিভারির সময় অভিযোগ', 'ডেলিভারি ম্যানের সামনে অমিল, ত্রুটি বা যৌক্তিক সমস্যা জানালে ডেলিভারি চার্জ লাগবে না।'],
       ['warn', 'fa-truck', 'অন্য কারণে ফেরত', 'ডেলিভারি চার্জ গ্রাহক দেবেন।'],
-      ['warn', 'fa-magnifying-glass', 'রিটার্ন নেই এমন পণ্য', 'ডেলিভারি ম্যানের সামনেই দেখে নিন এবং সমস্যা থাকলে তখনই অভিযোগ করুন।'],
     ],
     sections: [
       { id: 'how', icon: 'fa-box', title: 'পণ্য ফেরত দেওয়ার ধাপ', steps: [
@@ -122,11 +117,8 @@ function returns(en, f) {
       ] },
       { id: 'policy', icon: 'fa-circle-info', title: 'রিটার্ন পলিসি', list: [
         'ডেলিভারির সময় পণ্য দেখে নিন। ক্যাশ অন ডেলিভারিতে আগে দেখুন, তারপর টাকা দিন। সমস্যা থাকলে তখনই ডেলিভারি ম্যানের সামনে ওয়েবসাইটে অভিযোগ জমা দিয়ে পণ্য ফিরিয়ে দিন।',
-        'কোন পণ্যে রিটার্ন আছে তা বিক্রেতা বা Mr. Tumi ঠিক করে। পণ্যের পেজে তা লেখা থাকে।',
-        'ডেলিভারি নেওয়ার পর রিটার্ন আছে এমন পণ্য ভুল, নষ্ট, ভাঙা, মেয়াদোত্তীর্ণ বা কম পেলে, পণ্য পাওয়ার ২৪ ঘণ্টার মধ্যে ছবি বা ভিডিওসহ অভিযোগ করুন। যাচাইয়ের পর রিফান্ডের সিদ্ধান্ত জানানো হয়।',
-        'ডেলিভারি নেওয়ার পর মত বদলের রিটার্ন নেওয়া হয় না।',
-        'যে পণ্যে রিটার্ন নেই, সেটি ডেলিভারি ম্যানের সামনেই দেখে নিতে হবে। ডেলিভারি নেওয়ার পর সেই পণ্যের রিটার্ন বা অভিযোগ ওয়েবসাইটে নেওয়া হয় না।',
-      ], subTitle: 'যেসব ক্ষেত্রে রিটার্ন হবে না', subList: ['গ্রাহকের কারণে নষ্ট হওয়া পণ্য।', 'খোলা বা ব্যবহার করা খাদ্য ও ব্যক্তিগত ব্যবহারের পণ্য (নষ্ট, ভুল বা মেয়াদোত্তীর্ণ না হলে)।', '২৪ ঘণ্টা পার হওয়া আবেদন।', 'ডেলিভারি নেওয়ার পর মত বদলের রিটার্ন।', 'রিটার্ন নেই এমন পণ্য, ডেলিভারি নেওয়ার পর।'] },
+        'সব পণ্য ডেলিভারি ম্যানের সামনে দেখে নিতে হবে। ডেলিভারি নেওয়ার পর ওয়েবসাইটে রিটার্ন বা অভিযোগ নেওয়া হয় না।',
+      ], subTitle: 'যেসব ক্ষেত্রে রিটার্ন হবে না', subList: ['ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ।', 'ডেলিভারি নেওয়ার পর মত বদলের রিটার্ন।'] },
       { id: 'refund', icon: 'fa-money-bill-transfer', title: 'রিফান্ড পলিসি', list: [
         'ডেলিভারি হওয়া অর্ডার ফেরত দিলে প্রথম ডেলিভারি চার্জ ফেরত দেওয়া হয় না।',
         'ডেলিভারি ম্যানের সামনে অভিযোগ না করে অন্য কারণে পার্সেল ফেরত দিলে ডেলিভারি চার্জ গ্রাহককে দিতে হয়।',

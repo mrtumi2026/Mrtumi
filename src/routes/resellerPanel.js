@@ -183,9 +183,11 @@ router.get('/reseller/dashboard', async (req, res, next) => {
         resellerPortal.countReferred(id)
       ]);
       const bonus = await require('../repositories/resellerBonusRepository').getResellerSummary(id).catch(() => null);
+      const quality = await require('../services/partnerQualityService').resellerQuality(require('../db/mysqlPool').createQueryClient(require('../db/mysqlPool').getPool()), id).catch(() => null);
       return res.render('reseller/dashboard', {
         regFeeStatus,
         bonus,
+        quality,
         origin,
         resellerReferral: { link: refInfo.code ? `${origin}/reseller/register?ref=${encodeURIComponent(refInfo.code)}` : '', code: refInfo.code || '', count: referredCount },
         reseller,

@@ -15,6 +15,7 @@ if (MYSQL_HOST) {
   process.env.DB_USER = process.env.MYSQL_TEST_USER || 'mrtumi_test';
   process.env.DB_PASSWORD = process.env.MYSQL_TEST_PASSWORD || 'mrtumi_test_pw';
 }
+const { fileReturn } = require('./helpers/legacyReturn');
 const { getPool, createQueryClient, closePool, withTransaction } = require('../src/db/mysqlPool');
 const { resetDisposableMysqlDatabase } = require('../scripts/qa/mysql-test-database');
 const phase08 = require('../src/repositories/phase08Repository');
@@ -67,7 +68,7 @@ describe('Money taken back after returns — MySQL', { skip: !MYSQL_HOST && 'SKI
   }
 
   async function askReturn(order, qty) {
-    return d7.requestReturn(ids.buyer, order.id, { claimType: 'damaged', reason: 'Broken on arrival', items: [{ orderItemId: order.itemId, qty }] });
+    return fileReturn(ids.buyer, order.id, { claimType: 'damaged', reason: 'Broken on arrival', items: [{ orderItemId: order.itemId, qty }] });
   }
   async function finishReturn(request, options = {}) {
     await d7.decideReturn(request.id, 'approved', 'Looks right', actor);

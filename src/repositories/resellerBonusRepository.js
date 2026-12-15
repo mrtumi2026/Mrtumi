@@ -194,6 +194,10 @@ async function runCycle({ actor = {} } = {}) {
     if (!config.enabled) return { skipped: true, paid: 0, paidPaisa: 0, reversed: 0 };
     const days = await returnWindowDays(tx);
     const orders = await qualifiedOrders(tx, days);
+    // A reseller with 3 returns at the door in a month gets no bonus for that month until the administrator decides.
+    const quality = require('../services/partnerQualityService');
+    await quality.refreshFlags(tx);
+    const heldMonths = await quality.heldPeriods(tx);
 
     const revenue = new Map();
     const perResellerMonth = new Map();
@@ -221,6 +225,7 @@ async function runCycle({ actor = {} } = {}) {
     let paidPaisa = 0;
     const pay = async (spec) => {
       if (spec.amountPaisa < 1 || done.has(spec.key)) return;
+      if (heldMonths.has(`${spec.resellerId}|${spec.period}`)) return;
       if ((budget.get(spec.period) ?? 0) < spec.amountPaisa) return;
       if (!(await creditTx(tx, spec))) return;
       budget.set(spec.period, budget.get(spec.period) - spec.amountPaisa);

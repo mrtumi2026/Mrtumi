@@ -99,8 +99,8 @@
 
   <% const wasDelivered = statusHistory.some((event) => event.to_status === 'delivered'); %>
   <% const anyReturnable = items.some((item) => Number(item.is_returnable) === 1); %>
-  <% if (['shipped','delivered','return_requested'].includes(order.order_status) && wasDelivered && !anyReturnable) { %>
-    <div class="alert alert-secondary mt-4"><%= isEn ? 'The products in this order cannot be returned. Such products are checked at delivery.' : 'এই অর্ডারের পণ্যগুলোতে রিটার্ন নেই। এমন পণ্য ডেলিভারির সময় দেখে নিতে হয়।' %> <a href="/returns-refunds"><%= isEn ? 'Return policy' : 'রিটার্ন পলিসি' %></a></div>
+  <% if (['shipped','delivered','return_requested'].includes(order.order_status) && wasDelivered) { %>
+    <div class="alert alert-secondary mt-4"><%= isEn ? 'This order is delivered. Products are checked in front of the delivery person, so a return or complaint is not taken after delivery.' : 'এই অর্ডার ডেলিভারি হয়ে গেছে। পণ্য ডেলিভারি ম্যানের সামনে দেখে নিতে হয়, তাই ডেলিভারির পরে রিটার্ন বা অভিযোগ নেওয়া হয় না।' %> <a href="/returns-refunds"><%= isEn ? 'Return policy' : 'রিটার্ন পলিসি' %></a></div>
   <% } else if (['shipped','delivered','return_requested'].includes(order.order_status)) { %>
     <details class="mtp-card"><summary><i class="fas fa-rotate-left" aria-hidden="true"></i> <%= isEn ? 'Return / delivery refusal' : 'রিটার্ন / ডেলিভারি প্রত্যাখ্যান' %></summary>
     <form method="post" enctype="multipart/form-data" action="/customer/account/orders/<%= order.id %>/returns" class="mtp-body" id="returnRequestForm">

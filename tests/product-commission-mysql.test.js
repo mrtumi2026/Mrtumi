@@ -15,6 +15,7 @@ if (MYSQL_HOST) {
   process.env.DB_USER = process.env.MYSQL_TEST_USER || 'mrtumi_test';
   process.env.DB_PASSWORD = process.env.MYSQL_TEST_PASSWORD || 'mrtumi_test_pw';
 }
+const { fileReturn } = require('./helpers/legacyReturn');
 const { splitSaleUnit, readOfferInput, assertOfferFits, offerFromRow } = require('../src/services/commissionRules');
 const { priceResellerUnit } = require('../src/services/resellerOffer');
 
@@ -161,7 +162,7 @@ describe('Per-product commission — MySQL', { skip: !MYSQL_HOST && 'SKIPPED loc
     await require('../src/services/affiliateService').releaseMaturedCommissions();
     const before = await seller();
     const item = (await lines(order.id))[0];
-    const request = await d7.requestReturn(buyer, order.id, { claimType: 'damaged', reason: 'Broken on arrival', items: [{ orderItemId: Number(item.id), qty: 1 }] });
+    const request = await fileReturn(buyer, order.id, { claimType: 'damaged', reason: 'Broken on arrival', items: [{ orderItemId: Number(item.id), qty: 1 }] });
     await d7.decideReturn(request.id, 'approved', 'Looks right', actor);
     const [line] = await d7.listReturnItems(request.id);
     await d7.inspectReturnItem(request.id, line.id, 'damaged', actor);

@@ -41,6 +41,23 @@
   </div>
 <% } %>
 
+<% if (typeof quality !== 'undefined' && quality) { const q = quality; const qb = q.badge; %>
+  <div class="card mb-4"><div class="card-body">
+    <h6 class="fw-bold mb-2"><%= qb.icon %> <%= L('Your order quality', 'আপনার অর্ডারের মান') %>: <%= L(qb.en, qb.bn) %></h6>
+    <div class="row g-3 text-center">
+      <div class="col-6 col-md-3"><div class="small text-muted"><%= L('Orders (90 days)', 'অর্ডার (৯০ দিন)') %></div><div class="fs-5 fw-bold"><%= q.total %></div></div>
+      <div class="col-6 col-md-3"><div class="small text-muted"><%= L('Delivered', 'ডেলিভারি সফল') %></div><div class="fs-5 fw-bold"><%= q.delivered %></div></div>
+      <div class="col-6 col-md-3"><div class="small text-muted"><%= L('Returned at the door', 'দরজায় ফেরত') %></div><div class="fs-5 fw-bold"><%= q.returned %></div></div>
+      <div class="col-6 col-md-3"><div class="small text-muted"><%= L('Return rate', 'ফেরতের হার') %></div><div class="fs-5 fw-bold"><%= (qb.rate * 100).toFixed(1) %>%</div></div>
+    </div>
+    <% if (q.held) { %>
+      <div class="alert alert-warning small mt-3 mb-0"><%= L('This month you reached ' + q.limit + ' returns, so this month\'s bonus is on hold while the team reviews it.', 'এ মাসে ' + q.limit + 'টা ফেরত হয়েছে, তাই এ মাসের বোনাস টিম দেখা পর্যন্ত আটকে আছে।') %></div>
+    <% } else { %>
+      <div class="small text-muted mt-3"><%= L('Choose products that match the photos and description and confirm the customer first. ' + q.leftBeforeHold + ' more returns this month and the month\'s bonus is held. Fewer returns means a better badge and a smoother bonus.', 'ছবি ও বিবরণের সাথে মেলে এমন পণ্য বাছুন এবং আগে গ্রাহককে কনফার্ম করুন। এ মাসে আর ' + q.leftBeforeHold + 'টা ফেরত হলে ওই মাসের বোনাস আটকে যাবে। ফেরত যত কম, ব্যাজ তত ভালো, বোনাসও তত নির্ঝঞ্ঝাট।') %></div>
+    <% } %>
+  </div></div>
+<% } %>
+
 <% const stName = k => ({start:L('Start','স্টার্ট'),silver:L('Silver','সিলভার'),gold:L('Gold','গোল্ড'),diamond:L('Diamond','ডায়মন্ড')})[k] || ''; %>
 <% if (typeof bonus !== 'undefined' && bonus && bonus.slab) { const sk = v => '৳' + (Number(v||0)/100).toLocaleString('en-IN'); const sp = bonus.slab.nextLimitPaisa ? Math.min(100, Math.round(bonus.slab.incomePaisa / bonus.slab.nextLimitPaisa * 100)) : 100; %>
   <div class="card mb-4"><div class="card-body">

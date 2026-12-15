@@ -9,11 +9,13 @@
     orders: num(typeof pendingOrdersCount !== 'undefined' ? pendingOrdersCount : 0),
     vendorProducts: num(typeof pendingVendorProductsCount !== 'undefined' ? pendingVendorProductsCount : 0),
     reviews: num(typeof pendingReviewsCount !== 'undefined' ? pendingReviewsCount : 0),
+    quality: num(typeof qualityFlagsCount !== 'undefined' ? qualityFlagsCount : 0),
   };
   const todayWork = [
     ['/admin/order/pending', L('নতুন অর্ডার', 'New orders'), null, waiting.orders],
     ['/admin/products/pending', L('অনুমোদন বাকি পণ্য', 'Products to approve'), null, waiting.vendorProducts],
     ['/admin/review/pending', L('অপেক্ষমাণ রিভিউ', 'Reviews to approve'), null, waiting.reviews],
+    ['/admin/partner-quality', L('রিসেলারের ৩+ ফেরত (বোনাস আটকা)', 'Resellers with 3+ returns (bonus held)'), null, waiting.quality],
   ].filter((row) => row[3] > 0);
   const groups = [
     { id: 'sell', icon: 'shopping-cart', title: L('বিক্রি', 'Sales'), count: waiting.orders, sections: [
@@ -95,6 +97,7 @@
       ]],
       [L('রিসেলার ও অ্যাফিলিয়েট', 'Resellers and affiliates'), [
         ['/admin/reseller-center', L('রিসেলার সেন্টার', 'Reseller Center')],
+        ['/admin/partner-quality', L('কোয়ালিটি ও ফেরত', 'Quality and returns'), null, waiting.quality],
         ['/admin/affiliates', L('অ্যাফিলিয়েট ও রেফারেল', 'Affiliate & Referral')],
       ]],
       [L('নিজের স্টাফ', 'Your staff'), [

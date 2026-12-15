@@ -108,6 +108,19 @@ describe('Reseller bonuses', { skip: !MYSQL_HOST }, () => {
     assert.ok(!ids.includes(early) && !ids.includes(unpaid) && !ids.includes(returned));
   });
 
+  test('a held month earns no bonus until the administrator releases it', async () => {
+    const { leader, member } = await teamOf(100);
+    const period = (await db.queryOne("SELECT DATE_FORMAT(DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY),'%Y-%m') AS p")).p;
+    await db.execute("INSERT INTO partner_quality_flags (reseller_id,period,return_count,status) VALUES (?,?,3,'forfeited')", [leader.id, period]);
+    await order(member.id);
+    const paid = async () => Number((await db.queryOne("SELECT COUNT(*) AS n FROM reseller_bonuses WHERE reseller_id=? AND kind='team_order'", [leader.id])).n);
+    await bonus.runCycle({ actor });
+    assert.equal(await paid(), 0, 'held');
+    await db.execute("UPDATE partner_quality_flags SET status='released' WHERE reseller_id=?", [leader.id]);
+    await bonus.runCycle({ actor });
+    assert.equal(await paid(), 1, 'released');
+  });
+
   test('the monthly budget caps every bonus and an order with no platform income earns nothing', async () => {
     const { leader, member } = await teamOf(30);
     await bonus.saveConfig(settingsForm({ budget_pct: '10', team_order_bonus: '50' }), actor);

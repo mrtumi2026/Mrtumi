@@ -29,44 +29,29 @@ async function cancelOrder(orderId, customerId, reason, actor={}){
 async function requestReturn(customerId, orderId, input={}){
   assertMysql();const customer=requirePositiveInt(customerId,'customer ID'), orderIdNum=requirePositiveInt(orderId,'order ID');
   const claim=String(input.claimType||'').trim();
-  if(!['wrong','damaged','expired','missing','reasonable','refusal'].includes(claim))throw new ValidationError(claim==='standard'?'মত বদলের রিটার্ন এখন নেওয়া হয় না। পণ্যে সমস্যা থাকলে ডেলিভারির ২৪ ঘণ্টার মধ্যে অভিযোগ করুন।':'Return claim type is invalid.');
+  if(!['wrong','damaged','expired','missing','reasonable','refusal'].includes(claim))throw new ValidationError(claim==='standard'?'মত বদলের রিটার্ন এখন নেওয়া হয় না। পণ্যে সমস্যা থাকলে ডেলিভারি ম্যানের সামনে অভিযোগ করুন।':'Return claim type is invalid.');
   const reason=requireString(input.reason,'return reason',{min:5,max:500});
   if(!Array.isArray(input.items)||input.items.length<1||input.items.length>50)throw new ValidationError('Select at least one order item.');
   const normalized=input.items.map(row=>({id:requirePositiveInt(row.orderItemId,'order item ID'),qty:requirePositiveInt(row.qty,'quantity',{max:1000})}));
   if(new Set(normalized.map(x=>x.id)).size!==normalized.length)throw new ValidationError('Duplicate order item.');
   return mysql.withTransaction(async tx=>{
-    const order=await tx.queryOne('SELECT id,customer_id,order_status,created_at FROM orders WHERE id=? FOR UPDATE',[orderIdNum]);
+    const order=await tx.queryOne('SELECT id,customer_id,order_status,created_at,reseller_id FROM orders WHERE id=? FOR UPDATE',[orderIdNum]);
     if(!order||Number(order.customer_id)!==customer)throw new NotFoundError('Order not found.');
     if(!['delivered','shipped','return_requested'].includes(order.order_status))throw new ConflictError('Returns can only be requested for dispatched orders.');
     const ids=normalized.map(x=>x.id);
     const lines=await tx.queryAll(`SELECT oi.id,oi.qty,oi.product_id,p.category_id,COALESCE(oi.is_returnable,p.is_returnable) AS is_returnable FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? AND oi.id IN (${ids.map(()=>'?').join(',')}) FOR UPDATE`,[orderIdNum,...ids]);
     if(lines.length!==normalized.length)throw new NotFoundError('One or more selected items do not belong to this order.');
     const delivered=await tx.queryOne("SELECT created_at FROM order_status_history WHERE order_id=? AND to_status='delivered' ORDER BY id ASC LIMIT 1",[orderIdNum]);
-    // Two moments exist. At the door (shipped, not yet delivered) the customer, with the delivery person present, can refuse the parcel
-    // or complain about it: a mismatch, a fault or another reasonable cause. After delivery only a fault claim is taken, within 24 hours.
-    if(claim==='refusal'){
-      if(delivered)throw new ConflictError('ডেলিভারি নেওয়ার পর প্রত্যাখ্যান করা যায় না।');
-    }else if(delivered){
-      if(claim==='reasonable')throw new ConflictError('ডেলিভারি নেওয়ার পর এই ধরনের অভিযোগ নেওয়া হয় না; ডেলিভারি ম্যানের সামনেই জানাতে হয়।');
-      if(lines.some(row=>Number(row.is_returnable)!==1)){
-        // Goods that cannot be returned are checked in front of the delivery person.
-        throw new ConflictError('এই পণ্যে রিটার্ন নেই; ডেলিভারির সময় দেখে নিতে হয়।');
-      }
-      const days=Number(await setting('d7_default_return_days','1'));
-      const elapsed=(Date.now()-new Date(delivered.created_at).getTime())/86400000;
-      if(elapsed<0||elapsed>days)throw new ConflictError(days===1?'ডেলিভারির ২৪ ঘণ্টার মধ্যে অভিযোগ করতে হয়; সময় পেরিয়ে গেছে।':`ডেলিভারির ${days} দিনের মধ্যে অভিযোগ করতে হয়; সময় পেরিয়ে গেছে।`);
-      for(const row of lines){
-        // A category rule is optional: it can close a whole category or give it a shorter window.
-        const policy=await tx.queryOne('SELECT eligible,window_days FROM return_category_policies WHERE category_id=?',[row.category_id]);
-        if(policy&&Number(policy.eligible)!==1)throw new ConflictError('A selected category is not configured as return-eligible.');
-        if(policy&&elapsed>Number(policy.window_days))throw new ConflictError('The category return window has expired.');
-      }
-    }
+    // A return or complaint is taken only at the door: while the parcel is out for delivery, with the delivery person present.
+    // Goods are checked there, so after delivery nothing is taken.
+    if(delivered)throw new ConflictError('ডেলিভারি নেওয়ার পর রিটার্ন বা অভিযোগ নেওয়া হয় না। পণ্য ডেলিভারি ম্যানের সামনে দেখে নিতে হয়।');
     for(const line of lines){const requested=normalized.find(x=>x.id===Number(line.id));if(requested.qty>Number(line.qty))throw new ValidationError('Return quantity exceeds the purchased quantity.');const prior=await tx.queryOne(`SELECT COALESCE(SUM(ri.qty),0) AS n FROM customer_return_items ri JOIN customer_return_requests rr ON rr.id=ri.return_request_id WHERE rr.order_id=? AND ri.order_item_id=? AND rr.status IN ('requested','approved','escalated','inspected')`,[orderIdNum,line.id]);if(Number(prior?.n||0)+requested.qty>Number(line.qty))throw new ConflictError('Return quantity exceeds the units not already claimed or returned.');}
     const inserted=await tx.execute('INSERT INTO customer_return_requests(order_id,customer_id,claim_type,reason,evidence_path,status) VALUES(?,?,?,?,?,?)',[orderIdNum,customer,claim,reason,String(input.evidencePath||'').slice(0,500),'requested']);
     for(const row of normalized)await tx.execute('INSERT INTO customer_return_items(return_request_id,order_item_id,qty) VALUES(?,?,?)',[inserted.insertId,row.id,row.qty]);
     await tx.execute('INSERT INTO customer_return_events(return_request_id,from_status,to_status,note) VALUES(?,?,?,?)',[inserted.insertId,'','requested',reason]);
     if(order.order_status!=='return_requested')await orders.transitionOrderTx(tx,orderIdNum,'return_requested','Customer submitted a return/refusal request',{id:null,type:'customer'},`return-request:${crypto.randomUUID()}`);
+    // A reseller with 3 returns at the door in one month is flagged for the administrator and the month's bonus is held.
+    if(order.reseller_id)await require('../services/partnerQualityService').refreshFlags(tx,{resellerId:Number(order.reseller_id)});
     return {id:Number(inserted.insertId),status:'requested'};
   });
 }

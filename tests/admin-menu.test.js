@@ -160,7 +160,7 @@ test('a page appears once, except the few that belong in two places', () => {
   for (const match of sidebar.matchAll(/^\s*\['(\/admin\/[^']+)', /gm)) counts.set(match[1], (counts.get(match[1]) || 0) + 1);
   const twice = [...counts].filter(([, n]) => n > 1).map(([href]) => href).sort();
   // The waiting lists repeat a page on purpose: the shortcut in Today and the real place in its group.
-  assert.deepEqual(twice, ['/admin/order/pending', '/admin/products/pending', '/admin/review/pending']);
+  assert.deepEqual(twice, ['/admin/order/pending', '/admin/partner-quality', '/admin/products/pending', '/admin/review/pending']);
 });
 
 test('permission checks of the old menu are still applied', () => {

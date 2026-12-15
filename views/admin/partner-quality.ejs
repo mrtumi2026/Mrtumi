@@ -1,0 +1,50 @@
+<%- include('partials/head', { title: isEn ? 'Quality and returns' : 'কোয়ালিটি ও ফেরত' }) %>
+<%- include('partials/topbar') %>
+<%- include('partials/sidebar') %>
+<% const badge = (b) => b.icon + ' ' + (isEn ? b.en : b.bn); const pct = (b) => (b.rate * 100).toFixed(1) + '%'; %>
+<div class="content-page"><main class="content container-fluid py-3" id="mainContent">
+<h1 class="h3"><%= isEn ? 'Quality and returns' : 'কোয়ালিটি ও ফেরত' %></h1>
+<p class="text-muted"><%= isEn ? 'Returns counted here are the ones made in front of the delivery person. A reseller with ' + limit + ' or more of them in one month gets a flag and that month\'s bonus is held until you decide.' : 'এখানে শুধু ডেলিভারি ম্যানের সামনের ফেরত গোনা হয়। এক মাসে ' + limit + 'টা বা বেশি ফেরত হলে রিসেলারের ফ্ল্যাগ ওঠে আর ওই মাসের বোনাস আপনার সিদ্ধান্ত পর্যন্ত আটকে থাকে।' %></p>
+
+<h2 class="h5 mt-4"><%= isEn ? 'Flagged resellers' : 'ফ্ল্যাগ হওয়া রিসেলার' %></h2>
+<% if (!flags.length) { %><p class="text-muted"><%= isEn ? 'No reseller has reached the limit.' : 'কোনো রিসেলার সীমায় পৌঁছায়নি।' %></p><% } else { %>
+<div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th><%= isEn ? 'Reseller' : 'রিসেলার' %></th><th><%= isEn ? 'Month' : 'মাস' %></th><th><%= isEn ? 'Returns' : 'ফেরত' %></th><th><%= isEn ? 'Bonus' : 'বোনাস' %></th><th><%= isEn ? 'Decision' : 'সিদ্ধান্ত' %></th></tr></thead>
+<tbody>
+<% flags.forEach((f) => { const heldNow = f.status === 'open' || f.status === 'forfeited'; %>
+<tr>
+  <td><%= f.shop_name %> <span class="text-muted small"><%= f.phone %></span></td>
+  <td><%= f.period %></td>
+  <td><%= f.return_count %></td>
+  <td><% if (f.status === 'open') { %><span class="badge text-bg-warning"><%= isEn ? 'Held, waiting for you' : 'আটকা, আপনার সিদ্ধান্তের অপেক্ষায়' %></span>
+      <% } else if (f.status === 'forfeited') { %><span class="badge text-bg-danger"><%= isEn ? 'Cancelled for the month' : 'এ মাসের বোনাস বাতিল' %></span>
+      <% } else if (f.status === 'released') { %><span class="badge text-bg-success"><%= isEn ? 'Released' : 'ছাড়া হয়েছে' %></span>
+      <% } else { %><span class="badge text-bg-secondary"><%= isEn ? 'Cleared (below the limit again)' : 'ঠিক হয়েছে (আবার সীমার নিচে)' %></span><% } %></td>
+  <td>
+    <% if (f.status !== 'cleared') { %>
+    <form method="post" action="/admin/partner-quality/<%= f.id %>/decide" class="d-flex flex-wrap gap-1">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input class="form-control form-control-sm" style="max-width:220px" name="note" maxlength="300" placeholder="<%= isEn ? 'Note (optional)' : 'নোট (ঐচ্ছিক)' %>" value="<%= f.admin_note %>">
+      <button class="btn btn-sm btn-success" name="decision" value="release" type="submit"><%= isEn ? 'Release bonus' : 'বোনাস ছাড়ুন' %></button>
+      <button class="btn btn-sm btn-outline-danger" name="decision" value="forfeit" type="submit"><%= isEn ? 'Keep it held' : 'বোনাস আটকে রাখুন' %></button>
+    </form>
+    <% } %>
+  </td>
+</tr>
+<% }) %>
+</tbody></table></div>
+<% } %>
+
+<h2 class="h5 mt-4"><%= isEn ? 'Resellers: last 90 days' : 'রিসেলার: শেষ ৯০ দিন' %></h2>
+<div class="table-responsive"><table class="table table-sm">
+<thead><tr><th><%= isEn ? 'Reseller' : 'রিসেলার' %></th><th><%= isEn ? 'Orders' : 'অর্ডার' %></th><th><%= isEn ? 'Delivered' : 'ডেলিভারি সফল' %></th><th><%= isEn ? 'Returned' : 'ফেরত' %></th><th><%= isEn ? 'Return rate' : 'ফেরতের হার' %></th><th><%= isEn ? 'Badge' : 'ব্যাজ' %></th></tr></thead>
+<tbody><% board.resellers.forEach((r) => { %><tr><td><%= r.name %></td><td><%= r.total %></td><td><%= r.delivered %></td><td><%= r.returned %></td><td><%= pct(r.badge) %></td><td><%= badge(r.badge) %></td></tr><% }) %>
+<% if (!board.resellers.length) { %><tr><td colspan="6" class="text-muted"><%= isEn ? 'No orders yet.' : 'এখনো অর্ডার নেই।' %></td></tr><% } %></tbody></table></div>
+
+<h2 class="h5 mt-4"><%= isEn ? 'Sellers: last 90 days' : 'সেলার: শেষ ৯০ দিন' %></h2>
+<div class="table-responsive"><table class="table table-sm">
+<thead><tr><th><%= isEn ? 'Seller' : 'সেলার' %></th><th><%= isEn ? 'Orders' : 'অর্ডার' %></th><th><%= isEn ? 'Delivered' : 'ডেলিভারি সফল' %></th><th><%= isEn ? 'Returned' : 'ফেরত' %></th><th><%= isEn ? 'Return rate' : 'ফেরতের হার' %></th><th><%= isEn ? 'Badge' : 'ব্যাজ' %></th></tr></thead>
+<tbody><% board.vendors.forEach((r) => { %><tr><td><%= r.name %></td><td><%= r.total %></td><td><%= r.delivered %></td><td><%= r.returned %></td><td><%= pct(r.badge) %></td><td><%= badge(r.badge) %></td></tr><% }) %>
+<% if (!board.vendors.length) { %><tr><td colspan="6" class="text-muted"><%= isEn ? 'No orders yet.' : 'এখনো অর্ডার নেই।' %></td></tr><% } %></tbody></table></div>
+</main></div>
+<%- include('partials/footer') %>
