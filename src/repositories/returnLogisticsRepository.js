@@ -107,14 +107,18 @@ async function settlePickupCostTx(tx, requestId) {
   await tx.execute('UPDATE customer_return_requests SET cost_settled_at=UTC_TIMESTAMP() WHERE id=?', [requestId]);
 }
 
-// What stays with the company when a delivered order with a return is refunded:
-// the first delivery charge, and the return fee the customer agreed to pay.
+// What stays with the company when an order with a return is refunded.
+// The delivery charge is kept only when the customer sent the parcel back for another reason
+// ('refusal'); a mismatch, a fault or another reasonable complaint costs the customer no delivery charge.
+// The return fee the customer agreed to pay is kept in every case.
 async function refundHoldbackTx(db, order) {
   if (!['delivered', 'returned'].includes(order.order_status)) return { deliveryPaisa: 0, feePaisa: 0, totalPaisa: 0 };
-  const row = await db.queryOne(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN fee_payer='customer' AND pickup_method IN ('courier','own_rider') THEN pickup_cost_paisa ELSE 0 END),0) AS fee
+  const row = await db.queryOne(`SELECT COUNT(*) AS n,
+      COALESCE(SUM(CASE WHEN claim_type='refusal' THEN 1 ELSE 0 END),0) AS other_reason,
+      COALESCE(SUM(CASE WHEN fee_payer='customer' AND pickup_method IN ('courier','own_rider') THEN pickup_cost_paisa ELSE 0 END),0) AS fee
     FROM customer_return_requests WHERE order_id=? AND status<>'rejected'`, [order.id]);
   if (!Number(row?.n || 0)) return { deliveryPaisa: 0, feePaisa: 0, totalPaisa: 0 };
-  const deliveryPaisa = Number(order.shipping_paisa || 0);
+  const deliveryPaisa = Number(row.other_reason || 0) > 0 ? Number(order.shipping_paisa || 0) : 0;
   const feePaisa = Number(row.fee || 0);
   return { deliveryPaisa, feePaisa, totalPaisa: deliveryPaisa + feePaisa };
 }
