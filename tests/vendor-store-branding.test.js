@@ -613,9 +613,9 @@ test('Migration 0037 - File naming, pairing, and duplicate detection conforms to
   const upFiles = files.filter((f) => f.endsWith('.up.sql'));
   const downFiles = files.filter((f) => f.endsWith('.down.sql'));
 
-  // Exactly 57 pairs (0001-0057)
-  assert.equal(upFiles.length, 57, 'Must have continuous .up.sql migration files (0001-0057)');
-  assert.equal(downFiles.length, 57, 'Must have matching .down.sql rollback files');
+  // Exactly 64 pairs (0001-0064)
+  assert.equal(upFiles.length, 64, 'Must have continuous .up.sql migration files (0001-0064)');
+  assert.equal(downFiles.length, 64, 'Must have matching .down.sql rollback files');
 
   const seenVersions = new Set();
   for (const up of upFiles) {

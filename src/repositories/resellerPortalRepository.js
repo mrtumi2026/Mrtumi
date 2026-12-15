@@ -267,7 +267,7 @@ async function getOrderDetails(resellerId, orderId, pool) {
   const id = requirePositiveInt(orderId, 'Order ID');
   const db = client(pool);
   const order = await db.queryOne(
-    'SELECT id,invoice_no AS invoice_id,customer_name,customer_phone AS phone,shipping_address AS address,order_status AS status,payment_method,payment_status,total_paisa,paid_paisa,cod_due_paisa,reseller_margin_paisa,courier_code,courier_tracking_id,created_at FROM orders WHERE id=? AND reseller_id=?',
+    'SELECT id,fulfilment_type,invoice_no AS invoice_id,customer_name,customer_phone AS phone,shipping_address AS address,order_status AS status,payment_method,payment_status,total_paisa,paid_paisa,cod_due_paisa,reseller_margin_paisa,courier_code,courier_tracking_id,created_at FROM orders WHERE id=? AND reseller_id=?',
     [id, ownerId]
   );
   if (!order) throw new NotFoundError('Reseller order not found.');
@@ -365,7 +365,8 @@ async function listPublicProducts(search = '', pool) {
        CAST(p.regular_price_paisa/100 AS DECIMAL(20,2)) AS old_price,
        CAST(CASE WHEN p.sale_price_paisa>0 THEN p.sale_price_paisa ELSE p.regular_price_paisa END/100 AS DECIMAL(20,2)) AS new_price,
        e.minimum_price_paisa AS product_minimum_paisa,e.maximum_price_paisa AS product_maximum_paisa,
-       CASE WHEN p.vendor_id IS NULL THEN p.stock_on_hand-p.stock_reserved ELSE p.vendor_stock_on_hand-p.vendor_stock_reserved END AS base_stock,
+       CASE WHEN COALESCE(c.is_digital,0)=1 THEN 9999 WHEN p.vendor_id IS NULL THEN p.stock_on_hand-p.stock_reserved ELSE p.vendor_stock_on_hand-p.vendor_stock_reserved END AS base_stock,
+       COALESCE(c.is_digital,0) AS is_digital,
        p.sold_count,c.name_bn AS category_name
      FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN vendors v ON v.id=p.vendor_id
      LEFT JOIN reseller_product_eligibility e ON e.product_id=p.id

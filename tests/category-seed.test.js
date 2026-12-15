@@ -83,12 +83,12 @@ test('category seed script runs twice on disposable MySQL with exact bilingual c
   try {
     await resetDisposableMysqlDatabase(pool);
     const db = mysql.createQueryClient(pool);
-    const before = await db.queryOne('SELECT (SELECT COUNT(*) FROM categories) AS categories,(SELECT COUNT(*) FROM subcategories) AS subcategories');
+    const before = await db.queryOne('SELECT (SELECT COUNT(*) FROM categories WHERE is_digital=0) AS categories,(SELECT COUNT(*) FROM subcategories) AS subcategories');
     assert.deepEqual([Number(before.categories), Number(before.subcategories)], [0, 0], 'the disposable schema starts without taxonomy rows');
     const expectedSubcategoryCount = subcategorySlugs.length;
     const runScript = () => execFileSync(process.execPath, ['scripts/seed-categories.js'], { cwd: process.cwd(), env: process.env, encoding: 'utf8', timeout: 120000 });
     const snapshot = async () => {
-      const categories = await db.queryAll(`SELECT id,slug,name_en,name_bn,icon,sort_order,front_view,status FROM categories ORDER BY slug`);
+      const categories = await db.queryAll(`SELECT id,slug,name_en,name_bn,icon,sort_order,front_view,status FROM categories WHERE is_digital=0 ORDER BY slug`);
       const subcategories = await db.queryAll(`SELECT id,category_id,slug,name_en,name_bn,status FROM subcategories ORDER BY slug`);
       return {
         categories: categories.map((row) => ({ ...row, id: Number(row.id), sort_order: Number(row.sort_order), front_view: Number(row.front_view), status: Number(row.status) })),

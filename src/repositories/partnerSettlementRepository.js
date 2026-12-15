@@ -104,6 +104,8 @@ async function settleOneTx(tx, subOrderId, actor = {}) {
   // Money stays on hold while any return on the order is still open.
   const openReturn = await tx.queryOne(`SELECT id FROM customer_return_requests WHERE order_id=? AND status IN ${OPEN_RETURN_STATES_SQL} LIMIT 1`, [amounts.row.order_id]);
   if (openReturn) return { released: false, reason: 'open_return', subOrderId: id };
+  const openReplacement = await tx.queryOne("SELECT id FROM digital_replacements WHERE order_id=? AND status IN ('requested','overdue') LIMIT 1", [amounts.row.order_id]);
+  if (openReplacement) return { released: false, reason: 'open_replacement', subOrderId: id };
   const { row, marketplaceAmount } = amounts;
   const resellerAmount = Math.max(0, recorded.resellerAmountPaisa - await reversedFromSubOrder(tx, 'reseller', id, 'pending'));
   const vendorAmount = Math.max(0, recorded.vendorAmountPaisa - await reversedFromSubOrder(tx, 'vendor', id, 'pending'));
@@ -168,11 +170,15 @@ const OWN_PRODUCT_EARNING_SQL = `FROM reseller_financial_ledger l
   JOIN resellers r ON r.id=l.reseller_id
   WHERE l.entry_type='earning' AND l.status='pending' AND l.reseller_id=o.reseller_id
     AND NOT EXISTS (SELECT 1 FROM vendor_sub_orders so WHERE so.order_id=o.id)`;
+// Digital goods wait 72 hours (3 days) after delivery whatever the return window of ordinary goods is.
+const DIGITAL_HOLD_DAYS = 3;
+const windowDaysSql = (orderIdExpr) => `(CASE WHEN EXISTS (SELECT 1 FROM orders dgo WHERE dgo.id=${orderIdExpr} AND dgo.fulfilment_type='digital') THEN ${DIGITAL_HOLD_DAYS} ELSE ? END)`;
 const DELIVERED_AT_SQL = `(SELECT MIN(h.created_at) FROM order_status_history h
   WHERE h.order_id=o.id AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL)`;
 // A finished (inspected) return no longer blocks the rest of the order: its units were already
 // taken out of the earning. A refund without such a return still blocks it.
 const HAS_OPEN_CLAIM_SQL = `(EXISTS (SELECT 1 FROM customer_return_requests rr WHERE rr.order_id=o.id AND rr.status IN ${OPEN_RETURN_STATES_SQL})
+  OR EXISTS (SELECT 1 FROM digital_replacements dr WHERE dr.order_id=o.id AND dr.status IN ('requested','overdue'))
   OR EXISTS (SELECT 1 FROM refunds rf WHERE rf.order_id=o.id AND (rf.status IN ('requested','pending','processing')
     OR (rf.status IN ('approved','succeeded','completed') AND NOT EXISTS
       (SELECT 1 FROM customer_return_requests done WHERE done.order_id=o.id AND done.status IN ('inspected','completed'))))))`;
@@ -233,13 +239,13 @@ async function confirmDeliveredOrderPayment({ orderId, reference = '', actor = {
 
 async function confirmResellerOrderPayment(input = {}) { return confirmDeliveredOrderPayment({ ...input, resellerOnly: true }); }
 
-async function releaseOwnProductEarningsTx(tx, days, actor = {}) {
+async function releaseOwnProductEarningsTx(tx, days, actor = {}, { digitalOnly = false } = {}) {
   const rows = await tx.queryAll(
     // A fully returned order keeps a pending earning only when the administrator chose not to
     // take it back, so it is released without waiting for a payment from the buyer.
     `SELECT l.id,l.reseller_id,l.order_id,l.amount_paisa-${RETURNED_MARGIN_SQL} AS amount_paisa ${OWN_PRODUCT_EARNING_SQL}
        AND ((o.order_status='delivered' AND o.payment_status='paid') OR o.order_status='returned')
-       AND ${DELIVERED_AT_SQL}<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+       AND ${DELIVERED_AT_SQL}<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${windowDaysSql('o.id')} DAY)${digitalOnly ? " AND o.fulfilment_type='digital'" : ''}
        AND NOT ${HAS_OPEN_CLAIM_SQL}
      ORDER BY l.id LIMIT 500 FOR UPDATE`, [days]
   );
@@ -279,13 +285,13 @@ async function releaseWaitDays(commerceDays) {
 
 // The buyer's clock starts when the whole order is delivered, which can be later than one
 // vendor's parcel. Takes three parameters, each the number of days.
-const RETURN_WINDOW_OVER_SQL = `so.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+const RETURN_WINDOW_OVER_SQL = `so.delivered_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${windowDaysSql('so.order_id')} DAY)
   AND COALESCE((SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id=so.order_id
-    AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),so.delivered_at)<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)
+    AND h.to_status='delivered' AND h.vendor_sub_order_id IS NULL),so.delivered_at)<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${windowDaysSql('so.order_id')} DAY)
   AND (?=0 OR NOT EXISTS (SELECT 1 FROM vendor_sub_orders sib WHERE sib.order_id=so.order_id
     AND sib.status NOT IN ('delivered','cancelled','returned','return_requested')))`;
 
-async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = {}) {
+async function processMaturedSettlements({ returnWindowDays = 7, actor = {}, digitalOnly = false } = {}) {
   assertMysql();
   const days = Number(returnWindowDays);
   if (!Number.isInteger(days) || days < 0 || days > 365) throw new ValidationError('Return window must be an integer from 0 to 365 days.');
@@ -293,7 +299,7 @@ async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = 
     const candidates = await tx.queryAll(
       `SELECT so.id FROM vendor_sub_orders so JOIN orders o ON o.id=so.order_id
        WHERE so.status='delivered' AND so.delivered_at IS NOT NULL
-         AND ${RETURN_WINDOW_OVER_SQL}
+         AND ${RETURN_WINDOW_OVER_SQL}${digitalOnly ? " AND o.fulfilment_type='digital'" : ''}
          AND (o.payment_status='paid' OR (
            o.payment_method='cod'
            AND EXISTS (SELECT 1 FROM fulfillment_shipments fs WHERE fs.vendor_sub_order_id=so.id)
@@ -307,7 +313,7 @@ async function processMaturedSettlements({ returnWindowDays = 7, actor = {} } = 
     );
     const results = [];
     for (const candidate of candidates) results.push(await settleOneTx(tx, Number(candidate.id), actor));
-    const ownOrderReleasedCount = await releaseOwnProductEarningsTx(tx, days, actor);
+    const ownOrderReleasedCount = await releaseOwnProductEarningsTx(tx, days, actor, { digitalOnly });
     const summary = {
       maturedCount: candidates.length,
       releasedCount: results.filter((result) => result.released).length,

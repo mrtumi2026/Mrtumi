@@ -94,7 +94,7 @@ async function listDeliveryLocations(){
 async function listCheckoutMethods(){
   assertMysql();
   const rows = await client().queryAll(
-    "SELECT code,name,account_number,instructions,instructions_bn,gateway_type,mode,status,is_active FROM payment_gateways WHERE status=1 AND (is_active=1 OR is_active IS NULL) AND code IN ('cod','bkash_manual','nagad_manual','rocket_manual','bkash','nagad','rocket') ORDER BY id"
+    "SELECT code,name,account_number,instructions,instructions_bn,gateway_type,mode,status,is_active,qr_image_url FROM payment_gateways WHERE status=1 AND (is_active=1 OR is_active IS NULL) AND code IN ('cod','bkash_manual','nagad_manual','rocket_manual','bangla_qr_manual','bangla_qr','bkash','nagad','rocket') ORDER BY id"
   );
   // Display and order creation share one eligibility rule; nothing is synthesized.
   return paymentMethodEligibility.selectCheckoutMethods(rows);
@@ -109,6 +109,16 @@ function couponAmount(row,subtotal){
   if(row.max_discount_paisa!=null)amount=Math.min(amount,asSafeInteger(row.max_discount_paisa,'Coupon maximum discount'));
   return{amount:Math.min(subtotal,amount),code:String(row.code)};
 }
+/** A price agreed with a seller's AI Manager is a coupon for that one product; it does nothing without it. */
+function assertCouponProduct(row,lines){
+  if(row&&row.only_product_id&&!lines.some(l=>Number(l.productId)===Number(row.only_product_id)))throw new ValidationError('This coupon is only for the product it was given for. Add that product to your order.');
+}
+/** How much of one line's unit price the seller gives up for a coupon the seller funded (a bargained price). */
+function sellerFundedUnit(row,coupon,item,vendorId){
+  if(!row||!row.funded_by_vendor_id||!coupon.amount||Number(row.funded_by_vendor_id)!==Number(vendorId))return 0;
+  if(row.only_product_id&&Number(row.only_product_id)!==Number(item.productId))return 0;
+  return Math.floor(coupon.amount/Math.max(1,item.qty));
+}
 async function validateCoupon(code,cart,{locale='bn'}={}){
   assertMysql();const clean=String(code||'').trim().toUpperCase();if(!clean)throw new ValidationError('Enter a coupon code.');
   const lines=normalizeLines(cart);
@@ -116,7 +126,8 @@ async function validateCoupon(code,cart,{locale='bn'}={}){
     const loaded=await loadLines(tx,lines,locale,false);
     const subtotalPaisa=loaded.reduce((sum,line)=>sum+line.lineTotalPaisa,0);
     if(!Number.isSafeInteger(subtotalPaisa))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
-    const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? LIMIT 1',[clean]);
+    const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status,funded_by_vendor_id,only_product_id FROM coupons WHERE UPPER(code)=? LIMIT 1',[clean]);
+    assertCouponProduct(row,loaded);
     return{...couponAmount(row,subtotalPaisa),subtotalPaisa};
   },{isolationLevel:'REPEATABLE READ'});
 }
@@ -141,14 +152,15 @@ function normalizeSenderNumber(raw,brand){
   return normalizeBdPhone(raw,'sender mobile number');
 }
 async function createOrder(input,options={}){
-  const {locale='bn',sessionCustomer=null,ip='',requestKey,cart,incompleteOrderId=null,sessionSid='',analyticsConsent=false,attribution=null,clearSavedCart=true,deadlockRetry=0,campaignSlug='',verifiedAccountId=null}=options;
+  const {locale='bn',sessionCustomer=null,ip='',requestKey,cart,incompleteOrderId=null,sessionSid='',analyticsConsent=false,attribution=null,clearSavedCart=true,deadlockRetry=0,campaignSlug='',verifiedAccountId=null,digitalMode=false}=options;
   const attributionAllowed=env.analyticsAttributionEnabled&&analyticsConsent===true;
   const attributionData=attributionAllowed?normalizeAttribution(attribution||{}):EMPTY_ATTRIBUTION;
-  assertMysql();const name=requireString(input.customer_name,'customer name',{min:2,max:191});const phone=normalizeBdPhone(input.phone);const address=requireString(input.address,'shipping address',{min:5,max:2000});const zoneId=requirePositiveInt(input.delivery_location_id,'delivery location');const note=String(input.note||'').trim().slice(0,1000);
+  assertMysql();const name=requireString(input.customer_name,'customer name',{min:2,max:191});const phone=normalizeBdPhone(input.phone);const address=digitalMode?'Digital order - nothing to deliver':requireString(input.address,'shipping address',{min:5,max:2000});const zoneId=digitalMode?0:requirePositiveInt(input.delivery_location_id,'delivery location');const note=String(input.note||'').trim().slice(0,1000);
   const paymentMethod=String(input.payment_method||'cod').trim().toLowerCase();if(!/^[a-z0-9_-]{1,48}$/.test(paymentMethod))throw new ValidationError('Select a valid payment method.');
   const manualBrand=paymentMethod.replace(/^manual_/,'').replace(/_manual$/,'');
   const isManualPayment=paymentMethod!=='cod';
-  if(isManualPayment&&!['bkash','nagad','rocket'].includes(manualBrand))throw new ValidationError('Choose Cash on Delivery, bKash, Nagad, or Rocket.');
+  if(digitalMode&&!isManualPayment)throw new ValidationError('Digital goods are paid in advance. Choose Bangla QR, bKash, Nagad, or Rocket.');
+  if(isManualPayment&&!['bangla_qr','bkash','nagad','rocket'].includes(manualBrand))throw new ValidationError('Choose Cash on Delivery, Bangla QR, bKash, Nagad, or Rocket.');
   const trxId=isManualPayment?requireString(input.trx_id,'Transaction ID',{min:4,max:128}).trim():'';
   const senderNumber=isManualPayment?normalizeSenderNumber(input.sender_number,manualBrand):'';
   const recoveryId=incompleteOrderId?requirePositiveInt(incompleteOrderId,'incomplete order ID'):null;
@@ -156,6 +168,7 @@ async function createOrder(input,options={}){
   const payload={name,phone,address,zoneId,note,paymentMethod,lines:lines.map(lineCanonical),coupon:String(input.coupon_code||'').trim().toUpperCase(),recoveryId,campaignSlug:campaignKey};
   if(isManualPayment){payload.trxId=trxId;payload.senderNumber=senderNumber;}
   const useWallet=input.use_wallet==='yes';
+  if(digitalMode&&useWallet)throw new ValidationError('Wallet money cannot be used for digital goods.');
   if(useWallet)payload.useWallet=true;
   const payloadHash=crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
   try {
@@ -165,11 +178,11 @@ async function createOrder(input,options={}){
     if(replay){if(replay.checkout_request_hash!==payloadHash)throw new ConflictError('This checkout request key was already used with different order details.');return{id:Number(replay.id),invoiceNo:replay.invoice_no,replayed:true};}
     const blocked=await tx.queryOne('SELECT id FROM ip_blocks WHERE status=1 AND ip_or_phone IN (?,?) LIMIT 1 FOR UPDATE',[phone,String(ip||'').slice(0,64)]);
     if(blocked)throw new ConflictError('This phone number or IP address is blocked from placing orders.');
-    const gateway=await tx.queryOne("SELECT code,gateway_type,mode,status,is_active,account_number,instructions,instructions_bn FROM payment_gateways WHERE (code=? OR code=REPLACE(?,'_manual','') OR code=CONCAT(?,'_manual')) AND status=1 AND (is_active=1 OR is_active IS NULL) LIMIT 1 FOR UPDATE",[paymentMethod,paymentMethod,paymentMethod]);
-    if(!gateway || (isManualPayment && !['bkash','nagad','rocket'].includes(manualBrand)))throw new ConflictError('This payment method is not active or is not supported at checkout.');
+    const gateway=await tx.queryOne("SELECT code,gateway_type,mode,status,is_active,account_number,instructions,instructions_bn,qr_image_url FROM payment_gateways WHERE (code=? OR code=REPLACE(?,'_manual','') OR code=CONCAT(?,'_manual')) AND status=1 AND (is_active=1 OR is_active IS NULL) LIMIT 1 FOR UPDATE",[paymentMethod,paymentMethod,paymentMethod]);
+    if(!gateway || (isManualPayment && !['bangla_qr','bkash','nagad','rocket'].includes(manualBrand)))throw new ConflictError('This payment method is not active or is not supported at checkout.');
     // Same rule as listCheckoutMethods(): disabled, incomplete or forged methods are rejected.
     paymentMethodEligibility.assertCheckoutMethodAllowed(gateway,paymentMethod);
-    const zone=await tx.queryOne('SELECT id,division,district,upazila,delivery_charge_paisa FROM delivery_locations WHERE id=? AND status=1 FOR UPDATE',[zoneId]);
+    const zone=digitalMode?{id:null,division:'',district:'',upazila:'',delivery_charge_paisa:0}:await tx.queryOne('SELECT id,division,district,upazila,delivery_charge_paisa FROM delivery_locations WHERE id=? AND status=1 FOR UPDATE',[zoneId]);
     if(!zone)throw new ValidationError('Select an active, configured delivery location.');
     let recovery=null;
     if(recoveryId){
@@ -184,7 +197,17 @@ async function createOrder(input,options={}){
       if(Number(campaign.product_id)!==lines[0].productId)throw new ConflictError('The campaign product changed; reload the campaign and try again.');
     }
     const items=await loadLines(tx,lines,locale,true);
+    // Digital goods and ordinary goods never share an order, and a seller with an unresolved problem cannot sell.
+    const digitalGoods=require('../services/digitalGoodsService');
+    const digitalIds=await digitalGoods.digitalProductIds(tx,items.map(x=>x.productId));
+    if(digitalMode){
+      if(items.length!==1||!digitalIds.has(Number(items[0].productId)))throw new ConflictError('This order is not a digital goods order.');
+    }else if(digitalIds.size>0)throw new ConflictError('Digital goods are bought with the Buy now button on the product page.');
+    for(const item of items){if(item.product&&item.product.vendor_id)await digitalGoods.assertSellerCanSell(tx,'vendor',item.product.vendor_id);}
     await orderRestriction.assertOrderAllowed(tx,{phone,ip,items,locale});
+    if(digitalMode){
+      await digitalGoods.assertDigitalOrderAllowed(tx,{phone,ip,productId:items[0].productId});
+    }
     if(campaign){const offer=asSafeInteger(campaign.offer_price_paisa,'Campaign offer price');if(offer<1)throw new ConflictError('This campaign has no valid offer price.');items[0].unitPricePaisa=offer;items[0].lineTotalPaisa=offer*items[0].qty;if(!Number.isSafeInteger(items[0].lineTotalPaisa))throw new ValidationError('Campaign line total exceeds the safe calculation range.');}
     const subtotal=items.reduce((s,x)=>s+x.lineTotalPaisa,0);if(!Number.isSafeInteger(subtotal))throw new ValidationError('Order subtotal exceeds the safe calculation range.');
     // The admin can switch on free delivery for one campaign.
@@ -192,7 +215,8 @@ async function createOrder(input,options={}){
     const sellerCount=new Set(items.map(x=>sellerKeyOf(x.product))).size||1;
     const shipping=chargePerSeller*sellerCount;if(!Number.isSafeInteger(shipping))throw new ValidationError('Delivery charge exceeds the supported calculation range.');
     let coupon={amount:0,code:''};const couponCode=String(input.coupon_code||'').trim().toUpperCase();
-    if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);coupon=couponAmount(row,subtotal);}
+    let couponRow=null;
+    if(couponCode){const row=await tx.queryOne('SELECT code,discount_type,discount_value,min_purchase_paisa,max_discount_paisa,usage_limit,used_count,expires_at,status,funded_by_vendor_id,only_product_id FROM coupons WHERE UPPER(code)=? FOR UPDATE',[couponCode]);couponRow=row;assertCouponProduct(row,items);coupon=couponAmount(row,subtotal);}
     let customerId=null;
     if(sessionCustomer?.id){const customer=await tx.queryOne('SELECT id,phone,status,is_blocked FROM customers WHERE id=? FOR UPDATE',[requirePositiveInt(sessionCustomer.id,'customer ID')]);const socialOnly=Boolean(customer)&&isSocialPhone(customer.phone);if(!customer||Number(customer.status)!==1||Number(customer.is_blocked)===1||(!socialOnly&&normalizeBdPhone(customer.phone)!==phone))throw new ConflictError('Sign in with an account matching the delivery phone, or continue as a guest.');
       // A Google or Facebook account has no number of its own, but may not use a number that has a password account.
@@ -255,11 +279,11 @@ async function createOrder(input,options={}){
         ||await tx.queryOne("SELECT id FROM reseller_transactions WHERE tx_type IN ('deposit','registration_fee') AND UPPER(trx_id)=? AND status<>'rejected' LIMIT 1",[trxId.toUpperCase()]);
       if(usedTrx)throw new ValidationError('এই Transaction ID আগেই ব্যবহার করা হয়েছে। সঠিক TrxID দিন।');
     }
-    const zoneLabel=[zone.division,zone.district,zone.upazila].filter(v=>v&&String(v).toLowerCase()!=='all').join(' / ');
+    const zoneLabel=digitalMode?'Digital':[zone.division,zone.district,zone.upazila].filter(v=>v&&String(v).toLowerCase()!=='all').join(' / ');
     const orderChannel=campaign?'campaign':'storefront';const trafficSource=campaign?`Campaign:${campaign.slug}`:attributionData.platformSource;const customerNote=note||(campaign?`Campaign: ${campaign.title}`:null);
     const codDue=isManualPayment?0:total;
     const paymentStatus=isManualPayment?'pending_verification':'unpaid';
-    const order=await tx.execute(`INSERT INTO orders (invoice_no,idempotency_key,checkout_request_hash,customer_id,customer_name,customer_phone,shipping_address,division,district,upazila,shipping_zone,subtotal_paisa,discount_paisa,shipping_paisa,total_paisa,advance_required_paisa,paid_paisa,cod_due_paisa,coupon_code,payment_method,payment_status,order_status,order_channel,traffic_source,utm_source,utm_medium,utm_campaign,analytics_consent_at,analytics_consent_version,client_ip,customer_note,consent_accepted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())`,[invoice,key,payloadHash,customerId,name,phone,address,zone.division,zone.district,zone.upazila,zoneLabel,subtotal,discount,shipping,total,0,0,codDue,coupon.code,paymentMethod,paymentStatus,'pending',orderChannel,trafficSource,attributionData.utmSource,attributionData.utmMedium,attributionData.utmCampaign,attributionAllowed?new Date():null,attributionAllowed?CONSENT_VERSION:null,String(ip||'').slice(0,64),customerNote]);
+    const order=await tx.execute(`INSERT INTO orders (invoice_no,idempotency_key,checkout_request_hash,customer_id,customer_name,customer_phone,shipping_address,division,district,upazila,shipping_zone,subtotal_paisa,discount_paisa,shipping_paisa,total_paisa,advance_required_paisa,paid_paisa,cod_due_paisa,coupon_code,payment_method,payment_status,order_status,order_channel,traffic_source,utm_source,utm_medium,utm_campaign,analytics_consent_at,analytics_consent_version,client_ip,customer_note,fulfilment_type,consent_accepted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())`,[invoice,key,payloadHash,customerId,name,phone,address,zone.division,zone.district,zone.upazila,zoneLabel,subtotal,discount,shipping,total,0,0,codDue,coupon.code,paymentMethod,paymentStatus,'pending',orderChannel,trafficSource,attributionData.utmSource,attributionData.utmMedium,attributionData.utmCampaign,attributionAllowed?new Date():null,attributionAllowed?CONSENT_VERSION:null,String(ip||'').slice(0,64),customerNote,digitalMode?'digital':'physical']);
     if(isManualPayment)await tx.execute("INSERT INTO order_payments (order_id,gateway_code,provider_trx_id,sender_number,amount_paisa,payment_purpose,status) VALUES (?,?,?,?,?,'full','pending_verification')",[order.insertId,gateway.code,trxId,senderNumber,total]);
     if(walletUsed>0)await require('../services/customerWalletService').spendTx(tx,{customerId,orderId:Number(order.insertId),invoiceNo:invoice,amountPaisa:walletUsed});
     // The affiliate must be known before the lines are saved: each line's price snapshot is permanent.
@@ -275,7 +299,8 @@ async function createOrder(input,options={}){
       if(!Number.isSafeInteger(bps)||bps<0||bps>10000)throw new ConflictError('Vendor commission configuration is invalid.');
       const affiliateRateBps=affiliate?Number(item.product.affiliate_rate_bps||0):0;
       const split=splitSaleUnit({unitPricePaisa:item.unitPricePaisa,vendorCommissionBps:bps,affiliateRateBps,couponPaisa:coupon.amount,subtotalPaisa:subtotal,isVendor:Boolean(vendorId)});
-      const feeUnit=split.feeUnit,entitlementUnit=split.vendorEntitlementUnit;
+      // A bargained price comes out of the seller's share, never out of MR.TUMI's commission.
+      const feeUnit=split.feeUnit,entitlementUnit=Math.max(0,split.vendorEntitlementUnit-sellerFundedUnit(couponRow,coupon,item,vendorId));
       if(split.affiliateUnit>0){
         await tx.execute('INSERT INTO order_item_affiliate_shares(order_item_id,order_id,affiliate_id,quantity,rate_bps,base_unit_paisa,commission_unit_paisa) VALUES(?,?,?,?,?,?,?)',[insertedItem.insertId,order.insertId,affiliate.id,item.qty,affiliateRateBps,split.affiliateBaseUnit,split.affiliateUnit]);
         affiliateBasePaisa+=split.affiliateBaseUnit*item.qty;
@@ -305,6 +330,7 @@ async function createOrder(input,options={}){
       for(const item of subOrder.items)await tx.execute('INSERT INTO vendor_sub_order_items(vendor_sub_order_id,order_item_id,quantity) VALUES(?,?,?)',[insertedSubOrder.insertId,item.orderItemId,item.quantity]);
     }
     await require('./orderCostSnapshot').recordOrderCostsTx(tx,Number(order.insertId));
+    await require('../services/digitalGoodsService').stampWarranty(tx,Number(order.insertId));
     await tx.execute("INSERT INTO order_status_history (order_id,from_status,to_status,note,changed_by_user_id) VALUES (?,'','pending','Customer checkout submitted',NULL)",[order.insertId]);
     // Reserve only after the durable order and lines exist, in this same transaction.
     await lifecycle.reserveOrderInventoryTx(tx,Number(order.insertId),{type:'system'});
@@ -377,6 +403,7 @@ async function createOrder(input,options={}){
     try {
       const capiService = require('../services/facebookCapiService');
       capiService.sendOrderPurchaseEvent({
+        orderId: result.id,
         invoiceNo: result.invoiceNo,
         totalAmount: (Number(result.totalPaisa || 0) / 100).toFixed(2),
         customerName: input.customer_name,
@@ -419,4 +446,4 @@ async function getOrderForSuccess(invoiceNo){
   assertMysql();const db=client();const order=await db.queryOne('SELECT id,invoice_no,customer_name,total_paisa,paid_paisa,cod_due_paisa,order_status,payment_status,created_at FROM orders WHERE invoice_no=?',[requireString(invoiceNo,'invoice number',{min:8,max:40})]);
   if(!order)return null;order.wallet_used_paisa=await require('../services/customerWalletService').getOrderWalletUsedPaisa(order.id,db);const items=await db.queryAll('SELECT oi.product_id,oi.product_name,oi.qty,oi.unit_price_paisa,oi.line_total_paisa,oi.size_label,oi.color_label,v.fb_pixel_id AS seller_pixel_id FROM order_items oi LEFT JOIN vendors v ON v.id=oi.vendor_id WHERE oi.order_id=? ORDER BY oi.id',[order.id]);return{order,items};
 }
-module.exports={normalizeLines,unitPrice,quoteCart,fallbackDeliveryLocations,listDeliveryLocations,listCheckoutMethods,couponAmount,validateCoupon,resolveQuickOrderVariant,quoteQuickOrder,createOrder,getOrderForSuccess,getOrderForCancellation,createCampaignOrder};
+module.exports={assertCouponProduct,sellerFundedUnit,normalizeLines,unitPrice,quoteCart,fallbackDeliveryLocations,listDeliveryLocations,listCheckoutMethods,couponAmount,validateCoupon,resolveQuickOrderVariant,quoteQuickOrder,createOrder,getOrderForSuccess,getOrderForCancellation,createCampaignOrder};

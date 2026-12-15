@@ -25,6 +25,8 @@ const CHECKOUT_UNAVAILABLE = 'This payment method is not active or is not suppor
 
 /** Legacy and canonical manual MFS codes mapped to their customer-facing brand. */
 const MANUAL_BRANDS = Object.freeze({
+  bangla_qr: 'bangla_qr',
+  bangla_qr_manual: 'bangla_qr',
   bkash: 'bkash',
   bkash_manual: 'bkash',
   nagad: 'nagad',
@@ -33,7 +35,7 @@ const MANUAL_BRANDS = Object.freeze({
   rocket_manual: 'rocket',
 });
 
-const BRAND_ORDER = Object.freeze(['bkash', 'nagad', 'rocket']);
+const BRAND_ORDER = Object.freeze(['bangla_qr', 'bkash', 'nagad', 'rocket']);
 
 /**
  * The placeholder seeded by migrations 0020/0033 is not a real wallet number.
@@ -105,6 +107,13 @@ function evaluateCheckoutMethod(row) {
   const brand = manualBrandFor(row);
   if (!brand) return { eligible: false, reason: 'unsupported' };
 
+  // Bangla QR is paid by scanning the shop's QR picture, so it needs that picture and no wallet number.
+  if (brand === 'bangla_qr') {
+    if (!String(row.qr_image_url == null ? '' : row.qr_image_url).trim()) return { eligible: false, reason: 'missing_qr' };
+    if (!hasConfiguredInstructions(row)) return { eligible: false, reason: 'missing_instructions' };
+    return { eligible: true, reason: 'manual', brand, wallet: '' };
+  }
+
   const wallet = normalizeWalletNumber(row.account_number, brand);
   if (!wallet) return { eligible: false, reason: 'missing_wallet' };
   if (!hasConfiguredInstructions(row)) return { eligible: false, reason: 'missing_instructions' };
@@ -121,6 +130,7 @@ function toCheckoutMethod(row) {
     instructions_bn: String(row.instructions_bn == null ? '' : row.instructions_bn),
     gateway_type: String(row.gateway_type == null ? 'manual' : row.gateway_type),
     mode: String(row.mode == null ? 'manual' : row.mode),
+    qr_image_url: String(row.qr_image_url == null ? '' : row.qr_image_url),
   };
 }
 

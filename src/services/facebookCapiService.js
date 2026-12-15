@@ -153,6 +153,7 @@ async function sendCapiEvent({
  * Trigger CAPI Purchase Event on Order Completion
  */
 function sendOrderPurchaseEvent({
+  orderId = null,
   invoiceNo,
   totalAmount,
   currency = 'BDT',
@@ -164,6 +165,7 @@ function sendOrderPurchaseEvent({
   fbp = '',
   fbc = ''
 }) {
+  if (orderId) rememberOrderBrowser({ orderId, fbp, fbc, userAgent }).catch(() => {});
   setImmediate(async () => {
     try {
       await sendCapiEvent({
@@ -189,9 +191,120 @@ function sendOrderPurchaseEvent({
   });
 }
 
+
+/**
+ * Server-side funnel events (AddToCart, InitiateCheckout).
+ * The browser pixel does not send these for the main store pixel, so there is nothing to double count.
+ * Never blocks the request. The same shopper is not reported twice for the same thing:
+ * `dedupeKey` is remembered in the session.
+ */
+function sendFunnelEvent(req, { eventName, dedupeKey = '', value = 0, contentIds = [], numItems = 0 } = {}) {
+  try {
+    if (!req || !eventName) return;
+    if (req.session && dedupeKey) {
+      const sent = req.session._capiSent || (req.session._capiSent = {});
+      const key = `${eventName}:${dedupeKey}`;
+      if (sent[key]) return;
+      const keys = Object.keys(sent);
+      if (keys.length >= 30) delete sent[keys[0]];
+      sent[key] = 1;
+    }
+    const ids = (Array.isArray(contentIds) ? contentIds : []).map((x) => String(x)).slice(0, 20);
+    const clientIp = req.ip || '';
+    const userAgent = (req.get && req.get('user-agent')) || '';
+    const cookies = req.cookies || {};
+    const eventId = `${eventName}_${crypto.createHash('sha256').update(String(req.sessionID || '') + ':' + dedupeKey).digest('hex').slice(0, 24)}`;
+    const url = `https://${(req.get && req.get('host')) || 'mrtumi.com'}${String(req.originalUrl || '/').split('?')[0]}`;
+    setImmediate(async () => {
+      try {
+        await sendCapiEvent({
+          eventName,
+          eventId,
+          eventSourceUrl: url,
+          clientIp,
+          userAgent,
+          fbp: cookies._fbp || '',
+          fbc: cookies._fbc || '',
+          customData: {
+            currency: 'BDT',
+            value: Number(value || 0),
+            content_type: 'product',
+            ...(ids.length ? { content_ids: ids } : {}),
+            ...(numItems ? { num_items: Number(numItems) } : {})
+          }
+        });
+      } catch (_err) { /* non-blocking */ }
+    });
+  } catch (_err) { /* tracking must never break shopping */ }
+}
+
+/**
+ * Remembers the browser identifiers of an order so a later event can be matched to the same person.
+ * Best effort; a failure here must never affect the order.
+ */
+async function rememberOrderBrowser({ orderId, fbp = '', fbc = '', userAgent = '' }) {
+  try {
+    if (!isMysql() || !Number(orderId)) return;
+    const { getPool, createQueryClient } = require('../db/mysqlPool');
+    const client = createQueryClient(getPool());
+    await client.execute(
+      'INSERT IGNORE INTO capi_order_events (order_id, fbp, fbc, client_ua) VALUES (?,?,?,?)',
+      [Number(orderId), String(fbp || '').slice(0, 120), String(fbc || '').slice(0, 255), String(userAgent || '').slice(0, 500)]
+    );
+  } catch (_err) { /* optional */ }
+}
+
+/**
+ * Tells Meta about orders that turned out to be real sales: delivered, the return window is over,
+ * no return and no refund. This is a separate custom event ("ConfirmedPurchase"), so the normal
+ * Purchase event at order time keeps working. Safe to run again and again: each order is sent once.
+ */
+async function sendConfirmedBuyerEvents(limit = 40) {
+  if (!isMysql()) return { sent: 0 };
+  const settings = await getTrackingSettings();
+  if (!String(settings.fb_pixel_id || '').trim() || !String(settings.fb_capi_token || '').trim() || settings.fb_pixel_enabled === '0') {
+    return { sent: 0, skipped: true };
+  }
+  const { getPool, createQueryClient } = require('../db/mysqlPool');
+  const client = createQueryClient(getPool());
+  const win = await client.queryOne('SELECT return_window_days FROM reseller_commerce_settings WHERE id = 1 LIMIT 1').catch(() => null);
+  const days = win && Number(win.return_window_days) >= 0 ? Number(win.return_window_days) : 7;
+  const rows = await client.queryAll(
+    `SELECT e.order_id, e.fbp, e.fbc, e.client_ua, o.invoice_no, o.total_paisa, o.customer_name, o.customer_phone, o.client_ip
+       FROM capi_order_events e JOIN orders o ON o.id = e.order_id
+      WHERE e.confirmed_sent_at IS NULL AND o.order_status = 'delivered'
+        AND (SELECT MIN(h.created_at) FROM order_status_history h WHERE h.order_id = o.id AND h.to_status = 'delivered') <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
+        AND NOT EXISTS (SELECT 1 FROM customer_return_requests r WHERE r.order_id = o.id AND r.status NOT IN ('rejected','cancelled','closed','withdrawn'))
+        AND NOT EXISTS (SELECT 1 FROM refunds f WHERE f.order_id = o.id AND f.status NOT IN ('rejected','failed','cancelled'))
+      ORDER BY e.order_id LIMIT ?`, [days, Math.max(1, Math.min(200, Number(limit) || 40))]);
+  let sent = 0;
+  for (const r of rows) {
+    const res = await sendCapiEvent({
+      eventName: 'ConfirmedPurchase',
+      eventId: `cp_${r.invoice_no}`,
+      eventSourceUrl: 'https://mrtumi.com/order-success/' + encodeURIComponent(r.invoice_no || ''),
+      phone: r.customer_phone,
+      customerName: r.customer_name,
+      clientIp: r.client_ip,
+      userAgent: r.client_ua,
+      fbp: r.fbp,
+      fbc: r.fbc,
+      customData: { currency: 'BDT', value: Number(r.total_paisa || 0) / 100, order_id: String(r.invoice_no || '') }
+    });
+    if (res && res.success) {
+      await client.execute('UPDATE capi_order_events SET confirmed_sent_at = UTC_TIMESTAMP() WHERE order_id = ? AND confirmed_sent_at IS NULL', [r.order_id]);
+      sent += 1;
+    }
+  }
+  return { sent };
+}
+
 module.exports = {
   sendCapiEvent,
   sendOrderPurchaseEvent,
+  sendFunnelEvent,
+  rememberOrderBrowser,
+  sendConfirmedBuyerEvents,
   sha256,
   normalizeBdPhoneForCapi
 };

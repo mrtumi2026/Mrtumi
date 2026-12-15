@@ -308,7 +308,7 @@ router.get('/reseller/orders/create', async (req, res, next) => {
 });
 
 router.post('/reseller/orders/create', requireCsrf, async (req, res, next) => {
-  if (mysqlActive()) { try { const settings=await settingsRepository.getAllSettings(); const area=String(req.body.shipping_area||''); const fee=area==='ঢাকার ভিতরে'?Number(settings.inside_dhaka_charge||60):area==='ঢাকার বাইরে'?Number(settings.outside_dhaka_charge||120):NaN; const result=await resellerOrderRepository.create(req.body,{resellerId:req.session.resellerUser.id,shippingPaisa:Math.round(fee*100),ip:req.ip}); req.flash('success',result.replayed?'এই অর্ডার আগেই জমা হয়েছে।':'রিসেলার অর্ডার তৈরি হয়েছে; লাভ ডেলিভারি সম্পন্ন হলে ওয়ালেটে যোগ হবে।'); return res.redirect('/reseller/orders'); } catch(error){ if(['CONFLICT','NOT_FOUND','VALIDATION_ERROR'].includes(error.code)||error instanceof TypeError||error instanceof RangeError){req.flash('error',error.message);return res.redirect('/reseller/orders/create');} return next(error);} }
+  if (mysqlActive()) { try { const settings=await settingsRepository.getAllSettings(); const area=String(req.body.shipping_area||''); const fee=area==='ঢাকার ভিতরে'?Number(settings.inside_dhaka_charge||60):area==='ঢাকার বাইরে'?Number(settings.outside_dhaka_charge||120):NaN; const result=await resellerOrderRepository.create(req.body,{resellerId:req.session.resellerUser.id,shippingPaisa:Math.round(fee*100),ip:req.ip}); req.flash('success',result.replayed?'এই অর্ডার আগেই জমা হয়েছে।':'রিসেলার অর্ডার তৈরি হয়েছে; লাভ ডেলিভারি সম্পন্ন হলে ওয়ালেটে যোগ হবে।'); return res.redirect(result.digital?`/reseller/digital/${result.id}`:'/reseller/orders'); } catch(error){ if(['CONFLICT','NOT_FOUND','VALIDATION_ERROR'].includes(error.code)||error instanceof TypeError||error instanceof RangeError){req.flash('error',error.message);return res.redirect('/reseller/orders/create');} return next(error);} }
   const reseller = db.get('SELECT * FROM resellers WHERE id = ?', req.session.resellerUser.id);
   const {
     product_id,
@@ -393,6 +393,7 @@ router.get('/reseller/orders/:id', async (req, res, next) => {
   if (!mysqlActive()) return res.redirect('/reseller/orders');
   try {
     const data = await resellerPortal.getOrderDetails(req.session.resellerUser.id, req.params.id);
+    if (data.order && data.order.fulfilment_type === 'digital') return res.redirect(`/reseller/digital/${data.order.id}`);
     return res.render('reseller/order-detail', { ...data, order: data.order, items: data.items, allowOrderCreation: true });
   } catch (error) {
     if (error.statusCode === 404 || error.code === 'NOT_FOUND') {

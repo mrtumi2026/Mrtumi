@@ -278,7 +278,7 @@ async function transitionOrderTx(tx, orderIdInput, toStatus, note, actor = {}, r
     if (Number(prior.order_id) !== id || prior.to_status !== target) throw new ConflictError('Status request key was already used for a different transition.');
     return { id, to: target, replayed: true };
   }
-  const order = await tx.queryOne('SELECT id,order_status,reseller_id,reseller_margin_paisa,invoice_no FROM orders WHERE id=? FOR UPDATE', [id]);
+  const order = await tx.queryOne('SELECT id,order_status,reseller_id,reseller_margin_paisa,invoice_no,fulfilment_type FROM orders WHERE id=? FOR UPDATE', [id]);
   if (!order) throw new NotFoundError('Order not found.');
   // Recheck after locking the parent order so a concurrent retry observes the committed key.
   prior = await tx.queryOne('SELECT order_id,to_status FROM order_status_history WHERE request_key=? FOR UPDATE', [key]);
@@ -296,13 +296,15 @@ async function transitionOrderTx(tx, orderIdInput, toStatus, note, actor = {}, r
     const open = await tx.queryOne("SELECT COUNT(*) AS n FROM vendor_sub_orders WHERE order_id=? AND status IN ('order_placed','vendor_accepted','processing','packed','ready_for_pickup','in_transit','failed_delivery')", [id]);
     if (Number(open?.n || 0) > 0) throw new ConflictError('আগে সব ভেন্ডর পার্সেলের ডেলিভারি নিশ্চিত করুন, তারপর পুরো অর্ডার ডেলিভারড করুন।');
   }
-  if (target === 'confirmed') await reserveOrderInventoryTx(tx, id, actor);
+  // Digital goods have no stock to hold or ship.
+  const isDigital = order.fulfilment_type === 'digital';
+  if (target === 'confirmed' && !isDigital) await reserveOrderInventoryTx(tx, id, actor);
   if (target === 'cancelled' || target === 'failed') {
     await releaseOrderInventoryTx(tx, id, actor, reason);
     // A cancelled order must also disappear from the vendor's to-ship list.
     await tx.execute("UPDATE vendor_sub_orders SET status='cancelled',cancelled_at=UTC_TIMESTAMP() WHERE order_id=? AND status IN ('order_placed','vendor_accepted','processing','packed','ready_for_pickup')", [id]);
   }
-  if (target === 'shipped') await consumeOrderInventoryTx(tx, id, actor);
+  if (target === 'shipped' && !isDigital) await consumeOrderInventoryTx(tx, id, actor);
   await tx.execute('UPDATE orders SET order_status=?,is_seen=1 WHERE id=?', [target,id]);
   if (target === 'delivered' && order.reseller_id && Number(order.reseller_margin_paisa || 0) > 0) {
     const margin = Number(order.reseller_margin_paisa);

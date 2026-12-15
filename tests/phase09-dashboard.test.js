@@ -149,7 +149,7 @@ describe('Phase 09 dashboard repository contract', () => {
     const checkout=fs.readFileSync(path.join(__dirname,'../src/repositories/checkoutRepository.js'),'utf8');
     assert.match(checkout,/validateCoupon[\s\S]*?mysql\.withTransaction/);
     assert.match(checkout,/isolationLevel:'REPEATABLE READ'/,'coupon validation reads cart prices and coupon eligibility from one consistent snapshot');
-    assert.match(checkout,/usage_limit,used_count,expires_at,status FROM coupons WHERE UPPER\(code\)=\? FOR UPDATE/);
+    assert.match(checkout,/usage_limit,used_count,expires_at,status,funded_by_vendor_id,only_product_id FROM coupons WHERE UPPER\(code\)=\? FOR UPDATE/);
   });
 
   test('MySQL catalog routes delegate taxonomy, review and product operations and protect retained references',()=>{

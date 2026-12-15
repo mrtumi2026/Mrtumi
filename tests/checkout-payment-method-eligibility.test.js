@@ -239,3 +239,14 @@ test('display and order creation share the eligibility rule and keep existing Tr
   const migration = read('src/db/migrations/0003_orders_payments_and_operations.up.sql');
   assert.match(migration, /UNIQUE KEY `uq_order_payments_gateway_trx` \(`gateway_code`, `provider_trx_id`\)/);
 });
+
+test('Bangla QR needs the QR picture and instructions, but no wallet number', () => {
+  const qr = (o = {}) => manualRow('bangla_qr_manual', { account_number: '', qr_image_url: '/uploads/custom/qr.png', ...o });
+  assert.equal(evaluateCheckoutMethod(qr()).eligible, true);
+  assert.equal(evaluateCheckoutMethod(qr({ qr_image_url: '' })).eligible, false);
+  assert.equal(evaluateCheckoutMethod(qr({ instructions: '', instructions_bn: '' })).eligible, false);
+  assert.equal(evaluateCheckoutMethod(qr({ status: 0 })).eligible, false);
+  const listed = selectCheckoutMethods([codRow(), manualRow('bkash_manual'), qr()]);
+  assert.deepEqual(listed.map((m) => m.code), ['cod', 'bangla_qr_manual', 'bkash_manual']);
+  assert.equal(listed[1].qr_image_url, '/uploads/custom/qr.png');
+});

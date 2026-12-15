@@ -69,6 +69,8 @@ function policyForAdminRoute(method, pathname) {
   if (has(path,'/admin/employees') || has(path,'/admin/attendances') || has(path,'/admin/leaves')) return { key:'hr.manage', audit:write };
   if (has(path,'/admin/salaries') || has(path,'/admin/salary-payments') || has(path,'/admin/bonuses')) return { key:viewOrManage('finance.view','finance.manage'), audit:write };
   if (has(path,'/admin/fund') || has(path,'/admin/expenses') || has(path,'/admin/vendor-withdrawals') || has(path,'/admin/delivery-withdrawals')) return { key:viewOrManage('finance.view','finance.manage'), audit:write };
+  // AI কর্মচারী: every seller's bot, with stop switches.
+  if (has(path,'/admin/seller-ai') || has(path,'/admin/seller-ai-all')) return { key:'vendors.manage', audit:write };
   if (has(path,'/admin/vendors') || has(path,'/admin/vendor-verifications') || has(path,'/admin/vendor-applications') || has(path,'/admin/vendor-payout-accounts')) return { key:'vendors.manage', audit:write };
   if (has(path,'/admin/reseller-commerce') || has(path,'/admin/reseller-bonus') || has(path,'/admin/reseller-center')) return { key:write ? 'resellers.manage' : 'resellers.manage', audit:write };
   if (has(path,'/admin/partner-dues')) return { key:viewOrManage('finance.view','finance.manage'), audit:write };
@@ -93,6 +95,9 @@ function policyForAdminRoute(method, pathname) {
   if (has(path,'/admin/campaign')) return { key:'content.manage', audit:write };
   if (has(path,'/admin/settings') || has(path,'/admin/sale-notification') || has(path,'/admin/contact/manage') || has(path,'/admin/email-setting') || has(path,'/admin/fraud-settings') || has(path,'/admin/order-restriction-settings') || has(path,'/admin/facebook-capi') || has(path,'/admin/gemini-ai') || has(path,'/admin/social-login') || has(path,'/admin/cron-jobs') || has(path,'/admin/tag-manager') || has(path,'/admin/pixels') || has(path,'/admin/tiktok-pixels') || has(path,'/admin/facebook-page') || has(path,'/admin/popup') || has(path,'/admin/seo-settings') || has(path,'/admin/sitemap') || has(path,'/admin/license-info') || has(path,'/admin/updates')) return { key:'settings.manage', audit:write };
 
+  // Digital goods: orders, red flags, and the guarantee shown on a product.
+  if (has(path,'/admin/digital-orders') || has(path,'/admin/digital-flags')) return { key:'orders.manage', audit:write };
+  if (has(path,'/admin/digital-warranty')) return { key:'catalog.manage', audit:write };
   return { key:null, audit:write, unmapped:true };
 }
 
@@ -124,7 +129,7 @@ function legacyAdminCsrf(req, res, next) {
     /^\/admin\/phase06\/products\/\d+\/variants(?:\/\d+)?$/.test(req.path);
   const standardProductImageMultipartPath=req.path==='/admin/products/create'||/^\/admin\/products\/edit\/\d+$/.test(req.path);
   const priorityBannerMultipartPath=req.path==='/admin/banner/create'||/^\/admin\/banner\/update\/\d+$/.test(req.path);
-  const settingsMultipartPath = req.path === '/admin/settings/save';
+  const settingsMultipartPath = req.path === '/admin/settings/save' || /^\/admin\/payment-gateways\/\d+\/update$/.test(req.path);
   // Blog forms: their route runs requireCsrf right after the upload is parsed.
   const blogMultipartPath=req.path==='/admin/blog/create'||/^\/admin\/blog\/edit\/\d+$/.test(req.path);
   const multipartUpload=req.method==='POST'&&(blogMultipartPath||phase06ImageMultipartPath||standardProductImageMultipartPath||priorityBannerMultipartPath||settingsMultipartPath)&&

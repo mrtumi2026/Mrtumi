@@ -58,6 +58,8 @@ router.post('/vendor/register',vendorRegistrationLimiter,parseApplicationUpload,
     const staged={};for(const field of ['nid_front','nid_back','trade_license','shop_logo'])staged[field]=req.files?.[field]?.[0]||null;
     saved=await persistDocumentSet(staged);
     const vendor=await onboarding.register(req.body,saved.result);
+    // Every new seller gets an AI কর্মচারী at once; it starts learning when the seller connects the Facebook Page.
+    require('../repositories/sellerAiRepository').ensureEmployee(vendor.id).catch(()=>{});
     return vendorSession(req,vendor,error=>{if(error)return next(error);req.flash('success','আবেদন জমা হয়েছে। OTP যাচাই সম্পন্ন না হওয়া পর্যন্ত অ্যাকাউন্ট সীমিত থাকবে।');return res.redirect('/vendor/verify-phone');});
   }catch(error){documents.removeStaged(req.files);await documents.removePrivateDocuments(saved.created);if(error instanceof ConflictError||error instanceof ValidationError)return res.status(400).render('vendor/onboarding-register',{storeSlug:String(req.body?.store_slug||'').slice(0,100),application:null,error:req.locale==='en'&&error.messageEn?error.messageEn:localizeError(error.message,req.locale),geoData:geo.getGeoData()});return next(error);}
 }));

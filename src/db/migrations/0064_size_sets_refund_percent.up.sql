@@ -1,4 +1,4 @@
--- Migration 0057 (UP): size sets, product size chart, supplier SKU per option, and a refund percentage on return requests.
+-- Migration 0064 (UP): size sets, product size chart, supplier SKU per option, and a refund percentage on return requests.
 ALTER TABLE `customer_return_requests`
   ADD COLUMN `refund_percent` TINYINT UNSIGNED NOT NULL DEFAULT 100;
 

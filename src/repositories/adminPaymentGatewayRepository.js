@@ -18,6 +18,7 @@ const { manualBrandFor, normalizeWalletNumber } = require('../services/paymentMe
 /** A manual wallet channel may only be switched on when customers would actually see it at checkout. */
 function assertCanActivate(row, accountNumber) {
   const brand = manualBrandFor(row);
+  if (brand === 'bangla_qr') return;
   if (brand && !normalizeWalletNumber(accountNumber, brand)) {
     throw new ValidationError(brand === 'rocket'
       ? 'আপনার আসল Rocket নম্বর (১১ বা ১২ সংখ্যা) লিখে Save করুন। নমুনা নম্বর 01711-000000 দিয়ে চালু করা যাবে না।'
@@ -54,9 +55,9 @@ async function listPaymentGateways({ pool = null } = {}) {
     const client = mysql.createQueryClient(pool || mysql.getPool());
     return client.queryAll(
       `SELECT id, name, code, mode, gateway_type, account_number, instructions, instructions_bn,
-              is_active, status, min_order_paisa, max_order_paisa, api_credentials, updated_at
+              is_active, status, min_order_paisa, max_order_paisa, api_credentials, qr_image_url, updated_at
        FROM payment_gateways
-       WHERE code IN ('cod', 'bkash_api', 'bkash_manual', 'nagad_api', 'nagad_manual', 'rocket_api', 'rocket_manual')
+       WHERE code IN ('cod', 'bkash_api', 'bkash_manual', 'nagad_api', 'nagad_manual', 'rocket_api', 'rocket_manual', 'bangla_qr_manual')
        ORDER BY CASE WHEN code='cod' THEN 0 ELSE 1 END, id ASC`
     );
   }
@@ -64,7 +65,7 @@ async function listPaymentGateways({ pool = null } = {}) {
     `SELECT id, name, code, type AS gateway_type, 'manual' AS mode, account_number,
             instructions, instructions AS instructions_bn, status AS is_active, status
      FROM payment_gateways
-     WHERE code IN ('cod', 'bkash_api', 'bkash_manual', 'nagad_api', 'nagad_manual', 'rocket_api', 'rocket_manual')
+     WHERE code IN ('cod', 'bkash_api', 'bkash_manual', 'nagad_api', 'nagad_manual', 'rocket_api', 'rocket_manual', 'bangla_qr_manual')
      ORDER BY CASE WHEN code='cod' THEN 0 ELSE 1 END, id ASC`
   );
 }
@@ -79,13 +80,16 @@ async function togglePaymentGateway(idInput, actor = {}, { pool = null } = {}) {
     const activePool = pool || mysql.getPool();
     return mysql.withTransaction(async (tx) => {
       const before = await tx.queryOne(
-        'SELECT id, name, code, mode, gateway_type, account_number, status, is_active FROM payment_gateways WHERE id=? FOR UPDATE',
+        'SELECT id, name, code, mode, gateway_type, account_number, status, is_active, qr_image_url FROM payment_gateways WHERE id=? FOR UPDATE',
         [id]
       );
       if (!before) throw new NotFoundError('Payment gateway not found.');
 
       const newStatus = Number(before.status || before.is_active || 0) === 1 ? 0 : 1;
       if (newStatus === 1) assertCanActivate(before, before.account_number);
+      if (newStatus === 1 && manualBrandFor(before) === 'bangla_qr' && !String(before.qr_image_url || '').trim()) {
+        throw new ValidationError('বাংলা QR চালু করার আগে QR-এর ছবি আপলোড করুন।');
+      }
       await tx.execute(
         'UPDATE payment_gateways SET status=?, is_active=? WHERE id=?',
         [newStatus, newStatus, id]
@@ -134,11 +138,20 @@ async function updatePaymentGateway(idInput, input = {}, actor = {}, { pool = nu
     const activePool = pool || mysql.getPool();
     return mysql.withTransaction(async (tx) => {
       const before = await tx.queryOne(
-        `SELECT id, name, code, mode, gateway_type, account_number, instructions, status FROM payment_gateways WHERE id=? FOR UPDATE`,
+        `SELECT id, name, code, mode, gateway_type, account_number, instructions, status, qr_image_url FROM payment_gateways WHERE id=? FOR UPDATE`,
         [id]
       );
       if (!before) throw new NotFoundError('Payment gateway not found.');
-      if (before.gateway_type === 'manual' && update.status === 1 && (!update.accountNumber || !update.instructions)) {
+      const isQr = manualBrandFor(before) === 'bangla_qr';
+      const qrImageUrl = isQr ? String(input.qr_image_url || '').trim().slice(0, 500) : '';
+      if (isQr) {
+        if (update.status === 1 && !(qrImageUrl || String(before.qr_image_url || '').trim())) {
+          throw new ValidationError('বাংলা QR চালু করার আগে QR-এর ছবি আপলোড করুন।');
+        }
+        if (update.status === 1 && !update.instructions && !instructionsBn) {
+          throw new ValidationError('Write the customer instructions before activating Bangla QR.');
+        }
+      } else if (before.gateway_type === 'manual' && update.status === 1 && (!update.accountNumber || !update.instructions)) {
         throw new ValidationError('Configure both the receiving account number and customer instructions before activating a manual MFS gateway.');
       }
       if (update.status === 1) assertCanActivate(before, update.accountNumber);
@@ -152,7 +165,8 @@ async function updatePaymentGateway(idInput, input = {}, actor = {}, { pool = nu
              is_active = ?,
              min_order_paisa = ?,
              max_order_paisa = ?,
-             api_credentials = COALESCE(NULLIF(?, ''), api_credentials)
+             api_credentials = COALESCE(NULLIF(?, ''), api_credentials),
+             qr_image_url = COALESCE(NULLIF(?, ''), qr_image_url)
          WHERE id = ?`,
         [
           update.accountNumber,
@@ -163,6 +177,7 @@ async function updatePaymentGateway(idInput, input = {}, actor = {}, { pool = nu
           minOrderPaisa,
           maxOrderPaisa,
           apiCredentials,
+          qrImageUrl,
           id,
         ]
       );

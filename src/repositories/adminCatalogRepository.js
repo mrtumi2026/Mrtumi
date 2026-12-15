@@ -209,6 +209,17 @@ async function rejectPendingVendorProduct(idInput,reasonInput,actor={}, {pool=nu
   },{pool:pool||getPool()});
 }
 
+
+// The "Digital Goods" category is fixed: its products are sold by the digital goods rules, so it cannot be
+// renamed, switched off or deleted from the admin screens.
+async function assertNotDigitalCategory(tx, type, recordId, action) {
+  if (type !== 'categories') return;
+  const row = await tx.queryOne('SELECT is_digital FROM categories WHERE id=?', [recordId]);
+  if (row && Number(row.is_digital) === 1) {
+    throw new ValidationError(`The Digital Goods category is fixed and cannot be ${action}.`);
+  }
+}
+
 async function updateTaxonomy(typeInput, idInput, input = {}, actor = {}, { pool = null } = {}) {
   const type = taxonomyType(typeInput);
   const spec = TAXONOMY[type];
@@ -245,6 +256,7 @@ async function updateTaxonomy(typeInput, idInput, input = {}, actor = {}, { pool
     return await withTransaction(async (tx) => {
       const before = await tx.queryOne(`SELECT * FROM ${spec.table} WHERE id=? FOR UPDATE`, [recordId]);
       if (!before) throw new NotFoundError(`${spec.name} not found.`);
+      await assertNotDigitalCategory(tx, type, recordId, 'renamed');
 
       const parent = await validateParent(type, input, tx);
       if (parent) {
@@ -307,6 +319,7 @@ async function toggleTaxonomyStatus(typeInput, idInput, actor = {}, { pool = nul
   return withTransaction(async (tx) => {
     const before = await tx.queryOne(`SELECT id, status FROM ${spec.table} WHERE id=? FOR UPDATE`, [recordId]);
     if (!before) throw new NotFoundError(`${spec.name} not found.`);
+    await assertNotDigitalCategory(tx, type, recordId, 'switched off');
     const status = Number(before.status) ? 0 : 1;
     await tx.execute(`UPDATE ${spec.table} SET status=? WHERE id=?`, [status, recordId]);
     await recordAuditLog(
@@ -335,6 +348,7 @@ async function deleteTaxonomy(typeInput, idInput, actor = {}, { pool = null } = 
   return withTransaction(async (tx) => {
     const before = await tx.queryOne(`SELECT * FROM ${spec.table} WHERE id=? FOR UPDATE`, [recordId]);
     if (!before) throw new NotFoundError(`${spec.name} not found.`);
+    await assertNotDigitalCategory(tx, type, recordId, 'deleted');
 
     if (type === 'categories') {
       const subRow = await tx.queryOne('SELECT COUNT(*) AS total FROM subcategories WHERE category_id=?', [recordId]);

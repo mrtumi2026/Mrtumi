@@ -20,7 +20,7 @@ test('payment gateway update validates receiving account, instructions, and expl
 test('payment gateway management routes are CSRF-protected, transactional, audited, and reachable from the sidebar', () => {
   const routes = read('src/routes/adminSettings.js');
   assert.match(routes, /router\.get\('\/admin\/payment-gateways'/);
-  assert.match(routes, /router\.post\('\/admin\/payment-gateways\/:id\/update',requireCsrf/);
+  assert.match(routes, /router\.post\('\/admin\/payment-gateways\/:id\/update', upload\.single\('qr_image'\), requireCsrfAndCleanupBannerFile/);
   assert.match(routes, /adminPaymentGatewayRepository\.updatePaymentGateway/);
   const repository = read('src/repositories/adminPaymentGatewayRepository.js');
   assert.match(repository, /FROM payment_gateways WHERE id=\? FOR UPDATE/);

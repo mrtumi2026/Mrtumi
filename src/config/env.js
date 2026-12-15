@@ -187,6 +187,12 @@ function buildConfig(overrides = {}) {
     isDevelopment: nodeEnv === 'development',
     appName: String(raw.APP_NAME || 'Mr. Tumi'),
     appUrl: String(raw.APP_URL || 'http://localhost:3000'),
+    // MR.TUMI AI কর্মচারী: the Meta app that sellers connect their own Facebook Pages to. Off while empty.
+    meta: Object.freeze({
+      appId: String(raw.META_APP_ID || '').trim(),
+      appSecret: String(raw.META_APP_SECRET || '').trim(),
+      webhookVerifyToken: String(raw.META_WEBHOOK_VERIFY_TOKEN || '').trim(),
+    }),
     host: String(raw.HOST || '0.0.0.0'),
     port: Number(raw.PORT || 3000),
     trustProxy: Number(raw.TRUST_PROXY ?? 1),

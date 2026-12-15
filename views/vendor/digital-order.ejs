@@ -1,0 +1,9 @@
+<% const L = (en, bn) => (typeof locale !== 'undefined' && locale === 'en' ? en : bn); %>
+<%- include('partials/layout-top', { title: L('Digital order', 'ডিজিটাল অর্ডার') + ' ' + order.invoice_no }) %>
+<p class="mb-2"><a href="/vendor/digital-orders">← <%= L('All digital orders', 'সব ডিজিটাল অর্ডার') %></a></p>
+<h1 class="h4 fw-bold mb-1"><%= order.invoice_no %></h1>
+<p class="text-muted"><%= order.customer_name %> · ৳<%= (Number(order.total_paisa) / 100).toLocaleString('en-IN') %> · <%= order.order_status %> / <%= order.payment_status %></p>
+<% if (flash.error) { %><div class="alert alert-danger"><%= flash.error %></div><% } %>
+<% if (flash.success) { %><div class="alert alert-success"><%= flash.success %></div><% } %>
+<%- include('../partials/digital-order-panel', { viewer: 'staff', base: base, csrfToken: csrfToken, order: order, product: product, deliveries: deliveries, messages: messages, replacements: replacements, warranty: warranty, locale: typeof locale !== 'undefined' ? locale : 'bn' }) %>
+<%- include('partials/layout-bottom') %>

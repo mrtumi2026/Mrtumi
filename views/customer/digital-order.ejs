@@ -1,0 +1,10 @@
+<%- include('../store/partials/header', { title: (isEn ? 'Digital order ' : 'ডিজিটাল অর্ডার ') + order.invoice_no }) %>
+<main id="mainContent" class="container py-4" style="max-width:760px">
+  <p class="mb-2"><a href="/customer/account/orders">← <%= isEn ? 'Back to orders' : 'অর্ডারে ফিরুন' %></a></p>
+  <h1 class="h4 fw-bold mb-1"><%= isEn ? 'Order' : 'অর্ডার' %> <%= order.invoice_no %></h1>
+  <p class="text-muted"><%= statusText %> · <%= totalText %></p>
+  <% if (flash && flash.error) { %><div class="alert alert-danger"><%= flash.error %></div><% } %>
+  <% if (flash && flash.success) { %><div class="alert alert-success"><%= flash.success %></div><% } %>
+  <%- include('../partials/digital-order-panel', { viewer: 'customer', base: base, csrfToken: csrfToken, order: order, product: product, deliveries: deliveries, messages: messages, replacements: replacements, warranty: warranty, locale: isEn ? 'en' : 'bn' }) %>
+</main>
+<%- include('../store/partials/footer') %>

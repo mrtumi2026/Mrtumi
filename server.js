@@ -46,6 +46,7 @@ const resellerPanelRoutes = require('./src/routes/resellerPanel');
 const { partnerDueNotice } = require('./src/middleware/partnerDueNotice');
 const affiliatePanelRoutes = require('./src/routes/affiliatePanel');
 const signupLeadRoutes = require('./src/routes/signupLeads');
+const digitalOrderRoutes = require('./src/routes/digitalOrders');
 const adminResellerCommerceRoutes = require('./src/routes/adminResellerCommerce');
 const adminAffiliateRoutes = require('./src/routes/adminAffiliates');
 const storefrontRoutes = require('./src/routes/storefront');
@@ -104,7 +105,8 @@ if (compression) {
 }
 app.use(attachRequestId);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use(express.json({ limit: '10mb' }));
+// Meta signs the exact bytes it sends, so the AI কর্মচারী webhook keeps them for the signature check.
+app.use(express.json({ limit: '10mb', verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/webhooks/meta')) req.rawBody = Buffer.from(buf); } }));
 app.use(sanitizeRequestMiddleware);
 // Older return evidence was saved below /uploads/custom. Keep those files out of
 // public static responses without deleting customer evidence or changing history.
@@ -132,6 +134,8 @@ app.use('/uploads/custom', express.static(path.join(env.uploadDir, 'custom'), { 
 
 // Courier status reports: signed server-to-server calls without a session.
 app.use(require('./src/routes/courierWebhook'));
+// Facebook Page comments for the sellers' AI কর্মচারী: signed by Meta, no session.
+app.use(require('./src/routes/sellerAiEmployee').webhook);
 
 // Database-backed sessions + CSRF token binding + Bilingual i18n (`bn` default, `en` switch)
 app.use(sessionManager);
@@ -167,10 +171,13 @@ app.use(phase08AdminRoutes);
 app.use(d7AdminRoutes);
 app.use(require('./src/routes/partnerRecovery'));
 app.use(vendorOnboardingRoutes);
+// Before the vendor panel: a newly registered seller (still pending) can already hire and train the AI কর্মচারী.
+app.use(require('./src/routes/sellerAiEmployee'));
 app.use(vendorPanelRoutes);
 app.use(resellerPanelRoutes);
 app.use(affiliatePanelRoutes);
 app.use(signupLeadRoutes);
+app.use(digitalOrderRoutes);
 app.use(adminResellerCommerceRoutes);
 app.use(adminAffiliateRoutes);
 app.use(customerAccountRoutes);
@@ -209,6 +216,8 @@ app.use((req, res) => {
 app.use(createErrorHandler({ persistErrorLog: recordErrorLog }));
 
 function startServer(port = env.port, host = env.host) {
+  // AI কর্মচারী: sellers' Pages are checked for new comments every 2 minutes.
+  require('./src/services/sellerBot/employee').startPolling();
   return app.listen(port, host, () => {
     logger.info('HTTP server listening', {
       appName: env.appName,

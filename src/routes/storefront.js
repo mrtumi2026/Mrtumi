@@ -41,6 +41,8 @@ router.use((req, res, next) => {
   }
 
   try { require('../services/referralSweep').maybeSweep(); } catch (_) {}
+  // AI কর্মচারী: check sellers' Pages for new comments (also on a timer; this covers a paused host).
+  try { require('../services/sellerBot/employee').maybePoll(); } catch (_) {}
 
   // Capture referral tracking code from ?ref=...
   if (req.query && req.query.ref && typeof req.query.ref === 'string') {
@@ -647,6 +649,23 @@ router.get(
     const vendorTrusted = env.db.client === 'mysql' && product.vendor_id
       ? await require('../repositories/vendorTrustSubscriptionRepository').isTrusted(product.vendor_id) : false;
 
+    // Products of the fixed Digital Goods category are bought on their own page: no cart, no address.
+    if (env.db.client === 'mysql') {
+      const digitalGoods = require('../services/digitalGoodsService');
+      if ((await digitalGoods.digitalProductIds(null, [product.id])).has(Number(product.id))) {
+        const mysql = require('../db/mysqlPool');
+        const w = await mysql.createQueryClient(mysql.getPool()).queryOne('SELECT warranty_days,warranty_note FROM products WHERE id=?', [product.id]);
+        const gateways = (await checkoutRepo.listCheckoutMethods()).filter((g) => g.code !== 'cod');
+        if (!req.session.digitalRequestKey) req.session.digitalRequestKey = crypto.randomBytes(24).toString('hex');
+        return res.render('store/digital-product', {
+          product, relatedProducts, gateways, customer: req.customerUser || null,
+          warrantyDays: Number(w?.warranty_days || 0), warrantyNote: String(w?.warranty_note || ''),
+          requestKey: req.session.digitalRequestKey, csrfToken: req.csrfToken(),
+          pageMeta: { title: product.name, description: (product.short_desc || product.name).slice(0, 160), canonicalUrl: `${baseUrl}${safeProductPath(product)}`, ogType: 'product', ogImage: product.image.startsWith('http') ? product.image : `${baseUrl}${product.image}`, jsonLd },
+        });
+      }
+    }
+
     return res.render('store/product', {
       vendorTrusted,
       productCountdownIso,
@@ -697,6 +716,13 @@ router.post(
       }
       req.flash('error', msg);
       return res.redirect('/all-products');
+    }
+
+    if (storefrontRepo.isMysqlMode() && (await require('../services/digitalGoodsService').digitalProductIds(null, [prod.id])).has(Number(prod.id))) {
+      const msg = req.locale === 'en' ? 'Digital goods are bought with Buy now on the product page.' : 'ডিজিটাল পণ্য কার্টে যায় না, পণ্যের পেজ থেকে "এখনই কিনুন" চাপুন।';
+      if (wantsJson(req)) return res.status(400).json({ success: false, message: msg, redirect: safeProductPath(prod) });
+      req.flash('error', msg);
+      return res.redirect(safeProductPath(prod));
     }
 
     let matchedVariant = null;
@@ -790,6 +816,15 @@ router.post(
     if (!(storefrontRepo.isMysqlMode() && req.customerUser?.id)) await persistCustomerCart(req);
     cartSelection.setSelected(req.session, [{ product_id: prod.id, variant_id: matchedVariant ? matchedVariant.id : null }], true);
     const addedMsg = t('store.addedToCartMsg', { name: prod.name });
+    try {
+      require('../services/facebookCapiService').sendFunnelEvent(req, {
+        eventName: 'AddToCart',
+        dedupeKey: `${prod.id}:${matchedVariant ? matchedVariant.id : 0}`,
+        value: Number(resolveEffectiveUnitPrice(prod, matchedVariant, addQty) || 0) * addQty,
+        contentIds: [prod.id],
+        numItems: addQty
+      });
+    } catch (_capiErr) { /* tracking must never block shopping */ }
 
     const state = computeCartTotals(req);
     const isBuyNow = String(buy_now || '') === '1' || buy_now === true;
@@ -1044,6 +1079,79 @@ router.post('/api/checkout/account-check', accountCheckLimiter, requireCsrf, asy
     message = english ? source : localizeError(source, 'bn');
   }
   return res.json({ success: true, passwordRequired: result.passwordRequired, passwordOk: result.passwordOk, message });
+}));
+
+// Digital goods checkout page: same look as the normal checkout, one product, no address.
+async function digitalCheckoutLine(req) {
+  const productId = Number(req.query.product_id ?? req.body?.product_id);
+  const rawVariant = req.query.variant_id ?? req.body?.variant_id;
+  const variantId = rawVariant ? Number(rawVariant) : null;
+  if (!Number.isSafeInteger(productId) || productId < 1 || (variantId !== null && (!Number.isSafeInteger(variantId) || variantId < 1))) throw new ValidationError('Choose a valid product.');
+  const digitalGoods = require('../services/digitalGoodsService');
+  if (!(await digitalGoods.digitalProductIds(null, [productId])).has(productId)) throw new ValidationError('Choose a valid product.');
+  const quote = await checkoutRepo.quoteCart([{ product_id: productId, variant_id: variantId, qty: 1 }], { locale: req.locale });
+  return { productId, variantId, item: quote.items[0], subtotalPaisa: quote.subtotalPaisa };
+}
+
+router.get('/digital/checkout', asyncHandler(async (req, res) => {
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).send('Not available');
+  let line;
+  try { line = await digitalCheckoutLine(req); } catch (error) { return res.redirect('/category/digital-goods'); }
+  const gateways = (await checkoutRepo.listCheckoutMethods()).filter((g) => g.code !== 'cod');
+  if (!req.session.digitalRequestKey) req.session.digitalRequestKey = crypto.randomBytes(24).toString('hex');
+  res.set('Cache-Control', 'no-store');
+  return res.render('store/digital-checkout', {
+    line, gateways, customer: req.customerUser || null, requestKey: req.session.digitalRequestKey, csrfToken: req.csrfToken(),
+    pageMeta: { title: line.item.name, description: line.item.name, robots: 'noindex,nofollow' },
+  });
+}));
+
+router.post('/digital/apply-coupon', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).json({ success: false });
+  try {
+    const line = await digitalCheckoutLine(req);
+    const result = await checkoutRepo.validateCoupon(req.body.code, [{ product_id: line.productId, variant_id: line.variantId, qty: 1 }], { locale: req.locale });
+    return res.json({ success: true, code: result.code, discount: result.amount / 100, message: `Coupon applied: ৳${result.amount / 100}` });
+  } catch (error) {
+    return res.json({ success: false, message: localizeError(error?.message || 'Coupon is invalid.', req.locale) });
+  }
+}));
+
+// Digital goods: pay first (Bangla QR, bKash, Nagad or Rocket), no address, no cart. One product per order.
+router.post('/digital/buy', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+  if (!storefrontRepo.isMysqlMode()) return res.status(404).send('Not available');
+  const rawKey = String(req.body.digital_request_key || '').trim();
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(rawKey)) throw new ValidationError('The page expired. Refresh and try again.');
+  const productId = Number(req.body.product_id);
+  const variantId = req.body.variant_id ? Number(req.body.variant_id) : null;
+  if (!Number.isSafeInteger(productId) || productId < 1 || (variantId !== null && (!Number.isSafeInteger(variantId) || variantId < 1))) throw new ValidationError('Choose a valid product.');
+  const sessionHash = crypto.createHash('sha256').update(String(req.sessionID || 'anon')).digest('hex').slice(0, 16);
+  const verifiedAccountId = await checkoutAccount.resolveCheckoutAccount({ phone: req.body.phone, password: req.body.account_password, sessionCustomer: req.customerUser || null, ip: req.ip || '' });
+  const result = await checkoutRepo.createOrder({
+    customer_name: req.body.customer_name,
+    phone: req.body.phone,
+    payment_method: req.body.payment_method,
+    trx_id: req.body.trx_id,
+    sender_number: req.body.sender_number,
+    coupon_code: req.body.coupon_code,
+  }, {
+    digitalMode: true,
+    locale: req.locale,
+    sessionCustomer: req.customerUser || null,
+    verifiedAccountId,
+    ip: req.ip || '',
+    userAgent: req.get('user-agent'),
+    fbp: req.cookies?._fbp,
+    fbc: req.cookies?._fbc,
+    requestKey: `digital:${sessionHash}:${rawKey}`,
+    cart: [{ product_id: productId, variant_id: variantId, qty: 1 }],
+    clearSavedCart: false,
+    referralCode: req.session?.referralCode || req.cookies?.mrtumi_ref || null,
+    affiliateCode: req.session?.affiliateCode || req.cookies?.mrtumi_aff || null,
+  });
+  delete req.session.digitalRequestKey;
+  rememberOrderForSuccess(req, result);
+  return res.redirect(`/order-success/${encodeURIComponent(result.invoiceNo)}`);
 }));
 
 router.post('/order/quick-submit', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
@@ -1330,6 +1438,55 @@ router.post('/checkout/withdraw-recovery-consent', requireCsrf, asyncHandler(asy
 }));
 
 // ─── Customer Checkout Page ───
+// ─── Checkout link sent by a seller's MR.TUMI AI Manager in Messenger ───
+// Opens checkout with the product, size, agreed price and the customer's details filled in.
+// The customer still chooses how to pay and confirms the order; the bot never places it.
+const LINK_PREVIEW_BOTS = /facebookexternalhit|facebot|meta-externalagent|whatsapp|telegrambot|twitterbot|slackbot|discordbot|linkedinbot/i;
+router.get('/o/:token', asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  if (!storefrontRepo.isMysqlMode()) return res.redirect('/');
+  // Messenger fetches a link to draw its preview. That must not use up the customer's one-time link.
+  if (LINK_PREVIEW_BOTS.test(String(req.get('user-agent') || ''))) return res.status(204).end();
+  const sellerAi = require('../repositories/sellerAiRepository');
+  const opened = Array.isArray(req.session.aiCheckoutLinks) ? req.session.aiCheckoutLinks : [];
+  const link = await sellerAi.openCheckoutLink(req.params.token, { allowIds: opened });
+  const en = req.locale === 'en';
+  if (!link) {
+    req.flash('error', en ? 'This order link has expired or was already used. Ask the shop for a new one in Messenger.' : 'এই অর্ডার লিংকের মেয়াদ শেষ বা আগেই ব্যবহার হয়েছে। মেসেঞ্জারে দোকানের কাছে নতুন লিংক চান।');
+    return res.redirect('/');
+  }
+  req.session.aiCheckoutLinks = [...new Set([...opened, link.id])].slice(-10);
+  const product = await storefrontRepo.findProductForCart(link.productId, { locale: req.locale });
+  const variant = link.variantId ? (product?.variants || []).find((row) => Number(row.id) === link.variantId) || null : null;
+  const available = product ? (variant ? Math.min(Number(product.available_stock), Number(variant.available_stock)) : Number(product.available_stock)) : 0;
+  if (!product || (link.variantId && !variant) || !(available > 0)) {
+    req.flash('error', en ? 'Sorry, this product is out of stock now.' : 'দুঃখিত, পণ্যটি এখন স্টকে নেই।');
+    return res.redirect(product ? `/product/${encodeURIComponent(product.slug)}` : '/');
+  }
+  const qty = Math.min(link.qty, available);
+  const line = { product_id: product.id, variant_id: variant ? variant.id : null };
+  if (!Array.isArray(req.session.cart)) req.session.cart = [];
+  // Only this product is ticked for ordering; anything already in the cart stays saved for later.
+  cartSelection.setSelected(req.session, req.session.cart, false);
+  if (req.customerUser?.id) {
+    await customerRepo.addCartLine(req.customerUser.id, { ...line, qty }, Math.min(99, available));
+    req.session.cart = await customerRepo.listCart(req.customerUser.id, req.locale);
+  } else if (!req.session.cart.some((it) => cartSelection.lineId(it) === cartSelection.lineId(line))) {
+    req.session.cart.push({
+      key: `${product.id}-${variant ? variant.id : 0}-${Date.now()}`, ...line, sku: variant ? variant.variant_sku : product.sku, name: product.name, slug: product.slug,
+      image: (variant && variant.image) || product.image, regular_price: Number(variant && variant.price > 0 ? variant.price : product.new_price),
+      price: resolveEffectiveUnitPrice(product, variant, qty), qty, size: variant ? variant.size_label : '', color: variant ? variant.color_label : '',
+    });
+  }
+  cartSelection.setSelected(req.session, [line], true);
+  if (link.couponCode) req.session.appliedCoupon = { code: link.couponCode };
+  else delete req.session.appliedCoupon;
+  const p = link.prefill || {};
+  req.session.botPrefill = { name: String(p.name || '').slice(0, 191), phone: String(p.phone || '').slice(0, 20), address: String(p.address || '').slice(0, 500), until: Date.now() + 24 * 60 * 60 * 1000 };
+  return res.redirect('/customer/checkout');
+}));
+
 router.get('/customer/checkout', asyncHandler(async (req, res) => {
   if (storefrontRepo.isMysqlMode()) {
     await refreshCustomerCart(req);
@@ -1360,15 +1517,26 @@ router.get('/customer/checkout', asyncHandler(async (req, res) => {
       const [balancePaisa, maxPercent] = await Promise.all([walletService.getBalancePaisa(req.customerUser.id), walletService.getMaxPercent()]);
       if (balancePaisa > 0 && maxPercent > 0) checkoutWallet = { balancePaisa, maxPercent };
     }
+    try {
+      require('../services/facebookCapiService').sendFunnelEvent(req, {
+        eventName: 'InitiateCheckout',
+        dedupeKey: cart.map((item) => `${item.product_id}x${item.qty}`).join(','),
+        value: quote.subtotalPaisa / 100,
+        contentIds: cart.map((item) => item.product_id),
+        numItems: quote.count
+      });
+    } catch (_capiErr) { /* tracking must never block shopping */ }
     return res.render('store/checkout', {
       checkoutWallet,
       savedLineCount: saved.length,
       cart, cartCount: quote.count, cartSubtotal: quote.subtotalPaisa / 100, discount,
       sellerOf: Object.fromEntries(quote.items.map((item) => [String(item.product_id), item.seller_key])), sellerCount: quote.sellerCount || 1,
-      appliedCoupon: req.session.appliedCoupon || null, gateways: methods,
+      // The view shows the coupon's amount, so pass the one just checked (the session keeps only the code).
+      appliedCoupon: req.session.appliedCoupon ? { ...req.session.appliedCoupon, discount } : null, gateways: methods,
       deliveryLocations: locations, savedAddresses, checkoutCustomer: req.customerUser || null,
       socialProviders: req.customerUser ? [] : require('../services/socialLoginService').readyProviders(res.locals.siteSettings || {}),
       checkoutAvailable: Boolean(locations.length && methods.length), canonicalMysqlCheckout: true, checkoutRequestKey: req.session.checkoutRequestKey,
+      botPrefill: req.session.botPrefill && req.session.botPrefill.until > Date.now() ? req.session.botPrefill : null,
       csrfToken: req.csrfToken(), siteSettings: { ...res.locals.siteSettings, free_shipping_min: 0 }, isEn: req.locale === 'en',
     });
   }
@@ -1652,8 +1820,13 @@ router.get('/order-success/:invoiceId', asyncHandler(async (req, res) => {
     const result = await checkoutRepo.getOrderForSuccess(req.params.invoiceId);
     if (!result) return res.redirect('/');
     await signInPasswordAccount(req, req.params.invoiceId);
+    const newlySignedIn = await signInNewAccount(req, req.params.invoiceId);
+    // A digital goods order continues on its own page: payment check, chat and delivery.
+    const digitalOrder = await require('../db/mysqlPool').createQueryClient(require('../db/mysqlPool').getPool())
+      .queryOne("SELECT id FROM orders WHERE invoice_no=? AND fulfilment_type='digital'", [String(req.params.invoiceId)]);
+    if (digitalOrder && req.session.customerUser?.id) return res.redirect(`/customer/digital/${Number(digitalOrder.id)}`);
     // New accounts see this confirmation on their account page, next to the password form.
-    if (await signInNewAccount(req, req.params.invoiceId) || req.session.welcomeInvoice === String(req.params.invoiceId)) return res.redirect('/customer/account');
+    if (newlySignedIn || req.session.welcomeInvoice === String(req.params.invoiceId)) return res.redirect('/customer/account');
     const { orderStatusLabel, paymentStatusLabel } = require('../utils/orderLabels');
     const english = req.locale === 'en';
     return res.render('store/order-success-mysql', { order: result.order, items: result.items, isEn: english, orderStatusText: orderStatusLabel(result.order.order_status, english), paymentStatusText: paymentStatusLabel(result.order.payment_status, english) });

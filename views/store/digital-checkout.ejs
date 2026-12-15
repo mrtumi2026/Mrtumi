@@ -1,0 +1,150 @@
+<%- include('partials/header', { title: line.item.name }) %>
+<%
+  const en = locale === 'en';
+  const money = function (n) { return '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+  const totalTaka = Number(line.subtotalPaisa || 0) / 100;
+  const brand = (typeof siteSettings !== 'undefined' && siteSettings && siteSettings.site_name) || '';
+  const variantLabel = [line.item.size, line.item.color].filter(Boolean).join(' • ');
+%>
+<main id="mainContent" class="container py-4" style="max-width: 1040px;">
+  <h1 class="h4 fw-bold mb-3"><%= en ? 'Checkout' : 'চেকআউট' %></h1>
+  <% if (!gateways.length) { %>
+    <div class="alert alert-warning"><%= en ? 'Online payment is not set up yet.' : 'অনলাইন পেমেন্ট এখনও চালু হয়নি।' %></div>
+  <% } else { %>
+  <form method="post" action="/digital/buy" id="dgCheckoutForm" data-checkout-account novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="product_id" value="<%= line.productId %>">
+    <% if (line.variantId) { %><input type="hidden" name="variant_id" value="<%= line.variantId %>"><% } %>
+    <input type="hidden" name="digital_request_key" value="<%= requestKey %>">
+    <input type="hidden" name="coupon_code" id="dgCouponHidden" value="">
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="bg-white rounded-4 border p-4 mb-4 shadow-sm">
+          <h2 class="h6 fw-bold mb-3"><%= en ? 'Your details' : 'আপনার তথ্য' %></h2>
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgName"><%= en ? 'Your name *' : 'আপনার নাম *' %></label>
+              <input class="form-control" id="dgName" name="customer_name" maxlength="191" required value="<%= customer ? customer.name : '' %>" autocomplete="name"></div>
+            <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgPhone"><%= en ? 'Mobile number *' : 'মোবাইল নম্বর *' %></label>
+              <input class="form-control" id="dgPhone" name="phone" type="tel" maxlength="20" required value="<%= customer ? customer.phone : '' %>" autocomplete="tel" placeholder="01XXXXXXXXX"></div>
+            <%- include('partials/account-password', { fieldId: 'dgAccountPassword', columnClass: 'col-12' }) %>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-4 border p-4 mb-4 shadow-sm">
+          <h2 class="h6 fw-bold mb-3"><%= en ? 'Payment method' : 'পেমেন্ট পদ্ধতি' %></h2>
+          <div class="row g-2 mb-3">
+            <% gateways.forEach(function (g, i) { %>
+              <div class="col-6">
+                <label class="pay-option <%= i === 0 ? 'active' : '' %> w-100 d-flex align-items-center gap-2 border rounded-3 p-2" data-qr="<%= g.qr_image_url || '' %>" data-account="<%= g.qr_image_url ? '' : (g.account_number || '') %>" style="min-height:44px;cursor:pointer;">
+                  <input type="radio" name="payment_method" value="<%= g.code %>" class="form-check-input mt-0" <%= i === 0 ? 'checked' : '' %> required>
+                  <span class="fw-bold small"><%= g.name %></span>
+                </label>
+              </div>
+            <% }) %>
+          </div>
+          <% const qrGateway = gateways.find(function (g) { return g.qr_image_url; }); %>
+          <% if (qrGateway) { %>
+            <div id="dgQrBox" class="mb-3" style="display:none;">
+              <%- include('partials/bangla-qr-card', { qrUrl: qrGateway.qr_image_url, amountText: totalTaka.toLocaleString('en-IN'), en: en, cardId: 'banglaQrDigital', brandName: brand }) %>
+            </div>
+          <% } %>
+          <div id="dgWalletBox" class="rounded-3 p-3 mb-3" style="background:#EEF5EC;display:none;">
+            <p class="small mb-1"><%= en ? 'Send exactly' : 'ঠিক' %> <strong>৳<span class="dg-amount"><%= totalTaka.toLocaleString('en-IN') %></span></strong> <%= en ? 'by Send Money to:' : 'সেন্ড মানি করুন এই নম্বরে:' %></p>
+            <p class="fw-bold fs-5 mb-1" id="dgWalletNumber"></p>
+            <p class="small text-muted mb-0" id="dgWalletInstr"></p>
+          </div>
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgTrx"><%= en ? 'Transaction ID (TrxID) *' : 'ট্রানজেকশন আইডি (TrxID) *' %></label>
+              <input class="form-control" id="dgTrx" name="trx_id" maxlength="128" required autocomplete="off"></div>
+            <div class="col-sm-6"><label class="form-label small fw-semibold" for="dgSender"><%= en ? 'Number you paid from *' : 'যে নম্বর থেকে টাকা পাঠিয়েছেন *' %></label>
+              <input class="form-control" id="dgSender" name="sender_number" type="tel" maxlength="20" required placeholder="01XXXXXXXXX"></div>
+          </div>
+          <p class="small text-muted mt-3 mb-0"><%= en ? 'To pay another way, pick bKash, Nagad or Rocket above.' : 'অন্যভাবে দিতে চাইলে ওপর থেকে বিকাশ, নগদ বা রকেট বেছে নিন।' %></p>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="bg-white rounded-4 border p-4 mb-4 shadow-sm" style="position:sticky;top:90px;">
+          <h2 class="h6 fw-bold mb-3"><%= en ? 'Order summary' : 'অর্ডার সামারি' %></h2>
+          <div class="d-flex gap-3 align-items-center mb-3">
+            <% if (line.item.image) { %><img src="<%= line.item.image %>" alt="" width="56" height="56" class="rounded-3 border" style="object-fit:cover;"><% } %>
+            <div class="flex-grow-1"><div class="fw-semibold small"><%= line.item.name %></div><% if (variantLabel) { %><div class="small text-muted"><%= variantLabel %></div><% } %></div>
+            <strong><%= money(totalTaka) %></strong>
+          </div>
+          <div class="input-group mb-2">
+            <input type="text" class="form-control" id="dgCoupon" placeholder="<%= en ? 'Coupon code' : 'কুপন কোড' %>" maxlength="64" autocomplete="off">
+            <button type="button" class="btn btn-outline-success" id="dgCouponBtn"><%= en ? 'Apply' : 'প্রয়োগ' %></button>
+          </div>
+          <div class="small mb-3" id="dgCouponMsg" role="status"></div>
+          <div class="d-flex justify-content-between small mb-1"><span><%= en ? 'Subtotal' : 'সাবটোটাল' %></span><span><%= money(totalTaka) %></span></div>
+          <div class="d-flex justify-content-between small mb-1"><span><%= en ? 'Delivery charge' : 'ডেলিভারি চার্জ' %></span><span>৳0</span></div>
+          <div class="d-flex justify-content-between small mb-2 text-success" id="dgDiscountRow" style="display:none !important;"><span><%= en ? 'Discount' : 'ডিসকাউন্ট ছাড়' %></span><span>−৳<span id="dgDiscount">0</span></span></div>
+          <hr>
+          <div class="d-flex justify-content-between fw-bold fs-5 mb-3"><span><%= en ? 'Total' : 'মোট' %></span><span>৳<span id="dgTotal"><%= totalTaka.toLocaleString('en-IN') %></span></span></div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="dgConfirm" required>
+            <label class="form-check-label small" for="dgConfirm"><%= en ? 'I paid the exact amount and entered the correct TrxID.' : 'আমি ঠিক অ্যামাউন্ট পাঠিয়েছি এবং সঠিক TrxID দিয়েছি।' %></label>
+          </div>
+          <button class="btn w-100 fw-bold text-white d-flex align-items-center justify-content-center" style="background:#346E2D;height:48px;border-radius:8px;" type="submit"><%= en ? 'Confirm order' : 'অর্ডার নিশ্চিত করুন' %></button>
+          <p class="small text-muted text-center mt-3 mb-0"><%= en ? 'We verify your payment, then open a chat to hand over your service.' : 'আমরা পেমেন্ট যাচাই করে চ্যাটে আপনার সার্ভিস হস্তান্তর করব।' %></p>
+        </div>
+      </div>
+    </div>
+  </form>
+  <script>
+    (function () {
+      var baseTotal = <%= totalTaka %>;
+      var fmt = function (n) { return Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+      var options = document.querySelectorAll('.pay-option');
+      var qrBox = document.getElementById('dgQrBox');
+      var walletBox = document.getElementById('dgWalletBox');
+      var instr = <%- JSON.stringify(gateways.reduce(function (m, g) { m[g.code] = en ? (g.instructions || '') : (g.instructions_bn || g.instructions || ''); return m; }, {})) %>;
+      function setTotal(total) {
+        document.getElementById('dgTotal').textContent = fmt(total);
+        document.querySelectorAll('.dg-amount').forEach(function (e) { e.textContent = fmt(total); });
+        var qa = document.getElementById('banglaQrDigital-amount'); if (qa) qa.textContent = fmt(total);
+      }
+      function pick() {
+        var checked = document.querySelector('input[name="payment_method"]:checked');
+        options.forEach(function (o) { o.classList.toggle('active', o.contains(checked)); });
+        if (!checked) return;
+        var label = checked.closest('.pay-option');
+        var isQr = Boolean(label.dataset.qr);
+        if (qrBox) qrBox.style.display = isQr ? 'block' : 'none';
+        walletBox.style.display = isQr ? 'none' : 'block';
+        document.getElementById('dgWalletNumber').textContent = label.dataset.account || '';
+        document.getElementById('dgWalletInstr').textContent = instr[checked.value] || '';
+      }
+      document.querySelectorAll('input[name="payment_method"]').forEach(function (r) { r.addEventListener('change', pick); });
+      pick();
+      var btn = document.getElementById('dgCouponBtn');
+      var msg = document.getElementById('dgCouponMsg');
+      btn.addEventListener('click', function () {
+        var code = document.getElementById('dgCoupon').value.trim();
+        if (!code) return;
+        btn.disabled = true;
+        var body = new URLSearchParams({ _csrf: '<%= csrfToken %>', code: code, product_id: '<%= line.productId %>', variant_id: '<%= line.variantId || '' %>' });
+        fetch('/digital/apply-coupon', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' }, body: body, credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            btn.disabled = false;
+            if (d && d.success) {
+              document.getElementById('dgCouponHidden').value = d.code;
+              document.getElementById('dgDiscount').textContent = fmt(d.discount);
+              document.getElementById('dgDiscountRow').style.setProperty('display', 'flex', 'important');
+              setTotal(Math.max(0, baseTotal - d.discount));
+              msg.className = 'small mb-3 text-success'; msg.textContent = '<%= en ? 'Coupon applied.' : 'কুপন প্রয়োগ হয়েছে।' %>';
+            } else {
+              document.getElementById('dgCouponHidden').value = '';
+              document.getElementById('dgDiscountRow').style.setProperty('display', 'none', 'important');
+              setTotal(baseTotal);
+              msg.className = 'small mb-3 text-danger'; msg.textContent = (d && d.message) || '<%= en ? 'Coupon is invalid.' : 'কুপনটি সঠিক নয়।' %>';
+            }
+          })
+          .catch(function () { btn.disabled = false; msg.className = 'small mb-3 text-danger'; msg.textContent = '<%= en ? 'Could not check the coupon. Try again.' : 'কুপন যাচাই করা যায়নি, আবার চেষ্টা করুন।' %>'; });
+      });
+    })();
+  </script>
+  <% } %>
+</main>
+<%- include('partials/footer') %>
