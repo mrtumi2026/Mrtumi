@@ -17,7 +17,7 @@
 <% if (pixelList.length && sellersOn && typeof order !== 'undefined' && order) { %>
 <script>
 (function () {
-  var key = 'sp_purchase_<%- JSON.stringify(String(order.invoice_no || '')).slice(1, -1).replace(/[^A-Za-z0-9_-]/g, '') %>';
+  var key = 'sp_purchase_<%- JSON.stringify(String(order.invoice_no || '')).slice(1, -1).replace(/[^A-Za-z0-9_-]/g, '').replace(/</g, '\\u003c') %>';
   try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { /* still fire once per page view */ }
   if (!window.fbq) {
     (function (f, b, e, v, n, t, s) {
@@ -28,7 +28,7 @@
       s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
     })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
   }
-  var groups = <%- JSON.stringify(pixelList.map(function (id) { return { id: id, value: Number(sellerGroups[id].value.toFixed(2)), ids: sellerGroups[id].ids, qty: sellerGroups[id].qty }; })) %>;
+  var groups = <%- JSON.stringify(pixelList.map(function (id) { return { id: id, value: Number(sellerGroups[id].value.toFixed(2)), ids: sellerGroups[id].ids, qty: sellerGroups[id].qty }; })).replace(/</g, '\\u003c') %>;
   groups.forEach(function (g) {
     fbq('set', 'autoConfig', false, g.id);
     fbq('init', g.id);

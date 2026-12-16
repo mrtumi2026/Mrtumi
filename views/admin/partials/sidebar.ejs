@@ -296,7 +296,7 @@
           if (!hits.length) {
             var none = document.createElement('li');
             none.className = 'px-3 py-2 small text-muted';
-            none.textContent = <%- JSON.stringify(L('কিছু পাওয়া যায়নি। অন্য শব্দ লিখে দেখুন।', 'Nothing found. Try another word.')) %>;
+            none.textContent = <%- JSON.stringify(L('কিছু পাওয়া যায়নি। অন্য শব্দ লিখে দেখুন।', 'Nothing found. Try another word.')).replace(/</g, '\\u003c') %>;
             results.appendChild(none);
           }
           hits.forEach(function (row) { results.appendChild(link(row.href, row.label, row.path)); });

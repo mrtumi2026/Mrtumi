@@ -19,7 +19,7 @@
       <% if (link.smsSent === true) { %><div class="alert alert-success mt-2 mb-0"><%= isEn ? 'The link was also sent by SMS to this number.' : 'লিংকটি এই নম্বরে SMS-এও পাঠানো হয়েছে।' %></div><% } %>
       <% if (link.smsSent === false) { %><div class="alert alert-danger mt-2 mb-0"><%= isEn ? 'SMS could not be sent. Copy the link and send it yourself.' : 'SMS পাঠানো যায়নি। লিংক কপি করে নিজে পাঠান।' %></div><% } %>
     </div></section>
-    <script>document.getElementById('copyRecoveryLink').addEventListener('click', function () { var f = document.getElementById('recoveryLink'); f.select(); if (navigator.clipboard) navigator.clipboard.writeText(f.value); else document.execCommand('copy'); this.textContent = <%- JSON.stringify(isEn ? 'Copied' : 'কপি হয়েছে') %>; });</script>
+    <script>document.getElementById('copyRecoveryLink').addEventListener('click', function () { var f = document.getElementById('recoveryLink'); f.select(); if (navigator.clipboard) navigator.clipboard.writeText(f.value); else document.execCommand('copy'); this.textContent = <%- JSON.stringify(isEn ? 'Copied' : 'কপি হয়েছে').replace(/</g, '\\u003c') %>; });</script>
   <% } %>
 
   <% if (result) { %>

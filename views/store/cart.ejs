@@ -75,7 +75,7 @@
                     </td>
                     <td class="text-end fw-bold text-success"><%= fmt.bdt(it.price * it.qty) %></td>
                     <td class="text-end">
-                      <button type="button" class="btn btn-sm btn-outline-danger" aria-label="<%= t('a11y.removeItem') %>: <%= it.name %>" onclick="window.removeCartItem('<%= it.key %>')">
+                      <button type="button" class="btn btn-sm btn-outline-danger" aria-label="<%= t('a11y.removeItem') %>: <%= it.name %>" onclick="window.removeCartItem(<%= JSON.stringify(String(it.key == null ? '' : it.key)) %>)">
                         <i class="fas fa-trash-alt" aria-hidden="true"></i>
                       </button>
                     </td>

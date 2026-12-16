@@ -37,6 +37,7 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 function stripPii(text) {
   return toAsciiDigits(text).replace(PHONE, '[ফোন]').replace(EMAIL, '[ইমেইল]').slice(0, 1000);
 }
+const LONG_NUMBER = /\d{6,}/;
 function hasPii(text) { PHONE.lastIndex = 0; EMAIL.lastIndex = 0; return PHONE.test(toAsciiDigits(text)) || EMAIL.test(String(text || '')); }
 /** An answer that names an amount of money must not be reused: prices change, MR.TUMI is the only source. */
 function mentionsMoney(text) {
@@ -371,15 +372,20 @@ function studyHistory({ pageId, posts = [], conversations = [] }) {
     if (!key || key.length < 2 || hasPii(pair.answer)) continue;
     const answer = stripPii(pair.answer).trim().slice(0, 1000);
     if (answer.length < 2) continue;
-    const entry = byKey.get(key) || { question: stripPii(pair.question).slice(0, 500), question_key: key.slice(0, 500), intent, answers: new Map(), count: 0 };
+    const entry = byKey.get(key) || { question: stripPii(pair.question).slice(0, 500), question_key: key.slice(0, 500), intent, answers: new Map(), publicAnswers: new Set(), count: 0 };
     entry.count += 1;
     entry.answers.set(answer, (entry.answers.get(answer) || 0) + 1);
+    if (pair.channel !== 'message') entry.publicAnswers.add(answer);
     byKey.set(key, entry);
   }
   const pairs = [...byKey.values()].sort((a, b) => b.count - a.count).slice(0, 300).map((entry) => {
     const answer = [...entry.answers.entries()].sort((a, b) => b[1] - a[1])[0][0];
     // Prices and stock always come live from MR.TUMI, so such old answers wait for the seller to check.
-    const review = mentionsMoney(answer) || ['price', 'stock'].includes(entry.intent);
+    // An answer the seller only ever wrote in a private Messenger chat may hold that customer's
+    // name, address or parcel number, so it waits for the seller before the bot reuses it.
+    // So does any answer with a long number in it (a parcel, order or account number).
+    const privateOnly = !entry.publicAnswers.has(answer);
+    const review = privateOnly || LONG_NUMBER.test(answer) || mentionsMoney(answer) || ['price', 'stock'].includes(entry.intent);
     return { question: entry.question, question_key: entry.question_key, answer, intent: entry.intent, count: entry.count, status: review ? 'review' : 'active' };
   });
 

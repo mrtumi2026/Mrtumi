@@ -29,7 +29,7 @@ function readSecret(options, key) {
 }
 
 async function webhookProviders() {
-  const rows = await mysql.queryAll("SELECT id,code,service_options_json FROM courier_apis WHERE LOWER(provider_type)='pathao' OR LOWER(code)='pathao' ORDER BY status DESC,id");
+  const rows = await mysql.queryAll("SELECT id,code,service_options_json FROM courier_apis WHERE status=1 AND (LOWER(provider_type)='pathao' OR LOWER(code)='pathao') ORDER BY id");
   return rows.map((row) => {
     const options = parseOptions(row.service_options_json);
     return { code: String(row.code), secret: readSecret(options, 'webhook_secret_enc'), responseSecret: readSecret(options, 'webhook_response_secret_enc') };

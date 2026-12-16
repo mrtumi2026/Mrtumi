@@ -4,6 +4,8 @@ const { AppError } = require('../utils/errors');
 const { localizeError } = require('../utils/bnErrors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
+// Compared against when the account doesn't exist, so a wrong email takes as long as a wrong password.
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync(require('crypto').randomBytes(16).toString('hex'), 12);
 const db = require('../db/database');
 const { requireVendor } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
@@ -95,7 +97,9 @@ router.post('/vendor/login', ...vendorAuthLimiters, requireCsrf, async (req, res
     try {
       const { queryOne } = require('../db/mysqlPool');
       const vendor = await queryOne('SELECT id,shop_name,owner_name,phone,email,password_hash,status,lifecycle_status FROM vendors WHERE (email=? OR phone=?) ORDER BY status DESC LIMIT 1', [identifier, identifier]);
-      if (!vendor || !vendor.password_hash || !await bcrypt.compare(password, vendor.password_hash)) {
+      // A missing account still costs one bcrypt check, so response time does not reveal which emails exist.
+      const passwordOk = await bcrypt.compare(password, vendor && vendor.password_hash ? vendor.password_hash : DUMMY_BCRYPT_HASH);
+      if (!vendor || !vendor.password_hash || !passwordOk) {
         return res.status(400).render('vendor/auth', { mode: 'login', error: vendorAccessMessage(req.locale, 'wrong') });
       }
       // The reason is shown only to someone who has just proved the password.
