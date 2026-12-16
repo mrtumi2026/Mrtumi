@@ -459,7 +459,10 @@ function normalizeSortOption(sort) {
 }
 
 function sanitizePagination(pageInput, perPageInput) {
-  const page = Math.max(1, parseInt(String(pageInput || '1'), 10) || 1);
+  // Cap the page so a huge value (e.g. page=99999999999999999999) can't make offset a non-safe
+  // integer that lands as "1e+21" in the LIMIT/OFFSET text and crashes the query with a 500.
+  const MAX_PAGE = 100000;
+  const page = Math.min(MAX_PAGE, Math.max(1, parseInt(String(pageInput || '1'), 10) || 1));
   const perPage = Math.min(
     MAX_PER_PAGE,
     Math.max(1, parseInt(String(perPageInput || DEFAULT_PER_PAGE), 10) || DEFAULT_PER_PAGE)

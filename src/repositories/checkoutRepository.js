@@ -378,7 +378,10 @@ async function createOrder(input,options={}){
       await tx.execute("UPDATE orders SET otp_status='verified' WHERE id=?",[order.insertId]);
       await tx.execute("UPDATE order_otps SET order_id=? WHERE phone=? AND order_id IS NULL AND verified_at IS NOT NULL",[order.insertId,phone]);
     }
-    return{id:Number(order.insertId),invoiceNo:invoice,replayed:false,newAccountId:accountCreated?customerId:null,passwordAccountId:linkedByPassword?customerId:null,totalPaisa:total,walletUsedPaisa:walletUsed,paidPaisa:0,codDuePaisa:codDue,paymentStatus};
+    // Account squatting guard: only let the orderer sign in to (and set the first password on) a
+    // freshly auto-created account when THIS order's phone was OTP-verified. Without a verified code
+    // the typed phone is not proof of ownership, so a stranger must not be handed the account.
+    return{id:Number(order.insertId),invoiceNo:invoice,replayed:false,newAccountId:(accountCreated&&isOtpVerified)?customerId:null,passwordAccountId:linkedByPassword?customerId:null,totalPaisa:total,walletUsedPaisa:walletUsed,paidPaisa:0,codDuePaisa:codDue,paymentStatus};
   });
   if (result && !result.replayed) {
     try {
