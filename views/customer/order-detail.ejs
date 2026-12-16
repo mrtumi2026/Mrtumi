@@ -124,7 +124,7 @@
         input.addEventListener('change', function () {
           var max = Number(input.dataset.maxFiles), mb = Number(input.dataset.maxMb), bad = input.files.length > max;
           Array.prototype.forEach.call(input.files, function (f) { if (f.size > mb * 1024 * 1024) bad = true; });
-          if (bad) { alert(<%- JSON.stringify(isEn ? 'Too many files or a file is too large. Photos: up to 3, 5 MB each. Video: 1 file, 10 MB.' : 'ফাইল বেশি বা বড়। ছবি: সর্বোচ্চ ৩টি, প্রতিটি ৫ MB। ভিডিও: ১টি, ১০ MB।') %>); input.value = ''; }
+          if (bad) { alert(<%- JSON.stringify(isEn ? 'Too many files or a file is too large. Photos: up to 3, 5 MB each. Video: 1 file, 10 MB.' : 'ফাইল বেশি বা বড়। ছবি: সর্বোচ্চ ৩টি, প্রতিটি ৫ MB। ভিডিও: ১টি, ১০ MB।').replace(/</g, '\\u003c') %>); input.value = ''; }
         });
       });
     </script>
@@ -134,7 +134,7 @@
           orderItemId: Number(checkbox.value),
           qty: Number(checkbox.closest('.form-check').querySelector('.return-qty').value)
         }));
-        if (!selected.length) { event.preventDefault(); window.alert(<%- JSON.stringify(isEn ? 'Select at least one item.' : 'কমপক্ষে একটি পণ্য নির্বাচন করুন।') %>); return; }
+        if (!selected.length) { event.preventDefault(); window.alert(<%- JSON.stringify(isEn ? 'Select at least one item.' : 'কমপক্ষে একটি পণ্য নির্বাচন করুন।').replace(/</g, '\\u003c') %>); return; }
         document.getElementById('returnItemsJson').value = JSON.stringify(selected);
       });
     </script>

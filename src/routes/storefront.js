@@ -987,7 +987,9 @@ router.get('/cart/json', asyncHandler(async (req, res) => {
 
 // ─── Direct 1-Click Quick Order (from Quick Order Modal or Product Page) ───
 // 📱 Order OTP Verification Routes (Full verification before order completion)
-router.post('/api/checkout/send-otp', publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
+// Each number already has its own hourly cap; this one stops one visitor texting many numbers.
+const otpSmsIpLimiter = createRateLimiter({ keyPrefix: 'checkout_otp_ip', windowMs: 60 * 60_000, max: 15, keyGenerator: getClientIp });
+router.post('/api/checkout/send-otp', otpSmsIpLimiter, publicFormLimiter, requireCsrf, asyncHandler(async (req, res) => {
   const orderOtpService = require('../services/orderOtpService');
   const result = await orderOtpService.requestCheckoutOtp({
     phone: req.body.phone,
@@ -997,11 +999,16 @@ router.post('/api/checkout/send-otp', publicFormLimiter, requireCsrf, asyncHandl
   return res.json(result);
 }));
 
-router.post('/api/device/register-token', asyncHandler(async (req, res) => {
+const deviceTokenLimiter = createRateLimiter({ keyPrefix: 'device_token', windowMs: 60 * 60_000, max: 30, keyGenerator: getClientIp });
+router.post('/api/device/register-token', deviceTokenLimiter, asyncHandler(async (req, res) => {
   const pushService = require('../services/pushNotificationService');
+  // Only a signed-in staff member, seller or reseller may register a device for their own app.
+  const wanted = String(req.body.app_type || 'customer');
+  const signedIn = { admin: req.session?.adminUser, vendor: req.session?.vendorUser, reseller: req.session?.resellerUser };
+  const appType = wanted !== 'customer' && signedIn[wanted] ? wanted : 'customer';
   const result = await pushService.registerDeviceToken({
     token: req.body.token,
-    appType: req.body.app_type || 'customer',
+    appType,
     userId: req.customerUser?.id || null,
     platform: req.body.platform || 'android',
     topic: req.body.topic || 'general',
@@ -1010,13 +1017,17 @@ router.post('/api/device/register-token', asyncHandler(async (req, res) => {
 }));
 
 router.post('/api/push/broadcast-offer', requireCsrf, asyncHandler(async (req, res) => {
-  if (!req.session?.adminUser) return res.status(404).json({ success: false });
+  const { hasPermission } = require('../middleware/rbac');
+  if (!req.session?.adminUser || !hasPermission(req.adminUser || req.session.adminUser, 'communications.send')) return res.status(404).json({ success: false });
+  // A notification may only open a page on this site.
+  const deepLink = String(req.body.deep_link || '');
+  if (deepLink && !/^\/(?!\/)[^\s]*$/.test(deepLink)) return res.status(400).json({ success: false, error: 'Link must be a page on this site, starting with /.' });
   const pushService = require('../services/pushNotificationService');
   const result = await pushService.broadcastOfferNotification({
     title: req.body.title,
     body: req.body.body,
     imageUrl: req.body.image_url,
-    deepLink: req.body.deep_link,
+    deepLink,
     appType: req.body.app_type || 'customer',
   });
   return res.json({ success: Boolean(result), data: result });

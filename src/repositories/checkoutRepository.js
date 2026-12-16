@@ -247,12 +247,14 @@ async function createOrder(input,options={}){
     if(settings.otp_mode==='on'&&!isOtpVerified){
       if(options.sessionSid){
         const sidHash=crypto.createHash('sha256').update(String(options.sessionSid)).digest('hex');
-        const verifiedRow=await tx.queryOne("SELECT id FROM order_otps WHERE phone=? AND (session_hash=? OR session_hash='') AND verified_at IS NOT NULL ORDER BY id DESC LIMIT 1",[phone,sidHash]);
+        const verifiedRow=await tx.queryOne("SELECT id FROM order_otps WHERE phone=? AND (session_hash=? OR session_hash='') AND verified_at IS NOT NULL AND order_id IS NULL ORDER BY id DESC LIMIT 1",[phone,sidHash]);
         if(verifiedRow)isOtpVerified=true;
       }
       if(!isOtpVerified&&customerId){
-        const custVerified=await tx.queryOne("SELECT phone_verified_at FROM customers WHERE id=? AND status=1",[customerId]);
-        if(custVerified?.phone_verified_at)isOtpVerified=true;
+        // A verified account number only covers orders to that same number.
+        const custVerified=await tx.queryOne("SELECT phone,phone_verified_at FROM customers WHERE id=? AND status=1",[customerId]);
+        let ownPhone='';try{ownPhone=normalizeBdPhone(custVerified?.phone);}catch{ownPhone='';}
+        if(custVerified?.phone_verified_at&&ownPhone===phone)isOtpVerified=true;
       }
       if(!isOtpVerified){
         throw new ConflictError('অর্ডার সম্পন্ন করতে প্রথমে আপনার মোবাইলে পাঠানো ওটিপি (OTP) কোড ভেরিফাই করুন।');

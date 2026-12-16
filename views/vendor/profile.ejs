@@ -132,11 +132,11 @@
 </div>
 
 <% if(mysqlMode){ %>
-  <script type="application/json" id="bd-geo-data"><%- JSON.stringify(geoData) %></script>
+  <script type="application/json" id="bd-geo-data"><%- JSON.stringify(geoData).replace(/</g, '\\u003c') %></script>
   <script>
   (()=>{
     const rows = JSON.parse(document.getElementById('bd-geo-data').textContent);
-    const isBn = String(<%- JSON.stringify(locale||'bn') %>).startsWith('bn');
+    const isBn = String(<%- JSON.stringify(locale||'bn').replace(/</g, '\\u003c') %>).startsWith('bn');
     const district = document.getElementById('district');
     const upazila = document.getElementById('upazila');
     const label = x => isBn ? x.nameBn : x.label;

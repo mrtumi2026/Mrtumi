@@ -300,6 +300,12 @@ async function transitionOrderTx(tx, orderIdInput, toStatus, note, actor = {}, r
   const isDigital = order.fulfilment_type === 'digital';
   if (target === 'confirmed' && !isDigital) await reserveOrderInventoryTx(tx, id, actor);
   if (target === 'cancelled' || target === 'failed') {
+    // A seller parcel that is already with the courier or delivered cannot be cancelled
+    // (that would refund the buyer while the goods arrive); it goes through a return instead.
+    const sent = await tx.queryOne("SELECT COUNT(*) AS n FROM vendor_sub_orders WHERE order_id=? AND status IN ('in_transit','delivered','return_requested','returned')", [id]);
+    if (Number(sent?.n || 0) > 0) throw new ConflictError(target === 'cancelled'
+      ? 'এই অর্ডারের একটি পার্সেল কুরিয়ারে চলে গেছে বা ডেলিভারি হয়েছে, তাই বাতিল করা যাবে না। রিটার্নের অনুরোধ করুন।'
+      : 'A seller parcel of this order is already with the courier or delivered, so the order cannot be marked failed.');
     await releaseOrderInventoryTx(tx, id, actor, reason);
     // A cancelled order must also disappear from the vendor's to-ship list.
     await tx.execute("UPDATE vendor_sub_orders SET status='cancelled',cancelled_at=UTC_TIMESTAMP() WHERE order_id=? AND status IN ('order_placed','vendor_accepted','processing','packed','ready_for_pickup')", [id]);

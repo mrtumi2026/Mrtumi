@@ -755,6 +755,13 @@ function renderAds(res, channel) {
 }
 
 // ─── Reports (/admin/reports/:type) ───
+// Customer and seller names go into these files, so a cell that starts like a
+// spreadsheet formula gets a leading apostrophe; plain numbers stay numbers.
+function reportCsvCell(raw){
+  let value=String(raw??'');
+  if(!/^-?\d+(?:\.\d+)?$/.test(value)&&/^[\t\r\n ]*[=+@-]/.test(value))value=`'${value}`;
+  return `"${value.replace(/"/g,'""')}"`;
+}
 router.get('/admin/reports/:type', asyncHandler(async (req, res) => {
   const type = req.params.type;
   const format = req.query.export;
@@ -776,7 +783,7 @@ router.get('/admin/reports/:type', asyncHandler(async (req, res) => {
     const report=await adminFinanceReadRepository.getReport(type);
     if(format==='csv'){
       const lines=[report.columns.join(',')];
-      for(const row of report.rows)lines.push(report.columns.map((column)=>`"${String(row[column]??'').replace(/"/g,'""')}"`).join(','));
+      for(const row of report.rows)lines.push(report.columns.map((column)=>reportCsvCell(row[column])).join(','));
       res.setHeader('Content-Type','text/csv; charset=utf-8');
       res.setHeader('Content-Disposition',`attachment; filename="${type}-report.csv"`);
       return res.send('\uFEFF'+lines.join('\n'));
@@ -832,7 +839,7 @@ router.get('/admin/reports/:type', asyncHandler(async (req, res) => {
   if (format === 'csv') {
     const csvLines = [columns.join(',')];
     for (const r of rows) {
-      csvLines.push(columns.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','));
+      csvLines.push(columns.map((c) => reportCsvCell(r[c])).join(','));
     }
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${type}-report.csv"`);
