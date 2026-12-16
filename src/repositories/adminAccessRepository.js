@@ -147,13 +147,13 @@ async function setRolePermissions(roleId, permissionKeys, actor, { pool = null }
     if (['super_admin','superadmin'].includes(role.slug)) throw new ConflictError('Super Admin grants cannot be edited through staff role management.');
     if (Number(actor.roleId) === Number(role.id)) throw new ConflictError('You cannot change permissions for your own role.');
     const beforeRows = await tx.queryAll('SELECT p.name FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE rp.role_id=? ORDER BY p.name',[id]);
-    if (typeof actor?.holds === 'function') {
-      const had = new Set(beforeRows.map((r) => r.name));
-      if (keys.some((key) => !had.has(key) && !actor.holds(key))) throw new AuthorizationError('You cannot add a permission you do not have yourself.');
-    }
     if (keys.length) {
       const allowed = await tx.queryAll(`SELECT name,id FROM permissions WHERE name IN (${keys.map(() => '?').join(',')})`,keys);
       if (allowed.length !== keys.length) throw new ValidationError('One or more permission keys do not exist.');
+    }
+    if (typeof actor?.holds === 'function') {
+      const had = new Set(beforeRows.map((r) => r.name));
+      if (keys.some((key) => !had.has(key) && !actor.holds(key))) throw new AuthorizationError('You cannot add a permission you do not have yourself.');
     }
     await tx.execute('DELETE FROM role_permissions WHERE role_id=?',[id]);
     for (const key of keys) {
