@@ -104,6 +104,8 @@ if (compression) {
   app.use(compression());
 }
 app.use(attachRequestId);
+// Refuse `/ADMIN/...`-style spellings so the lower-case permission checks below always apply.
+app.use(require('./src/middleware/canonicalPortalPath').canonicalPortalPath);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Meta signs the exact bytes it sends, so the AI কর্মচারী webhook keeps them for the signature check.
 app.use(express.json({ limit: '10mb', verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/webhooks/meta')) req.rawBody = Buffer.from(buf); } }));

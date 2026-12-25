@@ -13,17 +13,17 @@
   t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s);}
 })(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
 // Stop the pixel reading form fields or buttons on its own, whatever its owner switched on at Meta.
-fbq('set', 'autoConfig', false, <%- JSON.stringify(sellerPixel) %>);
-fbq('init', <%- JSON.stringify(sellerPixel) %>);
+fbq('set', 'autoConfig', false, <%- JSON.stringify(sellerPixel).replace(/</g, '\\u003c') %>);
+fbq('init', <%- JSON.stringify(sellerPixel).replace(/</g, '\\u003c') %>);
 window.__sellerPixelsInit = window.__sellerPixelsInit || {};
-window.__sellerPixelsInit[<%- JSON.stringify(sellerPixel) %>] = true;
-fbq('trackSingle', <%- JSON.stringify(sellerPixel) %>, 'PageView');
+window.__sellerPixelsInit[<%- JSON.stringify(sellerPixel).replace(/</g, '\\u003c') %>] = true;
+fbq('trackSingle', <%- JSON.stringify(sellerPixel).replace(/</g, '\\u003c') %>, 'PageView');
 <% if (sellerProduct) { %>
-fbq('trackSingle', <%- JSON.stringify(sellerPixel) %>, 'ViewContent', {
-  content_ids: [<%- JSON.stringify(String(sellerProduct.id)) %>],
-  content_name: <%- JSON.stringify(String(sellerProduct.name || '')) %>,
+fbq('trackSingle', <%- JSON.stringify(sellerPixel).replace(/</g, '\\u003c') %>, 'ViewContent', {
+  content_ids: [<%- JSON.stringify(String(sellerProduct.id)).replace(/</g, '\\u003c') %>],
+  content_name: <%- JSON.stringify(String(sellerProduct.name || '')).replace(/</g, '\\u003c') %>,
   content_type: 'product',
-  value: <%- JSON.stringify(Number(sellerProduct.new_price) || 0) %>,
+  value: <%- JSON.stringify(Number(sellerProduct.new_price) || 0).replace(/</g, '\\u003c') %>,
   currency: 'BDT'
 });
 <% } %>

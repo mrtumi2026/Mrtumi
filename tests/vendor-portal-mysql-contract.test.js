@@ -41,7 +41,7 @@ test('vendor MySQL login authenticates against the canonical vendors table witho
   const route = source.slice(source.indexOf("router.post('/vendor/login'"), source.indexOf("router.get('/vendor/register'"));
   assert.match(route, /if \(mysqlActive\(\)\)/);
   assert.match(route, /SELECT id,shop_name,owner_name,phone,email,password_hash,status,lifecycle_status FROM vendors/);
-  assert.match(route, /await bcrypt\.compare\(password, vendor\.password_hash\)/);
+  assert.match(route, /await bcrypt\.compare\(password, vendor && vendor\.password_hash \? vendor\.password_hash : DUMMY_BCRYPT_HASH\)/);
   assert.match(route, /return res\.redirect\(vendor\.lifecycle_status === 'active' \? '\/vendor\/orders' : '\/vendor\/onboarding'\)/);
   // A stopped vendor is told why only after the password is proved, and gets no session.
   assert.ok(route.indexOf('bcrypt.compare') < route.indexOf('VENDOR_STOPPED_STATES.includes'));

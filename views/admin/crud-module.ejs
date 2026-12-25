@@ -226,7 +226,7 @@
       return new Promise(function(resolve, reject) {
         var url = URL.createObjectURL(file), image = new Image();
         image.onload = function() { URL.revokeObjectURL(url); resolve(image); };
-        image.onerror = function() { URL.revokeObjectURL(url); reject(new Error(<%- JSON.stringify(L('Could not read the image. Try again with a JPG/PNG/WebP file.', 'ছবিটি পড়া যায়নি। JPG/PNG/WebP ফাইল দিয়ে আবার চেষ্টা করুন।')) %>)); };
+        image.onerror = function() { URL.revokeObjectURL(url); reject(new Error(<%- JSON.stringify(L('Could not read the image. Try again with a JPG/PNG/WebP file.', 'ছবিটি পড়া যায়নি। JPG/PNG/WebP ফাইল দিয়ে আবার চেষ্টা করুন।')).replace(/</g, '\\u003c') %>)); };
         image.src = url;
       });
     }
@@ -240,7 +240,7 @@
         canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
         var ctx = canvas.getContext('2d', { alpha: false });
-        if (!ctx) throw new Error(<%- JSON.stringify(L('Image compression is not available in this browser.', 'এই ব্রাউজারে image compression চালু করা যায়নি।')) %>);
+        if (!ctx) throw new Error(<%- JSON.stringify(L('Image compression is not available in this browser.', 'এই ব্রাউজারে image compression চালু করা যায়নি।')).replace(/</g, '\\u003c') %>);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         for (var quality = 0.82; quality >= 0.42; quality -= 0.1) {
           var blob = await canvasBlob(canvas, quality);
@@ -248,7 +248,7 @@
         }
         scale *= 0.82;
       }
-      throw new Error(<%- JSON.stringify(L('The image is still above 180 KB after compression. Use a smaller image.', 'Compress করার পরও ছবিটি 180 KB-এর নিচে আনা যায়নি। ছোট ছবি ব্যবহার করুন।')) %>);
+      throw new Error(<%- JSON.stringify(L('The image is still above 180 KB after compression. Use a smaller image.', 'Compress করার পরও ছবিটি 180 KB-এর নিচে আনা যায়নি। ছোট ছবি ব্যবহার করুন।')).replace(/</g, '\\u003c') %>);
     }
     document.querySelectorAll('form#crudAddForm, form#crudEditForm').forEach(function(form) {
       form.addEventListener('submit', function(event) {
@@ -263,7 +263,7 @@
         var urlField = form.querySelector('input[name="image_url"]');
         if (hidden) hidden.value = '';
         if (urlField) urlField.value = '';
-        input.disabled = true; form.dataset.bannerCompressing = '1'; setNotice(form, <%- JSON.stringify(L('Compressing the image…', 'ছবি compress হচ্ছে…')) %>);
+        input.disabled = true; form.dataset.bannerCompressing = '1'; setNotice(form, <%- JSON.stringify(L('Compressing the image…', 'ছবি compress হচ্ছে…')).replace(/</g, '\\u003c') %>);
         try {
           var blob = await compress(file);
           var dataUrl = await new Promise(function(resolve, reject) {
@@ -273,9 +273,9 @@
           hidden.value = dataUrl;
           var preview = previewFor(form); if (preview) { preview.src = dataUrl; preview.classList.remove('d-none'); }
           input.value = ''; // Submit the compressed payload, never the multi-megabyte original.
-          setNotice(form, <%- JSON.stringify(L('Image ready: ', 'ছবি প্রস্তুত: ')) %> + Math.ceil(blob.size / 1024) + <%- JSON.stringify(L(' KB, maximum width 1920 px.', ' KB, সর্বোচ্চ প্রস্থ 1920 px.')) %>);
+          setNotice(form, <%- JSON.stringify(L('Image ready: ', 'ছবি প্রস্তুত: ')).replace(/</g, '\\u003c') %> + Math.ceil(blob.size / 1024) + <%- JSON.stringify(L(' KB, maximum width 1920 px.', ' KB, সর্বোচ্চ প্রস্থ 1920 px.')).replace(/</g, '\\u003c') %>);
         } catch (error) {
-          setNotice(form, error && error.message ? error.message : <%- JSON.stringify(L('Could not compress the image.', 'ছবি compress করা যায়নি।')) %>);
+          setNotice(form, error && error.message ? error.message : <%- JSON.stringify(L('Could not compress the image.', 'ছবি compress করা যায়নি।')).replace(/</g, '\\u003c') %>);
           if (hidden) hidden.value = '';
           input.value = '';
         } finally { input.disabled = false; delete form.dataset.bannerCompressing; }
@@ -292,7 +292,7 @@
       if (!editModal || !editForm || typeof bootstrap === 'undefined') return;
       var record;
       try { record = JSON.parse(button.dataset.record || '{}'); } catch (_err) { return; }
-      editForm.action = <%- JSON.stringify(updatePrefix) %> + '/' + encodeURIComponent(record.id);
+      editForm.action = <%- JSON.stringify(updatePrefix).replace(/</g, '\\u003c') %> + '/' + encodeURIComponent(record.id);
       <% if (typeof multipartForm !== 'undefined' && multipartForm) { %>editForm.enctype = 'multipart/form-data'; var base64Field = editForm.querySelector('input[name="image_base64"]'); if (base64Field) base64Field.value = ''; <% } %>
       editForm.querySelectorAll('.crud-edit-field').forEach(function(input) {
         var key = input.dataset.field;

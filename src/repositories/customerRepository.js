@@ -196,10 +196,15 @@ async function consumeCustomerPhoneOtp(phone, code, password, { pool = null, con
     return finishRecoveryTx(tx, row, passwordHash);
   }, { pool });
 }
+// A stable throwaway hash so a login attempt on an unknown phone still runs one bcrypt compare.
+// Without it, missing accounts return instantly and the response time reveals which phone numbers
+// have an account (an enumeration oracle). Mirrors the admin login's DUMMY_BCRYPT_HASH.
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync(require('crypto').randomBytes(16).toString('hex'), 12);
 async function authenticateCustomer(phone, password) {
   const cleanPhone = normalizeBdPhone(phone);
   const user = await mysqlClient().queryOne('SELECT `id`, `name`, `phone`, `password_hash` FROM `customers` WHERE `phone` = ? AND `status` = 1 AND `is_blocked` = 0 LIMIT 1', [cleanPhone]);
-  if (!user || !await bcrypt.compare(String(password || ''), user.password_hash || '')) return null;
+  const matches = await bcrypt.compare(String(password || ''), (user && user.password_hash) || DUMMY_BCRYPT_HASH);
+  if (!user || !matches) return null;
   return { id: user.id, name: user.name, phone: user.phone };
 }
 async function getProfile(customerId) {

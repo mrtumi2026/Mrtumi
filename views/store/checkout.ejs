@@ -192,7 +192,7 @@
                   </div>
                   <div class="text-end">
                     <div class="fw-bold small text-success">৳<%= Number(it.price * it.qty).toLocaleString('en-IN') %></div>
-                    <button type="button" class="btn btn-link text-danger p-0 small text-decoration-none" style="font-size:11.5px;" onclick="window.removeCartItem('<%= it.key %>')"><%= L('Remove', 'মুছুন') %></button>
+                    <button type="button" class="btn btn-link text-danger p-0 small text-decoration-none" style="font-size:11.5px;" onclick="window.removeCartItem(<%= JSON.stringify(String(it.key == null ? '' : it.key)) %>)"><%= L('Remove', 'মুছুন') %></button>
                   </div>
                 </div>
               <% }) %>

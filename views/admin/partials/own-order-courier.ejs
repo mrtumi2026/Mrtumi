@@ -70,13 +70,13 @@
               .then(function (data) {
                 while (areas.options.length > 1) areas.remove(1);
                 (data.areas || []).forEach(function (area) { var option = document.createElement('option'); option.value = area.id; option.textContent = area.name; areas.appendChild(option); });
-                if (!data.ok || !(data.areas || []).length) message.textContent = data.message || <%- JSON.stringify(L('No area found.', 'কোনো এলাকা পাওয়া যায়নি।')) %>;
+                if (!data.ok || !(data.areas || []).length) message.textContent = data.message || <%- JSON.stringify(L('No area found.', 'কোনো এলাকা পাওয়া যায়নি।')).replace(/</g, '\\u003c') %>;
               })
-              .catch(function () { message.textContent = <%- JSON.stringify(L('Could not load the areas.', 'এলাকার তালিকা আনা যায়নি।')) %>; });
+              .catch(function () { message.textContent = <%- JSON.stringify(L('Could not load the areas.', 'এলাকার তালিকা আনা যায়নি।')).replace(/</g, '\\u003c') %>; });
           });
           form.addEventListener('submit', function (event) {
-            if (needsArea() && !document.getElementById('redxAreaId').value) { event.preventDefault(); message.textContent = <%- JSON.stringify(L('Choose the RedX delivery area first.', 'আগে RedX ডেলিভারি এলাকা বেছে নিন।')) %>; return; }
-            if (!window.confirm(<%- JSON.stringify(L('Create this parcel with the courier now?', 'এখনই কুরিয়ারে এই পার্সেল তৈরি করবেন?')) %>)) { event.preventDefault(); return; }
+            if (needsArea() && !document.getElementById('redxAreaId').value) { event.preventDefault(); message.textContent = <%- JSON.stringify(L('Choose the RedX delivery area first.', 'আগে RedX ডেলিভারি এলাকা বেছে নিন।')).replace(/</g, '\\u003c') %>; return; }
+            if (!window.confirm(<%- JSON.stringify(L('Create this parcel with the courier now?', 'এখনই কুরিয়ারে এই পার্সেল তৈরি করবেন?')).replace(/</g, '\\u003c') %>)) { event.preventDefault(); return; }
             var button = form.querySelector('button[type="submit"]'); setTimeout(function () { button.disabled = true; }, 0);
           });
         })();

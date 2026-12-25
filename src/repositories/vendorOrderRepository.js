@@ -153,7 +153,11 @@ async function setDeliveryMode({subOrderId,deliveryMode,actor={}}={}) {
 
 async function recordBookingResult({subOrderId,courierCode,trackingReference='',resultCode,note='',actor={}}={}) {
   assertMysql(); const id=requirePositiveInt(subOrderId,'sub-order ID'); const courier=text(courierCode,'Courier',48); const tracking=text(trackingReference,'Tracking reference',120); const result=String(resultCode||'');
-  if(!courier)throw new ValidationError('A courier must be selected.'); if(!['succeeded','failed'].includes(result))throw new ValidationError('Unsupported booking result.');
+  if(!courier)throw new ValidationError('A courier must be selected.');
+  // Both values are shown on admin pages, so only plain names and parcel numbers are kept.
+  if(!/^[\p{L}\p{M}\p{N} ._&()-]{1,48}$/u.test(courier))throw new ValidationError('Courier name may only use letters, numbers, spaces and . _ & ( ) -.');
+  if(tracking&&!/^[A-Za-z0-9._\/#-]{1,120}$/.test(tracking))throw new ValidationError('Tracking number may only use letters, numbers and . _ / # -.');
+  if(!['succeeded','failed'].includes(result))throw new ValidationError('Unsupported booking result.');
   const who=actorValues(actor);
   return mysql.withTransaction(async tx=>{const row=await lockSubOrder(tx,id,who); if(!row.delivery_mode)throw new ConflictError('Delivery ownership is unknown; an administrator must classify this sub-order first.'); if(who.vendorId&&row.delivery_mode!=='vendor_managed')throw new AuthorizationError('This shipment is not vendor-managed.'); if(!['ready_for_pickup','failed_delivery'].includes(row.status))throw new ConflictError('Only pickup-ready shipments can record a courier booking result.');
     const shipment=await latestShipment(tx,id); if(!shipment)throw new ConflictError('Shipment record is not available yet.');

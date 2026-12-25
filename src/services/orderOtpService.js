@@ -216,7 +216,8 @@ async function verifyCheckoutOtp({ phone, code, sessionSid = '', customerId = nu
 
       await tx.execute('UPDATE order_otps SET verified_at = UTC_TIMESTAMP() WHERE id = ?', [row.id]);
       if (customerId) {
-        await tx.execute('UPDATE customers SET phone_verified_at = UTC_TIMESTAMP() WHERE id = ?', [customerId]);
+        // Only the account's own number counts as its verified phone; a code for another number covers this order only.
+        await tx.execute('UPDATE customers SET phone_verified_at = UTC_TIMESTAMP() WHERE id = ? AND phone = ?', [customerId, normalizedPhone]);
       }
 
       return {
@@ -247,7 +248,7 @@ async function verifyCheckoutOtp({ phone, code, sessionSid = '', customerId = nu
 
     sqliteDb.run("UPDATE order_otps SET verified_at = datetime('now') WHERE id = ?", row.id);
     if (customerId) {
-      sqliteDb.run("UPDATE customers SET phone_verified_at = datetime('now') WHERE id = ?", customerId);
+      sqliteDb.run("UPDATE customers SET phone_verified_at = datetime('now') WHERE id = ? AND phone = ?", customerId, normalizedPhone);
     }
 
     return {

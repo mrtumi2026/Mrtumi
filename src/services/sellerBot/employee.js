@@ -77,7 +77,7 @@ async function learnFromSeller(employee, value, d) {
   const key = brain.normalize(question.customer_text).slice(0, 500);
   if (!key) return 'nothing-to-learn';
   const intent = brain.detectIntent(question.customer_text);
-  const review = brain.mentionsMoney(answer) || ['price', 'stock'].includes(intent);
+  const review = /\d{6,}/.test(answer) || brain.mentionsMoney(answer) || ['price', 'stock'].includes(intent);
   await d.repo.addKnowledge(employee.vendor_id, { question: question.customer_text.slice(0, 500), question_key: key, answer: answer.slice(0, 1000), intent, source: 'seller_reply', status: review ? 'review' : 'active' });
   await d.repo.resolveEvent(employee.vendor_id, question.id);
   return review ? 'learned-for-review' : 'learned';

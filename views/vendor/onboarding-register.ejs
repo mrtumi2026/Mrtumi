@@ -47,10 +47,10 @@
     </section>
   </form>
 </div>
-<script type="application/json" id="bd-geo-data"><%- JSON.stringify(geoData) %></script>
+<script type="application/json" id="bd-geo-data"><%- JSON.stringify(geoData).replace(/</g, '\\u003c') %></script>
 <script>
 (()=>{
-  const locale=<%- JSON.stringify(locale||'bn') %>,isBn=String(locale).startsWith('bn'),geo=JSON.parse(document.getElementById('bd-geo-data').textContent);
+  const locale=<%- JSON.stringify(locale||'bn').replace(/</g, '\\u003c') %>,isBn=String(locale).startsWith('bn'),geo=JSON.parse(document.getElementById('bd-geo-data').textContent);
   const district=document.getElementById('district'),upazila=document.getElementById('upazila'),type=document.getElementById('business_type'),license=document.getElementById('trade_license');
   const text=(row)=>isBn?row.nameBn:row.label;
   geo.forEach(row=>{const option=document.createElement('option');option.value=row.value;option.textContent=text(row);district.appendChild(option);});

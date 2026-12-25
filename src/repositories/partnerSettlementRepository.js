@@ -299,6 +299,7 @@ async function processMaturedSettlements({ returnWindowDays = 7, actor = {}, dig
     const candidates = await tx.queryAll(
       `SELECT so.id FROM vendor_sub_orders so JOIN orders o ON o.id=so.order_id
        WHERE so.status='delivered' AND so.delivered_at IS NOT NULL
+         AND o.order_status NOT IN ('cancelled','failed')
          AND ${RETURN_WINDOW_OVER_SQL}${digitalOnly ? " AND o.fulfilment_type='digital'" : ''}
          AND (o.payment_status='paid' OR (
            o.payment_method='cod'

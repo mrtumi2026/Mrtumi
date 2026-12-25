@@ -3,7 +3,7 @@
 const bcrypt = require('bcryptjs');
 const { getPool, withTransaction, createQueryClient } = require('../db/mysqlPool');
 const { env } = require('../config/env');
-const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
+const { ValidationError, NotFoundError, ConflictError, AuthorizationError } = require('../utils/errors');
 const logger = require('../utils/logger');
 
 function client(poolOverride = null) {
@@ -45,6 +45,14 @@ async function listRoles({ pool = null } = {}) {
 async function listPermissions({ pool = null } = {}) {
   return client(pool).queryAll('SELECT id,name,module,description FROM permissions ORDER BY module,name');
 }
+// Staff may only give out permissions they hold themselves (Super Admin holds all).
+// Callers that pass no holds() check (internal scripts and tests) are not limited here.
+async function assertActorHoldsRole(tx, actor, roleId) {
+  if (typeof actor?.holds !== 'function') return;
+  const rows = await tx.queryAll('SELECT p.name FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE rp.role_id=?', [roleId]);
+  const missing = rows.map((r) => r.name).filter((key) => !actor.holds(key));
+  if (missing.length) throw new AuthorizationError('You cannot give a role with permissions you do not have yourself.');
+}
 async function createStaff(input, actor, { pool = null } = {}) {
   const name = boundedText(input.name, 'Name', 191);
   const email = boundedText(input.email, 'Email', 191).toLowerCase();
@@ -56,6 +64,7 @@ async function createStaff(input, actor, { pool = null } = {}) {
   return withTransaction(async (tx) => {
     const role = await tx.queryOne('SELECT id,name,slug,status FROM roles WHERE id=? FOR UPDATE', [roleId]);
     if (!role || Number(role.status) !== 1 || ['super_admin','superadmin'].includes(role.slug)) throw new ValidationError('Selected role is unavailable.');
+    await assertActorHoldsRole(tx, actor, roleId);
     const result = await tx.execute(`INSERT INTO users(role_id,name,email,phone,password_hash,role_label,status)
       VALUES(?,?,?,?,?,?,1)`, [roleId,name,email,phone,passwordHash,role.name]);
     await audit(tx,actor,'admin.staff.created','admin_user',result.insertId,null,{roleId,status:1});
@@ -76,6 +85,7 @@ async function updateStaff(id,input,actor,{pool=null}={}) {
     if(['super_admin','superadmin'].includes(before.role_slug))throw new ConflictError('Super Admin accounts cannot be edited through staff management.');
     const role=await tx.queryOne('SELECT id,name,slug,status FROM roles WHERE id=? FOR UPDATE',[roleId]);
     if(!role||Number(role.status)!==1||['super_admin','superadmin'].includes(role.slug))throw new ValidationError('Selected role is unavailable.');
+    if(Number(before.role_id)!==roleId)await assertActorHoldsRole(tx,actor,roleId);
     await tx.execute('UPDATE users SET name=?,email=?,phone=?,role_id=?,role_label=? WHERE id=?',[name,email,phone,roleId,role.name,userId]);
     await tx.execute("DELETE FROM web_sessions WHERE actor_type='admin' AND actor_id=?",[userId]);
     await audit(tx,actor,'admin.staff.updated','admin_user',userId,{roleId:Number(before.role_id),status:Number(before.status)},{roleId,changedFields:['name','email','phone','role']});
@@ -140,6 +150,10 @@ async function setRolePermissions(roleId, permissionKeys, actor, { pool = null }
     if (keys.length) {
       const allowed = await tx.queryAll(`SELECT name,id FROM permissions WHERE name IN (${keys.map(() => '?').join(',')})`,keys);
       if (allowed.length !== keys.length) throw new ValidationError('One or more permission keys do not exist.');
+    }
+    if (typeof actor?.holds === 'function') {
+      const had = new Set(beforeRows.map((r) => r.name));
+      if (keys.some((key) => !had.has(key) && !actor.holds(key))) throw new AuthorizationError('You cannot add a permission you do not have yourself.');
     }
     await tx.execute('DELETE FROM role_permissions WHERE role_id=?',[id]);
     for (const key of keys) {

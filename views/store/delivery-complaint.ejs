@@ -58,7 +58,7 @@
     <script>
       document.getElementById('dcForm').addEventListener('submit', function (event) {
         const picked = [...this.querySelectorAll('.dc-line:checked')].map((box) => ({ orderItemId: Number(box.value), qty: Number(box.closest('.form-check').querySelector('.dc-qty').value) }));
-        if (!picked.length) { event.preventDefault(); alert(<%- JSON.stringify(tr('Select at least one item.', 'কমপক্ষে একটি পণ্য নির্বাচন করুন।')) %>); return; }
+        if (!picked.length) { event.preventDefault(); alert(<%- JSON.stringify(tr('Select at least one item.', 'কমপক্ষে একটি পণ্য নির্বাচন করুন।')).replace(/</g, '\\u003c') %>); return; }
         document.getElementById('dcItemsJson').value = JSON.stringify(picked);
       });
     </script>

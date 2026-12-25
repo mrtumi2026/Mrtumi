@@ -226,7 +226,7 @@
 
                         <% if (s.cod_due_paisa > 0) { %>
                         <!-- Reconcile COD -->
-                        <button type="button" class="btn btn-sm btn-outline-success" onclick="openCodModal(<%= s.shipment_id %>, '<%= s.invoice_no %>', '<%= s.courier_code %>', '<%= s.tracking_id %>', <%= s.cod_due_paisa %>)" title="Reconcile COD Remittance">
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="openCodModal(<%= Number(s.shipment_id) %>, <%= JSON.stringify(String(s.invoice_no == null ? '' : s.invoice_no)) %>, <%= JSON.stringify(String(s.courier_code == null ? '' : s.courier_code)) %>, <%= JSON.stringify(String(s.tracking_id == null ? '' : s.tracking_id)) %>, <%= Number(s.cod_due_paisa) %>)" title="Reconcile COD Remittance">
                           <i class="bi bi-cash-stack"></i>
                         </button>
                         <% } %>
@@ -237,7 +237,7 @@
                         </button>
 
                         <!-- Super Admin Override Modal Trigger -->
-                        <button type="button" class="btn btn-sm btn-outline-warning" onclick="openOverrideModal(<%= s.shipment_id %>, '<%= s.invoice_no %>', '<%= s.courier_code %>')" title="Super Admin Override">
+                        <button type="button" class="btn btn-sm btn-outline-warning" onclick="openOverrideModal(<%= Number(s.shipment_id) %>, <%= JSON.stringify(String(s.invoice_no == null ? '' : s.invoice_no)) %>, <%= JSON.stringify(String(s.courier_code == null ? '' : s.courier_code)) %>)" title="Super Admin Override">
                           <i class="bi bi-shield-lock"></i>
                         </button>
                       </div>

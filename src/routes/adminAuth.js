@@ -2,6 +2,8 @@
 
 const express = require('express');
 const bcrypt = require('bcryptjs');
+// Compared against when the account doesn't exist, so a wrong email takes as long as a wrong password.
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync(require('crypto').randomBytes(16).toString('hex'), 12);
 const { createLoginRateLimiters, getClientIp } = require('../middleware/rateLimit');
 const { asyncHandler } = require('../utils/asyncHandler');
 const {
@@ -46,7 +48,8 @@ router.post(
     const password = String(req.body.password || '');
 
     const user = await findActiveAdminByEmail(email);
-    const matches = user ? await bcrypt.compare(password, user.password_hash) : false;
+    // A missing account still costs one bcrypt check, so response time does not reveal which emails exist.
+    const matches = await bcrypt.compare(password, user ? user.password_hash : DUMMY_BCRYPT_HASH);
 
     if (!user || !matches) {
       await recordAuditLog({

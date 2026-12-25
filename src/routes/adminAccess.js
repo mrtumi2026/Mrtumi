@@ -13,7 +13,8 @@ const { createLoginRateLimiters } = require('../middleware/rateLimit');
 const { describeRow } = require('../utils/auditDescribe');
 const router = express.Router();
 router.use('/admin', requireAdmin);
-const actor = (req) => ({ id:req.adminUser?.id, roleId:req.adminUser?.role_id, ip:req.ip, userAgent:req.get('user-agent') || '' });
+// holds() lets the repository refuse to hand out a permission the acting staff member does not have.
+const actor = (req) => ({ id:req.adminUser?.id, roleId:req.adminUser?.role_id, ip:req.ip, userAgent:req.get('user-agent') || '', holds:(key) => hasPermission(req.adminUser, key) });
 
 const passwordLimiters = createLoginRateLimiters({
   windowMs: 15 * 60 * 1000, maxPerIp: 40, maxPerIpAccount: 8, identifierFields: [],

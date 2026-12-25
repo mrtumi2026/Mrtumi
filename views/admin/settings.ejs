@@ -31,7 +31,7 @@
               <small class="fw-bold text-muted d-block mb-1">Quick Add Customer:</small>
               <div class="d-flex flex-wrap gap-1">
                 <% customers.slice(0, 8).forEach(function(c) { %>
-                  <button type="button" class="btn btn-sm btn-light border py-0 px-2" onclick="var el=document.getElementById('smsRecipients');el.value = el.value ? (el.value + ', ' + '<%= c.phone %>') : '<%= c.phone %>';">
+                  <button type="button" class="btn btn-sm btn-light border py-0 px-2" onclick="var el=document.getElementById('smsRecipients');el.value = el.value ? (el.value + ', ' + <%= JSON.stringify(String(c.phone == null ? '' : c.phone)) %>) : <%= JSON.stringify(String(c.phone == null ? '' : c.phone)) %>;">
                     + <%= c.name %>
                   </button>
                 <% }) %>

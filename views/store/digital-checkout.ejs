@@ -98,7 +98,7 @@
       var options = document.querySelectorAll('.pay-option');
       var qrBox = document.getElementById('dgQrBox');
       var walletBox = document.getElementById('dgWalletBox');
-      var instr = <%- JSON.stringify(gateways.reduce(function (m, g) { m[g.code] = en ? (g.instructions || '') : (g.instructions_bn || g.instructions || ''); return m; }, {})) %>;
+      var instr = <%- JSON.stringify(gateways.reduce(function (m, g) { m[g.code] = en ? (g.instructions || '') : (g.instructions_bn || g.instructions || ''); return m; }, {})).replace(/</g, '\\u003c') %>;
       function setTotal(total) {
         document.getElementById('dgTotal').textContent = fmt(total);
         document.querySelectorAll('.dg-amount').forEach(function (e) { e.textContent = fmt(total); });

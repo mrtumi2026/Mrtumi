@@ -522,8 +522,8 @@
   document.addEventListener('DOMContentLoaded', function() {
     // 7-Day Trend Area Chart
     // Device Breakdown Donut Chart
-    var devLabels = <%- JSON.stringify(vDevices.map(d => d.device)) %>;
-    var devSeries = <%- JSON.stringify(vDevices.map(d => Number(d.count))) %>;
+    var devLabels = <%- JSON.stringify(vDevices.map(d => d.device)).replace(/</g, '\\u003c') %>;
+    var devSeries = <%- JSON.stringify(vDevices.map(d => Number(d.count))).replace(/</g, '\\u003c') %>;
     var devTotal = devSeries.reduce((a, b) => a + b, 0);
 
     new ApexCharts(document.querySelector('#deviceChart'), {
@@ -555,9 +555,9 @@
 
     new ApexCharts(document.querySelector('#trendChart'), {
       chart: { type: 'area', height: 210, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
-      series: [{ name: 'Orders', data: <%- JSON.stringify(trendData) %> }],
+      series: [{ name: 'Orders', data: <%- JSON.stringify(trendData).replace(/</g, '\\u003c') %> }],
       xaxis: {
-        categories: <%- JSON.stringify(trendLabels) %>,
+        categories: <%- JSON.stringify(trendLabels).replace(/</g, '\\u003c') %>,
         labels: { style: { fontSize: '11px', colors: '#9ca3af' } },
         axisBorder: { show: false },
         axisTicks: { show: false }
@@ -571,9 +571,9 @@
     }).render();
 
     // Order Status Donut Chart
-    var sbLabels = <%- JSON.stringify(statusBreakdown.map(s => s.name)) %>;
-    var sbSeries = <%- JSON.stringify(statusBreakdown.map(s => s.cnt)) %>;
-    var sbColors = <%- JSON.stringify(statusBreakdown.map(s => s.color)) %>;
+    var sbLabels = <%- JSON.stringify(statusBreakdown.map(s => s.name)).replace(/</g, '\\u003c') %>;
+    var sbSeries = <%- JSON.stringify(statusBreakdown.map(s => s.cnt)).replace(/</g, '\\u003c') %>;
+    var sbColors = <%- JSON.stringify(statusBreakdown.map(s => s.color)).replace(/</g, '\\u003c') %>;
 
     new ApexCharts(document.querySelector('#statusChart'), {
       chart: { type: 'donut', height: 225, fontFamily: 'Inter, sans-serif' },
